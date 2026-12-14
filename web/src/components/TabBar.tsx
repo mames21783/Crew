@@ -3,25 +3,26 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Dict } from "@/lib/dictionary";
-import { CashIcon, DocIcon, GearIcon, HomeIcon, UsersIcon } from "./Icons";
 
+/** Bottom tabs, styled like the demo: emoji icons, grey until selected. */
 export function TabBar({ t }: { t: Dict }) {
   const path = usePathname();
   const tabs = [
-    { href: "/home", label: t.tabHome, Icon: HomeIcon },
-    { href: "/customers", label: t.tabCustomers, Icon: UsersIcon },
-    { href: "/estimates", label: t.tabEstimate, Icon: DocIcon },
-    { href: null, label: t.tabMoney, Icon: CashIcon },
-    { href: "/settings", label: t.tabSettings, Icon: GearIcon },
+    { href: "/home", label: t.tabHome, icon: "🏠" },
+    { href: "/estimates", label: t.tabEstimate, icon: "🎙️" },
+    { href: "/customers", label: t.tabCustomers, icon: "👥" },
+    { href: null, label: t.tabMoney, icon: "💵" },
   ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-black/5 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <ul className="mx-auto grid max-w-md grid-cols-5">
-        {tabs.map(({ href, label, Icon }) => {
+    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
+      <ul className="mx-auto grid max-w-md grid-cols-4 px-1 py-1.5">
+        {tabs.map(({ href, label, icon }) => {
           const active = href && (path === href || path.startsWith(href + "/"));
           const inner = (
             <>
-              <Icon className="h-6 w-6" />
+              <span className={`text-[22px] leading-none ${active ? "" : "opacity-65 grayscale"}`} aria-hidden="true">
+                {icon}
+              </span>
               <span className="mt-0.5 text-[11px] font-semibold">{label}</span>
             </>
           );
@@ -29,12 +30,12 @@ export function TabBar({ t }: { t: Dict }) {
             <li key={label}>
               {href ? (
                 <Link href={href} aria-current={active ? "page" : undefined}
-                  className={`flex flex-col items-center py-2 ${active ? "text-brand" : "text-gray-500"}`}>
+                  className={`flex flex-col items-center py-1 ${active ? "text-brand" : "text-muted"}`}>
                   {inner}
                 </Link>
               ) : (
                 <span title={t.comingSoon} aria-disabled="true"
-                  className="flex flex-col items-center py-2 text-gray-300">
+                  className="flex flex-col items-center py-1 text-muted opacity-50">
                   {inner}
                 </span>
               )}

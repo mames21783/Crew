@@ -46,75 +46,73 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
         </p>
       )}
 
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-2xl font-extrabold tracking-tight">{business.name}</p>
-          {business.phone && (
-            <a href={`tel:${business.phone.replace(/[^\d+]/g, "")}`} className="text-brand">
-              {formatPhone(business.phone)}
-            </a>
-          )}
-        </div>
-        <div className="text-right">
-          <p className="text-sm font-semibold text-gray-500 uppercase">{words.estimate}</p>
-          <p className="text-lg font-bold">#{estimate.number}</p>
-        </div>
-      </header>
+      <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">
+        {estimate.status === "accepted" && (
+          <div className="absolute top-20 -right-2 rotate-12 rounded-lg border-[3px] border-brand bg-white/85 px-3.5 py-1 font-sans text-xl font-black tracking-[3px] text-brand opacity-85">
+            {words.accepted.toUpperCase()}
+          </div>
+        )}
+        <header className="mb-3 flex items-start justify-between gap-4 border-b-2 border-brand pb-2.5">
+          <div>
+            <p className="text-base font-bold text-brand-dark">{business.name}</p>
+            {business.phone && (
+              <a href={`tel:${business.phone.replace(/[^\d+]/g, "")}`} className="text-xs text-muted">
+                {formatPhone(business.phone)}
+              </a>
+            )}
+          </div>
+          <div className="text-right">
+            <p className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{words.estimate}</p>
+            <p className="text-xs text-muted">#{estimate.number}</p>
+          </div>
+        </header>
 
-      <section className="card mt-5">
-        <p className="text-xs font-semibold text-gray-500 uppercase">{words.preparedFor}</p>
-        <p className="font-semibold">{customer.name}</p>
-        {customer.address && <p className="text-gray-600">{customer.address}</p>}
-        {estimate.title && <p className="mt-3 text-lg font-bold">{estimate.title}</p>}
-        {estimate.message && <p className="mt-2 whitespace-pre-wrap text-gray-700">{estimate.message}</p>}
-      </section>
+        <p className="text-sm">
+          <b>{words.preparedFor}:</b> {customer.name}
+          {customer.address && <><br /><span className="text-xs text-muted">{customer.address}</span></>}
+        </p>
+        {estimate.title && <p className="mt-2 text-base font-bold">{estimate.title}</p>}
+        {estimate.message && <p className="mt-2 text-sm whitespace-pre-wrap">{estimate.message}</p>}
 
-      <section className="card mt-3">
-        <table className="w-full text-left">
-          <thead>
-            <tr className="text-xs text-gray-500 uppercase">
-              <th className="pb-2 font-semibold">{words.description}</th>
-              <th className="pb-2 text-right font-semibold">{words.amount}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
+        <table className="mt-2 w-full border-collapse text-sm">
+          <tbody>
             {estimate.items.map((item, index) => (
-              <tr key={index} className="align-top">
-                <td className="py-2.5 pr-3">
+              <tr key={index} className="border-b border-dotted border-[#ddd] align-top">
+                <td className="py-[7px] pr-2.5">
                   <p className="whitespace-pre-wrap">{item.description}</p>
                   {item.quantity !== 1 && (
-                    <p className="text-sm text-gray-500 tabular-nums">
+                    <p className="text-xs text-muted tabular-nums">
                       {item.quantity} × {formatMoney(item.unit_price_cents, lang)}
                     </p>
                   )}
                 </td>
-                <td className="py-2.5 text-right font-semibold tabular-nums">
+                <td className="py-[7px] text-right whitespace-nowrap tabular-nums">
                   {formatMoney(Math.round(item.quantity * item.unit_price_cents), lang)}
                 </td>
               </tr>
             ))}
+            {estimate.tax_cents > 0 && (
+              <>
+                <tr className="border-b border-dotted border-[#ddd]">
+                  <td className="py-[7px]">{words.subtotal}</td>
+                  <td className="py-[7px] text-right tabular-nums">{formatMoney(estimate.subtotal_cents, lang)}</td>
+                </tr>
+                <tr className="border-b border-dotted border-[#ddd]">
+                  <td className="py-[7px]">{words.tax} ({estimate.tax_percent}%)</td>
+                  <td className="py-[7px] text-right tabular-nums">{formatMoney(estimate.tax_cents, lang)}</td>
+                </tr>
+              </>
+            )}
+            <tr className="text-base font-bold">
+              <td className="pt-2.5">{words.total}</td>
+              <td className="pt-2.5 text-right tabular-nums">{formatMoney(estimate.total_cents, lang)}</td>
+            </tr>
           </tbody>
         </table>
-        <dl className="mt-2 space-y-1 border-t border-gray-200 pt-3">
-          {estimate.tax_cents > 0 && (
-            <>
-              <div className="flex justify-between text-gray-600">
-                <dt>{words.subtotal}</dt><dd className="tabular-nums">{formatMoney(estimate.subtotal_cents, lang)}</dd>
-              </div>
-              <div className="flex justify-between text-gray-600">
-                <dt>{words.tax} ({estimate.tax_percent}%)</dt>
-                <dd className="tabular-nums">{formatMoney(estimate.tax_cents, lang)}</dd>
-              </div>
-            </>
-          )}
-          <div className="flex justify-between text-xl font-bold">
-            <dt>{words.total}</dt><dd className="tabular-nums">{formatMoney(estimate.total_cents, lang)}</dd>
-          </div>
-        </dl>
         {estimate.valid_until && (
-          <p className="mt-2 text-sm text-gray-500">{words.validUntil} {formatDate(estimate.valid_until, lang)}</p>
+          <p className="mt-2 text-xs text-muted">{words.validUntil} {formatDate(estimate.valid_until, lang)}</p>
         )}
-      </section>
+      </article>
 
       <section className="card mt-3">
         {answered ? (

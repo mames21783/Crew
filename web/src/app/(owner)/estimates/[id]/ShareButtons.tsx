@@ -30,7 +30,7 @@ export function ShareButtons({ id, url, smsHref, mailHref, t }: {
   return (
     <div className="space-y-2">
       {smsHref ? (
-        <a href={smsHref} onClick={sent} className={`${button} bg-brand text-white ring-0 active:bg-brand-dark`}>
+        <a href={smsHref} onClick={sent} className={`${button} border-brand bg-brand text-white active:bg-brand-dark`}>
           <ChatIcon className="h-5 w-5" /> {t.sendByText}
         </a>
       ) : (

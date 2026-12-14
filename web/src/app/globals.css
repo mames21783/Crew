@@ -1,11 +1,18 @@
 @import "tailwindcss";
 
-/* Brand colors. Keep --color-brand in sync with src/config/brand.ts. */
+/* Colors and shapes copied from the demo (styles.css at the repo root).
+   Keep --color-brand in sync with src/config/brand.ts. */
 @theme {
   --color-brand: #0e7c5a;
   --color-brand-dark: #0a5f45;
-  --color-brand-light: #e6f4ee;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-brand-light: #e3f3ec;
+  --color-accent: #f59e0b;
+  --color-accent-light: #fef3c7;
+  --color-page: #f3f5f4;
+  --color-ink: #17211d;
+  --color-muted: #64716b;
+  --color-line: #e3e8e5;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html {
@@ -14,25 +21,29 @@ html {
 }
 
 body {
-  background: #f4f6f5;
-  color: #14201b;
+  background: var(--color-page);
+  color: var(--color-ink);
+  line-height: 1.4;
 }
 
-/* Shared form styles, so every screen looks the same. */
+/* Shared styles, so every screen looks the same. */
 @layer components {
   .field-label {
-    @apply mb-1 block text-sm font-semibold text-gray-700;
+    @apply mb-1.5 block text-[13px] font-bold text-muted;
   }
   .field-input {
-    @apply block w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none;
+    @apply block w-full rounded-xl border border-line bg-white px-3 py-3 text-base text-ink placeholder:text-gray-400 focus:border-brand focus:ring-3 focus:ring-brand-light focus:outline-none;
   }
   .btn-primary {
-    @apply inline-flex w-full items-center justify-center rounded-xl bg-brand px-4 py-3.5 text-base font-semibold text-white active:bg-brand-dark disabled:opacity-60;
+    @apply inline-flex w-full items-center justify-center gap-2 rounded-[14px] bg-brand px-4 py-3.5 text-base font-bold text-white active:scale-[.985] active:bg-brand-dark disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-4 py-3 text-base font-semibold text-gray-800 active:bg-gray-100 disabled:opacity-60;
+    @apply inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-line bg-white px-4 py-3.5 text-base font-bold text-ink active:bg-gray-50 disabled:opacity-50;
   }
   .card {
-    @apply rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5;
+    @apply rounded-2xl border border-line bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,.04)];
+  }
+  .section-title {
+    @apply mt-5 mb-2.5 text-[17px] font-bold;
   }
 }

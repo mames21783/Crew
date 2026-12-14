@@ -215,3 +215,27 @@ export async function getEstimate(id: string): Promise<EstimateWithItems | null>
   })) as EstimateItem[];
   return { ...toEstimate<Estimate>(row), estimate_items: items };
 }
+
+/** Numbers for the home screen tiles. */
+export async function estimateStats() {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const { data, error } = await supabase
+    .from("estimates")
+    .select("status, total_cents, responded_at")
+    .eq("business_id", business.id)
+    .in("status", ["sent", "accepted"])
+    .limit(1000);
+  if (error) throw error;
+  let waiting = 0;
+  let acceptedThisMonth = 0;
+  for (const row of data ?? []) {
+    const total = Number(row.total_cents);
+    if (row.status === "sent") waiting += total;
+    else if (row.responded_at && new Date(row.responded_at) >= monthStart) acceptedThisMonth += total;
+  }
+  return { waiting, acceptedThisMonth };
+}
