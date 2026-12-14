@@ -3,7 +3,7 @@ import { brand } from "@/config/brand";
 import { countCustomers, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { Greeting } from "@/components/Greeting";
-import { ChevronRightIcon, PlusIcon, UsersIcon } from "@/components/Icons";
+import { ChevronRightIcon, DocIcon, PlusIcon, UsersIcon } from "@/components/Icons";
 
 export default async function HomePage() {
   const { business } = await requireBusiness();
@@ -32,6 +32,14 @@ export default async function HomePage() {
           <p className="mt-2 font-semibold leading-tight">{t.newCustomer}</p>
         </Link>
       </div>
+
+      {customers > 0 && (
+        <Link href="/estimates/new" className="card mt-3 flex items-center gap-3 active:bg-gray-50">
+          <DocIcon className="h-6 w-6 text-brand" />
+          <p className="flex-1 font-semibold">{t.newEstimate}</p>
+          <ChevronRightIcon className="h-5 w-5 text-gray-400" />
+        </Link>
+      )}
 
       {customers === 0 && (
         <Link href="/customers/new" className="card mt-4 flex items-center gap-3 active:bg-gray-50">

@@ -42,3 +42,15 @@ export const ChevronLeftIcon = ({ className }: P) => (
 export const ChevronRightIcon = ({ className }: P) => (
   <svg {...base} className={className} aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
 );
+export const DocIcon = ({ className }: P) => (
+  <svg {...base} className={className} aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>
+);
+export const LinkIcon = ({ className }: P) => (
+  <svg {...base} className={className} aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+);
+export const MailIcon = ({ className }: P) => (
+  <svg {...base} className={className} aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+);
+export const EyeIcon = ({ className }: P) => (
+  <svg {...base} className={className} aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+);

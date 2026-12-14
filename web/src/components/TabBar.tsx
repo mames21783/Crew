@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Dict } from "@/lib/dictionary";
-import { CashIcon, GearIcon, HomeIcon, MicIcon, UsersIcon } from "./Icons";
+import { CashIcon, DocIcon, GearIcon, HomeIcon, UsersIcon } from "./Icons";
 
 export function TabBar({ t }: { t: Dict }) {
   const path = usePathname();
   const tabs = [
     { href: "/home", label: t.tabHome, Icon: HomeIcon },
     { href: "/customers", label: t.tabCustomers, Icon: UsersIcon },
-    { href: null, label: t.tabEstimate, Icon: MicIcon },
+    { href: "/estimates", label: t.tabEstimate, Icon: DocIcon },
     { href: null, label: t.tabMoney, Icon: CashIcon },
     { href: "/settings", label: t.tabSettings, Icon: GearIcon },
   ];

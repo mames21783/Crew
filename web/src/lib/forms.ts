@@ -4,7 +4,7 @@ export type FormState = {
   /** Field name -> true when that field needs fixing. */
   fieldErrors?: Record<string, boolean>;
   /** A general error message key. */
-  error?: "errorGeneric" | "required";
+  error?: "errorGeneric" | "required" | "needOneLine";
   /** Values the person typed, so the form keeps them after an error. */
   values?: Record<string, string>;
 };

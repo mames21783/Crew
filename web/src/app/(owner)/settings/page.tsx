@@ -4,8 +4,11 @@ import { getT } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PageHeader } from "@/components/PageHeader";
+import { TradePicker } from "@/components/TradePicker";
+import { updateTrades } from "./actions";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  const { saved } = await searchParams;
   const { business } = await requireBusiness();
   const viewer = await getViewer();
   const { lang, t } = await getT();
@@ -19,6 +22,13 @@ export default async function SettingsPage() {
         {business.owner_name && <p className="text-gray-600">{business.owner_name}</p>}
         {business.phone && <p className="text-gray-600">{formatPhone(business.phone)}</p>}
       </section>
+
+      <form action={updateTrades} className="card mx-4 mt-4">
+        <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{t.yourTrades}</h2>
+        <p className="mt-1 mb-3 text-sm text-gray-600">{t.tradesHelp}</p>
+        <TradePicker t={t} selected={business.trades ?? []} />
+        <button className="btn-secondary mt-3">{saved === "trades" ? `✓ ${t.save}` : t.save}</button>
+      </form>
 
       <section className="card mx-4 mt-4 flex items-center justify-between">
         <span className="font-semibold">{t.language}</span>
