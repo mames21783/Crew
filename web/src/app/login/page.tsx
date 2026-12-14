@@ -4,6 +4,7 @@ import { loginMethods } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { LinkError } from "./LinkError";
 import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -24,11 +25,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="card mt-8">
         <h1 className="text-xl font-bold">{t.loginTitle}</h1>
         <p className="mt-1 text-sm text-gray-600">{t.loginIntro}</p>
-        {error === "link" && (
-          <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-            {t.linkFailed}
-          </p>
-        )}
+        <LinkError
+          initial={error === "browser" ? t.linkOtherBrowser : error === "link" ? t.linkFailed : null}
+          linkFailed={t.linkFailed}
+        />
         <LoginForm t={t} methods={loginMethods} />
       </div>
     </main>

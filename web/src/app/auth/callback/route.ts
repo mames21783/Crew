@@ -27,6 +27,8 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return goTo("/home");
     console.error("Sign-in link failed", error.message);
+    // The link only works in the browser that asked for it (it keeps a secret there).
+    if (error.code === "pkce_code_verifier_not_found") return goTo("/login?error=browser");
   } else if (tokenHash && type && OTP_TYPES.includes(type)) {
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
     if (!error) return goTo("/home");
