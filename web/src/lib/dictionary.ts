@@ -24,6 +24,13 @@ const es = {
   setupTitle: "Falta conectar la base de datos",
   setupBody:
     "La aplicación está publicada, pero todavía no tiene las llaves de Supabase. Agrega NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en Vercel y vuelve a publicar.",
+  setupUrlMissing: "Falta NEXT_PUBLIC_SUPABASE_URL en Vercel.",
+  setupUrlInvalid:
+    "NEXT_PUBLIC_SUPABASE_URL no es una dirección válida. Debe verse así: https://abcd1234.supabase.co",
+  setupKeyMissing: "Falta NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY en Vercel.",
+  setupConnect:
+    "Las llaves están puestas, pero no pudimos conectar con Supabase. Revisa que la dirección y la llave sean del mismo proyecto.",
+  setupRedeploy: "Después de cambiar una llave en Vercel, vuelve a publicar (Redeploy).",
   // Onboarding
   onboardTitle: "Tu negocio",
   onboardIntro: "Así aparecerá en los estimados y facturas que reciben tus clientes.",
@@ -112,6 +119,13 @@ const en: typeof es = {
   setupTitle: "The database isn't connected yet",
   setupBody:
     "The app is live, but it doesn't have the Supabase keys yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel and redeploy.",
+  setupUrlMissing: "NEXT_PUBLIC_SUPABASE_URL is missing in Vercel.",
+  setupUrlInvalid:
+    "NEXT_PUBLIC_SUPABASE_URL isn't a valid address. It should look like https://abcd1234.supabase.co",
+  setupKeyMissing: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is missing in Vercel.",
+  setupConnect:
+    "The keys are set, but we couldn't connect to Supabase. Check that the address and key come from the same project.",
+  setupRedeploy: "After changing a key in Vercel, redeploy.",
   onboardTitle: "Your business",
   onboardIntro: "This is how it appears on the estimates and invoices your customers get.",
   businessName: "Business name",

@@ -6,6 +6,17 @@ import { isConfigured, supabaseKey, supabaseUrl } from "@/lib/env";
 const PUBLIC_PATHS = ["/login", "/auth", "/setup"];
 
 export async function updateSession(request: NextRequest) {
+  try {
+    return await refreshAndGuard(request);
+  } catch (error) {
+    // Never show a bare "Internal Server Error": explain on the setup page.
+    console.error("Supabase session check failed", error);
+    if (request.nextUrl.pathname.startsWith("/setup")) return NextResponse.next({ request });
+    return NextResponse.redirect(new URL("/setup?problem=connect", request.url));
+  }
+}
+
+async function refreshAndGuard(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
 
