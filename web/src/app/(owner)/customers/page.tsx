@@ -4,6 +4,7 @@ import { getT } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/PageHeader";
 import { ChevronRightIcon, PlusIcon } from "@/components/Icons";
+import { avatarColor, initials } from "@/lib/avatar";
 
 export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
   const { q } = await searchParams;
@@ -35,20 +36,20 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
           )}
         </div>
       ) : (
-        <ul className="card mx-4 mt-4 divide-y divide-gray-100 p-0">
+        <ul className="mx-4 mt-3 space-y-2">
           {customers.map((c) => (
             <li key={c.id}>
-              <Link href={`/customers/${c.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-gray-50">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-light font-bold text-brand">
-                  {c.name.trim().charAt(0).toUpperCase()}
+              <Link href={`/customers/${c.id}`} className="flex items-center gap-3 rounded-[14px] border border-line bg-white p-3 active:bg-[#f8faf9]">
+                <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full font-bold text-white" style={{ background: avatarColor(c.name) }}>
+                  {initials(c.name)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{c.name}</span>
-                  <span className="block truncate text-sm text-gray-500">
+                  <span className="block truncate text-sm text-muted">
                     {c.address || (c.phone ? formatPhone(c.phone) : "")}
                   </span>
                 </span>
-                <ChevronRightIcon className="h-5 w-5 text-gray-300" />
+                <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
               </Link>
             </li>
           ))}

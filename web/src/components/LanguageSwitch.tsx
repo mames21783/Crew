@@ -4,11 +4,12 @@ import { useTransition } from "react";
 import { setLanguage } from "@/app/actions";
 import type { Lang } from "@/lib/dictionary";
 
-export function LanguageSwitch({ lang }: { lang: Lang }) {
+/** ES / EN switch. `dark` is the version for the green top bar. */
+export function LanguageSwitch({ lang, dark = false }: { lang: Lang; dark?: boolean }) {
   const [pending, start] = useTransition();
   return (
     <div
-      className="inline-flex rounded-full bg-black/5 p-0.5 text-sm font-semibold"
+      className={`inline-flex rounded-full p-[3px] text-[13px] font-bold ${dark ? "bg-white/20" : "bg-black/5"}`}
       role="group"
       aria-label="Idioma / Language"
     >
@@ -19,8 +20,12 @@ export function LanguageSwitch({ lang }: { lang: Lang }) {
           disabled={pending}
           aria-pressed={lang === l}
           onClick={() => start(() => setLanguage(l))}
-          className={`rounded-full px-3 py-1 ${
-            lang === l ? "bg-white text-brand shadow-sm" : "text-gray-600"
+          className={`rounded-full px-[11px] py-[5px] ${
+            lang === l
+              ? "bg-white text-brand shadow-sm"
+              : dark
+                ? "text-white/80"
+                : "text-gray-600"
           }`}
         >
           {l.toUpperCase()}

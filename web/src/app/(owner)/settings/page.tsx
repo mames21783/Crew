@@ -15,7 +15,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
   return (
     <main>
-      <PageHeader title={t.settings} />
+      <PageHeader title={t.settings} backHref="/home" backLabel={t.back} />
       <section className="card mx-4">
         <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{t.yourBusiness}</h2>
         <p className="mt-1 text-lg font-semibold">{business.name}</p>
