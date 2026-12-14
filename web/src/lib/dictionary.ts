@@ -20,6 +20,9 @@ const es = {
   loginError: "No pudimos enviar el código. Revisa e intenta de nuevo.",
   codeError: "Ese código no funciona o ya venció. Pide otro.",
   orOpenLink: "También puedes tocar el enlace del correo.",
+  tooManyTries: "Demasiados intentos. Espera unos minutos e intenta otra vez.",
+  emailNotAllowed:
+    "Todavía no podemos enviar correos a esta dirección. Falta conectar el servicio de correo en Supabase.",
   // Setup
   setupTitle: "Falta conectar la base de datos",
   setupBody:
@@ -116,6 +119,9 @@ const en: typeof es = {
   loginError: "We couldn't send the code. Check it and try again.",
   codeError: "That code doesn't work or has expired. Ask for a new one.",
   orOpenLink: "You can also tap the link in the email.",
+  tooManyTries: "Too many tries. Wait a few minutes and try again.",
+  emailNotAllowed:
+    "We can't send email to this address yet. The email service still needs to be connected in Supabase.",
   setupTitle: "The database isn't connected yet",
   setupBody:
     "The app is live, but it doesn't have the Supabase keys yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel and redeploy.",

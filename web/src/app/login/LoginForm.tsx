@@ -9,6 +9,16 @@ import { formatPhone, normalizePhone } from "@/lib/phone";
 
 type Step = "contact" | "code";
 
+/** Turn a Supabase sign-in error into words the owner understands. */
+function explain(t: Dict, error: { status?: number; code?: string; message?: string }) {
+  const msg = (error.message ?? "").toLowerCase();
+  if (error.status === 429 || error.code?.includes("rate_limit") || msg.includes("rate limit"))
+    return t.tooManyTries;
+  if (msg.includes("not authorized") || error.code === "email_address_not_authorized")
+    return t.emailNotAllowed;
+  return error.message ? `${t.loginError} (${error.message})` : t.loginError;
+}
+
 export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
   const router = useRouter();
   const [method, setMethod] = useState<LoginMethod>(methods[0]);
@@ -40,7 +50,10 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
             options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
           });
     setBusy(false);
-    if (error) return setError(t.loginError);
+    if (error) {
+      console.error("Sign-in code request failed", error);
+      return setError(explain(t, error));
+    }
     setSentTo(target);
     setCode("");
     setStep("code");
