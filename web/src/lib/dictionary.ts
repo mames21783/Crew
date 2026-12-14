@@ -20,6 +20,10 @@ const es = {
   loginError: "No pudimos enviar el código. Revisa e intenta de nuevo.",
   codeError: "Ese código no funciona o ya venció. Pide otro.",
   orOpenLink: "También puedes tocar el enlace del correo.",
+  linkOtherBrowser:
+    "Abriste el enlace en otro navegador. Pide un código nuevo aquí y abre el correo en este mismo navegador.",
+  linkFailed:
+    "Ese enlace no funcionó o ya venció. Pide uno nuevo y ábrelo en este mismo navegador.",
   tooManyTries: "Demasiados intentos. Espera unos minutos e intenta otra vez.",
   emailNotAllowed:
     "Todavía no podemos enviar correos a esta dirección. Falta conectar el servicio de correo en Supabase.",
@@ -119,6 +123,10 @@ const en: typeof es = {
   loginError: "We couldn't send the code. Check it and try again.",
   codeError: "That code doesn't work or has expired. Ask for a new one.",
   orOpenLink: "You can also tap the link in the email.",
+  linkOtherBrowser:
+    "The link opened in a different browser. Ask for a new code here and open the email in this same browser.",
+  linkFailed:
+    "That sign-in link didn't work or has expired. Ask for a new one and open it in this same browser.",
   tooManyTries: "Too many tries. Wait a few minutes and try again.",
   emailNotAllowed:
     "We can't send email to this address yet. The email service still needs to be connected in Supabase.",

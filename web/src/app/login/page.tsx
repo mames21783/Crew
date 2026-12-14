@@ -4,9 +4,11 @@ import { loginMethods } from "@/lib/env";
 import { getT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { LinkError } from "./LinkError";
 import { LoginForm } from "./LoginForm";
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { error } = await searchParams;
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims) redirect("/home");
@@ -23,6 +25,10 @@ export default async function LoginPage() {
       <div className="card mt-8">
         <h1 className="text-xl font-bold">{t.loginTitle}</h1>
         <p className="mt-1 text-sm text-gray-600">{t.loginIntro}</p>
+        <LinkError
+          initial={error === "browser" ? t.linkOtherBrowser : error === "link" ? t.linkFailed : null}
+          linkFailed={t.linkFailed}
+        />
         <LoginForm t={t} methods={loginMethods} />
       </div>
     </main>
