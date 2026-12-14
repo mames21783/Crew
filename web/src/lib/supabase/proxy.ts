@@ -1,0 +1,52 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { isConfigured, supabaseKey, supabaseUrl } from "@/lib/env";
+
+/** Pages anyone can open without signing in. */
+const PUBLIC_PATHS = ["/login", "/auth", "/setup"];
+
+export async function updateSession(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+
+  if (!isConfigured) {
+    // No database keys yet: show the setup page instead of crashing.
+    if (isPublic) return NextResponse.next({ request });
+    return NextResponse.redirect(new URL("/setup", request.url));
+  }
+
+  let supabaseResponse = NextResponse.next({ request });
+
+  const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet, headers) {
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        supabaseResponse = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          supabaseResponse.cookies.set(name, value, options),
+        );
+        Object.entries(headers ?? {}).forEach(([key, value]) =>
+          supabaseResponse.headers.set(key, value),
+        );
+      },
+    },
+  });
+
+  // Do not put code between createServerClient and getClaims().
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims);
+
+  if (!signedIn && !isPublic) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    const redirect = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
+
+  return supabaseResponse;
+}
