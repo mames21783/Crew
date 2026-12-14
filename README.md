@@ -1,5 +1,7 @@
 # Cuadrix — clickable demo
 
+> **The real app is being built in [`web/`](web/README.md)** (logins, database, real customers). Everything below is about the clickable demo, which stays here for showing owners.
+
 A Spanish-first business app for Latino-owned landscaping and cleaning crews. This is a **demo**: all customers, jobs and payments are fake, and no real money moves.
 
 **Try it on your phone:** https://mames21783.github.io/crew/
