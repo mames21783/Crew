@@ -1,3 +1,28 @@
-# crew
+# Cuadrix — clickable demo
 
-Cuadrix: a Spanish-first app for landscaping and cleaning crews.
+A Spanish-first business app for Latino-owned landscaping and cleaning crews. This is a **demo**: all customers, jobs and payments are fake, and no real money moves.
+
+**Try it on your phone:** https://mames21783.github.io/crew/
+
+## What you can show an owner
+
+1. **Inicio (Home)** — today's jobs, money owed, money collected. Tap a job to text the customer "we're on our way" (they get it in English), mark it done, and create an invoice.
+2. **Estimar (Estimate)** — tap the microphone and describe the job in Spanish (or tap an example). The "AI" builds a price list in Spanish for the owner and a professional English estimate for the customer. Tap any price to change it, then text it to the customer and turn it into an invoice.
+3. **Mensajes (Messages)** — the owner writes in Spanish, the customer reads English, and replies come back in Spanish. Switch to **Vista del cliente** to show what the customer sees on their phone. The customer "answers" automatically a few seconds later.
+4. **Cobros (Payments)** — open an unpaid invoice and either:
+   - **Simulate the customer paying by card** (with "save my card" for automatic weekly charges), or
+   - **Mark as paid** with cash, check, Zelle or Venmo — the customer gets an English receipt.
+
+Tap **ES / EN** at the top to switch the owner's screens between Spanish and English. Tap ⚙️ → **Reiniciar demo** to reset everything before showing the next owner.
+
+## Changing the name
+
+The brand name lives in one place: `config.js` (`brandName`). Change `"Cuadrix"` to `"Faenio"` (or anything else) and the whole app updates. The demo business name and main color are there too.
+
+## How it works (for a developer)
+
+- Plain HTML, CSS and JavaScript. No build step, no server, no accounts. Open `index.html` or host the folder anywhere static (GitHub Pages).
+- Data is kept in the browser's local storage.
+- The "AI estimate" is a keyword parser in `app.js` (`parseJob`) — stands in for a real LLM call later.
+- Messages use built-in sample translations. Anything else typed is translated live with the free MyMemory API (no key, small daily limit); set `liveTranslation: false` in `config.js` to turn that off.
+- Voice uses the browser's built-in speech recognition (Chrome on Android, Safari on iPhone). If it isn't available, the demo types an example for you.
