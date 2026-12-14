@@ -1,0 +1,275 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import Link from "next/link";
+import type { Dict, Lang } from "@/lib/dictionary";
+import type { FormState } from "@/lib/forms";
+import type { EstimateWithItems } from "@/lib/data";
+import { formatMoney, parseMoney, parseQuantity, totals } from "@/lib/money";
+import type { ItemInput } from "./actions";
+import { LINE_TEMPLATES, type LineTemplate, type TradeKey } from "@/config/trades";
+import { tradeLabel } from "@/components/TradePicker";
+
+type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
+type Row = ItemInput & { key: number };
+type CustomerOption = { id: string; name: string; language: "en" | "es" };
+
+let nextKey = 1;
+const emptyRow = (): Row => ({
+  key: nextKey++,
+  kind: "labor",
+  description: "",
+  description_customer: "",
+  quantity: "1",
+  price: "",
+});
+
+function startingRows(state: FormState, estimate?: EstimateWithItems): Row[] {
+  if (state.values?.$items) {
+    try {
+      const saved = JSON.parse(state.values.$items) as ItemInput[];
+      if (saved.length) return saved.map((i) => ({ ...i, key: nextKey++ }));
+    } catch {}
+  }
+  if (estimate?.estimate_items.length) {
+    return estimate.estimate_items.map((i) => ({
+      key: nextKey++,
+      kind: i.kind,
+      description: i.description,
+      description_customer: i.description_customer,
+      quantity: String(i.quantity),
+      price: (i.unit_price_cents / 100).toFixed(2),
+    }));
+  }
+  return [emptyRow()];
+}
+
+export function EstimateForm({
+  t,
+  lang,
+  action,
+  customers,
+  trades,
+  customerId,
+  estimate,
+  cancelHref,
+}: {
+  t: Dict;
+  lang: Lang;
+  action: Action;
+  customers: CustomerOption[];
+  /** The business's kinds of work, for the quick-add lines. */
+  trades: TradeKey[];
+  customerId?: string;
+  estimate?: EstimateWithItems;
+  cancelHref: string;
+}) {
+  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
+  const [rows, setRows] = useState<Row[]>(() => startingRows(state, estimate));
+  const [tax, setTax] = useState(
+    state.values?.tax_percent ?? (estimate && estimate.tax_percent ? String(estimate.tax_percent) : ""),
+  );
+  const v: Record<string, string> = state.values ?? {
+    customer_id: estimate?.customer_id ?? customerId ?? "",
+    title: estimate?.title ?? "",
+    message: estimate?.message ?? "",
+    notes: estimate?.notes ?? "",
+    valid_until: estimate?.valid_until ?? "",
+  };
+  const bad = state.fieldErrors ?? {};
+  const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id);
+  const customerLang = customers.find((c) => c.id === selectedCustomer)?.language ?? "en";
+
+  const quickAdd = (tpl: LineTemplate) =>
+    setRows((all) => {
+      const row: Row = {
+        key: nextKey++,
+        kind: tpl.kind,
+        description: tpl.es,
+        // Spanish-speaking customers read the Spanish line as it is.
+        description_customer: customerLang === "en" ? tpl.en : "",
+        quantity: "1",
+        price: "",
+      };
+      const last = all[all.length - 1];
+      const lastEmpty = last && !last.description.trim() && !last.price.trim() && !last.description_customer.trim();
+      return lastEmpty ? [...all.slice(0, -1), row] : [...all, row];
+    });
+
+  const update = (key: number, patch: Partial<ItemInput>) =>
+    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const remove = (key: number) =>
+    setRows((all) => (all.length > 1 ? all.filter((r) => r.key !== key) : [emptyRow()]));
+
+  const priced = rows.map((r) => ({
+    quantity: parseQuantity(r.quantity || "1") ?? 0,
+    unit_price_cents: parseMoney(r.price) ?? 0,
+  }));
+  const sum = totals(priced, Number(tax.replace(",", ".")) || 0);
+  const kinds = [
+    ["labor", t.kindLabor],
+    ["material", t.kindMaterial],
+    ["other", t.kindOther],
+  ] as const;
+
+  return (
+    <form action={formAction} className="space-y-4 px-4 pb-6">
+      {estimate && <input type="hidden" name="$id" value={estimate.id} />}
+      <input type="hidden" name="$items" value={JSON.stringify(rows.map((r) => ({ kind: r.kind, description: r.description, description_customer: r.description_customer, quantity: r.quantity, price: r.price })))} />
+
+      <div>
+        <label htmlFor="customer_id" className="field-label">{t.customer}</label>
+        <select id="customer_id" name="customer_id" className="field-input" defaultValue={v.customer_id}
+          required aria-invalid={bad.customer_id} onChange={(e) => setSelectedCustomer(e.target.value)}>
+          <option value="" disabled>{t.chooseCustomer}</option>
+          {customers.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+        {bad.customer_id && <p className="mt-1 text-sm text-red-600">{t.required}</p>}
+      </div>
+
+      <div>
+        <label htmlFor="title" className="field-label">{t.estimateTitle}</label>
+        <input id="title" name="title" className="field-input" defaultValue={v.title}
+          placeholder={t.estimateTitlePh} maxLength={160} autoComplete="off" />
+      </div>
+
+      <fieldset className="space-y-3">
+        <legend className="field-label">{t.lines}</legend>
+        {rows.map((row, index) => {
+          const lineCents = Math.round(priced[index].quantity * priced[index].unit_price_cents);
+          return (
+            <div key={row.key} className="card space-y-3 p-3">
+              <div>
+                <label htmlFor={`d-${row.key}`} className="sr-only">{t.lineDescription}</label>
+                <textarea id={`d-${row.key}`} rows={2} className="field-input" value={row.description}
+                  placeholder={t.lineDescriptionPh} maxLength={500}
+                  aria-invalid={bad[`item-${index}-description`]}
+                  onChange={(e) => update(row.key, { description: e.target.value })} />
+                {bad[`item-${index}-description`] && (
+                  <p className="mt-1 text-sm text-red-600">{t.required}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor={`c-${row.key}`} className="text-xs font-semibold text-gray-500">
+                  {t.lineCustomerText}
+                </label>
+                <input id={`c-${row.key}`} className="field-input mt-1 py-2 text-sm" value={row.description_customer}
+                  placeholder={t.lineCustomerTextPh} maxLength={500} autoComplete="off"
+                  onChange={(e) => update(row.key, { description_customer: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-[1fr_4.5rem_6rem] gap-2">
+                <div>
+                  <label htmlFor={`k-${row.key}`} className="text-xs font-semibold text-gray-500">&nbsp;</label>
+                  <select id={`k-${row.key}`} aria-label={t.lines} className="field-input px-2 py-2 text-sm"
+                    value={row.kind}
+                    onChange={(e) => update(row.key, { kind: e.target.value as ItemInput["kind"] })}>
+                    {kinds.map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor={`q-${row.key}`} className="text-xs font-semibold text-gray-500">{t.quantity}</label>
+                  <input id={`q-${row.key}`} inputMode="decimal" className="field-input px-2 py-2 text-sm"
+                    value={row.quantity} aria-invalid={bad[`item-${index}-quantity`]}
+                    onChange={(e) => update(row.key, { quantity: e.target.value })} />
+                </div>
+                <div>
+                  <label htmlFor={`p-${row.key}`} className="text-xs font-semibold text-gray-500">{t.unitPrice}</label>
+                  <input id={`p-${row.key}`} inputMode="decimal" className="field-input px-2 py-2 text-sm"
+                    value={row.price} placeholder="0.00" aria-invalid={bad[`item-${index}-price`]}
+                    onChange={(e) => update(row.key, { price: e.target.value })} />
+                </div>
+              </div>
+              {(bad[`item-${index}-price`] || bad[`item-${index}-quantity`]) && (
+                <p className="text-sm text-red-600">
+                  {bad[`item-${index}-price`] ? t.badPrice : t.badQuantity}
+                </p>
+              )}
+              <div className="flex items-center justify-between">
+                <button type="button" onClick={() => remove(row.key)}
+                  className="rounded-lg px-2 py-1 text-sm font-semibold text-red-600 active:bg-red-50">
+                  {t.removeLine}
+                </button>
+                <span className="font-semibold tabular-nums">{formatMoney(lineCents, lang)}</span>
+              </div>
+            </div>
+          );
+        })}
+        <p className="text-xs text-gray-500">{t.lineCustomerTextHelp}</p>
+        <button type="button" className="btn-secondary" onClick={() => setRows((all) => [...all, emptyRow()])}>
+          + {t.addLine}
+        </button>
+        {trades.length > 0 && (
+          <div className="pt-1">
+            <p className="text-xs font-semibold text-gray-500">{t.quickAdd}</p>
+            {trades.map((trade) => (
+              <div key={trade} className="mt-2">
+                {trades.length > 1 && <p className="mb-1 text-xs text-gray-500">{tradeLabel(t, trade)}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {LINE_TEMPLATES[trade].map((tpl) => (
+                    <button key={tpl.es} type="button" onClick={() => quickAdd(tpl)}
+                      className="rounded-full border border-brand/30 bg-white px-3 py-1.5 text-sm text-brand-dark active:bg-brand-light">
+                      + {tpl.es}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor="tax_percent" className="field-label">{t.taxPercent}</label>
+          <input id="tax_percent" name="tax_percent" inputMode="decimal" className="field-input"
+            value={tax} placeholder="0" aria-invalid={bad.tax_percent}
+            onChange={(e) => setTax(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="valid_until" className="field-label">{t.validUntil}</label>
+          <input id="valid_until" name="valid_until" type="date" className="field-input"
+            defaultValue={v.valid_until} aria-invalid={bad.valid_until} />
+        </div>
+      </div>
+
+      <dl className="card space-y-1">
+        <div className="flex justify-between text-gray-600">
+          <dt>{t.subtotal}</dt><dd className="tabular-nums">{formatMoney(sum.subtotal, lang)}</dd>
+        </div>
+        {sum.tax > 0 && (
+          <div className="flex justify-between text-gray-600">
+            <dt>{t.tax}</dt><dd className="tabular-nums">{formatMoney(sum.tax, lang)}</dd>
+          </div>
+        )}
+        <div className="flex justify-between text-lg font-bold">
+          <dt>{t.total}</dt><dd className="tabular-nums">{formatMoney(sum.total, lang)}</dd>
+        </div>
+      </dl>
+
+      <div>
+        <label htmlFor="message" className="field-label">{t.messageToCustomer}</label>
+        <textarea id="message" name="message" rows={2} className="field-input" defaultValue={v.message}
+          placeholder={t.messageToCustomerPh} maxLength={2000} />
+      </div>
+      <div>
+        <label htmlFor="notes" className="field-label">{t.privateNotes}</label>
+        <textarea id="notes" name="notes" rows={2} className="field-input" defaultValue={v.notes}
+          maxLength={2000} />
+      </div>
+
+      {state.error && (
+        <p role="alert" className="text-sm font-medium text-red-600">
+          {state.error === "needOneLine" ? t.needOneLine : state.error === "required" ? t.required : t.errorGeneric}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-3 pt-2">
+        <Link href={cancelHref} className="btn-secondary">{t.cancel}</Link>
+        <button className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
+      </div>
+    </form>
+  );
+}

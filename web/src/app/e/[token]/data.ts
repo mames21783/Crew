@@ -1,0 +1,39 @@
+import "server-only";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+
+export type PublicEstimate = {
+  number: number;
+  title: string;
+  message: string;
+  status: "draft" | "sent" | "accepted" | "declined";
+  valid_until: string | null;
+  subtotal_cents: number;
+  tax_percent: number;
+  tax_cents: number;
+  total_cents: number;
+  responded_at: string | null;
+  responder_name: string;
+  preview: boolean;
+  business: { name: string; phone: string };
+  customer: { name: string; address: string; language: "en" | "es" };
+  items: { kind: string; description: string; quantity: number; unit_price_cents: number }[];
+};
+
+/** The estimate behind a customer's secret link, or null if the link is no good. */
+export const getPublicEstimate = cache(async (token: string): Promise<PublicEstimate | null> => {
+  if (!/^[0-9a-f]{32,128}$/.test(token)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_public_estimate", { p_token: token });
+  if (error) {
+    console.error("get_public_estimate failed", error);
+    throw error;
+  }
+  if (!data) return null;
+  const e = data as PublicEstimate;
+  return {
+    ...e,
+    tax_percent: Number(e.tax_percent),
+    items: e.items.map((i) => ({ ...i, quantity: Number(i.quantity) })),
+  };
+});

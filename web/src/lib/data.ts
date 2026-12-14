@@ -2,9 +2,10 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import type { TradeKey } from "@/config/trades";
 
 export type Role = "owner" | "office" | "crew_lead" | "worker";
-export type Trade = "landscaping" | "cleaning" | "both" | "other";
+export type Trade = "landscaping" | "cleaning" | "both" | "painting" | "construction" | "fencing" | "other";
 
 export type Business = {
   id: string;
@@ -12,6 +13,8 @@ export type Business = {
   owner_name: string;
   phone: string;
   trade: Trade;
+  /** Every kind of work the business does. */
+  trades: TradeKey[];
   owner_language: "es" | "en";
 };
 
@@ -54,7 +57,7 @@ export const getMembership = cache(
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("business_members")
-      .select("role, businesses (id, name, owner_name, phone, trade, owner_language)")
+      .select("role, businesses (id, name, owner_name, phone, trade, trades, owner_language)")
       .eq("user_id", viewer.id)
       .limit(1)
       .maybeSingle();
@@ -117,4 +120,98 @@ export async function getCustomer(id: string): Promise<Customer | null> {
     .maybeSingle();
   if (error) throw error;
   return (data as Customer) ?? null;
+}
+
+export type EstimateStatus = "draft" | "sent" | "accepted" | "declined";
+export type ItemKind = "labor" | "material" | "other";
+
+export type EstimateItem = {
+  id: string;
+  position: number;
+  kind: ItemKind;
+  description: string;
+  description_customer: string;
+  quantity: number;
+  unit_price_cents: number;
+};
+
+export type Estimate = {
+  id: string;
+  business_id: string;
+  customer_id: string;
+  number: number;
+  title: string;
+  message: string;
+  notes: string;
+  tax_percent: number;
+  subtotal_cents: number;
+  tax_cents: number;
+  total_cents: number;
+  valid_until: string | null;
+  status: EstimateStatus;
+  public_token: string;
+  sent_at: string | null;
+  viewed_at: string | null;
+  responded_at: string | null;
+  responder_name: string;
+  created_at: string;
+  customers: { id: string; name: string; phone: string; email: string; language: "en" | "es" } | null;
+};
+
+export type EstimateWithItems = Estimate & { estimate_items: EstimateItem[] };
+
+const ESTIMATE_FIELDS =
+  "id, business_id, customer_id, number, title, message, notes, tax_percent, subtotal_cents, tax_cents, total_cents, valid_until, status, public_token, sent_at, viewed_at, responded_at, responder_name, created_at, customers (id, name, phone, email, language)";
+
+/** Numbers come back from Postgres numeric columns as strings. */
+function toEstimate<T extends Estimate>(row: Record<string, unknown>): T {
+  const customers = Array.isArray(row.customers) ? row.customers[0] : row.customers;
+  return {
+    ...row,
+    customers: customers ?? null,
+    tax_percent: Number(row.tax_percent),
+    subtotal_cents: Number(row.subtotal_cents),
+    tax_cents: Number(row.tax_cents),
+    total_cents: Number(row.total_cents),
+  } as T;
+}
+
+export async function listEstimates(customerId?: string): Promise<Estimate[]> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  let query = supabase
+    .from("estimates")
+    .select(ESTIMATE_FIELDS)
+    .eq("business_id", business.id)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (customerId) query = query.eq("customer_id", customerId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []).map((row) => toEstimate<Estimate>(row as Record<string, unknown>));
+}
+
+export async function getEstimate(id: string): Promise<EstimateWithItems | null> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("estimates")
+    .select(`${ESTIMATE_FIELDS}, estimate_items (id, position, kind, description, description_customer, quantity, unit_price_cents)`)
+    .eq("business_id", business.id)
+    .eq("id", id)
+    .order("position", { referencedTable: "estimate_items", ascending: true })
+    .maybeSingle();
+  if (error) {
+    // A badly formed id is "not found", not a crash.
+    if (error.code === "22P02") return null;
+    throw error;
+  }
+  if (!data) return null;
+  const row = data as Record<string, unknown>;
+  const items = ((row.estimate_items as Record<string, unknown>[]) ?? []).map((i) => ({
+    ...i,
+    quantity: Number(i.quantity),
+    unit_price_cents: Number(i.unit_price_cents),
+  })) as EstimateItem[];
+  return { ...toEstimate<Estimate>(row), estimate_items: items };
 }

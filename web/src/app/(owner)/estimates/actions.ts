@@ -1,0 +1,139 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireBusiness } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
+import { formValues, type FormState } from "@/lib/forms";
+import { parseMoney, parseQuantity } from "@/lib/money";
+
+const fields = z.object({
+  customer_id: z.uuid(),
+  title: z.string().trim().max(160).default(""),
+  message: z.string().trim().max(2000).default(""),
+  notes: z.string().trim().max(2000).default(""),
+  tax_percent: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v) => (v === "" ? 0 : Number(v.replace(",", "."))))
+    .pipe(z.number().min(0).max(30)),
+  valid_until: z
+    .string()
+    .trim()
+    .default("")
+    .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v)),
+});
+
+const rawItem = z.object({
+  kind: z.enum(["labor", "material", "other"]).catch("labor"),
+  description: z.string().max(500).catch(""),
+  description_customer: z.string().max(500).catch(""),
+  quantity: z.string().catch(""),
+  price: z.string().catch(""),
+});
+
+/** The lines as the form sent them (a JSON list), kept so the form can show them again. */
+export type ItemInput = z.infer<typeof rawItem>;
+
+type Checked =
+  | { ok: true; data: z.infer<typeof fields>; items: object[] }
+  | { ok: false; state: FormState };
+
+function check(formData: FormData): Checked {
+  const values = formValues(formData);
+  const itemsJson = String(formData.get("$items") ?? "[]");
+  values.$items = itemsJson;
+  const fieldErrors: Record<string, boolean> = {};
+
+  const parsed = fields.safeParse(values);
+  if (!parsed.success) parsed.error.issues.forEach((i) => (fieldErrors[String(i.path[0])] = true));
+
+  let raw: ItemInput[] = [];
+  try {
+    raw = z.array(rawItem).max(100).parse(JSON.parse(itemsJson));
+  } catch {
+    raw = [];
+  }
+  const items: object[] = [];
+  raw.forEach((item, index) => {
+    const description = item.description.trim();
+    // A line left completely empty is ignored.
+    if (!description && !item.price.trim() && !item.description_customer.trim()) return;
+    const quantity = item.quantity.trim() === "" ? 1 : parseQuantity(item.quantity);
+    const price = parseMoney(item.price);
+    if (!description) fieldErrors[`item-${index}-description`] = true;
+    if (quantity === null) fieldErrors[`item-${index}-quantity`] = true;
+    if (price === null) fieldErrors[`item-${index}-price`] = true;
+    items.push({
+      kind: item.kind,
+      description,
+      description_customer: item.description_customer.trim(),
+      quantity,
+      unit_price_cents: price,
+    });
+  });
+
+  if (Object.keys(fieldErrors).length > 0 || !parsed.success) {
+    return { ok: false, state: { fieldErrors, error: "required", values } };
+  }
+  if (items.length === 0) {
+    return { ok: false, state: { fieldErrors, error: "needOneLine", values } };
+  }
+  return { ok: true, data: parsed.data, items };
+}
+
+export async function saveEstimate(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return { error: "errorGeneric" };
+  const id = String(formData.get("$id") ?? "") || null;
+  const result = check(formData);
+  if (!result.ok) return result.state;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_estimate", {
+    p_estimate_id: id,
+    p_business_id: business.id,
+    p_customer_id: result.data.customer_id,
+    p_title: result.data.title,
+    p_message: result.data.message,
+    p_notes: result.data.notes,
+    p_tax_percent: result.data.tax_percent,
+    p_valid_until: result.data.valid_until || null,
+    p_items: result.items,
+  });
+  if (error || !data) {
+    console.error("saveEstimate failed", error);
+    return { error: "errorGeneric", values: { ...formValues(formData), $items: String(formData.get("$items") ?? "[]") } };
+  }
+  revalidatePath("/estimates");
+  redirect(`/estimates/${data}`);
+}
+
+/** Called when the owner sends or copies the link: a draft becomes "sent". */
+export async function markEstimateSent(id: string) {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("estimates")
+    .update({ status: "sent", sent_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("business_id", business.id)
+    .eq("status", "draft");
+  if (error) console.error("markEstimateSent failed", error);
+  revalidatePath(`/estimates/${id}`);
+  revalidatePath("/estimates");
+}
+
+export async function deleteEstimate(formData: FormData) {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return;
+  const id = String(formData.get("$id") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase.from("estimates").delete().eq("id", id).eq("business_id", business.id);
+  if (error) console.error("deleteEstimate failed", error);
+  revalidatePath("/estimates");
+  redirect("/estimates");
+}
