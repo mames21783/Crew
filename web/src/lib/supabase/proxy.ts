@@ -18,6 +18,15 @@ export async function updateSession(request: NextRequest) {
 
 async function refreshAndGuard(request: NextRequest) {
   const path = request.nextUrl.pathname;
+
+  // If Supabase sends a sign-in link to the wrong page (for example the
+  // home page, when the callback address isn't allow-listed), pass it on.
+  const params = request.nextUrl.searchParams;
+  if (path !== "/auth/callback" && (params.has("code") || params.has("token_hash") || params.has("error_code"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
 
   if (!isConfigured) {
