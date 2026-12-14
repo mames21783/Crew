@@ -468,7 +468,7 @@
         if (ta) ta.value = S.est.text;
       };
       recognition.onerror = (e) => {
-        if (e.error === "not-allowed" || e.error === "service-not-allowed") toast(t("micDenied"));
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") { toast(t("micDenied")); fakeDictation(); }
         else if (e.error !== "no-speech" && e.error !== "aborted") { toast(t("noMic")); fakeDictation(); }
       };
       recognition.onend = () => { recognition = null; save(); render(); };
