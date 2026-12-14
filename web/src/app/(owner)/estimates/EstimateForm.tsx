@@ -9,6 +9,8 @@ import { formatMoney, parseMoney, parseQuantity, totals } from "@/lib/money";
 import type { ItemInput } from "./actions";
 import { LINE_TEMPLATES, type LineTemplate, type TradeKey } from "@/config/trades";
 import { tradeLabel } from "@/components/TradePicker";
+import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/lib/calculators";
+import { Calculator } from "./Calculator";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type Row = ItemInput & { key: number };
@@ -50,6 +52,8 @@ export function EstimateForm({
   action,
   customers,
   trades,
+  prices,
+  settings,
   customerId,
   estimate,
   cancelHref,
@@ -60,6 +64,8 @@ export function EstimateForm({
   customers: CustomerOption[];
   /** The business's kinds of work, for the quick-add lines. */
   trades: TradeKey[];
+  prices: PriceBook;
+  settings: Settings;
   customerId?: string;
   estimate?: EstimateWithItems;
   cancelHref: string;
@@ -77,8 +83,29 @@ export function EstimateForm({
     valid_until: estimate?.valid_until ?? "",
   };
   const bad = state.fieldErrors ?? {};
-  const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id);
+  // Line errors come back by position; remember which line was where when saving,
+  // so an error stays on the right line even after lines are added or removed.
+  const [savedKeys, setSavedKeys] = useState<number[]>([]);
+  const lineError = (key: number, field: "description" | "quantity" | "price") => {
+    const index = savedKeys.indexOf(key);
+    return index >= 0 && Boolean(bad[`item-${index}-${field}`]);
+  };
+  const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id ?? "");
   const customerLang = customers.find((c) => c.id === selectedCustomer)?.language ?? "en";
+
+  const addCalculated = (lines: TakeoffLine[]) =>
+    setRows((all) => {
+      const added: Row[] = lines.map((l) => ({
+        key: nextKey++,
+        kind: MATERIALS[l.key].kind,
+        description: MATERIALS[l.key].es,
+        description_customer: customerLang === "en" ? MATERIALS[l.key].en : "",
+        quantity: String(l.quantity),
+        price: (l.unit_price_cents / 100).toFixed(2),
+      }));
+      const kept = all.filter((r) => r.description.trim() || r.price.trim() || r.description_customer.trim());
+      return [...kept, ...added];
+    });
 
   const quickAdd = (tpl: LineTemplate) =>
     setRows((all) => {
@@ -113,13 +140,14 @@ export function EstimateForm({
   ] as const;
 
   return (
-    <form action={formAction} className="space-y-4 px-4 pb-6">
+    <form action={formAction} onSubmit={() => setSavedKeys(rows.map((r) => r.key))} className="space-y-4 px-4 pb-6">
       {estimate && <input type="hidden" name="$id" value={estimate.id} />}
       <input type="hidden" name="$items" value={JSON.stringify(rows.map((r) => ({ kind: r.kind, description: r.description, description_customer: r.description_customer, quantity: r.quantity, price: r.price })))} />
 
       <div>
         <label htmlFor="customer_id" className="field-label">{t.customer}</label>
-        <select id="customer_id" name="customer_id" className="field-input" defaultValue={v.customer_id}
+        {/* Controlled, so it keeps the choice when the form comes back with an error. */}
+        <select id="customer_id" name="customer_id" className="field-input" value={selectedCustomer}
           required aria-invalid={bad.customer_id} onChange={(e) => setSelectedCustomer(e.target.value)}>
           <option value="" disabled>{t.chooseCustomer}</option>
           {customers.map((c) => (
@@ -145,9 +173,9 @@ export function EstimateForm({
                 <label htmlFor={`d-${row.key}`} className="sr-only">{t.lineDescription}</label>
                 <textarea id={`d-${row.key}`} rows={2} className="field-input" value={row.description}
                   placeholder={t.lineDescriptionPh} maxLength={500}
-                  aria-invalid={bad[`item-${index}-description`]}
+                  aria-invalid={lineError(row.key, "description")}
                   onChange={(e) => update(row.key, { description: e.target.value })} />
-                {bad[`item-${index}-description`] && (
+                {lineError(row.key, "description") && (
                   <p className="mt-1 text-sm text-red-600">{t.required}</p>
                 )}
               </div>
@@ -173,19 +201,19 @@ export function EstimateForm({
                 <div>
                   <label htmlFor={`q-${row.key}`} className="text-xs font-semibold text-gray-500">{t.quantity}</label>
                   <input id={`q-${row.key}`} inputMode="decimal" className="field-input px-2 py-2 text-sm"
-                    value={row.quantity} aria-invalid={bad[`item-${index}-quantity`]}
+                    value={row.quantity} aria-invalid={lineError(row.key, "quantity")}
                     onChange={(e) => update(row.key, { quantity: e.target.value })} />
                 </div>
                 <div>
                   <label htmlFor={`p-${row.key}`} className="text-xs font-semibold text-gray-500">{t.unitPrice}</label>
                   <input id={`p-${row.key}`} inputMode="decimal" className="field-input px-2 py-2 text-sm"
-                    value={row.price} placeholder="0.00" aria-invalid={bad[`item-${index}-price`]}
+                    value={row.price} placeholder="0.00" aria-invalid={lineError(row.key, "price")}
                     onChange={(e) => update(row.key, { price: e.target.value })} />
                 </div>
               </div>
-              {(bad[`item-${index}-price`] || bad[`item-${index}-quantity`]) && (
+              {(lineError(row.key, "price") || lineError(row.key, "quantity")) && (
                 <p className="text-sm text-red-600">
-                  {bad[`item-${index}-price`] ? t.badPrice : t.badQuantity}
+                  {lineError(row.key, "price") ? t.badPrice : t.badQuantity}
                 </p>
               )}
               <div className="flex items-center justify-between">
@@ -202,6 +230,8 @@ export function EstimateForm({
         <button type="button" className="btn-secondary" onClick={() => setRows((all) => [...all, emptyRow()])}>
           + {t.addLine}
         </button>
+        <Calculator t={t} lang={lang} prices={prices} settings={settings} onAdd={addCalculated}
+          startTab={trades.includes("painting") && !trades.includes("fencing") ? "paint" : "fence"} />
         {trades.length > 0 && (
           <div className="pt-1">
             <p className="text-xs font-semibold text-gray-500">{t.quickAdd}</p>

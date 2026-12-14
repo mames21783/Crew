@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronRightIcon } from "@/components/Icons";
 import { brand } from "@/config/brand";
 import { getViewer, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
@@ -29,6 +31,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <TradePicker t={t} selected={business.trades ?? []} />
         <button className="btn-secondary mt-3">{saved === "trades" ? `✓ ${t.save}` : t.save}</button>
       </form>
+
+      <Link href="/settings/prices" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">🧮</span>
+        <span className="flex-1 font-semibold">{t.pricesLink}</span>
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
 
       <section className="card mx-4 mt-4 flex items-center justify-between">
         <span className="font-semibold">{t.language}</span>

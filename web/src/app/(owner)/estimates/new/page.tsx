@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listCustomers, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
+import { resolveSettings } from "@/lib/calculators";
 import { PageHeader } from "@/components/PageHeader";
 import { EstimateForm } from "../EstimateForm";
 import { saveEstimate } from "../actions";
@@ -27,6 +28,7 @@ export default async function NewEstimatePage({ searchParams }: PageProps<"/esti
           action={saveEstimate}
           customers={customers.map((c) => ({ id: c.id, name: c.name, language: c.language }))}
           trades={business.trades ?? []}
+          prices={business.price_book} settings={resolveSettings(business.calc_settings)}
           customerId={customers.some((c) => c.id === customerId) ? customerId : undefined}
           cancelHref={backHref}
         />

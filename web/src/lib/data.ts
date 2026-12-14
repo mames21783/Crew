@@ -15,6 +15,10 @@ export type Business = {
   trade: Trade;
   /** Every kind of work the business does. */
   trades: TradeKey[];
+  /** The owner's own material prices in cents, by material key. Missing keys use starting estimates. */
+  price_book: Record<string, number>;
+  /** The owner's own calculator measurements. Missing keys use defaults. */
+  calc_settings: Record<string, number>;
   owner_language: "es" | "en";
 };
 
@@ -57,14 +61,19 @@ export const getMembership = cache(
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("business_members")
-      .select("role, businesses (id, name, owner_name, phone, trade, trades, owner_language)")
+      // "*" so a column added by a newer setup file never breaks sign-in before that file is run.
+      .select("role, businesses (*)")
       .eq("user_id", viewer.id)
       .limit(1)
       .maybeSingle();
     if (error) throw error;
     if (!data?.businesses) return null;
     const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
-    return { business: business as Business, role: data.role as Role };
+    const b = business as Business;
+    return {
+      business: { ...b, trades: b.trades ?? [], price_book: b.price_book ?? {}, calc_settings: b.calc_settings ?? {} },
+      role: data.role as Role,
+    };
   },
 );
 

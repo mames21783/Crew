@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getEstimate, listCustomers, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
+import { resolveSettings } from "@/lib/calculators";
 import { PageHeader } from "@/components/PageHeader";
 import { EstimateForm } from "../../EstimateForm";
 import { saveEstimate } from "../../actions";
@@ -22,6 +23,7 @@ export default async function EditEstimatePage({ params }: PageProps<"/estimates
     <main>
       <PageHeader title={`${t.estimateNo}${estimate.number}`} backHref={`/estimates/${id}`} backLabel={t.back} />
       <EstimateForm t={t} lang={lang} action={saveEstimate} customers={options} trades={business.trades ?? []}
+          prices={business.price_book} settings={resolveSettings(business.calc_settings)}
         estimate={estimate} cancelHref={`/estimates/${id}`} />
     </main>
   );
