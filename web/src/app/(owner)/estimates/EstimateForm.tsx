@@ -9,7 +9,7 @@ import { formatMoney, parseMoney, parseQuantity, totals } from "@/lib/money";
 import type { ItemInput } from "./actions";
 import { LINE_TEMPLATES, type LineTemplate, type TradeKey } from "@/config/trades";
 import { tradeLabel } from "@/components/TradePicker";
-import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/lib/calculators";
+import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/lib/packs";
 import { Calculator } from "./Calculator";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -230,8 +230,7 @@ export function EstimateForm({
         <button type="button" className="btn-secondary" onClick={() => setRows((all) => [...all, emptyRow()])}>
           + {t.addLine}
         </button>
-        <Calculator t={t} lang={lang} prices={prices} settings={settings} onAdd={addCalculated}
-          startTab={trades.includes("painting") && !trades.includes("fencing") ? "paint" : "fence"} />
+        <Calculator t={t} lang={lang} prices={prices} settings={settings} trades={trades} onAdd={addCalculated} />
         {trades.length > 0 && (
           <div className="pt-1">
             <p className="text-xs font-semibold text-gray-500">{t.quickAdd}</p>

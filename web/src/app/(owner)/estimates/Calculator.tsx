@@ -6,76 +6,71 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import { formatMoney } from "@/lib/money";
 import {
   MATERIALS,
-  fenceTakeoff,
-  paintTakeoff,
+  PACKS,
+  runPack,
+  type Field,
   type PriceBook,
   type Settings,
   type TakeoffLine,
-} from "@/lib/calculators";
+  type Values,
+} from "@/lib/packs";
 
-type Tab = "fence" | "paint";
-const num = (v: string) => {
-  const n = Number(v.replace(",", "."));
-  return Number.isFinite(n) && n > 0 ? n : 0;
-};
-
-function NumberField({ id, label, value, onChange, placeholder }: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
+function FieldInput({ field, lang, value, onChange }: {
+  field: Field;
+  lang: Lang;
+  value: Values[string];
+  onChange: (v: string | boolean) => void;
 }) {
+  const id = `calc-${field.id}`;
+  const label = field[lang];
+  if (field.type === "check") {
+    return (
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input id={id} type="checkbox" className="h-5 w-5 accent-brand"
+          checked={value === undefined ? field.value : value === true}
+          onChange={(e) => onChange(e.target.checked)} />
+        {label}
+      </label>
+    );
+  }
+  if (field.type === "choice") {
+    return (
+      <div>
+        <label htmlFor={id} className="text-xs font-semibold text-muted">{label}</label>
+        <select id={id} className="field-input mt-1 px-2 py-2" value={String(value ?? field.value)}
+          onChange={(e) => onChange(e.target.value)}>
+          {field.options.map((o) => <option key={o.value} value={o.value}>{o[lang]}</option>)}
+        </select>
+      </div>
+    );
+  }
   return (
     <div>
       <label htmlFor={id} className="text-xs font-semibold text-muted">{label}</label>
-      <input id={id} inputMode="decimal" className="field-input mt-1 px-2 py-2" value={value}
-        placeholder={placeholder} onChange={(e) => onChange(e.target.value)}
+      <input id={id} inputMode="decimal" className="field-input mt-1 px-2 py-2"
+        value={value === undefined ? (field.value ?? "") : String(value ?? "")}
+        placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)}
         // Enter here shouldn't save the whole estimate.
         onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
+      {field.help && <p className="mt-1 text-xs text-muted">{field.help[lang]}</p>}
     </div>
   );
 }
 
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-sm font-medium">
-      <input type="checkbox" className="h-5 w-5 accent-brand" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {label}
-    </label>
-  );
-}
-
 /** Measurements in, priced materials out, added to the estimate with one tap. */
-export function Calculator({ t, lang, prices, settings, startTab, onAdd }: {
+export function Calculator({ t, lang, prices, settings, trades, onAdd }: {
   t: Dict;
   lang: Lang;
   prices: PriceBook;
   settings: Settings;
-  startTab: Tab;
+  trades: string[];
   onAdd: (lines: TakeoffLine[]) => void;
 }) {
+  // The business's own trades first.
+  const packs = [...PACKS].sort((a, b) => Number(trades.includes(b.trade)) - Number(trades.includes(a.trade)));
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>(startTab);
-
-  // Fence
-  const [feet, setFeet] = useState("");
-  const [panelWidth, setPanelWidth] = useState("8");
-  const [material, setMaterial] = useState<"wood" | "vinyl">("wood");
-  const [gates, setGates] = useState([{ width: "4", count: "0" }]);
-  const [runs, setRuns] = useState("1");
-  const [removeOld, setRemoveOld] = useState(false);
-
-  // Paint
-  const [length, setLength] = useState("");
-  const [width, setWidth] = useState("");
-  const [height, setHeight] = useState("8");
-  const [doors, setDoors] = useState("1");
-  const [windows, setWindows] = useState("1");
-  const [wallSqft, setWallSqft] = useState("");
-  const [ceiling, setCeiling] = useState(false);
-  const [primer, setPrimer] = useState(false);
-  const [rooms, setRooms] = useState("1");
+  const [packId, setPackId] = useState(packs[0].id);
+  const [values, setValues] = useState<Record<string, Values>>({});
 
   if (!open) {
     return (
@@ -86,42 +81,15 @@ export function Calculator({ t, lang, prices, settings, startTab, onAdd }: {
     );
   }
 
-  const fence = fenceTakeoff(
-    {
-      linearFeet: num(feet),
-      panelWidth: num(panelWidth) || 8,
-      material,
-      gates: gates.map((g) => ({ width: num(g.width), count: Math.floor(num(g.count)) })),
-      runs: Math.floor(num(runs)) || 1,
-      removeOld,
-    },
-    settings,
-    prices,
-  );
-  const paint = paintTakeoff(
-    {
-      length: num(length),
-      width: num(width),
-      height: num(height),
-      doors: num(doors),
-      windows: num(windows),
-      wallSqft: num(wallSqft),
-      ceiling,
-      primer,
-      rooms: Math.floor(num(rooms)) || 1,
-    },
-    settings,
-    prices,
-  );
-  const lines = tab === "fence" ? fence.lines : paint.lines;
+  const pack = packs.find((p) => p.id === packId) ?? packs[0];
+  const packValues = values[pack.id] ?? {};
+  const setValue = (id: string, v: string | boolean) =>
+    setValues((all) => ({ ...all, [pack.id]: { ...all[pack.id], [id]: v } }));
+  const result = runPack(pack, packValues, settings, prices);
+  const lines = result.lines;
   const total = lines.reduce((sum, l) => sum + Math.round(l.quantity * l.unit_price_cents), 0);
-  const summary =
-    tab === "fence"
-      ? t.calcSummaryFence
-          .replace("{panels}", String(fence.panels + fence.extraPanels))
-          .replace("{posts}", String(fence.posts))
-          .replace("{bags}", String(fence.concreteBags))
-      : t.calcSummaryPaint.replace("{area}", String(paint.paintArea)).replace("{gallons}", String(paint.gallons));
+  const checks = pack.fields.filter((f) => f.type === "check");
+  const others = pack.fields.filter((f) => f.type !== "check");
 
   return (
     <section className="card space-y-3 border-brand/40" aria-label={t.calcOpen}>
@@ -130,67 +98,27 @@ export function Calculator({ t, lang, prices, settings, startTab, onAdd }: {
         <button type="button" onClick={() => setOpen(false)} className="text-sm font-semibold text-muted">{t.calcClose}</button>
       </div>
 
-      <div className="flex rounded-full bg-[#eef1ef] p-[3px]" role="tablist">
-        {([["fence", t.calcFence], ["paint", t.calcPaint]] as const).map(([value, label]) => (
-          <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-            className={`flex-1 rounded-full py-[7px] text-[13px] font-bold ${tab === value ? "bg-white text-ink shadow-sm" : "text-muted"}`}>
-            {label}
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {packs.map((p) => (
+          <button key={p.id} type="button" role="tab" aria-selected={p.id === pack.id} onClick={() => setPackId(p.id)}
+            className={`rounded-full px-3 py-[7px] text-[13px] font-bold ${p.id === pack.id ? "bg-brand text-white" : "bg-[#eef1ef] text-muted"}`}>
+            {p[lang]}
           </button>
         ))}
       </div>
 
-      {tab === "fence" ? (
-        <div className="space-y-3">
-          <NumberField id="calc-feet" label={t.linearFeet} value={feet} onChange={setFeet} placeholder="200" />
-          <div className="grid grid-cols-2 gap-2">
-            <NumberField id="calc-panel" label={t.panelWidth} value={panelWidth} onChange={setPanelWidth} />
-            <div>
-              <label htmlFor="calc-material" className="text-xs font-semibold text-muted">{t.fenceMaterial}</label>
-              <select id="calc-material" className="field-input mt-1 px-2 py-2" value={material}
-                onChange={(e) => setMaterial(e.target.value as "wood" | "vinyl")}>
-                <option value="wood">{t.wood}</option>
-                <option value="vinyl">{t.vinyl}</option>
-              </select>
-            </div>
+      <div className="grid grid-cols-2 gap-2">
+        {others.map((f) => (
+          <div key={f.id} className={f.type === "number" && f.value === null ? "col-span-2" : undefined}>
+            <FieldInput field={f} lang={lang} value={packValues[f.id]} onChange={(v) => setValue(f.id, v)} />
           </div>
-          <fieldset>
-            <legend className="text-xs font-semibold text-muted">{t.gates}</legend>
-            {gates.map((g, i) => (
-              <div key={i} className="mt-1 grid grid-cols-2 gap-2">
-                <NumberField id={`calc-gate-w-${i}`} label={t.gateWidth} value={g.width}
-                  onChange={(v) => setGates((all) => all.map((x, j) => (j === i ? { ...x, width: v } : x)))} />
-                <NumberField id={`calc-gate-n-${i}`} label={t.gateCount} value={g.count}
-                  onChange={(v) => setGates((all) => all.map((x, j) => (j === i ? { ...x, count: v } : x)))} />
-              </div>
-            ))}
-            <button type="button" className="mt-2 text-sm font-semibold text-brand"
-              onClick={() => setGates((all) => [...all, { width: "10", count: "1" }])}>
-              + {t.addGate}
-            </button>
-          </fieldset>
-          <div>
-            <NumberField id="calc-runs" label={t.runs} value={runs} onChange={setRuns} />
-            <p className="mt-1 text-xs text-muted">{t.runsHelp}</p>
-          </div>
-          <Check label={t.removeOld} checked={removeOld} onChange={setRemoveOld} />
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
-            <NumberField id="calc-len" label={t.roomLength} value={length} onChange={setLength} placeholder="12" />
-            <NumberField id="calc-wid" label={t.roomWidth} value={width} onChange={setWidth} placeholder="14" />
-            <NumberField id="calc-hgt" label={t.wallHeight} value={height} onChange={setHeight} />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <NumberField id="calc-doors" label={t.doors} value={doors} onChange={setDoors} />
-            <NumberField id="calc-windows" label={t.windows} value={windows} onChange={setWindows} />
-            <NumberField id="calc-rooms" label={t.rooms} value={rooms} onChange={setRooms} />
-          </div>
-          <NumberField id="calc-area" label={t.orWallArea} value={wallSqft} onChange={setWallSqft} />
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <Check label={t.ceiling} checked={ceiling} onChange={setCeiling} />
-            <Check label={t.primer} checked={primer} onChange={setPrimer} />
-          </div>
+        ))}
+      </div>
+      {checks.length > 0 && (
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {checks.map((f) => (
+            <FieldInput key={f.id} field={f} lang={lang} value={packValues[f.id]} onChange={(v) => setValue(f.id, v)} />
+          ))}
         </div>
       )}
 
@@ -198,14 +126,14 @@ export function Calculator({ t, lang, prices, settings, startTab, onAdd }: {
         <p className="text-sm text-muted">{t.calcEmpty}</p>
       ) : (
         <>
-          <p className="rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark" aria-live="polite">{summary}</p>
+          <p className="rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark" aria-live="polite">{result.summary[lang]}</p>
           <ul className="divide-y divide-line" aria-live="polite">
             {lines.map((l) => (
-              <li key={l.key + l.why_es} className="flex gap-2 py-2 text-sm">
+              <li key={l.key + l.why.en} className="flex gap-2 py-2 text-sm">
                 <span className="w-12 shrink-0 font-bold tabular-nums">{l.quantity}</span>
                 <span className="min-w-0 flex-1">
-                  {lang === "es" ? MATERIALS[l.key].es : MATERIALS[l.key].en}
-                  <span className="block text-xs text-muted">{lang === "es" ? l.why_es : l.why_en}</span>
+                  {MATERIALS[l.key][lang]}
+                  <span className="block text-xs text-muted">{l.why[lang]}</span>
                 </span>
                 <span className="font-semibold tabular-nums">{formatMoney(Math.round(l.quantity * l.unit_price_cents), lang)}</span>
               </li>

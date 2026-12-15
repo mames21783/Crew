@@ -1,0 +1,30 @@
+import type { Material, Pack, PriceBook, Settings, Values, PackResult } from "./types.ts";
+import { makeInputs, priceOf } from "./types.ts";
+import { fencing } from "./fencing.ts";
+import { painting } from "./painting.ts";
+
+export type { Field, Material, Pack, PackResult, PriceBook, Settings, TakeoffLine, Values, Words } from "./types.ts";
+
+/** Every trade pack, in the order the calculator shows them. Add new trades here. */
+export const PACKS: Pack[] = [fencing, painting];
+
+export function getPack(id: string): Pack | undefined {
+  return PACKS.find((p) => p.id === id);
+}
+
+/** All materials from all packs, by key. Keys must be unique across packs. */
+export const MATERIALS: Record<string, Material> = Object.assign({}, ...PACKS.map((p) => p.materials));
+
+export function runPack(pack: Pack, values: Values, settings?: Settings | null, book?: PriceBook | null): PackResult {
+  return pack.compute(makeInputs(pack, values, settings, book));
+}
+
+export function materialPrice(key: string, book?: PriceBook | null): number {
+  const m = MATERIALS[key];
+  return m ? priceOf(m, key, book) : 0;
+}
+
+/** The value of each rule for a business: its own number, or the pack's default. */
+export function ruleValue(pack: Pack, id: string, saved?: Settings | null): number {
+  return makeInputs(pack, {}, saved, null).rule(id);
+}
