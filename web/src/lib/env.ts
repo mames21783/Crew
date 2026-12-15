@@ -2,7 +2,7 @@
  * Clean up a value pasted into Vercel: drop spaces, surrounding quotes,
  * and a leading "NAME=" if the whole line was pasted as the value.
  */
-function clean(raw: string | undefined, name: string): string {
+export function clean(raw: string | undefined, name: string): string {
   let v = (raw ?? "").trim();
   if (v.startsWith(`${name}=`)) v = v.slice(name.length + 1).trim();
   v = v.replace(/^["']+|["']+$/g, "").trim();
