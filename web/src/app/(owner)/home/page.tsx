@@ -6,11 +6,29 @@ import { Greeting } from "@/components/Greeting";
 import { TodayDate } from "@/components/TodayDate";
 import { ChevronRightIcon } from "@/components/Icons";
 import { EstimateList } from "../estimates/EstimateList";
+import { getPlatformSettings } from "@/lib/billing";
+import { createClient } from "@/lib/supabase/server";
+
+/** True when Cuadrix answered one of this business's messages in the last week. */
+async function hasNewReply(businessId: string) {
+  const supabase = await createClient();
+  const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+  const { count, error } = await supabase
+    .from("support_tickets")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", businessId)
+    .eq("status", "answered")
+    .gte("replied_at", weekAgo);
+  return !error && (count ?? 0) > 0;
+}
 
 export default async function HomePage() {
   const { business } = await requireBusiness();
   const { t, lang } = await getT();
-  const [customers, stats, estimates, invoices] = await Promise.all([countCustomers(), estimateStats(), listEstimates(), listInvoices()]);
+  const [customers, stats, estimates, invoices, settings, newReply] = await Promise.all([
+    countCustomers(), estimateStats(), listEstimates(), listInvoices(), getPlatformSettings(), hasNewReply(business.id),
+  ]);
+  const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const { owed } = invoiceStats(invoices);
   const firstName = business.owner_name.split(" ")[0] ?? "";
   const recent = estimates.slice(0, 5);
@@ -21,6 +39,16 @@ export default async function HomePage() {
       <h1 className="mt-0.5 text-2xl font-bold tracking-tight">
         <Greeting t={t} name={firstName} /> 👋
       </h1>
+
+      {announcement && (
+        <p className="mt-3 rounded-2xl bg-accent-light px-3.5 py-3 text-sm font-medium text-amber-900">📣 {announcement}</p>
+      )}
+      {newReply && (
+        <Link href="/help" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-sm font-semibold text-brand-dark">
+          💬 <span className="flex-1">{t.helpNewReply}</span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
 
       <div className="mt-3.5 grid grid-cols-2 gap-2">
         <Link href="/estimates" className="rounded-[14px] border border-line bg-white p-2.5 active:bg-gray-50">

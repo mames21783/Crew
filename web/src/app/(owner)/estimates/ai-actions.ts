@@ -7,6 +7,7 @@ import { requireBusiness } from "@/lib/data";
 import { AI_MODEL, ai, aiConfigured, aiProblem, type AiProblem } from "@/lib/ai";
 import { draftToRows, packCatalog, type DraftResult } from "@/lib/packs/draft";
 import { PACKS } from "@/lib/packs";
+import { logAiUsage } from "@/lib/usage";
 
 const DraftSchema = z.object({
   title: z.string(),
@@ -85,6 +86,7 @@ ${job}
         },
       ],
     });
+    await logAiUsage(business.id, "ai_draft", res.usage);
     if (res.stop_reason === "refusal" || !res.parsed_output) return { ok: false, problem: "other" };
     return { ok: true, ...draftToRows(res.parsed_output, lang, business.price_book, business.calc_settings, job) };
   } catch (error) {
@@ -101,7 +103,7 @@ export type TranslateResponse = { ok: true; lines: string[]; message: string } |
 
 /** Polished English for an English-speaking customer's copy of the estimate. */
 export async function translateEstimate(lines: string[], message: string): Promise<TranslateResponse> {
-  const { role } = await requireBusiness();
+  const { business, role } = await requireBusiness();
   if (role !== "owner" && role !== "office") return { ok: false, problem: "notAllowed" };
   if (!aiConfigured) return { ok: false, problem: "missing" };
   const input = lines.slice(0, 100).map((l) => String(l ?? "").slice(0, 500));
@@ -118,6 +120,7 @@ export async function translateEstimate(lines: string[], message: string): Promi
       system: TRANSLATE_SYSTEM,
       messages: [{ role: "user", content: JSON.stringify({ lines: input, message: msg }) }],
     });
+    await logAiUsage(business.id, "ai_translate", res.usage);
     const out = res.parsed_output;
     if (res.stop_reason === "refusal" || !out || out.lines.length !== input.length) return { ok: false, problem: "other" };
     return { ok: true, lines: out.lines.map((l, i) => (input[i].trim() ? l.trim().slice(0, 500) : "")), message: out.message.trim().slice(0, 2000) };

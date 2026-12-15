@@ -42,12 +42,15 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Sus presupuestos: partidas, precios, totales y estado (enviado, visto, aceptado o rechazado).",
           "Cuando su cliente responde un presupuesto: el nombre que escribe y si lo aceptó o rechazó.",
           "Sus facturas: partidas, totales y si están pagadas, cuándo y cómo. Nunca guardamos números de tarjeta ni de cuenta de banco.",
+          "Su plan de Cuadrix y sus pagos del plan. La tarjeta la guarda Stripe, no nosotros.",
+          "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
+          "Cuántas veces usa la IA y la voz, para saber lo que nos cuesta. No guardamos sus grabaciones.",
         ],
       },
       {
         heading: "Cómo la usamos",
         paragraphs: [
-          "Solo para que la app funcione para usted: para que entre, guardar su trabajo, hacer presupuestos, mostrarle a su cliente su presupuesto y avisarle cuando responda. También podemos ver cómo se usa la app para arreglar errores y mejorarla.",
+          "Solo para que la app funcione para usted: para que entre, guardar su trabajo, hacer presupuestos, mostrarle a su cliente su presupuesto y avisarle cuando responda. También podemos ver cómo se usa la app para arreglar errores y mejorarla. El equipo de Cuadrix puede ver su cuenta para darle soporte y administrar el servicio.",
         ],
       },
     ],
@@ -70,7 +73,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Stripe",
-        does: "Procesa los pagos con tarjeta y banco, y deposita el dinero en su cuenta",
+        does: "Procesa los pagos con tarjeta y banco, deposita el dinero en su cuenta y cobra su plan mensual",
         gets: "Sus datos para abrir su cuenta de Stripe, el total de cada factura y el correo de su cliente. Su cliente escribe su tarjeta o banco directo en Stripe.",
       },
     ],
@@ -121,12 +124,15 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Your estimates: line items, prices, totals and status (sent, viewed, accepted or declined).",
           "When your customer answers an estimate: the name they type and whether they accepted or declined.",
           "Your invoices: line items, totals, and whether, when and how they were paid. We never keep card or bank account numbers.",
+          "Your Cuadrix plan and plan payments. Stripe keeps your card, not us.",
+          "The messages you send us in Help, and our answers.",
+          "How often you use the AI and voice features, so we know what they cost us. We don't keep your recordings.",
         ],
       },
       {
         heading: "How we use it",
         paragraphs: [
-          "Only to run the app for you: to sign you in, save your work, make estimates, show your customer their estimate and tell you when they answer. We may also look at how the app is used to fix bugs and make it better.",
+          "Only to run the app for you: to sign you in, save your work, make estimates, show your customer their estimate and tell you when they answer. We may also look at how the app is used to fix bugs and make it better. The Cuadrix team can see your account to support you and run the service.",
         ],
       },
     ],
@@ -149,7 +155,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Stripe",
-        does: "Processes card and bank payments and deposits the money in your account",
+        does: "Processes card and bank payments, deposits the money in your account, and charges your monthly plan",
         gets: "Your details to open your Stripe account, each invoice total and your customer's email. Your customer types their card or bank details straight into Stripe.",
       },
     ],

@@ -1,0 +1,50 @@
+// What Cuadrix pays for the services owners use, so the founder dashboard can
+// show real costs per owner and per month. Update these when a vendor's
+// price changes. Amounts are in millionths of a dollar ("micros") so that
+// tiny AI calls still add up correctly.
+
+/** Claude Opus 5.5, per million tokens (Anthropic list price, Dec 2026). */
+export const AI_PRICE_PER_MTOK = {
+  input: 4.0,
+  output: 20.0,
+  cacheRead: 0.2,
+  cacheWrite: 5.0,
+};
+
+/** Deepgram Nova-3 multilingual, pay as you go, per minute of audio. */
+export const VOICE_PRICE_PER_MINUTE = 0.0092;
+
+export type AiUsage = {
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+};
+
+/** What one Claude call cost, in micros. */
+export function aiCostMicros(usage: AiUsage): number {
+  const n = (v: number | null | undefined) => Math.max(0, Number(v ?? 0) || 0);
+  // Price per token in micros = $/MTok (1e6 micros per dollar / 1e6 tokens).
+  return Math.round(
+    n(usage.input_tokens) * AI_PRICE_PER_MTOK.input +
+      n(usage.output_tokens) * AI_PRICE_PER_MTOK.output +
+      n(usage.cache_read_input_tokens) * AI_PRICE_PER_MTOK.cacheRead +
+      n(usage.cache_creation_input_tokens) * AI_PRICE_PER_MTOK.cacheWrite,
+  );
+}
+
+/** Total tokens in one Claude call. */
+export function aiTokens(usage: AiUsage): number {
+  const n = (v: number | null | undefined) => Math.max(0, Number(v ?? 0) || 0);
+  return n(usage.input_tokens) + n(usage.output_tokens) + n(usage.cache_read_input_tokens) + n(usage.cache_creation_input_tokens);
+}
+
+/** What a voice note of this many seconds cost, in micros. */
+export function voiceCostMicros(seconds: number): number {
+  return Math.round((Math.max(0, seconds) / 60) * VOICE_PRICE_PER_MINUTE * 1_000_000);
+}
+
+/** Micros to cents, for showing money. */
+export function microsToCents(micros: number): number {
+  return Math.round(micros / 10_000);
+}

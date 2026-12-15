@@ -1,0 +1,191 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { isPaidPlan } from "@/config/plans";
+import { requireFounder } from "@/lib/founder";
+import { parseMoney } from "@/lib/money";
+
+// Every action checks again that the founder is signed in: a server action
+// can be called directly, without opening the page first.
+
+async function db() {
+  const { db } = await requireFounder();
+  if (!db) throw new Error("SUPABASE_SECRET_KEY is not set");
+  return db;
+}
+
+const text = (form: FormData, key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max);
+const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
+
+// ---------------- Support ----------------
+
+export async function replyToTicket(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const reply = text(form, "reply", 4000);
+  if (!isUuid(id) || !reply) return;
+  const { error } = await client
+    .from("support_tickets")
+    .update({ reply, status: "answered", replied_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) console.error("replyToTicket failed", error.message);
+  revalidatePath("/founder/support");
+  revalidatePath("/founder", "layout");
+}
+
+export async function setTicketStatus(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const status = text(form, "status", 20);
+  if (!isUuid(id) || !["open", "answered", "closed"].includes(status)) return;
+  const { error } = await client.from("support_tickets").update({ status }).eq("id", id);
+  if (error) console.error("setTicketStatus failed", error.message);
+  revalidatePath("/founder/support");
+  revalidatePath("/founder", "layout");
+}
+
+// ---------------- Owners ----------------
+
+export async function addOwnerNote(form: FormData) {
+  const client = await db();
+  const businessId = text(form, "$business", 40);
+  const body = text(form, "body", 4000);
+  if (!isUuid(businessId) || !body) return;
+  const { error } = await client.from("founder_notes").insert({ business_id: businessId, body });
+  if (error) console.error("addOwnerNote failed", error.message);
+  revalidatePath(`/founder/owners/${businessId}`);
+}
+
+export async function deleteOwnerNote(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const businessId = text(form, "$business", 40);
+  if (!isUuid(id)) return;
+  await client.from("founder_notes").delete().eq("id", id);
+  revalidatePath(`/founder/owners/${businessId}`);
+}
+
+/**
+ * Give an owner a paid plan for free (a partner, a friend, an early tester),
+ * or take it back. Only when they aren't paying through Stripe.
+ */
+export async function setComp(form: FormData) {
+  const client = await db();
+  const businessId = text(form, "$business", 40);
+  const plan = text(form, "plan", 20);
+  if (!isUuid(businessId)) return;
+  const { data: current } = await client
+    .from("subscriptions")
+    .select("status, stripe_subscription_id")
+    .eq("business_id", businessId)
+    .maybeSingle();
+  const paying = current?.stripe_subscription_id && ["active", "trialing", "past_due"].includes(current.status);
+  if (paying) redirect(`/founder/owners/${businessId}?comp=paying`);
+
+  const update: Record<string, unknown> = isPaidPlan(plan)
+    ? { business_id: businessId, plan, status: "comped", price_cents: 0, stripe_subscription_id: null, current_period_end: null }
+    : { business_id: businessId, plan: "pilot", status: "pilot", price_cents: 0 };
+  const { error } = await client.from("subscriptions").upsert(update, { onConflict: "business_id" });
+  if (error) console.error("setComp failed", error.message);
+  revalidatePath(`/founder/owners/${businessId}`);
+  revalidatePath("/founder/owners");
+}
+
+// ---------------- Tasks ----------------
+
+export async function addTask(form: FormData) {
+  const client = await db();
+  const title = text(form, "title", 300);
+  const due = text(form, "due", 10);
+  const businessId = text(form, "$business", 40);
+  const back = text(form, "$back", 200) || "/founder";
+  if (!title) return;
+  const { error } = await client.from("founder_tasks").insert({
+    title,
+    due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null,
+    business_id: isUuid(businessId) ? businessId : null,
+  });
+  if (error) console.error("addTask failed", error.message);
+  revalidatePath(back.startsWith("/founder") ? back : "/founder");
+}
+
+export async function toggleTask(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const done = form.get("done") === "1";
+  const back = text(form, "$back", 200) || "/founder";
+  if (!isUuid(id)) return;
+  await client.from("founder_tasks").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id);
+  revalidatePath(back.startsWith("/founder") ? back : "/founder");
+}
+
+export async function deleteTask(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const back = text(form, "$back", 200) || "/founder";
+  if (!isUuid(id)) return;
+  await client.from("founder_tasks").delete().eq("id", id);
+  revalidatePath(back.startsWith("/founder") ? back : "/founder");
+}
+
+// ---------------- Expenses ----------------
+
+const CATEGORIES = ["hosting", "database", "ai", "voice", "texting", "email", "domains", "software", "marketing", "legal", "payroll", "contractors", "other"];
+
+export async function addExpense(form: FormData) {
+  const client = await db();
+  const month = text(form, "month", 7); // YYYY-MM
+  const category = text(form, "category", 20);
+  const vendor = text(form, "vendor", 120);
+  const note = text(form, "note", 300);
+  const amount = parseMoney(text(form, "amount", 20));
+  const repeat = Math.min(12, Math.max(1, Number(form.get("repeat") ?? 1) || 1));
+  if (!/^\d{4}-\d{2}$/.test(month) || !CATEGORIES.includes(category) || amount === null) {
+    redirect(`/founder/money?month=${encodeURIComponent(month)}&expense=error`);
+  }
+  // "Repeat for the next N months" for monthly bills like hosting.
+  const [y, m] = month.split("-").map(Number);
+  const rows = Array.from({ length: repeat }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 + i, 1));
+    return { month: d.toISOString().slice(0, 10), category, vendor, note, amount_cents: amount };
+  });
+  const { error } = await client.from("platform_expenses").insert(rows);
+  if (error) console.error("addExpense failed", error.message);
+  revalidatePath("/founder/money");
+  revalidatePath("/founder");
+  redirect(`/founder/money?month=${month}`);
+}
+
+export async function deleteExpense(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const month = text(form, "$month", 7);
+  if (!isUuid(id)) return;
+  await client.from("platform_expenses").delete().eq("id", id);
+  revalidatePath("/founder/money");
+  redirect(`/founder/money?month=${month}`);
+}
+
+// ---------------- Settings ----------------
+
+export async function saveSettings(form: FormData) {
+  const client = await db();
+  const limit = Math.round(Number(form.get("founding_limit")));
+  const { error } = await client
+    .from("platform_settings")
+    .update({
+      billing_open: form.get("billing_open") === "on",
+      founding_limit: Number.isFinite(limit) && limit >= 0 ? Math.min(limit, 1_000_000) : 1000,
+      announcement_es: text(form, "announcement_es", 300),
+      announcement_en: text(form, "announcement_en", 300),
+    })
+    .eq("id", true);
+  if (error) {
+    console.error("saveSettings failed", error.message);
+    redirect("/founder/settings?saved=error");
+  }
+  revalidatePath("/", "layout");
+  redirect("/founder/settings?saved=1");
+}
+

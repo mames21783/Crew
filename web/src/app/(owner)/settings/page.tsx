@@ -7,6 +7,7 @@ import { formatPhone } from "@/lib/phone";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PageHeader } from "@/components/PageHeader";
 import { TradePicker } from "@/components/TradePicker";
+import { viewerIsFounder } from "@/lib/founder";
 import { updateTrades } from "./actions";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
@@ -14,6 +15,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const { business } = await requireBusiness();
   const viewer = await getViewer();
   const { lang, t } = await getT();
+  const founder = await viewerIsFounder();
 
   return (
     <main>
@@ -42,6 +44,26 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <span className="font-semibold">{t.language}</span>
         <LanguageSwitch lang={lang} />
       </section>
+
+      <Link href="/plan" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">⭐</span>
+        <span className="flex-1 font-semibold">{t.myPlan}</span>
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
+
+      <Link href="/help" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">💬</span>
+        <span className="flex-1 font-semibold">{t.helpLink}</span>
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
+
+      {founder && (
+        <Link href="/founder" className="card mx-4 mt-4 flex items-center gap-3 border-2 border-ink active:bg-gray-50">
+          <span className="text-xl" aria-hidden="true">🛠️</span>
+          <span className="flex-1 font-semibold">Cuadrix HQ (founder)</span>
+          <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+        </Link>
+      )}
 
       <Link href="/privacy" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
         <span className="text-xl" aria-hidden="true">🔒</span>

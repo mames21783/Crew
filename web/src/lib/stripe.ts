@@ -7,6 +7,8 @@ import { hasAdminKey } from "@/lib/supabase/admin";
 const secretKey = clean(process.env.STRIPE_SECRET_KEY, "STRIPE_SECRET_KEY");
 // Stripe -> Developers -> Webhooks -> your endpoint -> Signing secret (whsec_...).
 export const webhookSecret = clean(process.env.STRIPE_WEBHOOK_SECRET, "STRIPE_WEBHOOK_SECRET");
+// A second webhook, for owners paying their Cuadrix plan (events on "Your account").
+export const billingWebhookSecret = clean(process.env.STRIPE_BILLING_WEBHOOK_SECRET, "STRIPE_BILLING_WEBHOOK_SECRET");
 
 /** True once both the Stripe key and the Supabase secret key are set in Vercel. */
 export const paymentsConfigured = Boolean(secretKey) && hasAdminKey;

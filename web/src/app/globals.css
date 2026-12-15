@@ -46,4 +46,26 @@ body {
   .section-title {
     @apply mt-5 mb-2.5 text-[17px] font-bold;
   }
+  /* Founder dashboard (/founder): denser, for a laptop or phone. */
+  .f-btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-sm font-semibold text-white active:opacity-80 disabled:opacity-50;
+  }
+  .f-btn-light {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-ink active:bg-gray-50;
+  }
+  .f-input {
+    @apply block w-full rounded-lg border border-line bg-white px-2.5 py-2 text-sm text-ink focus:border-brand focus:outline-none;
+  }
+  .f-table {
+    @apply w-full text-left text-sm;
+  }
+  .f-table th {
+    @apply border-b border-line px-2 py-2 text-xs font-semibold whitespace-nowrap text-muted;
+  }
+  .f-table td {
+    @apply border-b border-line px-2 py-2 align-top;
+  }
+  .f-num {
+    @apply text-right tabular-nums whitespace-nowrap;
+  }
 }
