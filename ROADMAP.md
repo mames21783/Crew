@@ -8,21 +8,17 @@ Michael reviews and merges. The order can change after owner interviews.
 - Sign-in with an emailed 6-digit code, the business profile, and customers.
 - Estimates: lines, totals, a customer link to accept, sharing by text and email, and bilingual customer text.
 - Trade packs: calculators that turn measurements into priced materials, with each business's own prices.
-  - Fence, painting, landscaping, cleaning, concrete, drywall and roofing.
 - 29 trades to choose from, each with quick-add lines.
+- A calculator for every trade on the list (measured materials, or flat-rate price lists for plumbing, electrical, HVAC, pools, irrigation and handyman).
 
 ## Before launch
 
-1. **The rest of the trade calculators.**
-   - Group 2: pavers and retaining walls, flooring, tile, decks, siding, gutters.
-   - Group 3: framing, demolition, junk removal, pressure washing, tree service, masonry and stucco, insulation, windows and doors.
-   - Group 4: plumbing, electrical and HVAC (flat-rate price lists), pools, irrigation, handyman.
-   - Anything else goes through the custom job path (step 5).
+1. ~~The rest of the trade calculators.~~ Done. Anything else goes through the custom job path (step 5).
 2. **Bilingual documents.** The owner works in Spanish, and Claude writes polished English for the customer's estimate and invoice. *Needs: the Claude API key.*
 3. **Invoices and getting paid.** Deposits, card and bank payments, and automatic payment reminders. *Needs: a Stripe account (cards 2.9% + 30¢; Connect may add about $2 a month per active business). Text reminders need a texting service such as Twilio; confirm prices before signup.*
 4. **Change orders.** Add-on work that the customer signs on their phone.
 5. **AI estimates and walkthrough recording.** The owner describes the job in Spanish (or records the walkthrough), and Claude fills in the calculator or drafts custom lines plus a checklist of what the customer asked for. *Needs: the Claude API key and a speech-to-text service (Deepgram suggested); confirm the price first.*
-6. **Before and after photos** on each job. *Likely needs Supabase's $25/month plan once in real use.*
+6. **Photos on estimates and jobs.** The owner takes or attaches photos while estimating, for example the old fence, the damage or the measurements. The photos carry over to the job, where before and after photos are added, and stay filed on the customer for reference and disputes. The owner chooses which photos the customer sees on the estimate. *No new account at first (Supabase's free storage). Likely needs Supabase's $25/month plan once in real use.*
 7. **Material shopping list** from the calculator, to text or email to the store. Home Depot and Lowe's don't offer apps a way to fill a cart.
 8. **Crew time clock** with location, exported for payroll (QuickBooks or Gusto).
 9. **Profit per job** (quoted against actual spend), then the **local price check**: a warning in Spanish when an estimate is far below typical prices for that job in the customer's ZIP code. At first this uses published regional cost data. Later it uses anonymized Cuadrix averages, shown only once enough businesses in the area contribute.
