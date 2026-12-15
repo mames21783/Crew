@@ -11,6 +11,17 @@ Michael reviews and merges. The order can change after owner interviews.
 - 29 trades to choose from, each with quick-add lines.
 - Sending estimates by WhatsApp, text or email from the owner's own phone (no account needed).
 - A calculator for every trade on the list (measured materials, or flat-rate price lists for plumbing, electrical, HVAC, pools, irrigation and handyman).
+- A simpler home screen (Estimar, Clientes, Cobrar) and a "what your plan includes" screen.
+
+## Design rule: simple first, more later
+
+Every plan includes everything, so the price is justified. But a crew owner should never feel the app is complicated. Every new feature follows these rules:
+
+- **First day goal:** a new owner sends a voice estimate on WhatsApp in under 5 minutes.
+- **Home has three big actions:** Estimar, Clientes and Cobrar. Nothing else competes with them.
+- **Features show up when they matter.** For example, "¿Quieres fotos antes y después?" when a job starts, or a review request after a payment. Everything else lives in **Más herramientas**, which shows what each tool does for the owner.
+- **Setup is always skippable.** Good defaults come first (prices, trade, language), and the owner can change them later.
+- **Test with 5 real owners** before calling a feature done: can they use it without help?
 
 ## Pricing (decided)
 
