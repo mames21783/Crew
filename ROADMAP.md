@@ -5,7 +5,7 @@ Michael reviews and merges. The order can change after owner interviews.
 
 ## Done
 
-- Sign-in with an emailed 6-digit code, the business profile, and customers.
+- Sign-in with an emailed one-time code, the business profile, and customers.
 - Estimates: lines, totals, a customer link to accept, sharing by text and email, and bilingual customer text.
 - Trade packs: calculators that turn measurements into priced materials, with each business's own prices.
 - 29 trades to choose from, each with quick-add lines.

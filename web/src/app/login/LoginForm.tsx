@@ -98,7 +98,7 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
           </label>
           <input
             id="code"
-            className="field-input text-center text-2xl tracking-[0.5em]"
+            className="field-input text-center text-2xl tracking-[0.3em]"
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={8}

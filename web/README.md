@@ -2,7 +2,7 @@
 
 The production version of Cuadrix, the Spanish-first app for landscaping and cleaning crews. The clickable demo still lives at the top of this repository; this `web/` folder is the real app with logins and a database.
 
-**Milestone 1 (this version):** sign in with a 6-digit code, set up the business, and add, search, edit and delete customers. Spanish by default with an English switch. Each owner only ever sees their own business.
+**Milestone 1 (this version):** sign in with a one-time code, set up the business, and add, search, edit and delete customers. Spanish by default with an English switch. Each owner only ever sees their own business.
 
 The full plan (13 milestones, all three phases) is in the project's build plan doc.
 
