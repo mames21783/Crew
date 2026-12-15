@@ -25,22 +25,23 @@ Every plan includes everything, so the price is justified. But a crew owner shou
 
 ## Pricing (decided)
 
-All-inclusive monthly plans, with the price locked for the customer:
+All-inclusive monthly plans (approved Dec 15, 2026):
 
 | Plan | Price | Users |
 | --- | --- | --- |
 | Solo | $29/month | 1 |
-| Cuadrilla | $59/month | up to 5 |
-| Empresa | $119/month | up to 15, then $5 per extra user |
+| Cuadrilla | $69/month | up to 5 |
+| Empresa | $139/month | up to 15, then $5 per extra user |
 
 - Everything is included: WhatsApp and text messages, AI, photos and storage. Cuadrix pays those costs, with no per-message or setup fees and no surprise charges.
-- **No Cuadrix fee on payments.** Card and bank processing is Stripe's fee, passed through at cost and shown upfront.
+- **Small, transparent card fee.** Cuadrix adds 0.5% on card payments, on top of Stripe's processing fee (passed through at cost). Both are shown upfront before the customer pays.
+- **Price lock.** The first 1,000 paying owners (founding members) keep their price for life. Everyone else keeps their signup price for 2 years; after that, increases are capped at 5% a year and announced ahead of time. List prices for new signups may rise about 3% a year.
 
 ## Before launch
 
 1. ~~The rest of the trade calculators.~~ Done. Anything else goes through the custom job path (step 6).
 2. **Bilingual documents.** The owner works in Spanish, and Claude writes polished English for the customer's estimate and invoice. *Needs: the Claude API key.*
-3. **Invoices and getting paid.** Deposits, card and bank payments, and automatic payment reminders. Cuadrix adds no fee on payments; Stripe's processing fee is passed through at cost and shown before the customer pays. *Needs: a Stripe account (cards 2.9% + 30¢; Connect may add about $2 a month per active business, paid by Cuadrix).*
+3. **Invoices and getting paid.** Deposits, card and bank payments, and automatic payment reminders. Cuadrix adds a 0.5% fee on card payments; Stripe's processing fee is passed through at cost, and both are shown before the customer pays. *Needs: a Stripe account (cards 2.9% + 30¢; Connect may add about $2 a month per active business, paid by Cuadrix).*
 4. **Automatic messages by WhatsApp and text.** Each customer has a preferred channel (WhatsApp, text or email), chosen by the owner or by the customer. Payment reminders, appointment reminders and review requests go out automatically on that channel. **Cuadrix pays for all messages. Owners are never billed by Meta, Twilio or anyone else.**
    - How: one Cuadrix account with a messaging provider (Twilio suggested) handles both WhatsApp and text. Each owner connects their own WhatsApp Business number in a few taps, and the number is registered under Cuadrix's account, so messages come from the owner's number but the bill comes to Cuadrix. Automatic WhatsApp messages use templates that Meta approves.
    - Cost to Cuadrix (US, Dec 2026, to confirm before signup): a WhatsApp reminder is about $0.0034 (Meta) + $0.005 (Twilio) ≈ 1¢; a text is about 1¢ plus carrier fees. 100 reminders a month costs Cuadrix roughly $1–2 per owner, small enough to include in the plan price.
