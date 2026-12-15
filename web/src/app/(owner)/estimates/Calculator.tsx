@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/money";
 import {
   MATERIALS,
   PACKS,
+  fieldVisible,
   runPack,
   type Field,
   type PriceBook,
@@ -91,8 +92,9 @@ export function Calculator({ t, lang, prices, settings, trades, onAdd }: {
   const result = runPack(pack, packValues, settings, prices);
   const lines = result.lines;
   const total = lines.reduce((sum, l) => sum + Math.round(l.quantity * l.unit_price_cents), 0);
-  const checks = pack.fields.filter((f) => f.type === "check");
-  const others = pack.fields.filter((f) => f.type !== "check");
+  const shown = pack.fields.filter((f) => fieldVisible(pack, f, packValues));
+  const checks = shown.filter((f) => f.type === "check");
+  const others = shown.filter((f) => f.type !== "check");
 
   return (
     <section className="card space-y-3 border-brand/40" aria-label={t.calcOpen}>

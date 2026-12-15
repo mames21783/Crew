@@ -17,10 +17,22 @@ export type Material = Words & {
 
 export type Setting = Words & { value: number };
 
+/** Show a field only when another (choice) field has one of these values. */
+export type ShowWhen = { field: string; values: string[] };
+
 export type Field =
-  | (Words & { id: string; type: "number"; value: number | null; help?: Words; placeholder?: string })
-  | (Words & { id: string; type: "choice"; value: string; options: (Words & { value: string })[] })
-  | (Words & { id: string; type: "check"; value: boolean });
+  | (Words & { id: string; type: "number"; value: number | null; help?: Words; placeholder?: string; showWhen?: ShowWhen })
+  | (Words & { id: string; type: "choice"; value: string; options: (Words & { value: string })[]; showWhen?: ShowWhen })
+  | (Words & { id: string; type: "check"; value: boolean; showWhen?: ShowWhen });
+
+/** Whether a field applies, given the values typed so far. */
+export function fieldVisible(pack: Pack, field: Field, values: Values): boolean {
+  if (!field.showWhen) return true;
+  const other = pack.fields.find((f) => f.id === field.showWhen!.field);
+  const v = values[field.showWhen.field];
+  const current = v === undefined || v === "" ? other?.value : v;
+  return field.showWhen.values.includes(String(current));
+}
 
 export type Values = Record<string, number | string | boolean | null | undefined>;
 export type PriceBook = Record<string, number>;

@@ -1,5 +1,6 @@
 import type { Material, Pack, PriceBook, Settings, Values, PackResult } from "./types.ts";
 import { makeInputs, priceOf } from "./types.ts";
+export { fieldVisible } from "./types.ts";
 import { cleaning } from "./cleaning.ts";
 import { concrete } from "./concrete.ts";
 import { drywall } from "./drywall.ts";
