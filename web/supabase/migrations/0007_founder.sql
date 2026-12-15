@@ -239,3 +239,11 @@ from public.usage_events
 group by 1, 2, 3;
 
 revoke all on public.usage_monthly from anon, authenticated;
+
+-- ---------------------------------------------------------------
+-- Make sure the server's secret key can use the new tables. Some Supabase
+-- projects don't grant new tables to service_role on their own.
+-- ---------------------------------------------------------------
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
