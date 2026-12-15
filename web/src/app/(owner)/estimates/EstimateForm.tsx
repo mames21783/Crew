@@ -6,6 +6,7 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import type { EstimateWithItems } from "@/lib/data";
 import { formatMoney, parseMoney, parseQuantity, totals } from "@/lib/money";
+import type { TaxHint } from "@/lib/tax";
 import type { ItemInput } from "./actions";
 import { LINE_TEMPLATES, tradeLabel, type LineTemplate, type TradeKey } from "@/config/trades";
 import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/lib/packs";
@@ -16,7 +17,7 @@ import type { DraftResult } from "@/lib/packs/draft";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type Row = ItemInput & { key: number };
-type CustomerOption = { id: string; name: string; language: "en" | "es" };
+type CustomerOption = { id: string; name: string; language: "en" | "es"; tax?: TaxHint | null };
 
 let nextKey = 1;
 const emptyRow = (): Row => ({
@@ -77,8 +78,20 @@ export function EstimateForm({
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const [rows, setRows] = useState<Row[]>(() => startingRows(state, estimate));
-  const [tax, setTax] = useState(
-    state.values?.tax_percent ?? (estimate && estimate.tax_percent ? String(estimate.tax_percent) : ""),
+  const hintFor = (id: string) => customers.find((c) => c.id === id)?.tax ?? null;
+  // A new estimate starts with the sales tax for the customer's area; the owner can change it.
+  const [tax, setTax] = useState(() => {
+    if (state.values?.tax_percent !== undefined) return state.values.tax_percent;
+    if (estimate) return estimate.tax_percent ? String(estimate.tax_percent) : "";
+    const hint = hintFor(customerId ?? "");
+    return hint ? String(hint.rate) : "";
+  });
+  const [taxTouched, setTaxTouched] = useState(Boolean(estimate || state.values));
+  const [discountKind, setDiscountKind] = useState<"percent" | "amount">(
+    (state.values?.discount_kind as "percent" | "amount" | undefined) ?? estimate?.discount_kind ?? "percent",
+  );
+  const [discount, setDiscount] = useState(
+    state.values?.discount_value ?? (estimate && estimate.discount_value ? String(estimate.discount_value) : ""),
   );
   const v: Record<string, string> = state.values ?? {
     customer_id: estimate?.customer_id ?? customerId ?? "",
@@ -97,6 +110,12 @@ export function EstimateForm({
   };
   const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id ?? "");
   const customerLang = customers.find((c) => c.id === selectedCustomer)?.language ?? "en";
+  const taxHint = hintFor(selectedCustomer);
+  const chooseCustomer = (id: string) => {
+    setSelectedCustomer(id);
+    const hint = hintFor(id);
+    if (!taxTouched && hint) setTax(String(hint.rate));
+  };
   const [title, setTitle] = useState(v.title ?? "");
   const [message, setMessage] = useState(v.message ?? "");
   const [translatingNow, startTranslate] = useTransition();
@@ -174,7 +193,9 @@ export function EstimateForm({
     quantity: parseQuantity(r.quantity || "1") ?? 0,
     unit_price_cents: parseMoney(r.price) ?? 0,
   }));
-  const sum = totals(priced, Number(tax.replace(",", ".")) || 0);
+  const discountNumber = Number(discount.replace(/[$,\s%]/g, "")) || 0;
+  const sum = totals(priced, Number(tax.replace(",", ".")) || 0, { kind: discountKind, value: discountNumber });
+  const fill = (text: string, hint: TaxHint) => text.replace("{place}", hint.place).replace("{rate}", String(hint.rate));
   const kinds = [
     ["labor", t.kindLabor],
     ["material", t.kindMaterial],
@@ -190,7 +211,7 @@ export function EstimateForm({
         <label htmlFor="customer_id" className="field-label">{t.customer}</label>
         {/* Controlled, so it keeps the choice when the form comes back with an error. */}
         <select id="customer_id" name="customer_id" className="field-input" value={selectedCustomer}
-          required aria-invalid={bad.customer_id} onChange={(e) => setSelectedCustomer(e.target.value)}>
+          required aria-invalid={bad.customer_id} onChange={(e) => chooseCustomer(e.target.value)}>
           <option value="" disabled>{t.chooseCustomer}</option>
           {customers.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
@@ -310,12 +331,35 @@ export function EstimateForm({
         )}
       </fieldset>
 
+      <div>
+        <label htmlFor="discount_value" className="field-label">{t.discountOptional}</label>
+        <input type="hidden" name="discount_kind" value={discountKind} />
+        <div className="flex gap-2">
+          <input id="discount_value" name="discount_value" inputMode="decimal" className="field-input"
+            value={discount} placeholder="0" aria-invalid={bad.discount_value}
+            onChange={(e) => setDiscount(e.target.value)} />
+          <div role="group" aria-label={t.discount} className="flex shrink-0 overflow-hidden rounded-xl border border-gray-300">
+            {(["percent", "amount"] as const).map((k) => (
+              <button key={k} type="button" aria-pressed={discountKind === k} onClick={() => setDiscountKind(k)}
+                className={`w-12 text-base font-bold ${discountKind === k ? "bg-brand text-white" : "bg-white text-gray-700"}`}>
+                {k === "percent" ? "%" : "$"}
+              </button>
+            ))}
+          </div>
+        </div>
+        {bad.discount_value ? (
+          <p className="mt-1 text-sm text-red-600">{t.badDiscount}</p>
+        ) : (
+          <p className="mt-1 text-xs text-gray-500">{t.discountHelp}</p>
+        )}
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="tax_percent" className="field-label">{t.taxPercent}</label>
           <input id="tax_percent" name="tax_percent" inputMode="decimal" className="field-input"
             value={tax} placeholder="0" aria-invalid={bad.tax_percent}
-            onChange={(e) => setTax(e.target.value)} />
+            onChange={(e) => { setTax(e.target.value); setTaxTouched(true); }} />
         </div>
         <div>
           <label htmlFor="valid_until" className="field-label">{t.validUntil}</label>
@@ -323,11 +367,42 @@ export function EstimateForm({
             defaultValue={v.valid_until} aria-invalid={bad.valid_until} />
         </div>
       </div>
+      {selectedCustomer && (
+        <div className="-mt-1 space-y-2 rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
+          {taxHint ? (
+            <>
+              <p>{fill(taxHint.complete ? t.taxHint : t.taxHintPartial, taxHint)}</p>
+              <div className="flex flex-wrap gap-2">
+                {Number(tax.replace(",", ".")) !== taxHint.rate && (
+                  <button type="button" onClick={() => { setTax(String(taxHint.rate)); setTaxTouched(true); }}
+                    className="rounded-full border border-brand/40 bg-white px-3 py-1.5 font-semibold text-brand-dark active:bg-brand-light">
+                    {fill(t.taxUse, taxHint)}
+                  </button>
+                )}
+                {tax.trim() !== "" && Number(tax.replace(",", ".")) !== 0 && (
+                  <button type="button" onClick={() => { setTax("0"); setTaxTouched(true); }}
+                    className="rounded-full border border-gray-300 bg-white px-3 py-1.5 font-semibold text-gray-700 active:bg-gray-100">
+                    {t.taxNone}
+                  </button>
+                )}
+              </div>
+              {taxHint.state === "NY" && <p className="text-xs text-gray-500">{t.taxNy}</p>}
+            </>
+          ) : (
+            <p className="text-xs text-gray-500">{t.taxNoAddress}</p>
+          )}
+        </div>
+      )}
 
       <dl className="card space-y-1">
         <div className="flex justify-between text-gray-600">
           <dt>{t.subtotal}</dt><dd className="tabular-nums">{formatMoney(sum.subtotal, lang)}</dd>
         </div>
+        {sum.discount > 0 && (
+          <div className="flex justify-between text-brand-dark">
+            <dt>{t.discount}</dt><dd className="tabular-nums">−{formatMoney(sum.discount, lang)}</dd>
+          </div>
+        )}
         {sum.tax > 0 && (
           <div className="flex justify-between text-gray-600">
             <dt>{t.tax}</dt><dd className="tabular-nums">{formatMoney(sum.tax, lang)}</dd>

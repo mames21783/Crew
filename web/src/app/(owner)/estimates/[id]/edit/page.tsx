@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getEstimate, listCustomers, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
+import { taxForAddress } from "@/lib/tax";
 import { PageHeader } from "@/components/PageHeader";
 import { EstimateForm } from "../../EstimateForm";
 import { saveEstimate } from "../../actions";
@@ -13,9 +14,9 @@ export default async function EditEstimatePage({ params }: PageProps<"/estimates
   if (estimate.status === "accepted" || estimate.status === "declined") redirect(`/estimates/${id}`);
 
   // Keep the estimate's customer in the list even if they were archived.
-  const options = customers.map((c) => ({ id: c.id, name: c.name, language: c.language }));
+  const options = customers.map((c) => ({ id: c.id, name: c.name, language: c.language, tax: taxForAddress(c.address) }));
   if (estimate.customers && !options.some((c) => c.id === estimate.customer_id)) {
-    options.unshift({ id: estimate.customer_id, name: estimate.customers.name, language: estimate.customers.language });
+    options.unshift({ id: estimate.customer_id, name: estimate.customers.name, language: estimate.customers.language, tax: null });
   }
 
   return (

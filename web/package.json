@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/packs/*.test.ts"
+    "test": "node --test src/lib/*.test.ts src/lib/packs/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

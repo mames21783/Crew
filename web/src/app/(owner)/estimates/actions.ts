@@ -19,6 +19,13 @@ const fields = z.object({
     .default("")
     .transform((v) => (v === "" ? 0 : Number(v.replace(",", "."))))
     .pipe(z.number().min(0).max(30)),
+  discount_kind: z.enum(["percent", "amount"]).catch("percent"),
+  discount_value: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v) => (v === "" ? 0 : Number(v.replace(/[$,\s%]/g, ""))))
+    .pipe(z.number().min(0).max(1_000_000)),
   valid_until: z
     .string()
     .trim()
@@ -75,6 +82,9 @@ function check(formData: FormData): Checked {
     });
   });
 
+  if (parsed.success && parsed.data.discount_kind === "percent" && parsed.data.discount_value > 100) {
+    fieldErrors.discount_value = true;
+  }
   if (Object.keys(fieldErrors).length > 0 || !parsed.success) {
     return { ok: false, state: { fieldErrors, error: "required", values } };
   }
@@ -100,6 +110,8 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
     p_message: result.data.message,
     p_notes: result.data.notes,
     p_tax_percent: result.data.tax_percent,
+    p_discount_kind: result.data.discount_kind,
+    p_discount_value: result.data.discount_value,
     p_valid_until: result.data.valid_until || null,
     p_items: result.items,
   });

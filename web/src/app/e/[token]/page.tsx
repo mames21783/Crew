@@ -91,17 +91,23 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
                 </td>
               </tr>
             ))}
+            {(estimate.tax_cents > 0 || estimate.discount_cents > 0) && (
+              <tr className="border-b border-dotted border-[#ddd]">
+                <td className="py-[7px]">{words.subtotal}</td>
+                <td className="py-[7px] text-right tabular-nums">{formatMoney(estimate.subtotal_cents, lang)}</td>
+              </tr>
+            )}
+            {estimate.discount_cents > 0 && (
+              <tr className="border-b border-dotted border-[#ddd] text-brand-dark">
+                <td className="py-[7px]">{words.discount}</td>
+                <td className="py-[7px] text-right tabular-nums">−{formatMoney(estimate.discount_cents, lang)}</td>
+              </tr>
+            )}
             {estimate.tax_cents > 0 && (
-              <>
-                <tr className="border-b border-dotted border-[#ddd]">
-                  <td className="py-[7px]">{words.subtotal}</td>
-                  <td className="py-[7px] text-right tabular-nums">{formatMoney(estimate.subtotal_cents, lang)}</td>
-                </tr>
-                <tr className="border-b border-dotted border-[#ddd]">
-                  <td className="py-[7px]">{words.tax} ({estimate.tax_percent}%)</td>
-                  <td className="py-[7px] text-right tabular-nums">{formatMoney(estimate.tax_cents, lang)}</td>
-                </tr>
-              </>
+              <tr className="border-b border-dotted border-[#ddd]">
+                <td className="py-[7px]">{words.tax} ({estimate.tax_percent}%)</td>
+                <td className="py-[7px] text-right tabular-nums">{formatMoney(estimate.tax_cents, lang)}</td>
+              </tr>
             )}
             <tr className="text-base font-bold">
               <td className="pt-2.5">{words.total}</td>

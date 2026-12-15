@@ -108,16 +108,22 @@ export default async function EstimatePage({ params }: PageProps<"/estimates/[id
       </ul>
 
       <dl className="card mx-4 mt-3 space-y-1">
+        {(estimate.tax_cents > 0 || estimate.discount_cents > 0) && (
+          <div className="flex justify-between text-gray-600">
+            <dt>{t.subtotal}</dt><dd className="tabular-nums">{formatMoney(estimate.subtotal_cents, lang)}</dd>
+          </div>
+        )}
+        {estimate.discount_cents > 0 && (
+          <div className="flex justify-between text-brand-dark">
+            <dt>{t.discount}{estimate.discount_kind === "percent" ? ` (${estimate.discount_value}%)` : ""}</dt>
+            <dd className="tabular-nums">−{formatMoney(estimate.discount_cents, lang)}</dd>
+          </div>
+        )}
         {estimate.tax_cents > 0 && (
-          <>
-            <div className="flex justify-between text-gray-600">
-              <dt>{t.subtotal}</dt><dd className="tabular-nums">{formatMoney(estimate.subtotal_cents, lang)}</dd>
-            </div>
-            <div className="flex justify-between text-gray-600">
-              <dt>{t.tax} ({estimate.tax_percent}%)</dt>
-              <dd className="tabular-nums">{formatMoney(estimate.tax_cents, lang)}</dd>
-            </div>
-          </>
+          <div className="flex justify-between text-gray-600">
+            <dt>{t.tax} ({estimate.tax_percent}%)</dt>
+            <dd className="tabular-nums">{formatMoney(estimate.tax_cents, lang)}</dd>
+          </div>
         )}
         <div className="flex justify-between text-xl font-bold">
           <dt>{t.total}</dt><dd className="tabular-nums">{formatMoney(estimate.total_cents, lang)}</dd>
