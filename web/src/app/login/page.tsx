@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { brand } from "@/config/brand";
 import { loginMethods } from "@/lib/env";
@@ -31,6 +32,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         />
         <LoginForm t={t} methods={loginMethods} />
       </div>
+
+      <Link href="/privacy" className="mt-6 self-center text-sm text-gray-500 underline">
+        {t.privacyLink}
+      </Link>
     </main>
   );
 }

@@ -43,6 +43,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <LanguageSwitch lang={lang} />
       </section>
 
+      <Link href="/privacy" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">🔒</span>
+        <span className="flex-1 font-semibold">{t.privacyLink}</span>
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
+
       <section className="card mx-4 mt-4">
         <p className="text-sm text-gray-600">
           {t.signedInAs} <strong>{viewer.email ?? (viewer.phone ? formatPhone(viewer.phone) : "")}</strong>
