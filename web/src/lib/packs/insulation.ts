@@ -7,7 +7,7 @@ export const insulation: Pack = {
   en: "Insulation",
   materials: {
     ins_blown_bag: { es: "Aislamiento soplado (bolsa)", en: "Blown-in insulation (bag)", kind: "material", cents: 4000 },
-    ins_batt_bag: { es: "Rollos de aislamiento (paquete)", en: "Insulation batts (bag)", kind: "material", cents: 5000 },
+    ins_batt_bag: { es: "Rollos de aislamiento (paquete)", en: "Insulation batts (bag)", kind: "material", cents: 6000 },
     ins_baffle: { es: "Deflector de ventilación", en: "Rafter vent baffle", kind: "material", cents: 200 },
     ins_blown_labor_sqft: { es: "Soplar aislamiento (por pie²)", en: "Blow in insulation (per sq ft)", kind: "labor", cents: 75 },
     ins_batt_labor_sqft: { es: "Poner rollos (por pie²)", en: "Install batts (per sq ft)", kind: "labor", cents: 60 },
@@ -15,7 +15,7 @@ export const insulation: Pack = {
   },
   settings: {
     ins_blown_bags_per_1000: { es: "Bolsas de soplado por cada 1,000 pies²", en: "Blown-in bags per 1,000 sq ft", value: 30 },
-    ins_sqft_per_batt_bag: { es: "Pies² por paquete de rollos", en: "Sq ft per bag of batts", value: 40 },
+    ins_sqft_per_batt_bag: { es: "Pies² por paquete de rollos", en: "Sq ft per bag of batts", value: 50 },
   },
   fields: [
     { id: "area_sqft", type: "number", value: null, placeholder: "1200", es: "Área (pies²)", en: "Area (sq ft)" },

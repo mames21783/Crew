@@ -7,7 +7,7 @@ export const demolition: Pack = {
   en: "Demolition",
   materials: {
     demo_labor_sqft: { es: "Demolición (por pie²)", en: "Demolition (per sq ft)", kind: "labor", cents: 400 },
-    demo_dumpster: { es: "Contenedor de 20 yardas", en: "20-yard dumpster", kind: "other", cents: 45000 },
+    demo_dumpster: { es: "Contenedor de 20 yardas", en: "20-yard dumpster", kind: "other", cents: 50000 },
     demo_permit: { es: "Permiso de demolición", en: "Demolition permit", kind: "other", cents: 15000 },
     demo_protection: { es: "Protección de pisos y polvo", en: "Floor and dust protection", kind: "material", cents: 7500 },
   },

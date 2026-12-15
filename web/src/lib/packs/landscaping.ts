@@ -10,7 +10,7 @@ export const landscaping: Pack = {
   en: "Landscaping",
   materials: {
     land_mulch_yard: { es: "Mulch (yarda cúbica)", en: "Mulch (cubic yard)", kind: "material", cents: 4000 },
-    land_rock_ton: { es: "Piedra decorativa (tonelada)", en: "Decorative rock (ton)", kind: "material", cents: 6500 },
+    land_rock_ton: { es: "Piedra decorativa (tonelada)", en: "Decorative rock (ton)", kind: "material", cents: 10000 },
     land_topsoil_yard: { es: "Tierra (yarda cúbica)", en: "Topsoil (cubic yard)", kind: "material", cents: 4500 },
     land_sod_pallet: { es: "Pasto en rollo (tarima)", en: "Sod (pallet)", kind: "material", cents: 25000 },
     land_seed_bag: { es: "Semilla de pasto (bolsa)", en: "Grass seed (bag)", kind: "material", cents: 8000 },

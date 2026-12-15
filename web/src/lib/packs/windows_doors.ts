@@ -18,7 +18,7 @@ export const windowsDoors: Pack = {
     wd_big_window: { es: "Ventana grande", en: "Large window", kind: "material", cents: 70000 },
     wd_ext_door: { es: "Puerta exterior", en: "Exterior door", kind: "material", cents: 50000 },
     wd_int_door: { es: "Puerta interior (con marco)", en: "Interior prehung door", kind: "material", cents: 15000 },
-    wd_slider: { es: "Puerta corrediza", en: "Sliding door", kind: "material", cents: 90000 },
+    wd_slider: { es: "Puerta corrediza", en: "Sliding door", kind: "material", cents: 100000 },
     wd_trim_set: { es: "Molduras (juego por abertura)", en: "Trim (set per opening)", kind: "material", cents: 3000 },
     wd_seal_kit: { es: "Espuma, cinta y sellador (por abertura)", en: "Foam, flashing tape and caulk (per opening)", kind: "material", cents: 1500 },
     wd_window_labor: { es: "Instalar ventana", en: "Window installation", kind: "labor", cents: 20000 },

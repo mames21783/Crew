@@ -6,7 +6,7 @@ export const painting: Pack = {
   es: "Pintura",
   en: "Painting",
   materials: {
-    paint_gallon: { es: "Pintura (galón)", en: "Paint (gallon)", kind: "material", cents: 4500 },
+    paint_gallon: { es: "Pintura (galón)", en: "Paint (gallon)", kind: "material", cents: 5000 },
     primer_gallon: { es: "Primer / sellador (galón)", en: "Primer (gallon)", kind: "material", cents: 3000 },
     paint_tape: { es: "Cinta de pintor (rollo)", en: "Painter's tape (roll)", kind: "material", cents: 700 },
     paint_drop_cloth: { es: "Lona protectora", en: "Drop cloth", kind: "material", cents: 1200 },
