@@ -33,29 +33,33 @@ async function connect() {
     let accountId = existing?.stripe_account_id as string | undefined;
     if (!accountId) {
       const viewer = await getViewer();
-      const account = await stripe().accounts.create(
+      // Accounts v2 (Stripe's required path for new platforms). The owner is
+      // the merchant: Stripe bills its fee to the owner's own account at cost,
+      // Stripe covers losses, and the owner gets the full Stripe Dashboard.
+      // Cuadrix adds only its small application fee on card payments.
+      const account = await stripe().v2.core.accounts.create(
         {
-          country: "US",
-          email: viewer.email ?? undefined,
-          business_profile: { name: business.name },
-          // The owner is the merchant: Stripe bills its fee to the owner's own
-          // account at cost, Stripe covers losses, and the owner gets the full
-          // Stripe Dashboard. Cuadrix adds only its small application fee.
-          controller: {
-            fees: { payer: "account" },
-            losses: { payments: "stripe" },
-            stripe_dashboard: { type: "full" },
+          display_name: business.name,
+          contact_email: viewer.email ?? undefined,
+          dashboard: "full",
+          identity: { country: "us" },
+          configuration: {
+            merchant: {
+              capabilities: {
+                card_payments: { requested: true },
+                ach_debit_payments: { requested: true },
+              },
+            },
           },
-          capabilities: {
-            card_payments: { requested: true },
-            transfers: { requested: true },
-            us_bank_account_ach_payments: { requested: true },
+          defaults: {
+            currency: "usd",
+            responsibilities: { fees_collector: "stripe", losses_collector: "stripe" },
           },
           metadata: { cuadrix_business_id: business.id },
         },
-        // A double tap must not make two accounts.
-        // (Keyed by the minute, so a retry after fixing a Stripe setting isn't stuck on an old answer.)
-        { idempotencyKey: `cuadrix-connect-${business.id}-${Math.floor(Date.now() / 60_000)}` },
+        // A double tap must not make two accounts. (Keyed by the minute, so a
+        // retry after fixing a Stripe setting isn't stuck on an old answer.)
+        { idempotencyKey: `cuadrix-connect-v2-${business.id}-${Math.floor(Date.now() / 60_000)}` },
       );
       const { error } = await db
         .from("business_payments")
@@ -69,12 +73,16 @@ async function connect() {
       accountId = saved!.stripe_account_id as string;
     }
 
-    const link = await stripe().accountLinks.create({
+    const link = await stripe().v2.core.accountLinks.create({
       account: accountId,
-      type: "account_onboarding",
-      collection_options: { fields: "eventually_due" },
-      refresh_url: `${origin}/money/connect`,
-      return_url: `${origin}/money?stripe=back`,
+      use_case: {
+        type: "account_onboarding",
+        account_onboarding: {
+          collection_options: { fields: "eventually_due" },
+          refresh_url: `${origin}/money/connect`,
+          return_url: `${origin}/money?stripe=back`,
+        },
+      },
     });
     return Response.redirect(link.url, 303);
   } catch (error) {

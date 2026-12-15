@@ -7,27 +7,32 @@ import { stripe, stripeTestMode, webhookSecret } from "@/lib/stripe";
 // a customer or owner comes back from a Stripe page, so a payment shows up
 // even if a webhook is late.
 
-/** Save what Stripe says the owner's account can do. */
-export async function syncAccount(account: Stripe.Account) {
-  const db = adminClient();
-  if (!db) return;
-  const { error } = await db
-    .from("business_payments")
-    .update({
-      charges_enabled: Boolean(account.charges_enabled),
-      bank_enabled: account.capabilities?.us_bank_account_ach_payments === "active",
-      details_submitted: Boolean(account.details_submitted),
-    })
-    .eq("stripe_account_id", account.id);
-  if (error) console.error("syncAccount failed", error);
+export type AccountStatus = { charges_enabled: boolean; bank_enabled: boolean; details_submitted: boolean };
+
+/** What an Accounts v2 account can do, in the same terms as our table. */
+function statusOf(account: Stripe.V2.Core.Account): AccountStatus {
+  const caps = account.configuration?.merchant?.capabilities;
+  const userTodo = (account.requirements?.entries ?? []).filter((e) => e.awaiting_action_from === "user");
+  return {
+    charges_enabled: caps?.card_payments?.status === "active",
+    bank_enabled: caps?.ach_debit_payments?.status === "active",
+    details_submitted: userTodo.length === 0,
+  };
 }
 
-/** Look up the account again at Stripe and save it. */
-export async function refreshAccount(accountId: string) {
+/** Look up the account again at Stripe, save it, and return what it can do. */
+export async function refreshAccount(accountId: string): Promise<AccountStatus | null> {
   try {
-    const account = await stripe().accounts.retrieve(accountId);
-    await syncAccount(account);
-    return account;
+    const account = await stripe().v2.core.accounts.retrieve(accountId, {
+      include: ["configuration.merchant", "requirements"],
+    });
+    const status = statusOf(account);
+    const db = adminClient();
+    if (db) {
+      const { error } = await db.from("business_payments").update(status).eq("stripe_account_id", accountId);
+      if (error) console.error("refreshAccount save failed", error);
+    }
+    return status;
   } catch (error) {
     console.error("refreshAccount failed", error);
     return null;

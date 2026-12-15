@@ -19,15 +19,8 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
 
   // Coming back from Stripe (or still waiting on it): ask Stripe for the latest.
   if (paymentsConfigured && setup && !(setup.charges_enabled && setup.bank_enabled)) {
-    const account = await refreshAccount(setup.stripe_account_id);
-    if (account) {
-      setup = {
-        ...setup,
-        charges_enabled: Boolean(account.charges_enabled),
-        bank_enabled: account.capabilities?.us_bank_account_ach_payments === "active",
-        details_submitted: Boolean(account.details_submitted),
-      };
-    }
+    const status = await refreshAccount(setup.stripe_account_id);
+    if (status) setup = { ...setup, ...status };
   }
 
   const stats = invoiceStats(invoices);
