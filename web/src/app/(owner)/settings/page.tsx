@@ -7,10 +7,10 @@ import { formatPhone } from "@/lib/phone";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PageHeader } from "@/components/PageHeader";
 import { TradePicker } from "@/components/TradePicker";
-import { updateTrades } from "./actions";
+import { updateBusiness, updateTrades } from "./actions";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
-  const { saved } = await searchParams;
+  const { saved, error } = await searchParams;
   const { business } = await requireBusiness();
   const viewer = await getViewer();
   const { lang, t } = await getT();
@@ -18,12 +18,26 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   return (
     <main>
       <PageHeader title={t.settings} backHref="/home" backLabel={t.back} />
-      <section className="card mx-4">
+      <form action={updateBusiness} className="card mx-4 space-y-3">
         <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{t.yourBusiness}</h2>
-        <p className="mt-1 text-lg font-semibold">{business.name}</p>
-        {business.owner_name && <p className="text-gray-600">{business.owner_name}</p>}
-        {business.phone && <p className="text-gray-600">{formatPhone(business.phone)}</p>}
-      </section>
+        <div>
+          <label htmlFor="name" className="field-label">{t.businessName}</label>
+          <input id="name" name="name" className="field-input" defaultValue={business.name}
+            required maxLength={120} aria-invalid={error === "business"} />
+          {error === "business" && <p className="mt-1 text-sm text-red-600">{t.required}</p>}
+        </div>
+        <div>
+          <label htmlFor="owner_name" className="field-label">{t.ownerName}</label>
+          <input id="owner_name" name="owner_name" className="field-input" autoComplete="name"
+            defaultValue={business.owner_name ?? ""} maxLength={120} />
+        </div>
+        <div>
+          <label htmlFor="phone" className="field-label">{t.businessPhone}</label>
+          <input id="phone" name="phone" type="tel" inputMode="tel" className="field-input" autoComplete="tel"
+            defaultValue={business.phone ? formatPhone(business.phone) : ""} placeholder="(914) 555-0187" maxLength={40} />
+        </div>
+        <button className="btn-secondary">{saved === "business" ? `✓ ${t.save}` : t.save}</button>
+      </form>
 
       <form action={updateTrades} className="card mx-4 mt-4">
         <h2 className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{t.yourTrades}</h2>
