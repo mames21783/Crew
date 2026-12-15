@@ -16,6 +16,8 @@ export type PublicEstimate = {
   responded_at: string | null;
   responder_name: string;
   preview: boolean;
+  /** Set once the owner made an invoice from this estimate. */
+  invoice_token?: string | null;
   business: { name: string; phone: string };
   customer: { name: string; address: string; language: "en" | "es" };
   items: { kind: string; description: string; quantity: number; unit_price_cents: number }[];

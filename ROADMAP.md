@@ -16,6 +16,7 @@ Michael reviews and merges. The order can change after owner interviews.
 - AI estimates: the owner says or types the job in Spanish, and Claude picks the calculator, fills in the measurements and adds custom lines (prices come from the owner's own price list, and Claude never invents a price). Voice goes to Deepgram (Nova-3 multilingual, handles Spanish, English and Spanglish, about $0.005 a minute) once its key is added; until then the browser's own dictation is used, with a Spanish/English choice.
 - Polished English for English-speaking customers: one tap translates the lines and the message.
 - Optional discount at the bottom of an estimate (% or $, at the owner's discretion), taken off before tax.
+- Invoices and getting paid: an accepted estimate becomes an invoice in one tap. The customer pays from their link by card or bank (ACH) through each owner's own Stripe account, or the owner marks it paid with cash, check, Zelle or Venmo. Stripe's fee is charged to the owner at cost, Cuadrix adds 0.5% on card payments, and the owner sees what they'll receive before the customer pays.
 - Sales tax filled in from the customer's ZIP code: the full county rate in New York (Yonkers and NYC included), the state rate elsewhere with a note when local tax can add more. The owner can change it, with a reminder about NY capital improvements.
 
 ## Design rule: simple first, more later
@@ -45,8 +46,8 @@ All-inclusive monthly plans (approved Dec 15, 2026):
 ## Before launch
 
 1. ~~The rest of the trade calculators.~~ Done. Anything else goes through the custom job path (step 6).
-2. **Bilingual documents.** ~~Estimates~~ done; invoices get the same button when invoices are built.
-3. **Invoices and getting paid.** Deposits, card and bank payments, and automatic payment reminders. Cuadrix adds a 0.5% fee on card payments; Stripe's processing fee is passed through at cost, and both are shown before the customer pays. *Needs: a Stripe account (cards 2.9% + 30¢; Connect may add about $2 a month per active business, paid by Cuadrix).*
+2. **Bilingual documents.** ~~Estimates and invoices~~ done (invoice lines carry over the estimate's customer-language text).
+3. **Invoices and getting paid.** ~~Invoices, card and bank payments~~ done. Still to do: deposits and automatic payment reminders. Cuadrix adds a 0.5% fee on card payments; Stripe's processing fee is charged to the owner's own Stripe account at cost, and the owner sees both before sending the invoice. Because owners pay Stripe directly, Cuadrix pays no monthly Connect fee per business. Setup: `web/README.md`, step 4.
 4. **Automatic messages by WhatsApp and text.** Each customer has a preferred channel (WhatsApp, text or email), chosen by the owner or by the customer. Payment reminders, appointment reminders and review requests go out automatically on that channel. **Cuadrix pays for all messages. Owners are never billed by Meta, Twilio or anyone else.**
    - How: one Cuadrix account with a messaging provider (Twilio suggested) handles both WhatsApp and text. Each owner connects their own WhatsApp Business number in a few taps, and the number is registered under Cuadrix's account, so messages come from the owner's number but the bill comes to Cuadrix. Automatic WhatsApp messages use templates that Meta approves.
    - Cost to Cuadrix (US, Dec 2026, to confirm before signup): a WhatsApp reminder is about $0.0034 (Meta) + $0.005 (Twilio) ≈ 1¢; a text is about 1¢ plus carrier fees. 100 reminders a month costs Cuadrix roughly $1–2 per owner, small enough to include in the plan price.

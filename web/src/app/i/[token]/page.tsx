@@ -1,0 +1,169 @@
+import type { Metadata } from "next";
+import { customerText } from "@/lib/estimate-text";
+import { formatMoney } from "@/lib/money";
+import { formatPhone } from "@/lib/phone";
+import { MIN_ONLINE_PAYMENT_CENTS } from "@/lib/fees";
+import { confirmReturn } from "@/lib/payments";
+import { paymentsConfigured } from "@/lib/stripe";
+import { PrintButton } from "../../e/[token]/PrintButton";
+import { getPublicInvoice } from "./data";
+import { payInvoice } from "./actions";
+
+export async function generateMetadata({ params }: PageProps<"/i/[token]">): Promise<Metadata> {
+  const { token } = await params;
+  const invoice = await getPublicInvoice(token);
+  return {
+    title: invoice ? `${customerText[invoice.customer.language].invoice} #${invoice.number} · ${invoice.business.name}` : "Invoice",
+    robots: { index: false, follow: false },
+  };
+}
+
+function formatDate(iso: string, lang: "es" | "en") {
+  return new Date(iso).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric" });
+}
+
+export default async function PublicInvoicePage({ params, searchParams }: PageProps<"/i/[token]">) {
+  const { token } = await params;
+  const query = await searchParams;
+  const returned = typeof query.paid === "string" ? query.paid : null;
+  if (returned && paymentsConfigured) await confirmReturn(token, returned);
+  const invoice = await getPublicInvoice(token);
+
+  if (!invoice) {
+    return (
+      <main className="mx-auto max-w-xl px-5 py-16 text-center">
+        <p className="text-gray-700">{customerText.en.invoiceNotFound}</p>
+        <p className="mt-2 text-gray-500">{customerText.es.invoiceNotFound}</p>
+      </main>
+    );
+  }
+
+  const lang = invoice.customer.language;
+  const words = customerText[lang];
+  const { business, customer } = invoice;
+  const money = (c: number) => formatMoney(c, lang);
+  const canPayOnline = paymentsConfigured && invoice.can_pay_card && invoice.total_cents >= MIN_ONLINE_PAYMENT_CENTS;
+  const payError = query.pay === "error";
+  const phoneHref = business.phone ? `tel:${business.phone.replace(/[^\d+]/g, "")}` : null;
+
+  const payButton = (method: "card" | "bank", label: string, sub: string, icon: string, primary: boolean) => (
+    <form action={payInvoice}>
+      <input type="hidden" name="token" value={token} />
+      <input type="hidden" name="method" value={method} />
+      <button disabled={invoice.preview}
+        className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left font-semibold disabled:opacity-60 ${primary ? "border-brand bg-brand text-white active:bg-brand-dark" : "border-line bg-white text-gray-900 active:bg-gray-50"}`}>
+        <span className="text-2xl" aria-hidden="true">{icon}</span>
+        <span className="flex-1">
+          {label}
+          <span className={`block text-xs font-medium ${primary ? "opacity-90" : "text-muted"}`}>{sub}</span>
+        </span>
+      </button>
+    </form>
+  );
+
+  return (
+    <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
+      {invoice.preview && (
+        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 print:hidden">{words.preview}</p>
+      )}
+
+      {invoice.status === "open" && (
+        <section className="card mb-3 space-y-2.5 print:hidden">
+          <p className="text-sm font-semibold text-muted">{words.amountDue}</p>
+          <p className="-mt-2 text-3xl font-extrabold tracking-tight tabular-nums">{money(invoice.total_cents)}</p>
+          {payError && <p role="alert" className="text-sm font-medium text-red-600">{words.payError}</p>}
+          {canPayOnline ? (
+            <>
+              {payButton("card", words.payCard, words.payCardSub, "💳", true)}
+              {invoice.can_pay_bank && payButton("bank", words.payBank, words.payBankSub, "🏦", false)}
+              <p className="text-xs text-muted">🔒 {words.paySecure}</p>
+            </>
+          ) : (
+            <p className="text-sm text-gray-700">{words.payOffline(business.name)}</p>
+          )}
+        </section>
+      )}
+      {invoice.status === "processing" && (
+        <p role="status" className="mb-3 rounded-xl bg-blue-50 px-4 py-3 font-semibold text-blue-800">🏦 {words.processing}</p>
+      )}
+      {invoice.status === "paid" && (
+        <p role="status" className="mb-3 rounded-xl bg-brand-light px-4 py-3 font-semibold text-brand-dark">
+          ✓ {returned ? words.thanksPaid : `${words.paidOn} ${invoice.paid_at ? formatDate(invoice.paid_at, lang) : ""}`}
+        </p>
+      )}
+      {invoice.status === "void" && (
+        <p className="mb-3 rounded-xl bg-gray-100 px-4 py-3 font-semibold text-gray-700">{words.voided}</p>
+      )}
+
+      <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">
+        {invoice.status === "paid" && (
+          <div className="absolute top-20 -right-2 rotate-12 rounded-lg border-[3px] border-brand bg-white/85 px-3.5 py-1 font-sans text-xl font-black tracking-[3px] text-brand opacity-85">
+            {words.paid.toUpperCase()}
+          </div>
+        )}
+        <header className="mb-3 flex items-start justify-between gap-4 border-b-2 border-brand pb-2.5">
+          <div>
+            <p className="text-base font-bold text-brand-dark">{business.name}</p>
+            {phoneHref && <a href={phoneHref} className="text-xs text-muted">{formatPhone(business.phone)}</a>}
+          </div>
+          <div className="text-right">
+            <p className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{words.invoice}</p>
+            <p className="text-xs text-muted">#{invoice.number}</p>
+            <p className="text-xs text-muted">{formatDate(invoice.created_at, lang)}</p>
+          </div>
+        </header>
+
+        <p className="text-sm">
+          <b>{words.billedTo}:</b> {customer.name}
+          {customer.address && <><br /><span className="text-xs text-muted">{customer.address}</span></>}
+        </p>
+        {invoice.title && <p className="mt-2 text-base font-bold">{invoice.title}</p>}
+
+        <table className="mt-2 w-full border-collapse text-sm">
+          <tbody>
+            {invoice.items.map((item, index) => (
+              <tr key={index} className="border-b border-dotted border-[#ddd] align-top">
+                <td className="py-[7px] pr-2.5">
+                  <p className="whitespace-pre-wrap">{item.description}</p>
+                  {item.quantity !== 1 && (
+                    <p className="text-xs text-muted tabular-nums">{item.quantity} × {money(item.unit_price_cents)}</p>
+                  )}
+                </td>
+                <td className="py-[7px] text-right whitespace-nowrap tabular-nums">{money(Math.round(item.quantity * item.unit_price_cents))}</td>
+              </tr>
+            ))}
+            {(invoice.tax_cents > 0 || invoice.discount_cents > 0) && (
+              <tr className="border-b border-dotted border-[#ddd]">
+                <td className="py-[7px]">{words.subtotal}</td>
+                <td className="py-[7px] text-right tabular-nums">{money(invoice.subtotal_cents)}</td>
+              </tr>
+            )}
+            {invoice.discount_cents > 0 && (
+              <tr className="border-b border-dotted border-[#ddd] text-brand-dark">
+                <td className="py-[7px]">{words.discount}</td>
+                <td className="py-[7px] text-right tabular-nums">−{money(invoice.discount_cents)}</td>
+              </tr>
+            )}
+            {invoice.tax_cents > 0 && (
+              <tr className="border-b border-dotted border-[#ddd]">
+                <td className="py-[7px]">{words.tax} ({invoice.tax_percent}%)</td>
+                <td className="py-[7px] text-right tabular-nums">{money(invoice.tax_cents)}</td>
+              </tr>
+            )}
+            <tr className="text-base font-bold">
+              <td className="pt-2.5">{words.total}</td>
+              <td className="pt-2.5 text-right tabular-nums">{money(invoice.total_cents)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+
+      {phoneHref && (
+        <p className="mt-4 text-center text-sm text-gray-600">
+          {words.questions} <a href={phoneHref} className="font-semibold text-brand">{formatPhone(business.phone)}</a>
+        </p>
+      )}
+      <div className="mt-2"><PrintButton label={words.print} /></div>
+    </main>
+  );
+}

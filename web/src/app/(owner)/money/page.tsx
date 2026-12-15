@@ -1,0 +1,115 @@
+import { getPaymentSetup, invoiceStats, listInvoices, requireBusiness } from "@/lib/data";
+import { getT } from "@/lib/i18n";
+import { formatMoney } from "@/lib/money";
+import { paymentsConfigured, stripeTestMode } from "@/lib/stripe";
+import { refreshAccount } from "@/lib/payments";
+import { PageHeader } from "@/components/PageHeader";
+import { InvoiceList } from "./InvoiceList";
+
+const STRIPE_DASHBOARD = "https://dashboard.stripe.com/";
+
+export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
+  const { role } = await requireBusiness();
+  const { t, lang } = await getT();
+  const problem = (await searchParams).stripe;
+  const [initialSetup, invoices] = await Promise.all([getPaymentSetup(), listInvoices()]);
+  let setup = initialSetup;
+
+  // Coming back from Stripe (or still waiting on it): ask Stripe for the latest.
+  if (paymentsConfigured && setup && !(setup.charges_enabled && setup.bank_enabled)) {
+    const account = await refreshAccount(setup.stripe_account_id);
+    if (account) {
+      setup = {
+        ...setup,
+        charges_enabled: Boolean(account.charges_enabled),
+        bank_enabled: account.capabilities?.us_bank_account_ach_payments === "active",
+        details_submitted: Boolean(account.details_submitted),
+      };
+    }
+  }
+
+  const stats = invoiceStats(invoices);
+  const isOwner = role === "owner";
+  const connectForm = (label: string) =>
+    isOwner ? (
+      <form action="/money/connect" method="post" className="mt-3">
+        <button className="btn-primary">{label}</button>
+      </form>
+    ) : (
+      <p className="mt-2 text-sm text-muted">{t.connectOwnerOnly}</p>
+    );
+
+  let paymentsCard: React.ReactNode;
+  if (setup === undefined) {
+    paymentsCard = <p className="text-sm text-amber-800">{t.connectNeedsFile}</p>;
+  } else if (!paymentsConfigured) {
+    paymentsCard = <p className="text-sm text-muted">{t.connectNotConfigured}</p>;
+  } else if (!setup) {
+    paymentsCard = (
+      <>
+        <p className="text-[17px] font-bold">💳 {t.connectTitle}</p>
+        <p className="mt-1 text-sm text-gray-700">{t.connectBody}</p>
+        <p className="mt-2 text-xs text-muted">{t.connectFees}</p>
+        {connectForm(t.connectButton)}
+      </>
+    );
+  } else if (!setup.charges_enabled) {
+    paymentsCard = setup.details_submitted ? (
+      <p className="text-sm text-gray-700">⏳ {t.connectReview}</p>
+    ) : (
+      <>
+        <p className="text-sm font-semibold text-gray-800">{t.connectFinish}</p>
+        {connectForm(t.connectFinishButton)}
+      </>
+    );
+  } else {
+    paymentsCard = (
+      <>
+        <p className="font-semibold text-brand-dark">✓ {setup.bank_enabled ? t.connectReadyBank : t.connectReady}</p>
+        <p className="mt-1 text-xs text-muted">{t.connectFees}</p>
+        <a href={STRIPE_DASHBOARD} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-brand">
+          {t.stripeDashboard} ↗
+        </a>
+      </>
+    );
+  }
+
+  return (
+    <main className="pb-6">
+      <PageHeader title={t.moneyTitle} />
+      <div className="px-4">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-[14px] border border-line bg-white p-2.5">
+            <p className="text-[19px] font-extrabold tracking-tight text-amber-700">{formatMoney(stats.owed, lang).replace(/\.00$/, "")}</p>
+            <p className="text-[11.5px] font-semibold text-muted">{t.owed}</p>
+          </div>
+          <div className="rounded-[14px] border border-line bg-white p-2.5">
+            <p className="text-[19px] font-extrabold tracking-tight text-brand">{formatMoney(stats.collectedThisMonth, lang).replace(/\.00$/, "")}</p>
+            <p className="text-[11.5px] font-semibold text-muted">{t.collectedMonth}</p>
+          </div>
+        </div>
+
+        {(problem === "error" || problem === "not-configured" || problem === "owner-only") && (
+          <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            {problem === "owner-only" ? t.connectOwnerOnly : problem === "not-configured" ? t.connectNotConfigured : t.connectError}
+          </p>
+        )}
+
+        <section className="card mt-3">{paymentsCard}</section>
+        {paymentsConfigured && stripeTestMode && setup && (
+          <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{t.testMode}</p>
+        )}
+
+        <h2 className="section-title">{t.invoices}</h2>
+        {invoices.length > 0 ? (
+          <InvoiceList invoices={invoices} t={t} lang={lang} />
+        ) : (
+          <div className="card text-center">
+            <p className="font-semibold">{t.noInvoices}</p>
+            <p className="mt-1 text-sm text-muted">{t.noInvoicesSub}</p>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

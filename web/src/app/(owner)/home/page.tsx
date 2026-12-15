@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { countCustomers, estimateStats, listEstimates, requireBusiness } from "@/lib/data";
+import { countCustomers, estimateStats, invoiceStats, listEstimates, listInvoices, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { Greeting } from "@/components/Greeting";
@@ -10,7 +10,8 @@ import { EstimateList } from "../estimates/EstimateList";
 export default async function HomePage() {
   const { business } = await requireBusiness();
   const { t, lang } = await getT();
-  const [customers, stats, estimates] = await Promise.all([countCustomers(), estimateStats(), listEstimates()]);
+  const [customers, stats, estimates, invoices] = await Promise.all([countCustomers(), estimateStats(), listEstimates(), listInvoices()]);
+  const { owed } = invoiceStats(invoices);
   const firstName = business.owner_name.split(" ")[0] ?? "";
   const recent = estimates.slice(0, 5);
 
@@ -51,14 +52,16 @@ export default async function HomePage() {
               <span className="block text-xs font-medium text-muted">{customers}</span>
             </span>
           </Link>
-          <div aria-disabled="true" title={t.comingSoon}
-            className="flex items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-3.5 font-bold opacity-60">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-gray-100 text-xl" aria-hidden="true">💵</span>
+          <Link href="/money"
+            className="flex items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-3.5 font-bold active:bg-gray-50">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">💵</span>
             <span className="text-[15px] leading-tight">
               {t.homeCollect}
-              <span className="block text-xs font-medium text-muted">{t.comingSoon}</span>
+              <span className="block text-xs font-medium text-muted">
+                {owed > 0 ? `${formatMoney(owed, lang).replace(/\.00$/, "")} ${t.owed.toLowerCase()}` : t.homeCollectSub}
+              </span>
             </span>
-          </div>
+          </Link>
         </div>
       </div>
 

@@ -120,6 +120,10 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
         )}
       </article>
 
+      {estimate.invoice_token && (
+        <a href={`/i/${estimate.invoice_token}`} className="btn-primary mt-3 print:hidden">💳 {words.payInvoiceLink}</a>
+      )}
+
       <section className="card mt-3">
         {answered ? (
           <p className={`font-semibold ${estimate.status === "accepted" ? "text-brand-dark" : "text-gray-700"}`}>

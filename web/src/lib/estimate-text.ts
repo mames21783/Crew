@@ -1,4 +1,4 @@
-// Words the CUSTOMER sees on an estimate, in their own language.
+// Words the CUSTOMER sees on an estimate or invoice, in their own language.
 // (The owner's words are in dictionary.ts.)
 export const customerText = {
   en: {
@@ -33,6 +33,28 @@ export const customerText = {
     textMessage: (name: string, business: string, url: string) =>
       `Hi ${name}, here is your estimate from ${business}: ${url}`,
     emailSubject: (business: string, n: number) => `Your estimate #${n} from ${business}`,
+    // Invoices
+    invoice: "Invoice",
+    billedTo: "Bill to",
+    amountDue: "Amount due",
+    payTitle: (amount: string) => `Pay ${amount}`,
+    payCard: "Pay by card",
+    payCardSub: "Credit or debit card",
+    payBank: "Pay from bank account",
+    payBankSub: "Bank transfer (ACH)",
+    paySecure: "Secure payment by Stripe. We never see your card or bank details.",
+    payOffline: (business: string) => `To pay this invoice, please contact ${business}.`,
+    paid: "Paid",
+    paidOn: "Paid on",
+    thanksPaid: "Thank you! Your payment was received.",
+    processing: "Your bank payment is on its way. It usually takes 3 to 5 business days.",
+    payError: "We couldn't start the payment. Please try again.",
+    payInvoiceLink: "View and pay invoice",
+    voided: "This invoice was cancelled.",
+    invoiceNotFound: "This invoice link isn't valid anymore. Please contact the business for a new one.",
+    invoiceTextMessage: (name: string, business: string, url: string) =>
+      `Hi ${name}, here is your invoice from ${business}: ${url}`,
+    invoiceEmailSubject: (business: string, n: number) => `Your invoice #${n} from ${business}`,
   },
   es: {
     estimate: "Presupuesto",
@@ -66,6 +88,28 @@ export const customerText = {
     textMessage: (name: string, business: string, url: string) =>
       `Hola ${name}, aquí está su presupuesto de ${business}: ${url}`,
     emailSubject: (business: string, n: number) => `Su presupuesto #${n} de ${business}`,
+    // Invoices
+    invoice: "Factura",
+    billedTo: "Para",
+    amountDue: "Total a pagar",
+    payTitle: (amount: string) => `Pagar ${amount}`,
+    payCard: "Pagar con tarjeta",
+    payCardSub: "Tarjeta de crédito o débito",
+    payBank: "Pagar desde su cuenta de banco",
+    payBankSub: "Transferencia bancaria (ACH)",
+    paySecure: "Pago seguro con Stripe. Nunca vemos los datos de su tarjeta o banco.",
+    payOffline: (business: string) => `Para pagar esta factura, comuníquese con ${business}.`,
+    paid: "Pagada",
+    paidOn: "Pagada el",
+    thanksPaid: "¡Gracias! Recibimos su pago.",
+    processing: "Su pago por banco va en camino. Normalmente tarda de 3 a 5 días hábiles.",
+    payError: "No pudimos iniciar el pago. Intente de nuevo.",
+    payInvoiceLink: "Ver y pagar la factura",
+    voided: "Esta factura fue cancelada.",
+    invoiceNotFound: "Este enlace de factura ya no es válido. Pida uno nuevo al negocio.",
+    invoiceTextMessage: (name: string, business: string, url: string) =>
+      `Hola ${name}, aquí está su factura de ${business}: ${url}`,
+    invoiceEmailSubject: (business: string, n: number) => `Su factura #${n} de ${business}`,
   },
 };
 
