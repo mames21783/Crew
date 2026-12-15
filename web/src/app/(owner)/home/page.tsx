@@ -21,11 +21,7 @@ export default async function HomePage() {
         <Greeting t={t} name={firstName} /> 👋
       </h1>
 
-      <div className="mt-3.5 grid grid-cols-3 gap-2">
-        <Link href="/customers" className="rounded-[14px] border border-line bg-white p-2.5 active:bg-gray-50">
-          <p className="text-[19px] font-extrabold tracking-tight">{customers}</p>
-          <p className="text-[11.5px] font-semibold text-muted">{t.customersCount}</p>
-        </Link>
+      <div className="mt-3.5 grid grid-cols-2 gap-2">
         <Link href="/estimates" className="rounded-[14px] border border-line bg-white p-2.5 active:bg-gray-50">
           <p className="text-[19px] font-extrabold tracking-tight text-amber-700">{formatMoney(stats.waiting, lang).replace(/\.00$/, "")}</p>
           <p className="text-[11.5px] font-semibold text-muted">{t.toAccept}</p>
@@ -36,20 +32,34 @@ export default async function HomePage() {
         </Link>
       </div>
 
-      <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+      <div className="mt-3.5 space-y-2.5">
         <Link href={customers === 0 ? "/customers/new" : "/estimates/new"}
-          className="flex items-center gap-2.5 rounded-[14px] border border-brand bg-brand px-3 py-3.5 font-bold text-white active:bg-brand-dark">
-          <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[11px] bg-white/20 text-xl" aria-hidden="true">🎙️</span>
-          <span className="text-[14.5px] leading-tight">
+          className="flex items-center gap-3 rounded-2xl border border-brand bg-brand px-4 py-4 font-bold text-white active:bg-brand-dark">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[13px] bg-white/20 text-2xl" aria-hidden="true">🎙️</span>
+          <span className="flex-1 text-[17px] leading-tight">
             {t.newEstimate}
-            <span className="block text-xs font-medium opacity-85">{t.newEstimateSub}</span>
+            <span className="mt-0.5 block text-[13px] font-medium opacity-90">{t.homeEstimateSub}</span>
           </span>
+          <ChevronRightIcon className="h-5 w-5 opacity-80" />
         </Link>
-        <Link href="/customers/new"
-          className="flex items-center gap-2.5 rounded-[14px] border border-line bg-white px-3 py-3.5 text-[14.5px] font-bold active:bg-gray-50">
-          <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">👤</span>
-          {t.newCustomer}
-        </Link>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Link href="/customers"
+            className="flex items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-3.5 font-bold active:bg-gray-50">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">👥</span>
+            <span className="text-[15px] leading-tight">
+              {t.homeCustomers}
+              <span className="block text-xs font-medium text-muted">{customers}</span>
+            </span>
+          </Link>
+          <div aria-disabled="true" title={t.comingSoon}
+            className="flex items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-3.5 font-bold opacity-60">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-gray-100 text-xl" aria-hidden="true">💵</span>
+            <span className="text-[15px] leading-tight">
+              {t.homeCollect}
+              <span className="block text-xs font-medium text-muted">{t.comingSoon}</span>
+            </span>
+          </div>
+        </div>
       </div>
 
       {customers === 0 ? (
@@ -78,10 +88,14 @@ export default async function HomePage() {
         </>
       )}
 
-      <div className="mt-4 rounded-2xl bg-brand-light p-3.5">
-        <p className="font-semibold text-brand-dark">{t.nextSteps}</p>
-        <p className="mt-1 text-sm text-gray-700">{t.nextStepsBody}</p>
-      </div>
+      <Link href="/plan" className="card mt-4 mb-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">🧰</span>
+        <div className="flex-1">
+          <p className="font-semibold">{t.moreTools}</p>
+          <p className="text-sm text-muted">{t.moreToolsSub}</p>
+        </div>
+        <ChevronRightIcon className="h-5 w-5 text-gray-400" />
+      </Link>
     </main>
   );
 }

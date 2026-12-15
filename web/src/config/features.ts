@@ -1,0 +1,49 @@
+// Everything Cuadrix includes, for the "What your plan includes" screen.
+// "ready" is live today; the rest is on the roadmap (ROADMAP.md). Keep this
+// list in step with the roadmap so owners always see what they're paying for.
+
+export type Feature = { emoji: string; es: string; en: string; whyEs: string; whyEn: string; ready: boolean };
+
+const f = (emoji: string, es: string, en: string, whyEs: string, whyEn: string, ready = false): Feature =>
+  ({ emoji, es, en, whyEs, whyEn, ready });
+
+export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
+  {
+    es: "Estimados", en: "Estimates",
+    items: [
+      f("📝", "Estimados profesionales", "Professional estimates", "Tu cliente los acepta desde su teléfono.", "Your customer accepts from their phone.", true),
+      f("🧮", "Calculadora de materiales", "Materials calculator", "29 oficios: de medidas a materiales con tus precios.", "29 trades: from measurements to materials at your prices.", true),
+      f("💬", "Enviar por WhatsApp, texto o correo", "Send by WhatsApp, text or email", "Con un toque, desde tu propio teléfono.", "One tap, from your own phone.", true),
+      f("🌎", "Tú en español, tu cliente en inglés", "You in Spanish, your customer in English", "Cada cliente lo recibe en su idioma.", "Each customer gets it in their language.", true),
+      f("🎙️", "Estimados por voz con IA", "AI voice estimates", "Di el trabajo y la IA llena el estimado.", "Say the job and AI fills in the estimate."),
+      f("📼", "Grabar la visita al cliente", "Record the site walkthrough", "Para no olvidar nada de lo que pidió.", "So you never miss what they asked for."),
+      f("✍️", "Órdenes de cambio con firma", "Signed change orders", "Trabajo extra aprobado por escrito.", "Extra work approved in writing."),
+      f("📊", "Revisión de precios de tu zona", "Local price check", "Te avisa si estás cobrando muy poco.", "Warns you if you're charging too little."),
+    ],
+  },
+  {
+    es: "Cobros", en: "Getting paid",
+    items: [
+      f("🧾", "Facturas", "Invoices", "Del estimado a la factura en un toque.", "From estimate to invoice in one tap."),
+      f("💳", "Pagos con tarjeta y banco", "Card and bank payments", "Sin cargo de Cuadrix por cobrar.", "No Cuadrix fee on payments."),
+      f("⏰", "Recordatorios automáticos", "Automatic reminders", "Por WhatsApp o texto, incluidos en tu plan.", "By WhatsApp or text, included in your plan."),
+    ],
+  },
+  {
+    es: "Trabajos y cuadrilla", en: "Jobs and crew",
+    items: [
+      f("📸", "Fotos de antes y después", "Before and after photos", "Guardadas en cada cliente.", "Filed on each customer."),
+      f("🛒", "Lista de materiales para la tienda", "Shopping list for the store", "Directo de la calculadora.", "Straight from the calculator."),
+      f("⏱️", "Reloj de la cuadrilla", "Crew time clock", "Horas listas para la nómina.", "Hours ready for payroll."),
+      f("💰", "Ganancia por trabajo", "Profit per job", "Sabe qué trabajos te dejan dinero.", "Learn which jobs make you money."),
+    ],
+  },
+  {
+    es: "Tu negocio", en: "Your business",
+    items: [
+      f("👥", "Clientes", "Customers", "Todos tus clientes en un lugar.", "All your customers in one place.", true),
+      f("⭐", "Reseñas de Google", "Google reviews", "Pídelas y contéstalas desde la app.", "Ask for them and answer from the app."),
+      f("📋", "Recordatorios de papeles", "Paperwork reminders", "Licencias, seguros, permisos y 1099.", "Licenses, insurance, permits and 1099s."),
+    ],
+  },
+];
