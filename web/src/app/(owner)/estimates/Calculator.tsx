@@ -70,6 +70,7 @@ export function Calculator({ t, lang, prices, settings, trades, onAdd }: {
   const packs = [...PACKS].sort((a, b) => Number(trades.includes(b.trade)) - Number(trades.includes(a.trade)));
   const [open, setOpen] = useState(false);
   const [packId, setPackId] = useState(packs[0].id);
+  const [showAll, setShowAll] = useState(false);
   const [values, setValues] = useState<Record<string, Values>>({});
 
   if (!open) {
@@ -82,6 +83,8 @@ export function Calculator({ t, lang, prices, settings, trades, onAdd }: {
   }
 
   const pack = packs.find((p) => p.id === packId) ?? packs[0];
+  // Chips for the business's own trades; the rest behind "Other trades".
+  const own = packs.filter((p) => trades.includes(p.trade));
   const packValues = values[pack.id] ?? {};
   const setValue = (id: string, v: string | boolean) =>
     setValues((all) => ({ ...all, [pack.id]: { ...all[pack.id], [id]: v } }));
@@ -99,12 +102,18 @@ export function Calculator({ t, lang, prices, settings, trades, onAdd }: {
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        {packs.map((p) => (
+        {(showAll || own.length === 0 ? packs : packs.filter((p) => own.includes(p) || p.id === pack.id)).map((p) => (
           <button key={p.id} type="button" role="tab" aria-selected={p.id === pack.id} onClick={() => setPackId(p.id)}
             className={`rounded-full px-3 py-[7px] text-[13px] font-bold ${p.id === pack.id ? "bg-brand text-white" : "bg-[#eef1ef] text-muted"}`}>
             {p[lang]}
           </button>
         ))}
+        {!showAll && own.length > 0 && own.length < packs.length && (
+          <button type="button" onClick={() => setShowAll(true)}
+            className="rounded-full border border-line px-3 py-[7px] text-[13px] font-bold text-muted">
+            + {t.calcMoreTrades}
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-2">

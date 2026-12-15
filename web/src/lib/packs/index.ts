@@ -7,11 +7,33 @@ import { fencing } from "./fencing.ts";
 import { landscaping } from "./landscaping.ts";
 import { painting } from "./painting.ts";
 import { roofing } from "./roofing.ts";
+import { pavers } from "./pavers.ts";
+import { flooring } from "./flooring.ts";
+import { tile } from "./tile.ts";
+import { decks } from "./decks.ts";
+import { siding } from "./siding.ts";
+import { gutters } from "./gutters.ts";
+import { framing } from "./framing.ts";
+import { demolition } from "./demolition.ts";
+import { junkRemoval } from "./junk_removal.ts";
+import { pressureWashing } from "./pressure_washing.ts";
+import { treeService } from "./tree_service.ts";
+import { masonry } from "./masonry.ts";
+import { insulation } from "./insulation.ts";
+import { windowsDoors } from "./windows_doors.ts";
+import { plumbing } from "./plumbing.ts";
+import { electrical } from "./electrical.ts";
+import { hvac } from "./hvac.ts";
+import { pools } from "./pools.ts";
+import { irrigation } from "./irrigation.ts";
+import { handyman } from "./handyman.ts";
 
 export type { Field, Material, Pack, PackResult, PriceBook, Settings, TakeoffLine, Values, Words } from "./types.ts";
 
 /** Every trade pack, in the order the calculator shows them. Add new trades here. */
-export const PACKS: Pack[] = [landscaping, cleaning, painting, concrete, drywall, roofing, fencing];
+export const PACKS: Pack[] = [landscaping, cleaning, painting, concrete, drywall, roofing, fencing, pavers, flooring, tile, decks, siding, gutters,
+  framing, demolition, junkRemoval, pressureWashing, treeService, masonry, insulation, windowsDoors,
+  plumbing, electrical, hvac, pools, irrigation, handyman];
 
 export function getPack(id: string): Pack | undefined {
   return PACKS.find((p) => p.id === id);

@@ -141,3 +141,144 @@ test("roofing: 1,800 sq ft house at 6/12 with one layer off", () => {
   assert.equal(qty(measured, "roof_tearoff_square"), 60);
   assert.equal(measured.numbers.dumpsters, 2);
 });
+
+test("pavers: 20×12 patio and a 30 ft × 3 ft wall", () => {
+  const patio = runPack(pack("pavers"), { length: 20, width: 12 });
+  assert.equal(patio.numbers.area, 240);
+  assert.equal(patio.numbers.pavers, 252);
+  assert.equal(patio.numbers.base, 4.5);
+  assert.equal(patio.numbers.poly, 4);
+  assert.equal(qty(patio, "pav_edge_ft"), 64);
+  const wall = runPack(pack("pavers"), { job: "wall", length: 30, height: 3 });
+  assert.equal(wall.numbers.blocks, 142);
+  assert.equal(wall.numbers.caps, 23);
+  assert.equal(wall.numbers.gravel, 6.5);
+  assert.equal(qty(wall, "pav_drain_ft"), 30);
+});
+
+test("flooring: boxes, carpet and underlayment", () => {
+  assert.equal(runPack(pack("flooring"), { length: 12, width: 14 }).numbers.boxes, 10);
+  const carpet = runPack(pack("flooring"), { length: 12, width: 14, material: "carpet" });
+  assert.equal(carpet.numbers.carpetSqft, 185);
+  assert.equal(qty(carpet, "floor_carpet_labor_sqft"), 168);
+  assert.equal(qty(carpet, "floor_labor_sqft"), 0);
+  const laminate = runPack(pack("flooring"), { area_sqft: 168, material: "laminate", baseboard: true });
+  assert.equal(laminate.numbers.underlayment, 2);
+  assert.ok(qty(laminate, "floor_baseboard_ft") > 0);
+});
+
+test("tile: 8×10 floor with backer board, and a diagonal layout", () => {
+  const r = runPack(pack("tile"), { length: 8, width: 10, backer: true });
+  assert.equal(r.numbers.tiles, 88);
+  assert.equal(r.numbers.thinset, 2);
+  assert.equal(r.numbers.grout, 1);
+  assert.equal(r.numbers.backer, 6);
+  assert.equal(runPack(pack("tile"), { area_sqft: 80, diagonal: true }).numbers.tiles, 92);
+});
+
+test("decks: 16×12 pressure-treated deck", () => {
+  const r = runPack(pack("decks"), { length: 16, width: 12, railing_ft: 28 });
+  assert.equal(r.numbers.boards, 29);
+  assert.equal(r.numbers.joists, 13);
+  assert.equal(qty(r, "deck_joist_ft"), 156);
+  assert.equal(r.numbers.posts, 6);
+  assert.equal(qty(r, "deck_concrete_bag"), 18);
+  assert.equal(qty(r, "deck_hanger"), 26);
+  assert.equal(qty(r, "deck_railing_ft"), 28);
+});
+
+test("siding: 160 ft house, 10 windows, 2 doors", () => {
+  const r = runPack(pack("siding"), { perimeter_ft: 160, windows: 10, doors: 2 });
+  assert.equal(r.numbers.area, 1248);
+  assert.equal(r.numbers.squares, 14);
+  assert.equal(qty(r, "side_wrap_roll"), 2);
+  assert.equal(qty(r, "side_j_channel"), 16);
+  assert.equal(qty(r, "side_corner"), 4);
+  assert.equal(qty(r, "side_starter"), 14);
+});
+
+test("gutters: 140 ft on a two-story house", () => {
+  const r = runPack(pack("gutters"), { length_ft: 140, stories: "2", guards: true });
+  assert.equal(r.numbers.downspouts, 4);
+  assert.equal(qty(r, "gut_downspout_ft"), 80);
+  assert.equal(r.numbers.hangers, 70);
+  assert.equal(qty(r, "gut_elbow"), 12);
+  assert.equal(qty(r, "gut_sealant"), 4);
+  assert.equal(qty(r, "gut_guard_ft"), 140);
+});
+
+test("framing: 40 ft of wall, 2 openings, 2 corners, sheathed", () => {
+  const r = runPack(pack("framing"), { wall_ft: 40, openings: 2, corners: 2, sheathing: true });
+  assert.equal(r.numbers.studs, 43);
+  assert.equal(qty(r, "frame_plate_ft"), 120);
+  assert.equal(qty(r, "frame_header_ft"), 16);
+  assert.equal(r.numbers.sheets, 11);
+});
+
+test("demolition: dumpsters by area and weight", () => {
+  assert.equal(runPack(pack("demolition"), { area_sqft: 200 }).numbers.dumpsters, 1);
+  assert.equal(runPack(pack("demolition"), { area_sqft: 600, kind: "heavy" }).numbers.dumpsters, 2);
+});
+
+test("junk removal: half a truck plus a full load and two mattresses", () => {
+  const r = runPack(pack("junk_removal"), { load: "0.5", extra_loads: 1, mattresses: 2 });
+  assert.equal(qty(r, "junk_load"), 1.5);
+  assert.equal(qty(r, "junk_mattress"), 2);
+});
+
+test("pressure washing: house, driveway and a sealed deck", () => {
+  const r = runPack(pack("pressure_washing"), { house_sqft: 2000, flat_sqft: 800, deck_sqft: 300, seal: true });
+  assert.equal(r.numbers.chemical, 5);
+  assert.equal(r.numbers.sealer, 2);
+  assert.equal(qty(r, "pw_seal_sqft"), 300);
+});
+
+test("tree service: one medium tree and 20 inches of stumps", () => {
+  const r = runPack(pack("tree_service"), { remove_medium: 1, stump_inches: 20 });
+  assert.equal(qty(r, "tree_remove_medium"), 1);
+  assert.equal(qty(r, "tree_haul"), 1);
+  assert.equal(qty(r, "tree_stump_inch"), 20);
+});
+
+test("masonry: block wall, brick veneer and stucco", () => {
+  const block = runPack(pack("masonry"), { length: 30, height: 4 });
+  assert.equal(block.numbers.blocks, 142);
+  assert.equal(block.numbers.mortar, 5);
+  assert.equal(block.numbers.rebar, 4);
+  const brick = runPack(pack("masonry"), { job: "brick", area_sqft: 100 });
+  assert.equal(brick.numbers.bricks, 709);
+  assert.equal(brick.numbers.mortar, 6);
+  assert.equal(brick.numbers.ties, 38);
+  const stucco = runPack(pack("masonry"), { job: "stucco", area_sqft: 200 });
+  assert.equal(stucco.numbers.base, 8);
+  assert.equal(stucco.numbers.finish, 3);
+  assert.equal(stucco.numbers.lath, 13);
+});
+
+test("insulation: blown-in attic and batts", () => {
+  assert.equal(runPack(pack("insulation"), { area_sqft: 1200 }).numbers.bags, 36);
+  assert.equal(runPack(pack("insulation"), { area_sqft: 400, kind: "batts" }).numbers.bags, 10);
+});
+
+test("windows and doors: 5 windows and a front door", () => {
+  const r = runPack(pack("windows_doors"), { window: 5, ext_door: 1 });
+  assert.equal(qty(r, "wd_removal"), 6);
+  assert.equal(qty(r, "wd_window"), 5);
+  assert.equal(qty(r, "wd_window_labor"), 5);
+  assert.equal(qty(r, "wd_trim_set"), 6);
+});
+
+test("flat-rate trades: jobs, parts, hours and a service call", () => {
+  const r = runPack(pack("plumbing"), { water_heater: 1, drain: 2, hours: 1.5, service_call: true });
+  assert.equal(qty(r, "plb_water_heater"), 1);
+  assert.equal(qty(r, "plb_water_heater_parts"), 1);
+  assert.equal(qty(r, "plb_drain"), 2);
+  assert.equal(qty(r, "plb_hour"), 1.5);
+  assert.equal(qty(r, "plb_service_call"), 1);
+  // Refrigerant is parts only: no $0 labor line.
+  const ac = runPack(pack("hvac"), { refrigerant_lb: 3 });
+  assert.deepEqual(ac.lines.map((l) => [l.key, l.quantity]), [["hvac_refrigerant_lb_parts", 3]]);
+  // A service call alone, with no work, adds nothing.
+  assert.deepEqual(runPack(pack("electrical"), { service_call: true }).lines, []);
+  for (const id of ["electrical", "pools", "irrigation", "handyman"]) assert.ok(getPack(id), id);
+});
