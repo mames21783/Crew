@@ -19,6 +19,8 @@ export async function transcribe(audio: ArrayBuffer, contentType: string): Promi
   url.searchParams.set("language", "multi");
   url.searchParams.set("smart_format", "true");
   url.searchParams.set("punctuate", "true");
+  // Tell Deepgram not to keep owners' recordings for model training (promised in the privacy note).
+  url.searchParams.set("mip_opt_out", "true");
   try {
     const res = await fetch(url, {
       method: "POST",
