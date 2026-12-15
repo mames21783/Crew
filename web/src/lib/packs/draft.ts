@@ -121,7 +121,8 @@ export function draftToRows(
 export function packCatalog(): string {
   return PACKS.map((p) => {
     const fields = p.fields.map((f) => {
-      const base = `  - ${f.id} (${f.en})`;
+      const only = f.showWhen ? ` [only when ${f.showWhen.field} is ${f.showWhen.values.join("/")}]` : "";
+      const base = `  - ${f.id} (${f.en})${only}`;
       if (f.type === "number") return `${base}: number, default ${f.value ?? "none"}`;
       if (f.type === "check") return `${base}: true or false, default ${f.value}`;
       return `${base}: one of ${f.options.map((o) => `"${o.value}" (${o.en})`).join(", ")}; default "${f.value}"`;

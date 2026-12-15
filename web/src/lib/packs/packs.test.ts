@@ -38,7 +38,7 @@ test("Michael's fence: 200 ft, 8 ft panels, two 4 ft gates", () => {
   assert.equal(qty(r, "fence_bracket"), 96);
   assert.equal(qty(r, "fence_screws_box"), 3);
   assert.equal(qty(r, "fence_labor_ft"), 200);
-  assert.equal(r.summary.es, "26 paneles, 27 postes, 58 bolsas de concreto");
+  assert.equal(r.summary.es, "Madera en paneles: 26 paneles, 27 postes, 58 bolsas de concreto");
 });
 
 test("fence: vinyl, partial panel, two runs, a driveway gate, removal", () => {
@@ -281,4 +281,68 @@ test("flat-rate trades: jobs, parts, hours and a service call", () => {
   // A service call alone, with no work, adds nothing.
   assert.deepEqual(runPack(pack("electrical"), { service_call: true }).lines, []);
   for (const id of ["electrical", "pools", "irrigation", "handyman"]) assert.ok(getPack(id), id);
+});
+
+test("fence: chain link, 150 ft, 4 ft tall, one gate", () => {
+  const r = runPack(fence, { linear_feet: 150, material: "chain_link", height: 4, gates: 1 });
+  assert.equal(r.numbers.posts, 17);
+  assert.equal(qty(r, "fence_cl_terminal_post"), 4);
+  assert.equal(qty(r, "fence_cl_line_post"), 13);
+  assert.equal(qty(r, "fence_cl_fabric_roll"), 3);
+  assert.equal(qty(r, "fence_cl_top_rail"), 14);
+  assert.equal(qty(r, "fence_cl_tension_band"), 12);
+  assert.equal(qty(r, "fence_cl_ties_bag"), 3);
+  assert.equal(qty(r, "fence_concrete_bag"), 38);
+  assert.equal(qty(r, "fence_cl_gate"), 1);
+  assert.equal(qty(r, "fence_labor_cl_ft"), 150);
+  assert.equal(qty(r, "fence_panel_wood"), 0);
+});
+
+test("fence: wood privacy built on site and picket", () => {
+  const built = runPack(fence, { linear_feet: 100, material: "wood_built" });
+  assert.equal(built.numbers.posts, 14);
+  assert.equal(qty(built, "fence_rail_2x4"), 38);
+  assert.equal(qty(built, "fence_picket_privacy"), 230);
+  assert.equal(qty(built, "fence_screws_box"), 2);
+  assert.equal(qty(built, "fence_concrete_bag"), 28);
+  assert.equal(qty(built, "fence_labor_built_ft"), 100);
+  const picket = runPack(fence, { linear_feet: 50, material: "picket", height: 4 });
+  assert.equal(qty(picket, "fence_picket_short"), 105);
+  assert.equal(qty(picket, "fence_rail_2x4"), 13);
+});
+
+test("fence: split rail and farm wire", () => {
+  const sr = runPack(fence, { linear_feet: 100, material: "split_rail" });
+  assert.equal(qty(sr, "fence_sr_post"), 11);
+  assert.equal(qty(sr, "fence_sr_rail"), 20);
+  assert.equal(qty(sr, "fence_concrete_bag"), 0);
+  const farm = runPack(fence, { linear_feet: 660, material: "farm" });
+  assert.equal(qty(farm, "fence_farm_wire_roll"), 2);
+  assert.equal(qty(farm, "fence_farm_t_post"), 65);
+  assert.equal(qty(farm, "fence_farm_corner_post"), 2);
+  assert.equal(qty(farm, "fence_farm_brace_rail"), 2);
+  assert.equal(qty(farm, "fence_farm_clips_bag"), 7);
+  assert.equal(qty(farm, "fence_concrete_bag"), 6);
+  assert.equal(qty(farm, "fence_labor_rural_ft"), 660);
+});
+
+test("fence: aluminum with a pool gate", () => {
+  const r = runPack(fence, { linear_feet: 60, material: "aluminum", panel_width: 6, gates: 1, pool_gates: true });
+  assert.equal(qty(r, "fence_panel_aluminum"), 11);
+  assert.equal(qty(r, "fence_post_aluminum"), 10);
+  assert.equal(qty(r, "fence_gate_aluminum"), 1);
+  assert.equal(qty(r, "fence_pool_gate_kit"), 1);
+  assert.equal(qty(r, "fence_gate_hardware"), 0);
+  assert.equal(qty(r, "fence_labor_metal_ft"), 60);
+});
+
+test("fence: every type works and returns nothing without a length", () => {
+  const type = fence.fields.find((f) => f.id === "material")!;
+  assert.equal(type.type, "choice");
+  if (type.type !== "choice") return;
+  assert.equal(type.options.length, 10);
+  for (const o of type.options) {
+    assert.ok(runPack(fence, { linear_feet: 120, material: o.value, gates: 1 }).lines.length > 3, o.value);
+    assert.deepEqual(runPack(fence, { material: o.value }).lines, [], `${o.value} empty`);
+  }
 });
