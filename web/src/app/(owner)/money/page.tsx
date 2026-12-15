@@ -11,7 +11,9 @@ const STRIPE_DASHBOARD = "https://dashboard.stripe.com/";
 export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
   const { role } = await requireBusiness();
   const { t, lang } = await getT();
-  const problem = (await searchParams).stripe;
+  const query = await searchParams;
+  const problem = query.stripe;
+  const detail = problem === "error" && typeof query.detail === "string" ? query.detail.slice(0, 300) : null;
   const [initialSetup, invoices] = await Promise.all([getPaymentSetup(), listInvoices()]);
   let setup = initialSetup;
 
@@ -92,6 +94,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
         {(problem === "error" || problem === "not-configured" || problem === "owner-only") && (
           <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
             {problem === "owner-only" ? t.connectOwnerOnly : problem === "not-configured" ? t.connectNotConfigured : t.connectError}
+            {detail && <span className="mt-1 block text-xs font-normal break-words text-red-600">Stripe: {detail}</span>}
           </p>
         )}
 

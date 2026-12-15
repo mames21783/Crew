@@ -34,7 +34,7 @@ const messages = {
     hookWrong: "❌ STRIPE_WEBHOOK_SECRET debe empezar con whsec_. Copia el Signing secret del webhook.",
     dbOk: "✅ SUPABASE_SECRET_KEY funciona y el archivo 0006 está corrido.",
     dbMissing: "❌ Falta SUPABASE_SECRET_KEY en Vercel.",
-    dbInvalid: "❌ SUPABASE_SECRET_KEY no funciona. Copia la Secret key (sb_secret_...) de Supabase otra vez.",
+    dbInvalid: "❌ SUPABASE_SECRET_KEY no funciona. En Supabase, toca el ojo 👁 para ver la llave completa (sb_secret_...), cópiala y reemplázala en Vercel.",
     dbNeedsFile: "❌ Falta correr 0006_invoices.sql en Supabase (SQL Editor).",
   },
   en: {
@@ -63,7 +63,7 @@ const messages = {
     hookWrong: "❌ STRIPE_WEBHOOK_SECRET must start with whsec_. Copy the webhook's Signing secret.",
     dbOk: "✅ SUPABASE_SECRET_KEY works and file 0006 has been run.",
     dbMissing: "❌ SUPABASE_SECRET_KEY is missing in Vercel.",
-    dbInvalid: "❌ SUPABASE_SECRET_KEY doesn't work. Copy the Secret key (sb_secret_...) from Supabase again.",
+    dbInvalid: "❌ SUPABASE_SECRET_KEY doesn't work. In Supabase, tap the eye 👁 to reveal the full key (sb_secret_...), copy it and replace it in Vercel.",
     dbNeedsFile: "❌ 0006_invoices.sql hasn't been run in Supabase (SQL Editor).",
   },
 };
@@ -95,6 +95,7 @@ export default async function AiCheckPage() {
           <p className="text-[15px] font-semibold">{{ ok: m.hookOk, missing: m.hookMissing, wrong: m.hookWrong }[pay.webhook]}</p>
           <p className="text-[15px] font-semibold">
             {{ ok: m.dbOk, missing: m.dbMissing, invalid: m.dbInvalid, needsFile: m.dbNeedsFile }[pay.database]}
+            {pay.databaseDetail && <span className="block text-xs font-normal break-words text-red-600">Supabase: {pay.databaseDetail}</span>}
           </p>
         </div>
       )}

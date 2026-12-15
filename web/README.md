@@ -57,7 +57,7 @@ Owners get paid straight into their own bank account. Each owner connects their 
 3. **Settings → Connect → Payment methods**: make sure **Cards** and **ACH Direct Debit** are on for connected accounts.
 4. **Developers → API keys**: copy the **Secret key** (starts with `sk_test_`). In Vercel → Project → Settings → Environment Variables add `STRIPE_SECRET_KEY` with it.
 5. **Developers → Webhooks → Add destination**: choose **Connected accounts**, select the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `account.updated`, and set the URL to `https://YOUR-VERCEL-ADDRESS/api/stripe/webhook`. After saving, copy the **Signing secret** (`whsec_...`) into Vercel as `STRIPE_WEBHOOK_SECRET`.
-6. In Supabase → **Project Settings → API Keys → Secret keys**, copy the secret key (`sb_secret_...`) into Vercel as `SUPABASE_SECRET_KEY`.
+6. In Supabase → **Project Settings → API Keys → Secret keys**, tap the eye icon to reveal the full secret key (`sb_secret_...`), copy it and paste it into Vercel as `SUPABASE_SECRET_KEY`.
 7. In Supabase → SQL Editor, run `web/supabase/migrations/0006_invoices.sql` once.
 8. In Vercel → **Deployments**, open the latest one → **⋯ → Redeploy**.
 
