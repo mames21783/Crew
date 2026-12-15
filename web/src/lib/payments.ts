@@ -1,7 +1,7 @@
 import "server-only";
 import type Stripe from "stripe";
 import { adminClient } from "@/lib/supabase/admin";
-import { stripe } from "@/lib/stripe";
+import { stripe, stripeTestMode, webhookSecret } from "@/lib/stripe";
 
 // Keeps our database in step with Stripe. Called from the webhook and when
 // a customer or owner comes back from a Stripe page, so a payment shows up
@@ -167,4 +167,38 @@ export async function confirmReturn(token: string, sessionId: string) {
   } catch (error) {
     console.error("confirmReturn failed", error);
   }
+}
+
+export type PaymentsCheck = {
+  stripe: "ok" | "missing" | "invalid" | "other";
+  testMode: boolean;
+  webhook: "ok" | "missing" | "wrong";
+  database: "ok" | "missing" | "invalid" | "needsFile";
+};
+
+/** For the owner's check page: is each payments setting in place and working? */
+export async function checkPayments(): Promise<PaymentsCheck> {
+  let stripeState: PaymentsCheck["stripe"] = "missing";
+  if (process.env.STRIPE_SECRET_KEY?.trim()) {
+    try {
+      await stripe().balance.retrieve();
+      stripeState = "ok";
+    } catch (error) {
+      const type = (error as { type?: string }).type;
+      stripeState = type === "StripeAuthenticationError" || type === "StripePermissionError" ? "invalid" : "other";
+    }
+  }
+
+  const hook = webhookSecret;
+  const webhook: PaymentsCheck["webhook"] = !hook ? "missing" : hook.startsWith("whsec_") ? "ok" : "wrong";
+
+  let database: PaymentsCheck["database"] = "missing";
+  const db = adminClient();
+  if (db) {
+    const { error } = await db.from("business_payments").select("business_id", { head: true, count: "exact" });
+    if (!error) database = "ok";
+    else if (error.code === "42P01" || error.code === "PGRST205") database = "needsFile";
+    else database = "invalid";
+  }
+  return { stripe: stripeState, testMode: stripeTestMode, webhook, database };
 }
