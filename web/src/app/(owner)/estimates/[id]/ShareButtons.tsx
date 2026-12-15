@@ -5,15 +5,16 @@ import type { Dict } from "@/lib/dictionary";
 import { ChatIcon, EyeIcon, LinkIcon, MailIcon } from "@/components/Icons";
 import { markEstimateSent } from "../actions";
 
-export function ShareButtons({ id, url, smsHref, mailHref, t }: {
+export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t }: {
   id: string;
   url: string;
+  whatsappHref: string;
   smsHref: string | null;
   mailHref: string | null;
   t: Dict;
 }) {
   const [copied, setCopied] = useState(false);
-  // Sending opens the owner's own texting or email app; we only note that it went out.
+  // Sending opens the owner's own WhatsApp, texting or email app; we only note that it went out.
   const sent = () => void markEstimateSent(id);
 
   const copy = async () => {
@@ -29,8 +30,12 @@ export function ShareButtons({ id, url, smsHref, mailHref, t }: {
   const button = "card flex items-center gap-3 py-3 font-semibold active:bg-gray-50";
   return (
     <div className="space-y-2">
+      <a href={whatsappHref} target="_blank" rel="noreferrer" onClick={sent}
+        className={`${button} border-[#1da851] bg-[#25d366] text-white active:bg-[#1da851]`}>
+        <ChatIcon className="h-5 w-5" /> {t.sendByWhatsApp}
+      </a>
       {smsHref ? (
-        <a href={smsHref} onClick={sent} className={`${button} border-brand bg-brand text-white active:bg-brand-dark`}>
+        <a href={smsHref} onClick={sent} className={`${button} text-brand`}>
           <ChatIcon className="h-5 w-5" /> {t.sendByText}
         </a>
       ) : (
