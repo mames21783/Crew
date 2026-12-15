@@ -38,3 +38,19 @@ export async function transcribe(audio: ArrayBuffer, contentType: string): Promi
     return { ok: false, problem: "busy" };
   }
 }
+
+/** Proves the Deepgram key works without using any minutes (lists the account's projects). */
+export async function checkVoice(): Promise<{ ok: true } | { ok: false; problem: "missing" | "invalid" | "busy" | "other" }> {
+  if (!voiceConfigured) return { ok: false, problem: "missing" };
+  try {
+    const res = await fetch("https://api.deepgram.com/v1/projects", {
+      headers: { Authorization: `Token ${apiKey}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.ok) return { ok: true };
+    console.error("Deepgram check failed", res.status);
+    return { ok: false, problem: res.status === 401 || res.status === 403 ? "invalid" : res.status === 429 || res.status >= 500 ? "busy" : "other" };
+  } catch {
+    return { ok: false, problem: "busy" };
+  }
+}
