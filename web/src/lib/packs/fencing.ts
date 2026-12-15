@@ -85,7 +85,7 @@ export const fencing: Pack = {
     fence_gate: { es: "Puerta de cerca de madera", en: "Wood fence gate", kind: "material", cents: 12000 },
     fence_gate_vinyl: { es: "Puerta de vinil", en: "Vinyl gate", kind: "material", cents: 25000 },
     fence_gate_composite: { es: "Puerta de compuesto", en: "Composite gate", kind: "material", cents: 40000 },
-    fence_gate_aluminum: { es: "Puerta de aluminio", en: "Aluminum gate", kind: "material", cents: 25000 },
+    fence_gate_aluminum: { es: "Puerta de aluminio", en: "Aluminum gate", kind: "material", cents: 45000 },
     fence_gate_iron: { es: "Puerta de hierro / acero", en: "Iron / steel gate", kind: "material", cents: 30000 },
     fence_cl_gate: { es: "Puerta de ciclón", en: "Chain link gate", kind: "material", cents: 15000 },
     fence_farm_gate: { es: "Puerta de granja de metal", en: "Steel farm gate", kind: "material", cents: 20000 },
@@ -103,6 +103,7 @@ export const fencing: Pack = {
   settings: {
     fence_bags_per_post: { es: "Bolsas de concreto por poste", en: "Concrete bags per post", value: 2 },
     fence_bags_per_gate_post: { es: "Bolsas de concreto por poste de puerta o esquina", en: "Concrete bags per gate or corner post", value: 3 },
+    fence_alu_bags_per_post: { es: "Bolsas de concreto por poste de aluminio", en: "Concrete bags per aluminum post", value: 1 },
     fence_brackets_per_panel: { es: "Soportes por panel", en: "Brackets per panel", value: 4 },
     fence_panels_per_screw_box: { es: "Paneles por caja de tornillos", en: "Panels per box of screws", value: 10 },
     fence_extra_panels_percent: { es: "Paneles de repuesto (%)", en: "Spare panels (%)", value: 5 },
@@ -126,8 +127,12 @@ export const fencing: Pack = {
     },
     {
       id: "panel_width", type: "number", value: 8, es: "Ancho del panel (pies)", en: "Panel width (ft)",
-      help: { es: "Aluminio y vinil suelen ser de 6 pies.", en: "Aluminum and vinyl are often 6 ft." },
-      showWhen: { field: "material", values: PANEL_TYPES },
+      help: { es: "Algunos paneles de vinil son de 6 pies.", en: "Some vinyl panels are 6 ft." },
+      showWhen: { field: "material", values: PANEL_TYPES.filter((t) => t !== "aluminum") },
+    },
+    {
+      id: "alu_panel_width", type: "number", value: 6, es: "Ancho del panel (pies)", en: "Panel width (ft)",
+      showWhen: { field: "material", values: ["aluminum"] },
     },
     { id: "height", type: "number", value: 6, es: "Altura (pies)", en: "Height (ft)", showWhen: { field: "material", values: [...BUILT_TYPES, "chain_link"] } },
     { id: "gates", type: "number", value: 0, es: "Puertas", en: "Gates" },
@@ -157,7 +162,9 @@ export const fencing: Pack = {
     const isPanel = PANEL_TYPES.includes(type);
 
     // Distance between posts for this type.
-    const spacing = isPanel
+    const spacing = type === "aluminum"
+      ? num("alu_panel_width") || 6
+      : isPanel
       ? num("panel_width") || 8
       : BUILT_TYPES.includes(type)
         ? rule("fence_built_post_spacing") || 8
@@ -173,7 +180,10 @@ export const fencing: Pack = {
     // Posts that take more strain: gate posts, and run ends for chain link and farm fences.
     const strong = type === "chain_link" || type === "farm" ? Math.min(posts, gateCount * 2 + runs * 2) : Math.min(posts, gateCount * 2);
     const linePosts = posts - strong;
-    const bagsPost = type === "split_rail" ? rule("fence_sr_bags_per_post") : type === "farm" ? 0 : rule("fence_bags_per_post");
+    const bagsPost = type === "split_rail" ? rule("fence_sr_bags_per_post")
+      : type === "farm" ? 0
+      : type === "aluminum" ? rule("fence_alu_bags_per_post")
+      : rule("fence_bags_per_post");
     const bagsStrong = rule("fence_bags_per_gate_post");
     const concreteBags = Math.ceil(linePosts * bagsPost + strong * bagsStrong);
 
@@ -194,7 +204,8 @@ export const fencing: Pack = {
         line(POST[type], linePosts, { es: `${posts} postes en total, menos ${strong} de puerta`, en: `${posts} posts in total, minus ${strong} gate posts` }),
         line("fence_gate_post", strong, { es: "2 por puerta", en: "2 per gate" }),
       );
-      if (type === "wood" || type === "aluminum" || type === "wrought_iron") {
+      // Aluminum panels slide into the posts, so they need no brackets.
+      if (type === "wood" || type === "wrought_iron") {
         const perPanel = rule("fence_brackets_per_panel");
         const perBox = Math.max(1, rule("fence_panels_per_screw_box"));
         out.push(

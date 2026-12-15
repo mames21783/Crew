@@ -326,8 +326,19 @@ test("fence: split rail and farm wire", () => {
   assert.equal(qty(farm, "fence_labor_rural_ft"), 660);
 });
 
+test("fence: aluminum defaults to 6 ft panels, 1 bag per post, no brackets", () => {
+  const r = runPack(fence, { linear_feet: 300, material: "aluminum", gates: 1 });
+  assert.equal(qty(r, "fence_panel_aluminum"), 53);
+  assert.equal(r.numbers.posts, 52);
+  assert.equal(qty(r, "fence_post_aluminum"), 50);
+  assert.equal(qty(r, "fence_concrete_bag"), 56);
+  assert.equal(qty(r, "fence_bracket"), 0);
+  assert.equal(qty(r, "fence_screws_box"), 0);
+  assert.equal(r.lines.find((l) => l.key === "fence_gate_aluminum")!.unit_price_cents, 45000);
+});
+
 test("fence: aluminum with a pool gate", () => {
-  const r = runPack(fence, { linear_feet: 60, material: "aluminum", panel_width: 6, gates: 1, pool_gates: true });
+  const r = runPack(fence, { linear_feet: 60, material: "aluminum", gates: 1, pool_gates: true });
   assert.equal(qty(r, "fence_panel_aluminum"), 11);
   assert.equal(qty(r, "fence_post_aluminum"), 10);
   assert.equal(qty(r, "fence_gate_aluminum"), 1);
