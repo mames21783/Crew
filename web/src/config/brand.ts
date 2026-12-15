@@ -14,5 +14,5 @@ export const brand = {
   company: "Ames Capital Group LLC",
   // Where owners write for privacy questions, data copies and deletion.
   // Shown on the privacy page. Leave empty until the address is ready.
-  contactEmail: "",
+  contactEmail: "mames@cuadrix.app",
 } as const;
