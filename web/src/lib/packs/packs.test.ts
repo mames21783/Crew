@@ -267,3 +267,18 @@ test("windows and doors: 5 windows and a front door", () => {
   assert.equal(qty(r, "wd_window_labor"), 5);
   assert.equal(qty(r, "wd_trim_set"), 6);
 });
+
+test("flat-rate trades: jobs, parts, hours and a service call", () => {
+  const r = runPack(pack("plumbing"), { water_heater: 1, drain: 2, hours: 1.5, service_call: true });
+  assert.equal(qty(r, "plb_water_heater"), 1);
+  assert.equal(qty(r, "plb_water_heater_parts"), 1);
+  assert.equal(qty(r, "plb_drain"), 2);
+  assert.equal(qty(r, "plb_hour"), 1.5);
+  assert.equal(qty(r, "plb_service_call"), 1);
+  // Refrigerant is parts only: no $0 labor line.
+  const ac = runPack(pack("hvac"), { refrigerant_lb: 3 });
+  assert.deepEqual(ac.lines.map((l) => [l.key, l.quantity]), [["hvac_refrigerant_lb_parts", 3]]);
+  // A service call alone, with no work, adds nothing.
+  assert.deepEqual(runPack(pack("electrical"), { service_call: true }).lines, []);
+  for (const id of ["electrical", "pools", "irrigation", "handyman"]) assert.ok(getPack(id), id);
+});
