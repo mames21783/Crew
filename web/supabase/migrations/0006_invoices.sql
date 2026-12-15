@@ -30,6 +30,9 @@ create policy "managers read payment setup" on public.business_payments
   for select to authenticated using (public.is_manager(business_id));
 revoke all on public.business_payments from anon, authenticated;
 grant select on public.business_payments to authenticated;
+-- The server (secret key) records Stripe connections and payments. Newer
+-- Supabase projects don't give it table rights automatically.
+grant select, insert, update on public.business_payments to service_role;
 
 -- ---------------------------------------------------------------
 -- Invoices
@@ -147,6 +150,8 @@ grant select, insert, delete on public.invoices to authenticated;
 -- Owners can change only these columns; payment details come from the server.
 grant update (status, sent_at, paid_at, paid_method, paid_note) on public.invoices to authenticated;
 grant select, insert on public.invoice_items to authenticated;
+grant select, update on public.invoices to service_role;
+grant select on public.businesses, public.customers to service_role;
 
 -- ---------------------------------------------------------------
 -- Turn an accepted estimate into an invoice (or return the one it already has).
