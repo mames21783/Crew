@@ -185,6 +185,10 @@
     "Limpieza profunda de una casa de 3 cuartos y 2 baños, incluye horno y refrigerador.",
     "Limpiar las hojas del patio de atrás, podar los arbustos y limpiar las canaletas.",
     "Limpieza de casa cada dos semanas, 2 baños y 12 ventanas.",
+    "Pintar por fuera una casa de 3,000 pies cuadrados.",
+    "Cerca de madera de 150 pies con 2 puertas.",
+    "Losa de concreto de 20 por 10, quitar el concreto viejo.",
+    "Cambiar el calentador de agua.",
   ];
 
   /* ---------------- Sample phrases (instant translation, works offline) ---------------- */
@@ -314,7 +318,7 @@
   }
 
   function parseJob(raw) {
-    const s = norm(raw);
+    const s = norm(raw).replace(/(\d),(\d{3})\b/g, "$1$2");
     const lines = [];
     const add = (key, q, price) => lines.push({ key, q: q || 1, p: price != null ? price : SERVICES[key].price });
     const has = (re) => re.test(s);
@@ -324,41 +328,225 @@
     else if (has(/cada semana|semanal|todas las semanas|weekly/)) freq = "weekly";
     else if (has(/cada mes|mensual/)) freq = "monthly";
 
-    const bedrooms = qty(s, "(?:cuartos?|recamaras?|habitaciones?|dormitorios?)");
+    const bedrooms = qty(s, "(?:cuartos?|recamaras?|habitaciones?|dormitorios?|bedrooms?)");
     const big = has(/grande|enorme/);
 
     // Landscaping
     if (has(/limpieza de primavera|spring/)) add("spring");
-    if (has(/cesped|pasto|zacate|grama|cortar|yarda(?! de mulch)/) && !has(/limpieza de primavera/)) add("mow", 1, big ? 75 : 55);
-    if (has(/orilla|borde|filo|trimmer/)) add("edge");
+    if (has(/cesped|pasto|zacate|grama|cortar|yarda(?! de mulch)|lawn|mow|grass/) && !has(/limpieza de primavera/)) add("mow", 1, big ? 75 : 55);
+    if (has(/orilla|borde|filo|trimmer|edg/)) add("edge");
     if (has(/mulch|mantillo|corteza/)) add("mulch", qty(s, "(?:yardas?|yd)") || 3);
-    if (has(/hoja/)) add("leaves", 1, big ? 250 : 175);
-    if (has(/arbust|seto|podar|poda/)) add("shrubs");
-    if (has(/maleza|hierba mala|deshierb|yerba/)) add("weeds");
-    if (has(/canaleta|gotera|desague/)) add("gutters");
+    if (has(/hoja|leaves|leaf/)) add("leaves", 1, big ? 250 : 175);
+    if (has(/arbust|seto|podar|poda|shrub|hedge|bush/)) add("shrubs");
+    if (has(/maleza|hierba mala|deshierb|yerba|weed/)) add("weeds");
+    if (has(/canaleta|gotera|desague|gutter/)) add("gutters");
 
     // Cleaning
-    const cleaning = has(/limpi|casa|apartamento|departamento|oficina/) && !has(/hoja|canaleta|cesped|pasto/) || has(/limpieza (de casa|profunda|de mudanza|de oficina)/);
+    const cleaning = has(/limpi|clean|maid/) && !has(/hoja|canaleta|cesped|pasto|leaves|leaf|gutter/) || has(/limpieza (de casa|profunda|de mudanza|de oficina)|house ?clean|deep clean/);
     if (cleaning) {
       let base = "house";
-      if (has(/profund/)) base = "deep";
+      if (has(/profund|deep/)) base = "deep";
       if (has(/mudanza|move ?out/)) base = "moveout";
-      if (has(/oficina/)) base = "office";
+      if (has(/oficina|office/)) base = "office";
       let p = SERVICES[base].price;
       if (bedrooms && bedrooms > 2) p += (bedrooms - 2) * 25;
       add(base, 1, p);
     }
-    const baths = qty(s, "banos?");
+    const baths = qty(s, "(?:banos?|bathrooms?|baths?)");
     if (baths && cleaning) add("baths", baths);
-    const wins = qty(s, "ventanas?") || (has(/ventana/) ? 10 : null);
+    const wins = qty(s, "(?:ventanas?|windows?)") || (has(/ventana|window/) ? 10 : null);
     if (wins) add("windows", wins);
-    if (has(/horno/)) add("oven");
-    if (has(/refri|refrigerador|nevera/)) add("fridge");
+    if (has(/horno|oven/)) add("oven");
+    if (has(/refri|refrigerador|nevera|fridge/)) add("fridge");
 
     const hours = qty(s, "(?:horas?|hrs?)");
-    if (!lines.length) add("labor", hours || 3);
+    if (!lines.length) { if (!hours) return null; add("labor", hours); }
 
     return { lines, freq, hours: lines.some((l) => l.key === "labor") ? 0 : hours || 0, bedrooms };
+  }
+
+  /* ---------------- Describe any trade: route the words to that trade's calculator ---------------- */
+  // Keywords are matched on lowercase text without accents, in Spanish and English.
+  // Order matters: the first trade that matches wins.
+  const TRADE_WORDS = [
+    ["painting", /pint(ar|ura|amos|en)|paint/],
+    ["windows_doors", /(cambiar|instalar|reemplazar|poner|install|replace|new)\b.{0,25}(ventanas?|puertas?|windows?|doors?)/],
+    ["roofing", /techo nuevo|tejas?\b|shingle|\broof|techar|(cambiar|reparar|arreglar) (el )?techo/],
+    ["fencing", /cerca|barda|fence/],
+    ["pavers", /adoquin|paver|muro de contencion|retaining wall/],
+    ["concrete", /concret|cemento|losa|banqueta|slab|sidewalk/],
+    ["drywall", /drywall|tablaroca|sheetrock/],
+    ["flooring", /\bpiso|floor|laminad|alfombra|carpet|hardwood/],
+    ["tile", /azulejo|loseta|\btile|ceramica/],
+    ["decks", /\bdeck|terraza/],
+    ["siding", /siding|revestimiento/],
+    ["gutters", /(instalar|nuevas?|cambiar|install|new|replace)\b.{0,20}(canaletas?|gutters?)/],
+    ["framing", /framing|estructura|levantar paredes|frame/],
+    ["demolition", /demol|tumbar|derribar|tear out/],
+    ["junk_removal", /basura|junk|escombro|haul away|cacharros|tiliches/],
+    ["pressure_washing", /presion|pressure|power ?wash|hidrolav/],
+    ["tree_service", /arbol|arboles|tree|tocon|stump/],
+    ["masonry", /ladrillo|\bblock|bloque|estuco|stucco|brick/],
+    ["insulation", /aislamiento|aislante|insulat/],
+    ["plumbing", /plomer|calentador|inodoro|escusado|fuga|drenaje|plumb|toilet|water heater|leak|faucet|triturador|regadera/],
+    ["electrical", /electric|contacto|enchufe|outlet|lampara|ventilador|breaker|panel electrico|cargador/],
+    ["hvac", /aire acondicionado|calefac|mini ?split|hvac|furnace|\ba\/?c\b|termostato/],
+    ["pools", /alberca|piscina|\bpool/],
+    ["irrigation", /riego|aspersor|sprinkler|irrigat/],
+    ["handyman", /handyman|montar (la )?tele|colgar|armar muebles|tv mount/],
+  ];
+  const FLAT_WORDS = {
+    plumbing: { water_heater: /calentador|water heater/, toilet: /inodoro|escusado|toilet/, faucet: /llave|faucet|grifo/, disposal: /triturador|disposal/, shower_valve: /regadera|shower/, drain: /drenaje|destapar|drain|clog/, leak: /fuga|leak/ },
+    electrical: { gfci: /gfci/, outlet: /contacto|enchufe|outlet/, fixture: /lampara|fixture|light/, fan: /ventilador|\bfan/, smoke: /humo|smoke/, circuit: /circuito|circuit/, ev_charger: /cargador|charger/, panel: /panel/ },
+    hvac: { mini_split: /mini ?split/, system: /sistema nuevo|new system|(cambiar|reemplazar|replace).{0,20}(aire|a\/?c|system)/, furnace_tuneup: /calefac|furnace/, thermostat: /termostato|thermostat/, duct_cleaning: /ducto|duct/, ac_tuneup: /mantenimiento|tune|servicio|service/ },
+    pools: { opening: /abrir|opening|open/, closing: /cerrar|closing|close/, green: /verde|green/, pump: /bomba|pump/, weekly: /semanal|weekly|limpi|clean/ },
+    irrigation: { controller: /controlador|timer|controller/, head: /aspersor|cabeza|head/, valve: /valvula|valve/, winterize: /invierno|winteriz/, backflow: /backflow/, startup: /arranc|startup|start up/, zone: /zona|zone/ },
+    handyman: { tv_mount: /tele|\btv\b/, drywall_patch: /hoyo|agujero|hole|patch|resanar/, furniture: /mueble|furniture/, door_adjust: /puerta|door/, caulk: /silicon|caulk/, shelf: /repisa|shelf/, pictures: /cuadro|picture/ },
+  };
+  const UNIT_AREA = "(?:pies cuadrados|pies2|pies²|pie cuadrado|sq\\.? ?ft|sqft|square f(?:ee|oo)t|ft2|ft²)";
+  const UNIT_M2 = "(?:metros cuadrados|m2|m²)";
+  const UNIT_LIN = "(?:pies lineales|linear f(?:ee|oo)t|pies de largo|pies|feet|foot|ft)";
+
+  function readMeasures(s) {
+    const n = (re) => { const m = s.match(re); return m ? toNum(m[1]) : null; };
+    let area = qty(s, UNIT_AREA);
+    const m2 = qty(s, UNIT_M2);
+    if (!area && m2) area = Math.round(m2 * 10.764);
+    const dims = s.match(/(\d+(?:\.\d+)?)\s*(?:x|por|by)\s*(\d+(?:\.\d+)?)/);
+    const sWithoutArea = s.replace(new RegExp(NUM + "\\s*" + UNIT_AREA, "g"), "");
+    return {
+      area,
+      length: dims ? +dims[1] : null,
+      width: dims ? +dims[2] : null,
+      linear: dims ? null : qty(sWithoutArea, UNIT_LIN),
+      doors: qty(s, "(?:puertas?|doors?)"),
+      gates: qty(s, "(?:puertas? de (?:la )?cerca|portones?|gates?)"),
+      windows: qty(s, "(?:ventanas?|windows?)"),
+      rooms: qty(s, "(?:cuartos?|recamaras?|habitaciones?|rooms?|bedrooms?)"),
+      baths: qty(s, "(?:banos?|bathrooms?|baths?)"),
+      trees: qty(s, "(?:arboles?|trees?)"),
+      stories: n(/(\d+|dos|two) (?:pisos|plantas|stories|story)/) || (/dos pisos|two.story|2.story/.test(s) ? 2 : null),
+      house: /\bcasa|house|home|vivienda/.test(s),
+      exterior: /exterior|afuera|fuera de|outside|por fuera/.test(s),
+      remove: /quitar|remover|retirar|tumbar|remove|tear/.test(s),
+      count: n(/\b(\d+|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b/),
+    };
+  }
+
+  // Turns what the owner said into the calculator's measurements. Returns null if no trade was recognised.
+  function describeToPack(raw) {
+    const s = norm(raw).replace(/(\d),(\d{3})\b/g, "$1$2");
+    const hit = TRADE_WORDS.find(([, re]) => re.test(s));
+    if (!hit) return null;
+    const trade = hit[0];
+    const pack = packFor(trade);
+    if (!pack) return null;
+    const m = readMeasures(s);
+    const v = {};
+    const notes = [];
+    const sideFromArea = (a) => Math.round(Math.sqrt(a));
+    const setLW = () => {
+      if (m.length && m.width) { v.length = m.length; v.width = m.width; }
+      else if (m.area) { v.length = v.width = sideFromArea(m.area); }
+    };
+    const houseFootprint = () => (m.area ? Math.round(m.area / (m.stories || (m.area > 2000 ? 2 : 1))) : null);
+
+    if (FLAT_WORDS[trade]) {
+      let any = false;
+      for (const [field, re] of Object.entries(FLAT_WORDS[trade])) {
+        if (re.test(s)) { v[field] = m.count && m.count < 20 ? m.count : 1; any = true; break; }
+      }
+      if (!any) v.hours = 2;
+      v.service_call = true;
+    } else switch (trade) {
+      case "painting":
+        if (m.exterior && m.area) {
+          v.wall_sqft = Math.round(m.area * 1.1); v.primer = true;
+          notes.push({ es: `Casa de ${m.area.toLocaleString("en-US")} pies² → unos ${v.wall_sqft.toLocaleString("en-US")} pies² de pared por fuera`, en: `${m.area.toLocaleString("en-US")} sq ft house → about ${v.wall_sqft.toLocaleString("en-US")} sq ft of exterior wall` });
+        } else if (m.area && m.house) {
+          v.wall_sqft = Math.round(m.area * 2.5);
+          notes.push({ es: `Casa de ${m.area.toLocaleString("en-US")} pies² → unos ${v.wall_sqft.toLocaleString("en-US")} pies² de pared por dentro`, en: `${m.area.toLocaleString("en-US")} sq ft house → about ${v.wall_sqft.toLocaleString("en-US")} sq ft of interior wall` });
+        } else if (m.length && m.width) { v.length = m.length; v.width = m.width; }
+        else if (m.area) v.wall_sqft = m.area;
+        else { v.length = 12; v.width = 14; notes.push({ es: "Sin medidas: usé un cuarto de 12 × 14 pies", en: "No measurements: used a 12 × 14 ft room" }); }
+        if (m.rooms && !v.wall_sqft) v.rooms = m.rooms;
+        if (m.windows) v.windows = m.windows;
+        if (m.doors) v.doors = m.doors;
+        if (/techo|ceiling/.test(s) && !m.exterior) v.ceiling = true;
+        if (/primer|sellador/.test(s)) v.primer = true;
+        break;
+      case "concrete": case "decks": case "tile": case "flooring": case "pavers":
+        setLW();
+        if (trade === "flooring" && m.area && !m.length) { delete v.length; delete v.width; v.area_sqft = m.area; }
+        if (trade === "tile" && m.area && !m.length) { delete v.length; delete v.width; v.area_sqft = m.area; }
+        if (trade === "pavers" && m.area && !m.length) { delete v.length; delete v.width; v.area_sqft = m.area; }
+        if (trade === "flooring") v.material = /laminad/.test(s) ? "laminate" : /alfombra|carpet/.test(s) ? "carpet" : /madera|hardwood/.test(s) ? "hardwood" : "vinyl";
+        if (trade === "decks" && /composite|compuesto|trex/.test(s)) v.boards = "composite";
+        if (trade === "pavers" && /muro|wall/.test(s)) v.job = "wall";
+        if (m.remove) v.remove_old = true;
+        break;
+      case "drywall":
+        if (m.length && m.width) { v.length = m.length; v.width = m.width; } else if (m.area) v.wall_sqft = m.area; else { v.length = 12; v.width = 14; }
+        if (m.rooms) v.rooms = m.rooms;
+        break;
+      case "roofing":
+        v.footprint_sqft = houseFootprint() || (m.length && m.width ? m.length * m.width : 1500);
+        if (m.area && v.footprint_sqft !== m.area) notes.push({ es: `Casa de ${m.area.toLocaleString("en-US")} pies² en ${m.stories || 2} pisos → techo de ${v.footprint_sqft.toLocaleString("en-US")} pies² de planta`, en: `${m.area.toLocaleString("en-US")} sq ft house on ${m.stories || 2} floors → ${v.footprint_sqft.toLocaleString("en-US")} sq ft roof footprint` });
+        if (m.remove || /cambiar|replace/.test(s)) v.layers = 1;
+        break;
+      case "fencing":
+        v.linear_feet = m.linear || 150;
+        if (m.gates || m.doors) v.gates = m.gates || m.doors;
+        if (/vinil|vinyl/.test(s)) v.material = "vinyl";
+        if (m.remove) v.remove_old = true;
+        break;
+      case "siding": {
+        const fp = houseFootprint() || 1200;
+        v.perimeter_ft = m.linear || Math.round(4 * Math.sqrt(fp) * 1.15);
+        if (m.stories === 2 || (m.area && m.area > 2000)) v.wall_height = 18;
+        if (m.windows) v.windows = m.windows;
+        if (m.doors) v.doors = m.doors;
+        if (m.remove) v.remove_old = true;
+        break;
+      }
+      case "gutters": {
+        const fp = houseFootprint();
+        v.length_ft = m.linear || (fp ? Math.round(2 * Math.sqrt(fp) * 1.6) : 140);
+        if (m.stories === 2 || (m.area && m.area > 2000)) v.stories = "2";
+        if (/proteccion|guard/.test(s)) v.guards = true;
+        if (m.remove) v.remove_old = true;
+        break;
+      }
+      case "framing": v.wall_ft = m.linear || 40; break;
+      case "demolition": v.area_sqft = m.area || (m.length && m.width ? m.length * m.width : 200); if (/afuera|outdoor|patio|deck/.test(s)) v.kind = "outdoor"; break;
+      case "insulation": v.area_sqft = m.area || 1000; if (/rollo|batt/.test(s)) v.kind = "batts"; break;
+      case "masonry":
+        v.job = /estuco|stucco/.test(s) ? "stucco" : /ladrillo|brick/.test(s) ? "brick" : "block";
+        if (m.area) v.area_sqft = m.area; else if (m.length && m.width) { v.length = m.length; v.height = m.width; } else v.area_sqft = 200;
+        break;
+      case "pressure_washing":
+        if (m.house || /casa|house/.test(s)) v.house_sqft = m.area || 2000;
+        if (/entrada|driveway|banqueta|patio|sidewalk/.test(s)) v.flat_sqft = m.house ? 600 : m.area || 600;
+        if (/deck|terraza/.test(s)) v.deck_sqft = m.house ? 300 : m.area || 300;
+        if (!v.house_sqft && !v.flat_sqft && !v.deck_sqft) v.house_sqft = m.area || 2000;
+        if (/sell|seal/.test(s)) v.seal = true;
+        break;
+      case "tree_service": {
+        const n2 = m.trees || 1;
+        const size = /grande|large|big|alto/.test(s) ? "large" : /chico|pequeno|small/.test(s) ? "small" : "medium";
+        if (/podar|recortar|trim|prune/.test(s) && !m.remove) v["trim_" + size] = n2; else v["remove_" + size] = n2;
+        if (/tocon|stump/.test(s)) v.stump_inches = 18 * n2;
+        break;
+      }
+      case "junk_removal": v.load = /camion lleno|full|lleno/.test(s) ? "1" : /media|half|mitad/.test(s) ? "0.5" : "0.25"; break;
+      case "windows_doors":
+        if (m.windows) v.window = m.windows; else if (/ventana|window/.test(s)) v.window = 1;
+        if (/puerta|door/.test(s)) v.ext_door = m.doors || 1;
+        break;
+    }
+    const r = PACKLIB.runPack(pack, v);
+    if (!r.lines.length) return null;
+    return { trade, values: v, result: r, notes };
   }
 
   function estimateScopeEN(est, c) {
@@ -538,10 +726,25 @@
   function runEstimate() {
     const text = (S.est.text || "").trim();
     if (!text) { toast(t("needDescription")); return; }
-    const parsed = parseJob(text);
-    S.est.lines = parsed.lines;
-    S.est.freq = parsed.freq;
-    S.est.hours = parsed.hours;
+    const routed = describeToPack(text);
+    const parsed = routed ? null : parseJob(text);
+    if (!routed && !parsed) {
+      S.est.mode = "calc"; S.est.trade = null; save(); render(true);
+      toast(S.lang === "es" ? "No reconocí el oficio. Elígelo aquí y pon las medidas." : "I didn't recognise the trade. Pick it here and enter measurements.");
+      return;
+    }
+    if (routed) {
+      S.est.lines = routed.result.lines.map((l) => ({ key: l.key, q: l.quantity, p: l.unit_price_cents / 100 }));
+      S.est.freq = "once"; S.est.hours = 0;
+      S.est.trade = routed.trade; S.est.values = routed.values;
+      S.est.notes = [routed.result.summary].concat(routed.notes);
+    } else {
+      S.est.lines = parsed.lines;
+      S.est.freq = parsed.freq;
+      S.est.hours = parsed.hours;
+      S.est.notes = [];
+      S.est.trade = null;
+    }
     S.est.id = "EST-" + S.nextEst++;
     S.est.sent = false;
     S.est.stage = "loading";
@@ -732,6 +935,7 @@
       <div class="card" style="margin-top:12px">
         <div class="row between"><div class="bold">${t("whatAiUnderstood")}</div><span class="pill green">${FREQ[e.freq][S.lang] || FREQ[e.freq].es}</span></div>
         <div class="tiny muted" style="margin:2px 0 4px">“${esc(e.text)}”</div>
+        ${e.trade && PACKLIB.TRADE_INFO[e.trade] ? `<div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0"><span class="pill blue">${PACKLIB.TRADE_INFO[e.trade].emoji} ${esc(PACKLIB.TRADE_INFO[e.trade][S.lang] || PACKLIB.TRADE_INFO[e.trade].es)}</span>${(e.notes || []).map((n) => `<span class="pill gray" style="white-space:normal">${esc(n[S.lang] || n.es)}</span>`).join("")}</div>` : ""}
         ${lines}
         <div class="row between" style="padding-top:10px"><span class="bold">${t("total")}</span><span class="bold" style="font-size:20px">${money2(total)}</span></div>
         ${e.sent ? "" : `<div class="tiny muted">${t("tapPrice")}</div>`}
@@ -1101,7 +1305,7 @@
         if (!r || !r.lines.length) break;
         Object.assign(S.est, {
           lines: r.lines.map((l) => ({ key: l.key, q: l.quantity, p: l.unit_price_cents / 100 })),
-          freq: "once", hours: 0, id: "EST-" + S.nextEst++, sent: false, stage: "result",
+          freq: "once", hours: 0, id: "EST-" + S.nextEst++, sent: false, stage: "result", notes: [r.summary],
           text: r.summary[S.lang] || r.summary.es,
         });
         save(); render(true); break;
