@@ -30,6 +30,12 @@ const GATE: Record<string, string> = {
   vinyl: "fence_gate_vinyl", composite: "fence_gate_composite", aluminum: "fence_gate_aluminum",
   wrought_iron: "fence_gate_iron", chain_link: "fence_cl_gate", farm: "fence_farm_gate",
 };
+// Driveway (double) gates cost far more than a walk gate.
+const WIDE_GATE: Record<string, string> = {
+  wood: "fence_gate_wide", wood_built: "fence_gate_wide", picket: "fence_gate_wide", split_rail: "fence_gate_wide",
+  vinyl: "fence_gate_vinyl_wide", composite: "fence_gate_composite_wide", aluminum: "fence_gate_aluminum_wide",
+  wrought_iron: "fence_gate_iron_wide", chain_link: "fence_cl_gate_wide", farm: "fence_farm_gate",
+};
 const LABOR: Record<string, string> = {
   wood: "fence_labor_ft", vinyl: "fence_labor_ft", composite: "fence_labor_ft",
   aluminum: "fence_labor_metal_ft", wrought_iron: "fence_labor_metal_ft",
@@ -89,6 +95,13 @@ export const fencing: Pack = {
     fence_gate_iron: { es: "Puerta de hierro / acero", en: "Iron / steel gate", kind: "material", cents: 30000 },
     fence_cl_gate: { es: "Puerta de ciclón", en: "Chain link gate", kind: "material", cents: 15000 },
     fence_farm_gate: { es: "Puerta de granja de metal", en: "Steel farm gate", kind: "material", cents: 25000 },
+    fence_gate_wide: { es: "Puerta doble de madera (para carro)", en: "Wood double drive gate", kind: "material", cents: 40000 },
+    fence_gate_vinyl_wide: { es: "Puerta doble de vinil (para carro)", en: "Vinyl double drive gate", kind: "material", cents: 90000 },
+    fence_gate_composite_wide: { es: "Puerta doble de compuesto (para carro)", en: "Composite double drive gate", kind: "material", cents: 120000 },
+    fence_gate_aluminum_wide: { es: "Puerta doble de aluminio (para carro)", en: "Aluminum double drive gate", kind: "material", cents: 90000 },
+    fence_gate_iron_wide: { es: "Puerta doble de hierro / acero (para carro)", en: "Iron / steel double drive gate", kind: "material", cents: 100000 },
+    fence_cl_gate_wide: { es: "Puerta doble de ciclón (para carro)", en: "Chain link double drive gate", kind: "material", cents: 35000 },
+    fence_gate_hardware_wide: { es: "Herrajes de puerta doble (bisagras, pasador al piso y cerrojo)", en: "Double gate hardware (hinges, drop rod and latch)", kind: "material", cents: 7500 },
     fence_gate_hardware: { es: "Herrajes de puerta (bisagras y pestillo)", en: "Gate hardware (hinges and latch)", kind: "material", cents: 3500 },
     fence_pool_gate_kit: { es: "Herrajes de puerta de piscina (cierre automático)", en: "Pool gate hardware (self-closing, self-latching)", kind: "material", cents: 12000 },
     // Labor
@@ -98,7 +111,8 @@ export const fencing: Pack = {
     fence_labor_cl_ft: { es: "Instalación de ciclón (por pie lineal)", en: "Chain link installation (per linear ft)", kind: "labor", cents: 1000 },
     fence_labor_rural_ft: { es: "Instalación de cerca rústica o de granja (por pie lineal)", en: "Split rail or farm fence installation (per linear ft)", kind: "labor", cents: 600 },
     fence_labor_gate: { es: "Instalación de puerta", en: "Gate installation", kind: "labor", cents: 15000 },
-    fence_removal_ft: { es: "Quitar cerca vieja (por pie lineal)", en: "Old fence removal (per linear ft)", kind: "labor", cents: 500 },
+    fence_labor_gate_wide: { es: "Instalación de puerta doble (para carro)", en: "Double drive gate installation", kind: "labor", cents: 30000 },
+    fence_removal_ft: { es: "Quitar y llevarse la cerca vieja (por pie lineal)", en: "Old fence removal and haul-away (per linear ft)", kind: "labor", cents: 600 },
   },
   settings: {
     fence_bags_per_post: { es: "Bolsas de concreto por poste", en: "Concrete bags per post", value: 2 },
@@ -150,11 +164,13 @@ export const fencing: Pack = {
     const type = TYPE_NAMES[text("material")] ? text("material") : "wood";
     const name = TYPE_NAMES[type];
     const gateList = [
-      { width: num("gate_width"), count: Math.floor(num("gates")) },
-      { width: num("wide_gate_width"), count: Math.floor(num("wide_gates")) },
+      { width: num("gate_width"), count: Math.floor(num("gates")), wide: false },
+      { width: num("wide_gate_width"), count: Math.floor(num("wide_gates")), wide: true },
     ].filter((g) => g.width > 0 && g.count > 0);
     const gateCount = gateList.reduce((n, g) => n + g.count, 0);
     const gateFeet = gateList.reduce((n, g) => n + g.width * g.count, 0);
+    const wideGates = gateList.filter((g) => g.wide).reduce((n, g) => n + g.count, 0);
+    const walkGates = gateCount - wideGates;
     const length = num("linear_feet");
     const fenceFeet = Math.max(0, length - gateFeet);
     const runs = Math.max(1, Math.floor(num("runs") || 1));
@@ -282,12 +298,14 @@ export const fencing: Pack = {
         es: `${bagsPost} por poste, ${bagsStrong} por poste de puerta o esquina`,
         en: `${bagsPost} per post, ${bagsStrong} per gate or corner post`,
       }),
-      ...gateList.map((g) => line(GATE[type], g.count, { es: `Puerta de ${fmt(g.width)} pies`, en: `${fmt(g.width)} ft gate` })),
+      ...gateList.map((g) => line(g.wide ? WIDE_GATE[type] : GATE[type], g.count, { es: `Puerta de ${fmt(g.width)} pies`, en: `${fmt(g.width)} ft gate` })),
       check("pool_gates")
         ? line("fence_pool_gate_kit", gateCount, { es: "1 juego por puerta, para cumplir con el código de piscina", en: "1 set per gate, for pool code" })
-        : line("fence_gate_hardware", gateCount, { es: "1 juego por puerta", en: "1 set per gate" }),
+        : line("fence_gate_hardware", walkGates + (type === "farm" ? wideGates : 0), { es: "1 juego por puerta", en: "1 set per gate" }),
+      check("pool_gates") || type === "farm" ? null : line("fence_gate_hardware_wide", wideGates, { es: "1 juego por puerta doble", en: "1 set per double gate" }),
       line(LABOR[type], fenceFeet + gateFeet, { es: "Todo el largo, con puertas", en: "Full length, gates included" }),
-      line("fence_labor_gate", gateCount, { es: "Por puerta", en: "Per gate" }),
+      line("fence_labor_gate", walkGates, { es: "Por puerta", en: "Per gate" }),
+      line("fence_labor_gate_wide", wideGates, { es: "Por puerta doble", en: "Per double gate" }),
       check("remove_old") ? line("fence_removal_ft", length, { es: "Todo el largo", en: "Full length" }) : null,
     );
 
