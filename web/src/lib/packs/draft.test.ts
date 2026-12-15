@@ -1,0 +1,72 @@
+// Run with: npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { draftToRows, packCatalog, type Draft } from "./draft.ts";
+
+const base: Draft = { title: "Cerca de madera", calculators: [], extra_lines: [], to_confirm: [], message: "" };
+
+test("a fence draft runs the fence calculator with the owner's prices", () => {
+  const r = draftToRows(
+    { ...base, calculators: [{ pack: "fencing", values: [{ field: "linear_feet", value: "200" }, { field: "gates", value: "2" }] }] },
+    "en",
+    { fence_panel_wood: 7000 },
+    {},
+  );
+  const panel = r.rows.find((x) => x.description === "Panel de cerca de madera")!;
+  assert.equal(panel.quantity, "26");
+  assert.equal(panel.price, "70.00");
+  assert.equal(panel.description_customer, "Wood fence panel");
+  assert.equal(r.summaries.length, 1);
+  assert.match(r.summaries[0], /^Cerca: /);
+});
+
+test("bad packs, fields and values are ignored", () => {
+  const r = draftToRows(
+    {
+      ...base,
+      calculators: [
+        { pack: "nope", values: [{ field: "x", value: "1" }] },
+        { pack: "fencing", values: [{ field: "linear_feet", value: "abc" }, { field: "material", value: "steel" }, { field: "bogus", value: "3" }] },
+      ],
+    },
+    "es", {}, {},
+  );
+  assert.deepEqual(r.rows, []);
+});
+
+test("choices and checks are read; Spanish customers get no English text", () => {
+  const r = draftToRows(
+    { ...base, calculators: [{ pack: "fencing", values: [{ field: "linear_feet", value: "100" }, { field: "material", value: "vinyl" }, { field: "remove_old", value: "sí" }] }] },
+    "es", {}, {},
+  );
+  assert.ok(r.rows.some((x) => x.description === "Panel de cerca de vinil"));
+  assert.ok(r.rows.some((x) => x.description.startsWith("Quitar cerca vieja")));
+  assert.ok(r.rows.every((x) => x.description_customer === ""));
+});
+
+test("extra lines keep a price only when the owner said one", () => {
+  const r = draftToRows(
+    {
+      ...base,
+      extra_lines: [
+        { kind: "labor", es: "Limpieza final", en: "Final cleanup", quantity: 1, unit_price_dollars: 150 },
+        { kind: "other", es: "Permiso", en: "Permit", quantity: 0, unit_price_dollars: null },
+        { kind: "labor", es: "  ", en: "x", quantity: 1, unit_price_dollars: 5 },
+      ],
+      to_confirm: ["¿Cuántas puertas?", ""],
+    },
+    "en", {}, {},
+  );
+  assert.equal(r.rows.length, 2);
+  assert.equal(r.rows[0].price, "150.00");
+  assert.equal(r.rows[1].price, "");
+  assert.equal(r.rows[1].quantity, "1");
+  assert.equal(r.rows[1].description_customer, "Permit");
+  assert.deepEqual(r.toConfirm, ["¿Cuántas puertas?"]);
+});
+
+test("the catalog lists every calculator", () => {
+  const c = packCatalog();
+  assert.match(c, /pack "fencing"/);
+  assert.match(c, /pack "handyman"/);
+});

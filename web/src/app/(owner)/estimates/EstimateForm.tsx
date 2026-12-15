@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
@@ -10,6 +10,9 @@ import type { ItemInput } from "./actions";
 import { LINE_TEMPLATES, tradeLabel, type LineTemplate, type TradeKey } from "@/config/trades";
 import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/lib/packs";
 import { Calculator } from "./Calculator";
+import { AiDraft } from "./AiDraft";
+import { translateEstimate } from "./ai-actions";
+import type { DraftResult } from "@/lib/packs/draft";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type Row = ItemInput & { key: number };
@@ -91,6 +94,43 @@ export function EstimateForm({
   };
   const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id ?? "");
   const customerLang = customers.find((c) => c.id === selectedCustomer)?.language ?? "en";
+  const [title, setTitle] = useState(v.title ?? "");
+  const [message, setMessage] = useState(v.message ?? "");
+  const [translatingNow, startTranslate] = useTransition();
+  const [translateNote, setTranslateNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const isEmptyRow = (r: Row) => !r.description.trim() && !r.price.trim() && !r.description_customer.trim();
+  const applyDraft = (d: DraftResult) => {
+    setRows((all) => {
+      const kept = all.filter((r) => !isEmptyRow(r));
+      const added = d.rows.map((r) => ({ ...r, key: nextKey++ }));
+      const next = [...kept, ...added];
+      return next.length ? next : [emptyRow()];
+    });
+    if (!title.trim() && d.title) setTitle(d.title);
+    if (!message.trim() && d.message) setMessage(d.message);
+  };
+
+  // English customers: lines written only in Spanish, or a message to put in English.
+  const untranslated = rows.filter((r) => r.description.trim() && !r.description_customer.trim());
+  const showTranslate = customerLang === "en" && (untranslated.length > 0 || Boolean(message.trim()));
+  const translate = () => {
+    setTranslateNote(null);
+    const targets = untranslated.map((r) => r.key);
+    startTranslate(async () => {
+      const res = await translateEstimate(untranslated.map((r) => r.description), message);
+      if (!res.ok) {
+        setTranslateNote({ ok: false, text: res.problem === "busy" ? t.aiErrBusy : t.aiErrOff });
+        return;
+      }
+      setRows((all) => all.map((r) => {
+        const i = targets.indexOf(r.key);
+        return i >= 0 && res.lines[i] && !r.description_customer.trim() ? { ...r, description_customer: res.lines[i] } : r;
+      }));
+      if (res.message) setMessage(res.message);
+      setTranslateNote({ ok: true, text: t.translateDone });
+    });
+  };
 
   const addCalculated = (lines: TakeoffLine[]) =>
     setRows((all) => {
@@ -156,9 +196,13 @@ export function EstimateForm({
         {bad.customer_id && <p className="mt-1 text-sm text-red-600">{t.required}</p>}
       </div>
 
+      {!estimate && (
+        <AiDraft t={t} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} />
+      )}
+
       <div>
         <label htmlFor="title" className="field-label">{t.estimateTitle}</label>
-        <input id="title" name="title" className="field-input" defaultValue={v.title}
+        <input id="title" name="title" className="field-input" value={title} onChange={(e) => setTitle(e.target.value)}
           placeholder={t.estimateTitlePh} maxLength={160} autoComplete="off" />
       </div>
 
@@ -226,6 +270,19 @@ export function EstimateForm({
           );
         })}
         <p className="text-xs text-gray-500">{t.lineCustomerTextHelp}</p>
+        {showTranslate && (
+          <div className="rounded-xl bg-brand-light/60 p-3">
+            <p className="text-sm text-gray-700">{t.translateHelp}</p>
+            <button type="button" onClick={translate} disabled={translatingNow}
+              className="mt-2 rounded-xl border border-brand/40 bg-white px-4 py-2.5 text-sm font-bold text-brand-dark active:bg-brand-light">
+              {translatingNow ? t.translating : `✨ ${t.translate}`}
+            </button>
+            {translateNote && (
+              <p role={translateNote.ok ? "status" : "alert"}
+                className={`mt-2 text-sm font-medium ${translateNote.ok ? "text-brand-dark" : "text-red-600"}`}>{translateNote.text}</p>
+            )}
+          </div>
+        )}
         <button type="button" className="btn-secondary" onClick={() => setRows((all) => [...all, emptyRow()])}>
           + {t.addLine}
         </button>
@@ -280,7 +337,8 @@ export function EstimateForm({
 
       <div>
         <label htmlFor="message" className="field-label">{t.messageToCustomer}</label>
-        <textarea id="message" name="message" rows={2} className="field-input" defaultValue={v.message}
+        <textarea id="message" name="message" rows={2} className="field-input" value={message}
+          onChange={(e) => setMessage(e.target.value)}
           placeholder={t.messageToCustomerPh} maxLength={2000} />
       </div>
       <div>
