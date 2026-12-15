@@ -4,13 +4,14 @@
 
 A Spanish-first business app for Latino-owned landscaping and cleaning crews. This is a **demo**: all customers, jobs and payments are fake, and no real money moves.
 
-**Try it on your phone:** https://mames21783.github.io/crew/
+**Try it on your phone:** https://mames21783.github.io/Crew/
 
 ## What you can show an owner
 
 0. **Home has three big actions:** Estimar, Clientes and Cobrar, like the real app. The ⭐ plan card at the bottom shows the plans (Solo $29, Cuadrilla $69, Empresa $139, everything included) and the 0.5% card fee.
 1. **Inicio (Home)** — today's jobs, money owed, money collected. Tap a job to text the customer "we're on our way" (they get it in English), mark it done, and create an invoice.
 2. **Estimar (Estimate)** — tap the microphone and describe the job in Spanish (or tap an example). The "AI" builds a price list in Spanish for the owner and a professional English estimate for the customer. Tap any price to change it, then text it to the customer and turn it into an invoice.
+2a. **Any trade by voice:** describe any of the 29 trades ("pintar por fuera una casa de 3,000 pies cuadrados", "cerca de 150 pies con 2 puertas", "cambiar el calentador") and the demo picks the trade, reads the measurements and runs that trade's calculator. If it can't tell the trade, it opens the calculator to pick one.
 2b. **Estimar → Calculadora** — pick one of the 29 trades, type the measurements (for a fence: length, panel width, gates) and get the exact materials with prices and a total. These are the real app's calculators. Tap "Usar en el estimado" to get the customer's English estimate, send it by **WhatsApp, text or email**, and tap "Simular: el cliente acepta" to show the customer approving with one tap.
 3. **Mensajes (Messages)** — the owner writes in Spanish, the customer reads English, and replies come back in Spanish. Switch to **Vista del cliente** to show what the customer sees on their phone. The customer "answers" automatically a few seconds later.
 4. **Cobros (Payments)** — open an unpaid invoice and either:
