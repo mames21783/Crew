@@ -59,6 +59,7 @@ export function EstimateForm({
   customerId,
   estimate,
   cancelHref,
+  serverVoice = false,
 }: {
   t: Dict;
   lang: Lang;
@@ -71,6 +72,8 @@ export function EstimateForm({
   customerId?: string;
   estimate?: EstimateWithItems;
   cancelHref: string;
+  /** True when recordings can go to the speech-to-text service. */
+  serverVoice?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const [rows, setRows] = useState<Row[]>(() => startingRows(state, estimate));
@@ -197,7 +200,7 @@ export function EstimateForm({
       </div>
 
       {!estimate && (
-        <AiDraft t={t} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} />
+        <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} />
       )}
 
       <div>
