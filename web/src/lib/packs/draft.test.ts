@@ -40,7 +40,7 @@ test("choices and checks are read; Spanish customers get no English text", () =>
     "es", {}, {},
   );
   assert.ok(r.rows.some((x) => x.description === "Panel de cerca de vinil"));
-  assert.ok(r.rows.some((x) => x.description.startsWith("Quitar cerca vieja")));
+  assert.ok(r.rows.some((x) => x.description.startsWith("Quitar y llevarse la cerca vieja")));
   assert.ok(r.rows.every((x) => x.description_customer === ""));
 });
 
@@ -69,4 +69,17 @@ test("the catalog lists every calculator", () => {
   const c = packCatalog();
   assert.match(c, /pack "fencing"/);
   assert.match(c, /pack "handyman"/);
+});
+
+test("a price is kept only when the owner said that number", () => {
+  const d: Draft = {
+    ...base,
+    extra_lines: [
+      { kind: "labor", es: "Llevarse la basura", en: "Haul away", quantity: 1, unit_price_dollars: 300 },
+      { kind: "labor", es: "Limpieza", en: "Cleanup", quantity: 1, unit_price_dollars: 150 },
+      { kind: "labor", es: "Permiso", en: "Permit", quantity: 1, unit_price_dollars: 1200 },
+    ],
+  };
+  const r = draftToRows(d, "en", {}, {}, "limpieza final por $150, y el permiso cuesta 1,200 dólares");
+  assert.deepEqual(r.rows.map((x) => x.price), ["", "150.00", "1200.00"]);
 });

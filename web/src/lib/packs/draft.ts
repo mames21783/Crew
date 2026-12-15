@@ -65,7 +65,12 @@ export function draftToRows(
   customerLang: "en" | "es",
   prices: PriceBook,
   settings: Settings,
+  /** What the owner said. A line keeps a price only if that number appears in it, so a guessed price never slips in. */
+  sourceText?: string,
 ): DraftResult {
+  const said = new Set(
+    (sourceText ?? "").replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [],
+  );
   const rows: DraftRow[] = [];
   const summaries: string[] = [];
   const used = new Set<string>();
@@ -98,7 +103,7 @@ export function draftToRows(
     const es = clip(x.es, 500);
     if (!es) continue;
     const q = Number(x.quantity);
-    const p = x.unit_price_dollars;
+    const p = sourceText === undefined || said.has(Number(x.unit_price_dollars)) ? x.unit_price_dollars : null;
     rows.push({
       kind: KINDS.includes(x.kind) ? x.kind : "labor",
       description: es,

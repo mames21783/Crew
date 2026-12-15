@@ -86,7 +86,7 @@ ${job}
       ],
     });
     if (res.stop_reason === "refusal" || !res.parsed_output) return { ok: false, problem: "other" };
-    return { ok: true, ...draftToRows(res.parsed_output, lang, business.price_book, business.calc_settings) };
+    return { ok: true, ...draftToRows(res.parsed_output, lang, business.price_book, business.calc_settings, job) };
   } catch (error) {
     console.error("draftEstimate failed", error instanceof Anthropic.APIError ? `${error.status} ${error.type}` : error);
     return { ok: false, problem: aiProblem(error) };
