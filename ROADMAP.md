@@ -12,14 +12,21 @@ Michael reviews and merges. The order can change after owner interviews.
 - Sending estimates by WhatsApp, text or email from the owner's own phone (no account needed).
 - A calculator for every trade on the list (measured materials, or flat-rate price lists for plumbing, electrical, HVAC, pools, irrigation and handyman).
 
+## Pricing principles
+
+- **One flat monthly price** that owners can trust: no per-message, per-user or setup fees, and no surprise charges. Messaging, AI and storage costs are paid by Cuadrix and built into the price.
+- **Priced below the main competitors** for the same features (to compare before launch).
+- The only cost that isn't Cuadrix's is card processing on payments the owner receives (Stripe's 2.9% + 30¢), shown clearly. Cuadrix adds no markup on it.
+
 ## Before launch
 
 1. ~~The rest of the trade calculators.~~ Done. Anything else goes through the custom job path (step 6).
 2. **Bilingual documents.** The owner works in Spanish, and Claude writes polished English for the customer's estimate and invoice. *Needs: the Claude API key.*
 3. **Invoices and getting paid.** Deposits, card and bank payments, and automatic payment reminders. *Needs: a Stripe account (cards 2.9% + 30¢; Connect may add about $2 a month per active business).*
-4. **Automatic messages by WhatsApp and text.** Each customer has a preferred channel (WhatsApp, text or email), chosen by the owner or by the customer. Payment reminders, appointment reminders and review requests go out automatically on that channel.
-   - WhatsApp: Cuadrix becomes a Meta "Tech Provider". Each owner connects their own WhatsApp Business number in a few taps (they can keep using the WhatsApp Business app on the same number), and messages come from the owner's number. Automatic messages use templates that Meta approves. Meta bills each owner directly: in the US about $0.0034 per reminder (utility) and about $0.025 per marketing message (Oct 2026 rates); replies within 24 hours of a customer's message are free. *Needs: a Meta business portfolio for Ames Capital Group, Meta business verification (a website is required), and Meta app review (two short screen recordings).*
-   - Text: through a texting service such as Twilio, with US carrier registration (10DLC). *Confirm prices before signup.*
+4. **Automatic messages by WhatsApp and text.** Each customer has a preferred channel (WhatsApp, text or email), chosen by the owner or by the customer. Payment reminders, appointment reminders and review requests go out automatically on that channel. **Cuadrix pays for all messages. Owners are never billed by Meta, Twilio or anyone else.**
+   - How: one Cuadrix account with a messaging provider (Twilio suggested) handles both WhatsApp and text. Each owner connects their own WhatsApp Business number in a few taps, and the number is registered under Cuadrix's account, so messages come from the owner's number but the bill comes to Cuadrix. Automatic WhatsApp messages use templates that Meta approves.
+   - Cost to Cuadrix (US, Dec 2026, to confirm before signup): a WhatsApp reminder is about $0.0034 (Meta) + $0.005 (Twilio) ≈ 1¢; a text is about 1¢ plus carrier fees. 100 reminders a month costs Cuadrix roughly $1–2 per owner, small enough to include in the flat price.
+   - *Needs: a Twilio account for Cuadrix (with a card), Meta business verification for Ames Capital Group (a website is required), and US carrier registration for texting (10DLC).*
 5. **Change orders.** Add-on work that the customer signs on their phone.
 6. **AI estimates and walkthrough recording.** The owner describes the job in Spanish (or records the walkthrough), and Claude fills in the calculator or drafts custom lines plus a checklist of what the customer asked for. *Needs: the Claude API key and a speech-to-text service (Deepgram suggested); confirm the price first.*
 7. **Photos on estimates and jobs.** The owner takes or attaches photos while estimating, for example the old fence, the damage or the measurements. The photos carry over to the job, where before and after photos are added, and stay filed on the customer for reference and disputes. The owner chooses which photos the customer sees on the estimate. *No new account at first (Supabase's free storage). Likely needs Supabase's $25/month plan once in real use.*
