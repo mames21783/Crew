@@ -10,7 +10,7 @@ export const voiceConfigured = apiKey.length > 0;
 /** Longest recording we accept (about 3 minutes of compressed audio). */
 export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 
-export type TranscribeResult = { ok: true; text: string } | { ok: false; problem: "missing" | "invalid" | "busy" | "other" };
+export type TranscribeResult = { ok: true; text: string; seconds: number } | { ok: false; problem: "missing" | "invalid" | "busy" | "other" };
 
 export async function transcribe(audio: ArrayBuffer, contentType: string): Promise<TranscribeResult> {
   if (!voiceConfigured) return { ok: false, problem: "missing" };
@@ -32,9 +32,12 @@ export async function transcribe(audio: ArrayBuffer, contentType: string): Promi
       console.error("Deepgram failed", res.status);
       return { ok: false, problem: res.status === 401 || res.status === 403 ? "invalid" : res.status === 429 || res.status >= 500 ? "busy" : "other" };
     }
-    const data = (await res.json()) as { results?: { channels?: { alternatives?: { transcript?: string }[] }[] } };
+    const data = (await res.json()) as {
+      metadata?: { duration?: number };
+      results?: { channels?: { alternatives?: { transcript?: string }[] }[] };
+    };
     const text = data.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "";
-    return { ok: true, text: text.trim() };
+    return { ok: true, text: text.trim(), seconds: Number(data.metadata?.duration ?? 0) || 0 };
   } catch (error) {
     console.error("Deepgram error", error);
     return { ok: false, problem: "busy" };

@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireFounder } from "@/lib/founder";
+import { FounderNav } from "./FounderNav";
+
+export const metadata: Metadata = { title: "Cuadrix HQ", robots: { index: false, follow: false } };
+
+export default async function FounderLayout({ children }: LayoutProps<"/founder">) {
+  const { db } = await requireFounder();
+  let openTickets = 0;
+  if (db) {
+    const { count } = await db.from("support_tickets").select("id", { count: "exact", head: true }).eq("status", "open");
+    openTickets = count ?? 0;
+  }
+  return (
+    <div className="mx-auto min-h-dvh max-w-6xl bg-page px-4 pt-4 pb-16">
+      <header className="mb-3 flex items-center gap-3">
+        <h1 className="flex-1 text-xl font-extrabold tracking-tight">🛠️ Cuadrix HQ</h1>
+        <Link href="/home" className="text-sm font-semibold text-brand">Owner app →</Link>
+      </header>
+      <FounderNav openTickets={openTickets} />
+      <div className="mt-4">
+        {db ? (
+          children
+        ) : (
+          <div className="card space-y-2 text-sm">
+            <p className="font-bold">One setting is missing</p>
+            <p>
+              The founder dashboard reads every owner&apos;s data, so it needs <code>SUPABASE_SECRET_KEY</code> in Vercel (Supabase → Project
+              Settings → API Keys → Secret keys). Add it, redeploy, and reload this page.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

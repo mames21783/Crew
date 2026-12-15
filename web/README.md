@@ -65,6 +65,19 @@ To try it: accept an estimate, tap **Crear factura y cobrar**, go to **Cobros �
 
 **Going live** later: finish Stripe's account activation, switch Test mode off, and repeat steps 4 and 5 with the live keys (`sk_live_...`, new `whsec_...`). Owners connected in test mode connect again in live mode.
 
+### 5. Your founder dashboard (Cuadrix HQ) and monthly plans
+
+A private area at `/founder` where you see every owner, their plan, what they've done, the money, what AI and voice cost you, support messages, your own bills and to-dos. Only the email addresses you list can open it; for everyone else it's "page not found".
+
+1. In Vercel → Environment Variables add `FOUNDER_EMAILS` with the email you sign in to Cuadrix with (several: separate with commas).
+2. Make sure `SUPABASE_SECRET_KEY` is set (step 4.6).
+3. In Supabase → SQL Editor, run `web/supabase/migrations/0007_founder.sql` once (after 0006).
+4. For monthly plans, in Stripe (same account as step 4) → **Developers → Webhooks → Add destination**: choose **Your account** (not connected accounts), select `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed` and `invoice.paid`, URL `https://YOUR-VERCEL-ADDRESS/api/stripe/billing`. Copy its **Signing secret** into Vercel as `STRIPE_BILLING_WEBHOOK_SECRET`.
+5. In Stripe → **Settings → Billing → Customer portal**, click **Save** once (turns on the page where owners change their card, see receipts or cancel).
+6. Redeploy. Then open the app → **Ajustes → Cuadrix HQ (founder)**, or go to `/founder`.
+
+Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadrix HQ → Settings. The pilot promise is "never charged": nobody pays until they choose a plan themselves. The Stripe prices (Solo $29, Cuadrilla $69, Empresa $139) are made automatically the first time someone picks a plan. The first 1,000 owners to pay get a founding-member number and keep their price for life.
+
 **About email limits:** Supabase's built-in email sender only allows a few sign-in emails an hour. That's fine for testing. Before pilot owners join, we'll connect a proper email sender (milestone 6).
 
 **About phone sign-in:** signing in with a text-message code works too, but Supabase needs an SMS provider (Twilio Verify, about 5¢ per code). When that's set up, change `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone`.
