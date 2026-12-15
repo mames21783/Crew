@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { paymentsConfigured, stripe, webhookSecret } from "@/lib/stripe";
-import { applyCheckoutFailed, applyCheckoutSession, syncAccount } from "@/lib/payments";
+import { applyCheckoutFailed, applyCheckoutSession, refreshAccount } from "@/lib/payments";
 
 /**
  * Stripe tells us here when a customer pays (or a bank payment clears or
@@ -31,7 +31,8 @@ export async function POST(request: Request) {
       if (accountId) await applyCheckoutFailed(event.data.object, accountId);
       break;
     case "account.updated":
-      await syncAccount(event.data.object);
+      // Read the account again with Accounts v2, the same way the Cobros screen does.
+      await refreshAccount(event.data.object.id);
       break;
   }
   return Response.json({ received: true });
