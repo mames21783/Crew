@@ -141,3 +141,68 @@ test("roofing: 1,800 sq ft house at 6/12 with one layer off", () => {
   assert.equal(qty(measured, "roof_tearoff_square"), 60);
   assert.equal(measured.numbers.dumpsters, 2);
 });
+
+test("pavers: 20×12 patio and a 30 ft × 3 ft wall", () => {
+  const patio = runPack(pack("pavers"), { length: 20, width: 12 });
+  assert.equal(patio.numbers.area, 240);
+  assert.equal(patio.numbers.pavers, 252);
+  assert.equal(patio.numbers.base, 4.5);
+  assert.equal(patio.numbers.poly, 4);
+  assert.equal(qty(patio, "pav_edge_ft"), 64);
+  const wall = runPack(pack("pavers"), { job: "wall", length: 30, height: 3 });
+  assert.equal(wall.numbers.blocks, 142);
+  assert.equal(wall.numbers.caps, 23);
+  assert.equal(wall.numbers.gravel, 6.5);
+  assert.equal(qty(wall, "pav_drain_ft"), 30);
+});
+
+test("flooring: boxes, carpet and underlayment", () => {
+  assert.equal(runPack(pack("flooring"), { length: 12, width: 14 }).numbers.boxes, 10);
+  const carpet = runPack(pack("flooring"), { length: 12, width: 14, material: "carpet" });
+  assert.equal(carpet.numbers.carpetSqft, 185);
+  assert.equal(qty(carpet, "floor_carpet_labor_sqft"), 168);
+  assert.equal(qty(carpet, "floor_labor_sqft"), 0);
+  const laminate = runPack(pack("flooring"), { area_sqft: 168, material: "laminate", baseboard: true });
+  assert.equal(laminate.numbers.underlayment, 2);
+  assert.ok(qty(laminate, "floor_baseboard_ft") > 0);
+});
+
+test("tile: 8×10 floor with backer board, and a diagonal layout", () => {
+  const r = runPack(pack("tile"), { length: 8, width: 10, backer: true });
+  assert.equal(r.numbers.tiles, 88);
+  assert.equal(r.numbers.thinset, 2);
+  assert.equal(r.numbers.grout, 1);
+  assert.equal(r.numbers.backer, 6);
+  assert.equal(runPack(pack("tile"), { area_sqft: 80, diagonal: true }).numbers.tiles, 92);
+});
+
+test("decks: 16×12 pressure-treated deck", () => {
+  const r = runPack(pack("decks"), { length: 16, width: 12, railing_ft: 28 });
+  assert.equal(r.numbers.boards, 29);
+  assert.equal(r.numbers.joists, 13);
+  assert.equal(qty(r, "deck_joist_ft"), 156);
+  assert.equal(r.numbers.posts, 6);
+  assert.equal(qty(r, "deck_concrete_bag"), 18);
+  assert.equal(qty(r, "deck_hanger"), 26);
+  assert.equal(qty(r, "deck_railing_ft"), 28);
+});
+
+test("siding: 160 ft house, 10 windows, 2 doors", () => {
+  const r = runPack(pack("siding"), { perimeter_ft: 160, windows: 10, doors: 2 });
+  assert.equal(r.numbers.area, 1248);
+  assert.equal(r.numbers.squares, 14);
+  assert.equal(qty(r, "side_wrap_roll"), 2);
+  assert.equal(qty(r, "side_j_channel"), 16);
+  assert.equal(qty(r, "side_corner"), 4);
+  assert.equal(qty(r, "side_starter"), 14);
+});
+
+test("gutters: 140 ft on a two-story house", () => {
+  const r = runPack(pack("gutters"), { length_ft: 140, stories: "2", guards: true });
+  assert.equal(r.numbers.downspouts, 4);
+  assert.equal(qty(r, "gut_downspout_ft"), 80);
+  assert.equal(r.numbers.hangers, 70);
+  assert.equal(qty(r, "gut_elbow"), 12);
+  assert.equal(qty(r, "gut_sealant"), 4);
+  assert.equal(qty(r, "gut_guard_ft"), 140);
+});

@@ -7,11 +7,17 @@ import { fencing } from "./fencing.ts";
 import { landscaping } from "./landscaping.ts";
 import { painting } from "./painting.ts";
 import { roofing } from "./roofing.ts";
+import { pavers } from "./pavers.ts";
+import { flooring } from "./flooring.ts";
+import { tile } from "./tile.ts";
+import { decks } from "./decks.ts";
+import { siding } from "./siding.ts";
+import { gutters } from "./gutters.ts";
 
 export type { Field, Material, Pack, PackResult, PriceBook, Settings, TakeoffLine, Values, Words } from "./types.ts";
 
 /** Every trade pack, in the order the calculator shows them. Add new trades here. */
-export const PACKS: Pack[] = [landscaping, cleaning, painting, concrete, drywall, roofing, fencing];
+export const PACKS: Pack[] = [landscaping, cleaning, painting, concrete, drywall, roofing, fencing, pavers, flooring, tile, decks, siding, gutters];
 
 export function getPack(id: string): Pack | undefined {
   return PACKS.find((p) => p.id === id);
