@@ -254,3 +254,152 @@ export async function estimateStats() {
   }
   return { waiting, acceptedThisMonth };
 }
+
+// ---------------------------------------------------------------
+// Invoices and payments
+// ---------------------------------------------------------------
+export type InvoiceStatus = "open" | "processing" | "paid" | "void";
+export type PaidMethod = "card" | "bank" | "cash" | "check" | "zelle" | "venmo" | "other";
+
+export type Invoice = {
+  id: string;
+  business_id: string;
+  customer_id: string;
+  estimate_id: string | null;
+  number: number;
+  title: string;
+  message: string;
+  subtotal_cents: number;
+  discount_cents: number;
+  tax_percent: number;
+  tax_cents: number;
+  total_cents: number;
+  status: InvoiceStatus;
+  public_token: string;
+  sent_at: string | null;
+  viewed_at: string | null;
+  paid_at: string | null;
+  paid_method: PaidMethod | null;
+  paid_note: string;
+  stripe_fee_cents: number | null;
+  platform_fee_cents: number;
+  created_at: string;
+  customers: { id: string; name: string; phone: string; email: string; language: "en" | "es" } | null;
+};
+
+export type InvoiceItem = Omit<EstimateItem, "id"> & { id: string };
+export type InvoiceWithItems = Invoice & { invoice_items: InvoiceItem[] };
+
+const INVOICE_FIELDS =
+  "id, business_id, customer_id, estimate_id, number, title, message, subtotal_cents, discount_cents, tax_percent, tax_cents, total_cents, status, public_token, sent_at, viewed_at, paid_at, paid_method, paid_note, stripe_fee_cents, platform_fee_cents, created_at, customers (id, name, phone, email, language)";
+
+function toInvoice<T extends Invoice>(row: Record<string, unknown>): T {
+  const customers = Array.isArray(row.customers) ? row.customers[0] : row.customers;
+  const n = (v: unknown) => Number(v ?? 0);
+  return {
+    ...row,
+    customers: customers ?? null,
+    subtotal_cents: n(row.subtotal_cents),
+    discount_cents: n(row.discount_cents),
+    tax_percent: n(row.tax_percent),
+    tax_cents: n(row.tax_cents),
+    total_cents: n(row.total_cents),
+    platform_fee_cents: n(row.platform_fee_cents),
+    stripe_fee_cents: row.stripe_fee_cents == null ? null : n(row.stripe_fee_cents),
+  } as T;
+}
+
+/** True when the invoices setup file (0006) hasn't been run in Supabase yet. */
+function missingTable(error: { code?: string } | null) {
+  return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
+export async function listInvoices(customerId?: string): Promise<Invoice[]> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  let query = supabase
+    .from("invoices")
+    .select(INVOICE_FIELDS)
+    .eq("business_id", business.id)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (customerId) query = query.eq("customer_id", customerId);
+  const { data, error } = await query;
+  if (missingTable(error)) return [];
+  if (error) throw error;
+  return (data ?? []).map((row) => toInvoice<Invoice>(row as Record<string, unknown>));
+}
+
+export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("invoices")
+    .select(`${INVOICE_FIELDS}, invoice_items (id, position, kind, description, description_customer, quantity, unit_price_cents)`)
+    .eq("business_id", business.id)
+    .eq("id", id)
+    .order("position", { referencedTable: "invoice_items", ascending: true })
+    .maybeSingle();
+  if (error) {
+    if (error.code === "22P02" || missingTable(error)) return null;
+    throw error;
+  }
+  if (!data) return null;
+  const row = data as Record<string, unknown>;
+  const items = ((row.invoice_items as Record<string, unknown>[]) ?? []).map((i) => ({
+    ...i,
+    quantity: Number(i.quantity),
+    unit_price_cents: Number(i.unit_price_cents),
+  })) as InvoiceItem[];
+  return { ...toInvoice<Invoice>(row), invoice_items: items };
+}
+
+/** The invoice made from an estimate, if there is one. Undefined if invoices aren't set up yet. */
+export async function getInvoiceForEstimate(estimateId: string): Promise<{ id: string; number: number; status: InvoiceStatus } | null | undefined> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("invoices")
+    .select("id, number, status")
+    .eq("business_id", business.id)
+    .eq("estimate_id", estimateId)
+    .maybeSingle();
+  if (missingTable(error)) return undefined;
+  if (error) throw error;
+  return (data as { id: string; number: number; status: InvoiceStatus }) ?? null;
+}
+
+export type PaymentSetup = {
+  stripe_account_id: string;
+  charges_enabled: boolean;
+  bank_enabled: boolean;
+  details_submitted: boolean;
+};
+
+/** The business's Stripe connection. Null if not connected; undefined if the setup file isn't run yet. */
+export async function getPaymentSetup(): Promise<PaymentSetup | null | undefined> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("business_payments")
+    .select("stripe_account_id, charges_enabled, bank_enabled, details_submitted")
+    .eq("business_id", business.id)
+    .maybeSingle();
+  if (missingTable(error)) return undefined;
+  if (error) throw error;
+  return (data as PaymentSetup) ?? null;
+}
+
+/** Money owed and money collected this month, for the Cobros screen and home. */
+export function invoiceStats(invoices: Invoice[]) {
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  let owed = 0;
+  let collectedThisMonth = 0;
+  for (const i of invoices) {
+    if (i.status === "open" || i.status === "processing") owed += i.total_cents;
+    else if (i.status === "paid" && i.paid_at && new Date(i.paid_at) >= monthStart) collectedThisMonth += i.total_cents;
+  }
+  return { owed, collectedThisMonth };
+}

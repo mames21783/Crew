@@ -48,6 +48,23 @@ The full plan (13 milestones, all three phases) is in the project's build plan d
 
 Then open the Vercel address on your phone, sign in with your email, and tap **Share → Add to Home Screen**.
 
+### 4. Stripe (card and bank payments)
+
+Owners get paid straight into their own bank account. Each owner connects their own Stripe account from the **Cobros** tab; Stripe charges its normal fee to the owner (2.9% + 30¢ per card, 0.8% up to $5 per bank payment), Cuadrix adds 0.5% on card payments, and Cuadrix pays no monthly Connect fees. Start in **test mode**: no real money moves.
+
+1. Sign up at stripe.com with your Ames Capital Group email. Business name: Ames Capital Group LLC; public name: Cuadrix. Leave **Test mode** on (top right).
+2. Open **Connect** (left menu, or search "Connect") → **Get started**. Choose **Platform** (your users get paid directly). If it asks who pays fees and who covers losses, choose **the connected account pays Stripe fees** and **Stripe** for losses.
+3. **Settings → Connect → Payment methods**: make sure **Cards** and **ACH Direct Debit** are on for connected accounts.
+4. **Developers → API keys**: copy the **Secret key** (starts with `sk_test_`). In Vercel → Project → Settings → Environment Variables add `STRIPE_SECRET_KEY` with it.
+5. **Developers → Webhooks → Add destination**: choose **Connected accounts**, select the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `account.updated`, and set the URL to `https://YOUR-VERCEL-ADDRESS/api/stripe/webhook`. After saving, copy the **Signing secret** (`whsec_...`) into Vercel as `STRIPE_WEBHOOK_SECRET`.
+6. In Supabase → **Project Settings → API Keys → Secret keys**, copy the secret key (`sb_secret_...`) into Vercel as `SUPABASE_SECRET_KEY`.
+7. In Supabase → SQL Editor, run `web/supabase/migrations/0006_invoices.sql` once.
+8. In Vercel → **Deployments**, open the latest one → **⋯ → Redeploy**.
+
+To try it: accept an estimate, tap **Crear factura y cobrar**, go to **Cobros → Conectar mi banco** and fill in Stripe's test form (it has buttons to fill test data), then open the invoice link and pay with card `4242 4242 4242 4242`, any future date and any 3 digits. For bank, pick "Test Institution" in Stripe's bank list.
+
+**Going live** later: finish Stripe's account activation, switch Test mode off, and repeat steps 4 and 5 with the live keys (`sk_live_...`, new `whsec_...`). Owners connected in test mode connect again in live mode.
+
 **About email limits:** Supabase's built-in email sender only allows a few sign-in emails an hour. That's fine for testing. Before pilot owners join, we'll connect a proper email sender (milestone 6).
 
 **About phone sign-in:** signing in with a text-message code works too, but Supabase needs an SMS provider (Twilio Verify, about 5¢ per code). When that's set up, change `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone`.

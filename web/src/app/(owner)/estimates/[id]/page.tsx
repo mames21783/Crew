@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { getEstimate, requireBusiness } from "@/lib/data";
+import { getEstimate, getInvoiceForEstimate, requireBusiness } from "@/lib/data";
+import { siteOrigin } from "@/lib/origin";
+import { shareLinks } from "@/lib/share";
 import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { customerText } from "@/lib/estimate-text";
@@ -9,14 +10,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "../StatusBadge";
 import { ShareButtons } from "./ShareButtons";
 import { DeleteEstimateButton } from "./DeleteEstimateButton";
-
-/** This site's own address, as the person is using it (works on Vercel and locally). */
-async function siteOrigin() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-  return `${proto}://${host}`;
-}
+import { createInvoice } from "../../money/actions";
 
 function formatDate(iso: string, lang: "es" | "en") {
   // Dates without a time are shown as that calendar day, not shifted by time zone.
@@ -24,8 +18,9 @@ function formatDate(iso: string, lang: "es" | "en") {
   return date.toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-export default async function EstimatePage({ params }: PageProps<"/estimates/[id]">) {
+export default async function EstimatePage({ params, searchParams }: PageProps<"/estimates/[id]">) {
   const { id } = await params;
+  const invoiceFailed = (await searchParams).invoice === "error";
   const { t, lang } = await getT();
   const [{ business }, estimate] = await Promise.all([requireBusiness(), getEstimate(id)]);
   if (!estimate) notFound();
@@ -35,15 +30,9 @@ export default async function EstimatePage({ params }: PageProps<"/estimates/[id
   const words = customerText[customer?.language ?? "en"];
   const firstName = customer?.name.trim().split(/\s+/)[0] ?? "";
   const body = words.textMessage(firstName, business.name, url);
-  const tel = customer?.phone.replace(/[^\d+]/g, "") ?? "";
-  // "?&body=" works on both iPhone and Android.
-  const smsHref = tel ? `sms:${tel}?&body=${encodeURIComponent(body)}` : null;
-  // WhatsApp wants digits with the country code; a 10-digit number is a US one.
-  const waDigits = tel.replace(/\D/g, "");
-  const waNumber = waDigits.length === 10 && !tel.startsWith("+") ? `1${waDigits}` : waDigits;
-  const whatsappHref = `https://wa.me/${waNumber}?text=${encodeURIComponent(body)}`;
-  const mailHref = `mailto:${encodeURIComponent(customer?.email ?? "")}?subject=${encodeURIComponent(words.emailSubject(business.name, estimate.number))}&body=${encodeURIComponent(body)}`;
+  const { smsHref, whatsappHref, mailHref } = shareLinks(customer, body, words.emailSubject(business.name, estimate.number));
   const answered = estimate.status === "accepted" || estimate.status === "declined";
+  const invoice = estimate.status === "accepted" ? await getInvoiceForEstimate(estimate.id) : undefined;
 
   return (
     <main className="pb-6">
@@ -151,6 +140,19 @@ export default async function EstimatePage({ params }: PageProps<"/estimates/[id
       )}
 
       <div className="mx-4 mt-4">
+        {estimate.status === "accepted" && invoice !== undefined && (
+          <div className="mb-4">
+            {invoice ? (
+              <Link href={`/invoices/${invoice.id}`} className="btn-primary">💵 {t.seeInvoice}{invoice.number}</Link>
+            ) : (
+              <form action={createInvoice}>
+                <input type="hidden" name="$estimate" value={estimate.id} />
+                <button className="btn-primary">💵 {t.createInvoice}</button>
+              </form>
+            )}
+            {invoiceFailed && <p role="alert" className="mt-2 text-sm font-medium text-red-600">{t.invoiceError}</p>}
+          </div>
+        )}
         {answered ? (
           <>
             <p className="text-sm text-gray-600">{t.estimateFinal}</p>

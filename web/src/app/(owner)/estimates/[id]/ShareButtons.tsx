@@ -4,9 +4,11 @@ import { useState } from "react";
 import type { Dict } from "@/lib/dictionary";
 import { ChatIcon, EyeIcon, LinkIcon, MailIcon } from "@/components/Icons";
 import { markEstimateSent } from "../actions";
+import { markInvoiceSent } from "../../money/actions";
 
-export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t }: {
+export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind = "estimate" }: {
   id: string;
+  kind?: "estimate" | "invoice";
   url: string;
   whatsappHref: string;
   smsHref: string | null;
@@ -15,7 +17,7 @@ export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t }: {
 }) {
   const [copied, setCopied] = useState(false);
   // Sending opens the owner's own WhatsApp, texting or email app; we only note that it went out.
-  const sent = () => void markEstimateSent(id);
+  const sent = () => void (kind === "invoice" ? markInvoiceSent(id) : markEstimateSent(id));
 
   const copy = async () => {
     try {

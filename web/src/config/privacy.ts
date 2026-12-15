@@ -41,6 +41,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Sobre sus clientes: los nombres, teléfonos, correos, direcciones y notas que usted escribe.",
           "Sus presupuestos: partidas, precios, totales y estado (enviado, visto, aceptado o rechazado).",
           "Cuando su cliente responde un presupuesto: el nombre que escribe y si lo aceptó o rechazó.",
+          "Sus facturas: partidas, totales y si están pagadas, cuándo y cómo. Nunca guardamos números de tarjeta ni de cuenta de banco.",
         ],
       },
       {
@@ -66,6 +67,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
         name: "Deepgram",
         does: "Convierte su voz en texto",
         gets: "Su grabación de voz para esa sola solicitud. No se guarda para entrenamiento.",
+      },
+      {
+        name: "Stripe",
+        does: "Procesa los pagos con tarjeta y banco, y deposita el dinero en su cuenta",
+        gets: "Sus datos para abrir su cuenta de Stripe, el total de cada factura y el correo de su cliente. Su cliente escribe su tarjeta o banco directo en Stripe.",
       },
     ],
     servicesAfter:
@@ -114,6 +120,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "About your customers: the names, phone numbers, emails, addresses and notes you type in.",
           "Your estimates: line items, prices, totals and status (sent, viewed, accepted or declined).",
           "When your customer answers an estimate: the name they type and whether they accepted or declined.",
+          "Your invoices: line items, totals, and whether, when and how they were paid. We never keep card or bank account numbers.",
         ],
       },
       {
@@ -139,6 +146,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
         name: "Deepgram",
         does: "Turns your voice into text",
         gets: "Your voice recording for that one request. It is not kept for training.",
+      },
+      {
+        name: "Stripe",
+        does: "Processes card and bank payments and deposits the money in your account",
+        gets: "Your details to open your Stripe account, each invoice total and your customer's email. Your customer types their card or bank details straight into Stripe.",
       },
     ],
     servicesAfter: "When you send an estimate by WhatsApp, text or email, it goes from your own phone, through those apps.",

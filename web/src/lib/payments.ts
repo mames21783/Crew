@@ -1,0 +1,204 @@
+import "server-only";
+import type Stripe from "stripe";
+import { adminClient } from "@/lib/supabase/admin";
+import { stripe, stripeTestMode, webhookSecret } from "@/lib/stripe";
+
+// Keeps our database in step with Stripe. Called from the webhook and when
+// a customer or owner comes back from a Stripe page, so a payment shows up
+// even if a webhook is late.
+
+/** Save what Stripe says the owner's account can do. */
+export async function syncAccount(account: Stripe.Account) {
+  const db = adminClient();
+  if (!db) return;
+  const { error } = await db
+    .from("business_payments")
+    .update({
+      charges_enabled: Boolean(account.charges_enabled),
+      bank_enabled: account.capabilities?.us_bank_account_ach_payments === "active",
+      details_submitted: Boolean(account.details_submitted),
+    })
+    .eq("stripe_account_id", account.id);
+  if (error) console.error("syncAccount failed", error);
+}
+
+/** Look up the account again at Stripe and save it. */
+export async function refreshAccount(accountId: string) {
+  try {
+    const account = await stripe().accounts.retrieve(accountId);
+    await syncAccount(account);
+    return account;
+  } catch (error) {
+    console.error("refreshAccount failed", error);
+    return null;
+  }
+}
+
+type InvoiceRow = { id: string; business_id: string; status: string; total_cents: number };
+
+/** The invoice a Checkout payment is for, only if it really belongs to that Stripe account. */
+async function invoiceFor(session: Stripe.Checkout.Session, accountId: string): Promise<InvoiceRow | null> {
+  const db = adminClient();
+  const invoiceId = session.metadata?.invoice_id;
+  if (!db || !invoiceId) return null;
+  const { data: invoice } = await db
+    .from("invoices")
+    .select("id, business_id, status, total_cents")
+    .eq("id", invoiceId)
+    .maybeSingle();
+  if (!invoice) return null;
+  const { data: setup } = await db
+    .from("business_payments")
+    .select("stripe_account_id")
+    .eq("business_id", invoice.business_id)
+    .maybeSingle();
+  if (setup?.stripe_account_id !== accountId) {
+    console.error("Checkout session account does not match invoice", { invoiceId, accountId });
+    return null;
+  }
+  if (Number(session.amount_total) !== Number(invoice.total_cents)) {
+    console.error("Checkout amount does not match invoice", { invoiceId });
+    return null;
+  }
+  return { ...invoice, total_cents: Number(invoice.total_cents) };
+}
+
+/** Stripe's actual processing fee for a payment, if Stripe has it ready. */
+async function actualStripeFee(paymentIntentId: string, accountId: string): Promise<number | null> {
+  try {
+    const pi = await stripe().paymentIntents.retrieve(
+      paymentIntentId,
+      { expand: ["latest_charge.balance_transaction"] },
+      { stripeAccount: accountId },
+    );
+    const charge = pi.latest_charge as Stripe.Charge | null;
+    const bt = charge?.balance_transaction as Stripe.BalanceTransaction | null;
+    if (!bt || typeof bt === "string") return null;
+    return bt.fee_details.filter((f) => f.type === "stripe_fee").reduce((sum, f) => sum + f.amount, 0);
+  } catch (error) {
+    console.error("actualStripeFee failed", error);
+    return null;
+  }
+}
+
+/**
+ * Record a finished Checkout: card payments are paid right away; bank
+ * payments are "processing" until the money clears (about 4 business days).
+ */
+export async function applyCheckoutSession(session: Stripe.Checkout.Session, accountId: string) {
+  const db = adminClient();
+  if (!db || session.status !== "complete") return;
+  const invoice = await invoiceFor(session, accountId);
+  if (!invoice || invoice.status === "paid" || invoice.status === "void") return;
+
+  const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
+  const method = session.metadata?.method === "bank" ? "bank" : "card";
+  const platformFee = Number(session.metadata?.cuadrix_fee_cents ?? 0) || 0;
+
+  if (session.payment_status === "paid") {
+    const fee = paymentIntentId ? await actualStripeFee(paymentIntentId, accountId) : null;
+    const { error } = await db
+      .from("invoices")
+      .update({
+        status: "paid",
+        paid_at: new Date().toISOString(),
+        paid_method: method,
+        stripe_checkout_session_id: session.id,
+        stripe_payment_intent_id: paymentIntentId,
+        stripe_fee_cents: fee,
+        platform_fee_cents: platformFee,
+      })
+      .eq("id", invoice.id)
+      .in("status", ["open", "processing"]);
+    if (error) console.error("mark invoice paid failed", error);
+  } else if (invoice.status === "open") {
+    const { error } = await db
+      .from("invoices")
+      .update({
+        status: "processing",
+        paid_method: method,
+        stripe_checkout_session_id: session.id,
+        stripe_payment_intent_id: paymentIntentId,
+      })
+      .eq("id", invoice.id)
+      .eq("status", "open");
+    if (error) console.error("mark invoice processing failed", error);
+  }
+}
+
+/** A bank payment bounced: the invoice is open again so the customer can retry. */
+export async function applyCheckoutFailed(session: Stripe.Checkout.Session, accountId: string) {
+  const db = adminClient();
+  if (!db) return;
+  const invoice = await invoiceFor(session, accountId);
+  if (!invoice || invoice.status !== "processing") return;
+  const { error } = await db
+    .from("invoices")
+    .update({ status: "open", paid_method: null })
+    .eq("id", invoice.id)
+    .eq("status", "processing")
+    .eq("stripe_checkout_session_id", session.id);
+  if (error) console.error("reopen invoice failed", error);
+}
+
+/**
+ * The customer just came back from Stripe's payment page. Check with Stripe
+ * right away, so they (and the owner) see "Paid" without waiting for the webhook.
+ */
+export async function confirmReturn(token: string, sessionId: string) {
+  const db = adminClient();
+  if (!db || !/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return;
+  try {
+    const { data: invoice } = await db
+      .from("invoices")
+      .select("id, business_id, status")
+      .eq("public_token", token)
+      .maybeSingle();
+    if (!invoice || invoice.status === "paid" || invoice.status === "void") return;
+    const { data: setup } = await db
+      .from("business_payments")
+      .select("stripe_account_id")
+      .eq("business_id", invoice.business_id)
+      .maybeSingle();
+    if (!setup) return;
+    const session = await stripe().checkout.sessions.retrieve(sessionId, {}, { stripeAccount: setup.stripe_account_id });
+    if (session.metadata?.invoice_id !== invoice.id) return;
+    await applyCheckoutSession(session, setup.stripe_account_id);
+  } catch (error) {
+    console.error("confirmReturn failed", error);
+  }
+}
+
+export type PaymentsCheck = {
+  stripe: "ok" | "missing" | "invalid" | "other";
+  testMode: boolean;
+  webhook: "ok" | "missing" | "wrong";
+  database: "ok" | "missing" | "invalid" | "needsFile";
+};
+
+/** For the owner's check page: is each payments setting in place and working? */
+export async function checkPayments(): Promise<PaymentsCheck> {
+  let stripeState: PaymentsCheck["stripe"] = "missing";
+  if (process.env.STRIPE_SECRET_KEY?.trim()) {
+    try {
+      await stripe().balance.retrieve();
+      stripeState = "ok";
+    } catch (error) {
+      const type = (error as { type?: string }).type;
+      stripeState = type === "StripeAuthenticationError" || type === "StripePermissionError" ? "invalid" : "other";
+    }
+  }
+
+  const hook = webhookSecret;
+  const webhook: PaymentsCheck["webhook"] = !hook ? "missing" : hook.startsWith("whsec_") ? "ok" : "wrong";
+
+  let database: PaymentsCheck["database"] = "missing";
+  const db = adminClient();
+  if (db) {
+    const { error } = await db.from("business_payments").select("business_id", { head: true, count: "exact" });
+    if (!error) database = "ok";
+    else if (error.code === "42P01" || error.code === "PGRST205") database = "needsFile";
+    else database = "invalid";
+  }
+  return { stripe: stripeState, testMode: stripeTestMode, webhook, database };
+}
