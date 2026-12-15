@@ -11,7 +11,7 @@ const schema = z.object({
   name: z.string().trim().min(1).max(120),
   owner_name: z.string().trim().max(120).default(""),
   phone: z.string().trim().max(40).default(""),
-  trades: z.array(z.enum(TRADES)).max(6).default([]),
+  trades: z.array(z.enum(TRADES)).max(40).default([]),
 });
 
 export async function createBusiness(_prev: FormState, formData: FormData): Promise<FormState> {

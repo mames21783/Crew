@@ -1,24 +1,68 @@
 // The kinds of work a business can do, and ready-made estimate lines for each.
 // Prices are left empty on purpose: every business sets its own.
 // "es" is what the owner sees; "en" is what an English-speaking customer sees.
+//
+// Trades are listed roughly by how common they are among the crews Cuadrix is
+// for. To add a trade: add it to TRADE_INFO (and LINE_TEMPLATES if you like).
+// No database change is needed.
 
-export const TRADES = ["landscaping", "cleaning", "painting", "construction", "fencing", "other"] as const;
-export type TradeKey = (typeof TRADES)[number];
+export type Words = { es: string; en: string };
 
-export type LineTemplate = {
-  es: string;
-  en: string;
-  kind: "labor" | "material" | "other";
-};
+export const TRADE_INFO = {
+  landscaping: { es: "Jardinería", en: "Landscaping", emoji: "🌿" },
+  cleaning: { es: "Limpieza", en: "Cleaning", emoji: "🧽" },
+  construction: { es: "Construcción y remodelación", en: "Construction and remodeling", emoji: "🏗️" },
+  painting: { es: "Pintura", en: "Painting", emoji: "🎨" },
+  concrete: { es: "Concreto", en: "Concrete", emoji: "🧱" },
+  drywall: { es: "Drywall (tablaroca)", en: "Drywall", emoji: "📐" },
+  roofing: { es: "Techos", en: "Roofing", emoji: "🏠" },
+  fencing: { es: "Cercas", en: "Fencing", emoji: "🪵" },
+  pavers: { es: "Adoquines y muros", en: "Pavers and retaining walls", emoji: "🪨" },
+  flooring: { es: "Pisos", en: "Flooring", emoji: "🪚" },
+  tile: { es: "Azulejo", en: "Tile", emoji: "🔲" },
+  decks: { es: "Decks", en: "Decks", emoji: "🪜" },
+  siding: { es: "Siding", en: "Siding", emoji: "🏘️" },
+  gutters: { es: "Canaletas", en: "Gutters", emoji: "🌧️" },
+  framing: { es: "Estructura (framing)", en: "Framing", emoji: "🔨" },
+  demolition: { es: "Demolición", en: "Demolition", emoji: "💥" },
+  junk_removal: { es: "Retiro de basura", en: "Junk removal", emoji: "🚛" },
+  pressure_washing: { es: "Lavado a presión", en: "Pressure washing", emoji: "💦" },
+  tree_service: { es: "Árboles", en: "Tree service", emoji: "🌳" },
+  masonry: { es: "Albañilería y estuco", en: "Masonry and stucco", emoji: "🧱" },
+  insulation: { es: "Aislamiento", en: "Insulation", emoji: "🧶" },
+  windows_doors: { es: "Ventanas y puertas", en: "Windows and doors", emoji: "🚪" },
+  plumbing: { es: "Plomería", en: "Plumbing", emoji: "🚰" },
+  electrical: { es: "Electricidad", en: "Electrical", emoji: "💡" },
+  hvac: { es: "Aire acondicionado y calefacción", en: "HVAC", emoji: "❄️" },
+  pools: { es: "Albercas", en: "Pools", emoji: "🏊" },
+  irrigation: { es: "Riego", en: "Irrigation", emoji: "💧" },
+  handyman: { es: "Reparaciones generales", en: "Handyman", emoji: "🧰" },
+  other: { es: "Otro", en: "Other", emoji: "➕" },
+} as const satisfies Record<string, Words & { emoji: string }>;
+
+export type TradeKey = keyof typeof TRADE_INFO;
+export const TRADES = Object.keys(TRADE_INFO) as [TradeKey, ...TradeKey[]];
+
+export function isTrade(value: string): value is TradeKey {
+  return Object.hasOwn(TRADE_INFO, value);
+}
+
+export function tradeLabel(lang: "es" | "en", trade: string) {
+  return isTrade(trade) ? TRADE_INFO[trade][lang] : trade;
+}
+
+export type LineTemplate = Words & { kind: "labor" | "material" | "other" };
 
 const t = (es: string, en: string, kind: LineTemplate["kind"] = "labor"): LineTemplate => ({ es, en, kind });
+const m = (es: string, en: string) => t(es, en, "material");
+const o = (es: string, en: string) => t(es, en, "other");
 
 export const LINE_TEMPLATES: Record<TradeKey, LineTemplate[]> = {
   landscaping: [
     t("Cortar el pasto y orillar", "Lawn mowing and edging"),
     t("Limpieza de hojas", "Leaf cleanup"),
     t("Podar arbustos", "Shrub trimming"),
-    t("Mulch (por yarda)", "Mulch (per yard)", "material"),
+    m("Mulch (por yarda)", "Mulch (per yard)"),
     t("Aireación del pasto", "Core aeration"),
     t("Sembrar pasto", "Overseeding"),
   ],
@@ -29,33 +73,185 @@ export const LINE_TEMPLATES: Record<TradeKey, LineTemplate[]> = {
     t("Limpieza de ventanas", "Window cleaning"),
     t("Limpieza de horno y refrigerador", "Oven and fridge cleaning"),
   ],
+  construction: [
+    t("Mano de obra (por hora)", "Labor (per hour)"),
+    t("Demolición y retiro de escombro", "Demolition and debris removal"),
+    m("Materiales", "Materials"),
+    o("Contenedor de basura", "Dumpster rental"),
+    o("Permiso de construcción", "Building permit"),
+  ],
   painting: [
     t("Pintura interior (por pie cuadrado)", "Interior painting (per sq ft)"),
     t("Pintura exterior (por pie cuadrado)", "Exterior painting (per sq ft)"),
     t("Preparación: tapar, lijar y proteger", "Prep: masking, sanding and protection"),
     t("Resanar paredes", "Drywall patching"),
-    t("Pintura (por galón)", "Paint (per gallon)", "material"),
-    t("Primer / sellador (por galón)", "Primer (per gallon)", "material"),
+    m("Pintura (por galón)", "Paint (per gallon)"),
+    m("Primer / sellador (por galón)", "Primer (per gallon)"),
   ],
-  construction: [
-    t("Mano de obra (por hora)", "Labor (per hour)"),
-    t("Demolición y retiro de escombro", "Demolition and debris removal"),
-    t("Estructura (framing)", "Framing"),
-    t("Materiales", "Materials", "material"),
-    t("Contenedor de basura", "Dumpster rental", "other"),
-    t("Permiso de construcción", "Building permit", "other"),
+  concrete: [
+    t("Colado de concreto (por pie cuadrado)", "Concrete pour (per sq ft)"),
+    t("Quitar concreto viejo (por pie cuadrado)", "Old concrete removal (per sq ft)"),
+    m("Concreto premezclado (por yarda)", "Ready-mix concrete (per yard)"),
+    m("Varilla / malla", "Rebar / wire mesh"),
+    o("Bomba de concreto", "Concrete pump"),
+  ],
+  drywall: [
+    t("Colgar drywall (por hoja)", "Hang drywall (per sheet)"),
+    t("Encintar y enmasillar (por hoja)", "Tape and mud (per sheet)"),
+    t("Reparación de drywall", "Drywall repair"),
+    t("Textura", "Texture"),
+    m("Hojas de drywall", "Drywall sheets"),
+  ],
+  roofing: [
+    t("Instalación de techo (por square)", "Roof installation (per square)"),
+    t("Quitar techo viejo (por square)", "Roof tear-off (per square)"),
+    t("Reparación de techo", "Roof repair"),
+    m("Tejas (por bulto)", "Shingles (per bundle)"),
+    o("Contenedor de basura", "Dumpster rental"),
   ],
   fencing: [
     t("Instalación de cerca (por pie lineal)", "Fence installation (per linear ft)"),
-    t("Panel de cerca", "Fence panel", "material"),
-    t("Poste", "Fence post", "material"),
-    t("Concreto (por bolsa)", "Concrete (per bag)", "material"),
-    t("Puerta de cerca", "Gate", "material"),
-    t("Herrajes de puerta", "Gate hardware", "material"),
+    m("Panel de cerca", "Fence panel"),
+    m("Poste", "Fence post"),
+    m("Concreto (por bolsa)", "Concrete (per bag)"),
+    m("Puerta de cerca", "Gate"),
+    m("Herrajes de puerta", "Gate hardware"),
     t("Quitar cerca vieja (por pie lineal)", "Old fence removal (per linear ft)"),
+  ],
+  pavers: [
+    t("Instalación de adoquín (por pie cuadrado)", "Paver installation (per sq ft)"),
+    t("Muro de contención (por pie cuadrado)", "Retaining wall (per sq ft)"),
+    m("Adoquines (por pie cuadrado)", "Pavers (per sq ft)"),
+    m("Grava base (por tonelada)", "Base gravel (per ton)"),
+    m("Arena (por tonelada)", "Sand (per ton)"),
+  ],
+  flooring: [
+    t("Instalación de piso (por pie cuadrado)", "Floor installation (per sq ft)"),
+    t("Quitar piso viejo (por pie cuadrado)", "Old floor removal (per sq ft)"),
+    m("Piso de vinil (por pie cuadrado)", "Vinyl plank (per sq ft)"),
+    m("Base / underlayment", "Underlayment"),
+    m("Zoclo (por pie lineal)", "Baseboard (per linear ft)"),
+  ],
+  tile: [
+    t("Instalación de azulejo (por pie cuadrado)", "Tile installation (per sq ft)"),
+    t("Quitar azulejo viejo", "Old tile removal"),
+    m("Azulejo (por pie cuadrado)", "Tile (per sq ft)"),
+    m("Pegamento (thinset)", "Thinset"),
+    m("Boquilla (grout)", "Grout"),
+  ],
+  decks: [
+    t("Construcción de deck (por pie cuadrado)", "Deck build (per sq ft)"),
+    t("Lijar y sellar deck", "Deck sanding and sealing"),
+    m("Madera para deck", "Decking boards"),
+    m("Tornillería y herrajes", "Screws and hardware"),
+    o("Permiso", "Permit"),
+  ],
+  siding: [
+    t("Instalación de siding (por square)", "Siding installation (per square)"),
+    t("Quitar siding viejo", "Old siding removal"),
+    m("Siding de vinil (por square)", "Vinyl siding (per square)"),
+    m("Molduras y esquinas", "Trim and corners"),
+  ],
+  gutters: [
+    t("Instalación de canaleta (por pie lineal)", "Gutter installation (per linear ft)"),
+    t("Limpieza de canaletas", "Gutter cleaning"),
+    m("Canaleta de aluminio (por pie)", "Aluminum gutter (per ft)"),
+    m("Bajante", "Downspout"),
+    m("Protector de canaleta", "Gutter guard"),
+  ],
+  framing: [
+    t("Estructura de paredes (por pie lineal)", "Wall framing (per linear ft)"),
+    m("Madera 2x4", "2x4 studs"),
+    m("Madera 2x6", "2x6 studs"),
+    m("Clavos y tornillos", "Nails and screws"),
+  ],
+  demolition: [
+    t("Demolición", "Demolition"),
+    t("Retiro de escombro", "Debris removal"),
+    o("Contenedor de basura", "Dumpster rental"),
+    o("Cuota del basurero", "Dump fee"),
+  ],
+  junk_removal: [
+    t("Retiro de basura (carga completa)", "Junk removal (full load)"),
+    t("Retiro de basura (media carga)", "Junk removal (half load)"),
+    t("Retiro de muebles o aparatos", "Furniture or appliance removal"),
+    o("Cuota del basurero", "Dump fee"),
+  ],
+  pressure_washing: [
+    t("Lavado de casa", "House wash"),
+    t("Lavado de entrada (driveway)", "Driveway wash"),
+    t("Lavado de deck o patio", "Deck or patio wash"),
+    m("Químico de limpieza", "Cleaning solution"),
+  ],
+  tree_service: [
+    t("Cortar árbol", "Tree removal"),
+    t("Podar árbol", "Tree trimming"),
+    t("Quitar tocón", "Stump grinding"),
+    t("Retiro de ramas", "Branch haul-away"),
+  ],
+  masonry: [
+    t("Trabajo de bloque o ladrillo", "Block or brick work"),
+    t("Estuco (por pie cuadrado)", "Stucco (per sq ft)"),
+    t("Reparación de estuco", "Stucco repair"),
+    m("Bloques", "Blocks"),
+    m("Mortero (por bolsa)", "Mortar (per bag)"),
+  ],
+  insulation: [
+    t("Aislamiento de ático (por pie cuadrado)", "Attic insulation (per sq ft)"),
+    t("Aislamiento de paredes (por pie cuadrado)", "Wall insulation (per sq ft)"),
+    m("Rollos de aislamiento", "Insulation batts"),
+    m("Aislamiento soplado (por bolsa)", "Blown-in insulation (per bag)"),
+  ],
+  windows_doors: [
+    t("Instalación de ventana", "Window installation"),
+    t("Instalación de puerta", "Door installation"),
+    m("Ventana", "Window"),
+    m("Puerta", "Door"),
+    m("Molduras", "Trim"),
+  ],
+  plumbing: [
+    t("Visita de servicio", "Service call"),
+    t("Instalar calentador de agua", "Water heater install"),
+    t("Destapar drenaje", "Drain cleaning"),
+    t("Cambiar llave o inodoro", "Faucet or toilet replacement"),
+    m("Materiales de plomería", "Plumbing materials"),
+  ],
+  electrical: [
+    t("Visita de servicio", "Service call"),
+    t("Instalar contacto o apagador", "Outlet or switch install"),
+    t("Instalar lámpara o ventilador", "Light or ceiling fan install"),
+    t("Cambio de panel eléctrico", "Electrical panel upgrade"),
+    m("Materiales eléctricos", "Electrical materials"),
+  ],
+  hvac: [
+    t("Visita de servicio", "Service call"),
+    t("Mantenimiento de A/C", "A/C tune-up"),
+    t("Instalación de sistema", "System installation"),
+    m("Filtro", "Filter"),
+    m("Refrigerante (por libra)", "Refrigerant (per lb)"),
+  ],
+  pools: [
+    t("Servicio semanal de alberca", "Weekly pool service"),
+    t("Abrir o cerrar alberca", "Pool opening or closing"),
+    t("Limpieza verde (agua verde)", "Green pool cleanup"),
+    m("Químicos", "Chemicals"),
+  ],
+  irrigation: [
+    t("Instalar zona de riego", "Sprinkler zone install"),
+    t("Reparar riego", "Sprinkler repair"),
+    t("Arrancar o cerrar el sistema", "System startup or winterizing"),
+    m("Aspersor", "Sprinkler head"),
+    m("Válvula", "Valve"),
+  ],
+  handyman: [
+    t("Mano de obra (por hora)", "Labor (per hour)"),
+    t("Reparaciones pequeñas", "Small repairs"),
+    t("Armar muebles", "Furniture assembly"),
+    t("Colgar cuadros o TV", "Hang pictures or TV"),
+    m("Materiales", "Materials"),
   ],
   other: [
     t("Mano de obra", "Labor"),
-    t("Materiales", "Materials", "material"),
+    m("Materiales", "Materials"),
   ],
 };

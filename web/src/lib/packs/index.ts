@@ -1,12 +1,17 @@
 import type { Material, Pack, PriceBook, Settings, Values, PackResult } from "./types.ts";
 import { makeInputs, priceOf } from "./types.ts";
+import { cleaning } from "./cleaning.ts";
+import { concrete } from "./concrete.ts";
+import { drywall } from "./drywall.ts";
 import { fencing } from "./fencing.ts";
+import { landscaping } from "./landscaping.ts";
 import { painting } from "./painting.ts";
+import { roofing } from "./roofing.ts";
 
 export type { Field, Material, Pack, PackResult, PriceBook, Settings, TakeoffLine, Values, Words } from "./types.ts";
 
 /** Every trade pack, in the order the calculator shows them. Add new trades here. */
-export const PACKS: Pack[] = [fencing, painting];
+export const PACKS: Pack[] = [landscaping, cleaning, painting, concrete, drywall, roofing, fencing];
 
 export function getPack(id: string): Pack | undefined {
   return PACKS.find((p) => p.id === id);

@@ -10,7 +10,7 @@ import { TRADES } from "@/config/trades";
 export async function updateTrades(formData: FormData) {
   const { business, role } = await requireBusiness();
   if (role !== "owner" && role !== "office") return;
-  const parsed = z.array(z.enum(TRADES)).max(6).safeParse(formData.getAll("trades").map(String));
+  const parsed = z.array(z.enum(TRADES)).max(40).safeParse(formData.getAll("trades").map(String));
   if (!parsed.success) redirect("/settings");
   const trades = parsed.data.length ? parsed.data : ["other" as const];
   const supabase = await createClient();
