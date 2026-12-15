@@ -12,4 +12,7 @@ export const brand = {
   primaryColor: "#0E7C5A",
   // The company that runs the app, shown in the footer and legal pages.
   company: "Ames Capital Group LLC",
+  // Where owners write for privacy questions, data copies and deletion.
+  // Shown on the privacy page. Leave empty until the address is ready.
+  contactEmail: "",
 } as const;
