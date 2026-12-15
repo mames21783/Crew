@@ -174,6 +174,8 @@ export type PaymentsCheck = {
   testMode: boolean;
   webhook: "ok" | "missing" | "wrong";
   database: "ok" | "missing" | "invalid" | "needsFile";
+  /** What Supabase said when the secret key didn't work, to help fix it. */
+  databaseDetail?: string;
 };
 
 /** For the owner's check page: is each payments setting in place and working? */
@@ -193,12 +195,16 @@ export async function checkPayments(): Promise<PaymentsCheck> {
   const webhook: PaymentsCheck["webhook"] = !hook ? "missing" : hook.startsWith("whsec_") ? "ok" : "wrong";
 
   let database: PaymentsCheck["database"] = "missing";
+  let databaseDetail: string | undefined;
   const db = adminClient();
   if (db) {
-    const { error } = await db.from("business_payments").select("business_id", { head: true, count: "exact" });
+    const { error } = await db.from("business_payments").select("business_id").limit(1);
     if (!error) database = "ok";
     else if (error.code === "42P01" || error.code === "PGRST205") database = "needsFile";
-    else database = "invalid";
+    else {
+      database = "invalid";
+      databaseDetail = [error.code, error.message, error.hint].filter(Boolean).join(": ").slice(0, 300);
+    }
   }
-  return { stripe: stripeState, testMode: stripeTestMode, webhook, database };
+  return { stripe: stripeState, testMode: stripeTestMode, webhook, database, databaseDetail };
 }

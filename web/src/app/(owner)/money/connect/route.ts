@@ -11,7 +11,8 @@ import { createClient } from "@/lib/supabase/server";
  */
 async function connect() {
   const origin = await siteOrigin();
-  const back = (problem: string) => Response.redirect(`${origin}/money?stripe=${problem}`, 303);
+  const back = (problem: string, detail?: string) =>
+    Response.redirect(`${origin}/money?stripe=${problem}${detail ? `&detail=${encodeURIComponent(detail.slice(0, 300))}` : ""}`, 303);
 
   const membership = await getMembership();
   if (!membership) return Response.redirect(`${origin}/onboarding`, 303);
@@ -53,7 +54,8 @@ async function connect() {
           metadata: { cuadrix_business_id: business.id },
         },
         // A double tap must not make two accounts.
-        { idempotencyKey: `cuadrix-connect-${business.id}` },
+        // (Keyed by the minute, so a retry after fixing a Stripe setting isn't stuck on an old answer.)
+        { idempotencyKey: `cuadrix-connect-${business.id}-${Math.floor(Date.now() / 60_000)}` },
       );
       const { error } = await db
         .from("business_payments")
@@ -77,7 +79,9 @@ async function connect() {
     return Response.redirect(link.url, 303);
   } catch (error) {
     console.error("Stripe connect failed", error);
-    return back("error");
+    // Show the owner what Stripe said, so a setup problem can be fixed without digging in logs.
+    const e = error as { message?: string; code?: string };
+    return back("error", [e.code, e.message].filter(Boolean).join(": ") || undefined);
   }
 }
 
