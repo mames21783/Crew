@@ -1,0 +1,131 @@
+// Turns Claude's reading of a job description into estimate lines.
+// Claude only picks calculators and fills in measurements; every material
+// quantity and price comes from the calculators and the owner's own prices.
+// Kept free of server code so it can be unit tested.
+
+import { MATERIALS, PACKS, getPack, runPack } from "./index.ts";
+import type { MaterialKind, PriceBook, Settings, Values } from "./types.ts";
+
+export type DraftCalculator = { pack: string; values: { field: string; value: string }[] };
+export type DraftExtraLine = {
+  kind: MaterialKind;
+  es: string;
+  en: string;
+  quantity: number;
+  /** Only when the owner said a price. Null means the owner fills it in. */
+  unit_price_dollars: number | null;
+};
+export type Draft = {
+  title: string;
+  calculators: DraftCalculator[];
+  extra_lines: DraftExtraLine[];
+  to_confirm: string[];
+  message: string;
+};
+
+export type DraftRow = {
+  kind: MaterialKind;
+  description: string;
+  description_customer: string;
+  quantity: string;
+  price: string;
+};
+
+export type DraftResult = {
+  rows: DraftRow[];
+  title: string;
+  message: string;
+  toConfirm: string[];
+  /** One line per calculator used, in Spanish, e.g. "Cerca: 26 paneles, 27 postes". */
+  summaries: string[];
+};
+
+const KINDS: MaterialKind[] = ["labor", "material", "other"];
+const clip = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
+
+/** Read one measurement the way the calculator screen would. Unknown or bad values are dropped. */
+function readValue(packId: string, field: string, raw: string): Values[string] | undefined {
+  const f = getPack(packId)?.fields.find((x) => x.id === field);
+  if (!f) return undefined;
+  const v = raw.trim();
+  if (f.type === "number") {
+    const n = Number(v.replace(",", "."));
+    return Number.isFinite(n) && n >= 0 && n < 1_000_000 ? n : undefined;
+  }
+  if (f.type === "check") {
+    if (/^(true|s[ií]|yes|1)$/i.test(v)) return true;
+    if (/^(false|no|0)$/i.test(v)) return false;
+    return undefined;
+  }
+  return f.options.some((o) => o.value === v) ? v : undefined;
+}
+
+export function draftToRows(
+  draft: Draft,
+  customerLang: "en" | "es",
+  prices: PriceBook,
+  settings: Settings,
+): DraftResult {
+  const rows: DraftRow[] = [];
+  const summaries: string[] = [];
+  const used = new Set<string>();
+
+  for (const calc of draft.calculators.slice(0, 6)) {
+    const pack = getPack(calc.pack);
+    if (!pack || used.has(pack.id)) continue;
+    used.add(pack.id);
+    const values: Values = {};
+    for (const { field, value } of calc.values) {
+      const v = readValue(pack.id, field, String(value ?? ""));
+      if (v !== undefined) values[field] = v;
+    }
+    const result = runPack(pack, values, settings, prices);
+    if (result.lines.length === 0) continue;
+    summaries.push(`${pack.es}: ${result.summary.es}`);
+    for (const l of result.lines) {
+      const m = MATERIALS[l.key];
+      rows.push({
+        kind: m.kind,
+        description: m.es,
+        description_customer: customerLang === "en" ? m.en : "",
+        quantity: String(l.quantity),
+        price: (l.unit_price_cents / 100).toFixed(2),
+      });
+    }
+  }
+
+  for (const x of draft.extra_lines.slice(0, 30)) {
+    const es = clip(x.es, 500);
+    if (!es) continue;
+    const q = Number(x.quantity);
+    const p = x.unit_price_dollars;
+    rows.push({
+      kind: KINDS.includes(x.kind) ? x.kind : "labor",
+      description: es,
+      description_customer: customerLang === "en" ? clip(x.en, 500) : "",
+      quantity: Number.isFinite(q) && q > 0 && q < 1_000_000 ? String(Math.round(q * 100) / 100) : "1",
+      price: typeof p === "number" && Number.isFinite(p) && p >= 0 && p < 10_000_000 ? p.toFixed(2) : "",
+    });
+  }
+
+  return {
+    rows,
+    title: clip(draft.title, 160),
+    message: clip(draft.message, 2000),
+    toConfirm: draft.to_confirm.map((s) => clip(s, 200)).filter(Boolean).slice(0, 5),
+    summaries,
+  };
+}
+
+/** Every calculator and its measurements, for Claude's instructions. The same for every business, so it caches well. */
+export function packCatalog(): string {
+  return PACKS.map((p) => {
+    const fields = p.fields.map((f) => {
+      const base = `  - ${f.id} (${f.en})`;
+      if (f.type === "number") return `${base}: number, default ${f.value ?? "none"}`;
+      if (f.type === "check") return `${base}: true or false, default ${f.value}`;
+      return `${base}: one of ${f.options.map((o) => `"${o.value}" (${o.en})`).join(", ")}; default "${f.value}"`;
+    });
+    return `pack "${p.id}" — ${p.en} (${p.es}), trade ${p.trade}\n${fields.join("\n")}`;
+  }).join("\n\n");
+}

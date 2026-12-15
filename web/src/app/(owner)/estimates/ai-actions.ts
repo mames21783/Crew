@@ -1,0 +1,126 @@
+"use server";
+
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+import { requireBusiness } from "@/lib/data";
+import { AI_MODEL, ai, aiConfigured, aiProblem, type AiProblem } from "@/lib/ai";
+import { draftToRows, packCatalog, type DraftResult } from "@/lib/packs/draft";
+import { PACKS } from "@/lib/packs";
+
+const DraftSchema = z.object({
+  title: z.string(),
+  calculators: z.array(
+    z.object({
+      pack: z.string(),
+      values: z.array(z.object({ field: z.string(), value: z.string() })),
+    }),
+  ),
+  extra_lines: z.array(
+    z.object({
+      kind: z.enum(["labor", "material", "other"]),
+      es: z.string(),
+      en: z.string(),
+      quantity: z.number(),
+      unit_price_dollars: z.number().nullable(),
+    }),
+  ),
+  to_confirm: z.array(z.string()),
+  message: z.string(),
+});
+
+// The same for every business, so Claude can reuse it between requests (cheaper and faster).
+const DRAFT_SYSTEM = `You help Latino trade-business owners in the US write estimates. The owner speaks or types in Spanish (often informal, mixed with English, or transcribed from voice with mistakes). You turn what they say into a draft estimate in the Cuadrix app.
+
+How the app works:
+- Cuadrix has calculators ("packs"). Each one turns a few measurements into priced materials and labor using the owner's own prices. You never compute materials yourself: pick the right calculator and fill in the measurements the owner gave.
+- Anything no calculator covers goes in extra_lines.
+
+Rules:
+1. Use a calculator whenever one fits the job. Fill only the fields the owner said or clearly implied (for example "dos puertas" means gates = 2; "de vinil" means material = "vinyl"). Leave everything else out so the defaults apply. Values are strings: numbers as plain digits ("200", "4.5"), checks as "true" or "false", choices as the exact option value.
+2. Convert units to what the field asks for (yards to feet, etc.). If a key measurement is missing, leave it out and ask about it in to_confirm.
+3. extra_lines are only for work or items that no chosen calculator already covers. Never repeat something a calculator adds. "es" is a short, clean Spanish description for the owner; "en" is a clear, professional English description for a US homeowner. quantity defaults to 1.
+4. Never invent prices. Set unit_price_dollars only when the owner said a price for that line; otherwise null, and the owner fills it in.
+5. to_confirm: up to 4 short questions in Spanish (tú form) about missing details that would change the price. Empty if nothing important is missing.
+6. title: a short job title (max 8 words) in the customer's language.
+7. message: one or two friendly, professional sentences from the business to the customer, in the customer's language. No prices, no dates and no promises the owner didn't make.
+8. If the text isn't about a job at all, return no calculators, no lines, and ask in to_confirm what the job is.
+
+Calculators:
+
+${packCatalog()}`;
+
+export type DraftResponse = ({ ok: true } & DraftResult) | { ok: false; problem: AiProblem | "tooShort" | "notAllowed" };
+
+/** Turn the owner's spoken or typed description of a job into estimate lines. */
+export async function draftEstimate(text: string, customerLang: "en" | "es"): Promise<DraftResponse> {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return { ok: false, problem: "notAllowed" };
+  const job = String(text ?? "").trim().slice(0, 4000);
+  if (job.length < 5) return { ok: false, problem: "tooShort" };
+  if (!aiConfigured) return { ok: false, problem: "missing" };
+  const lang = customerLang === "es" ? "es" : "en";
+  const ownPacks = PACKS.filter((p) => (business.trades ?? []).includes(p.trade as never)).map((p) => p.id);
+
+  try {
+    const res = await ai().beta.messages.parse({
+      model: AI_MODEL,
+      max_tokens: 8000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "low", format: zodOutputFormat(DraftSchema) },
+      system: [{ type: "text", text: DRAFT_SYSTEM, cache_control: { type: "ephemeral" } }],
+      messages: [
+        {
+          role: "user",
+          content: `Business trades: ${(business.trades ?? []).join(", ") || "not set"}${ownPacks.length ? ` (prefer these calculators: ${ownPacks.join(", ")})` : ""}.
+Customer's language: ${lang === "en" ? "English" : "Spanish"}.
+
+The owner's description of the job:
+<job>
+${job}
+</job>`,
+        },
+      ],
+    });
+    if (res.stop_reason === "refusal" || !res.parsed_output) return { ok: false, problem: "other" };
+    return { ok: true, ...draftToRows(res.parsed_output, lang, business.price_book, business.calc_settings) };
+  } catch (error) {
+    console.error("draftEstimate failed", error instanceof Anthropic.APIError ? `${error.status} ${error.type}` : error);
+    return { ok: false, problem: aiProblem(error) };
+  }
+}
+
+const TranslateSchema = z.object({ lines: z.array(z.string()), message: z.string() });
+
+const TRANSLATE_SYSTEM = `You translate estimate text written by a Latino trade-business owner in Spanish into clear, professional English for a US homeowner. Keep each line short, like a line on an invoice. Keep numbers, sizes and brand names exactly. Do not add work, prices or promises. Return the lines in the same order and the same count. If the message is empty, return an empty message.`;
+
+export type TranslateResponse = { ok: true; lines: string[]; message: string } | { ok: false; problem: AiProblem | "notAllowed" };
+
+/** Polished English for an English-speaking customer's copy of the estimate. */
+export async function translateEstimate(lines: string[], message: string): Promise<TranslateResponse> {
+  const { role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return { ok: false, problem: "notAllowed" };
+  if (!aiConfigured) return { ok: false, problem: "missing" };
+  const input = lines.slice(0, 100).map((l) => String(l ?? "").slice(0, 500));
+  const msg = String(message ?? "").slice(0, 2000);
+  if (input.every((l) => !l.trim()) && !msg.trim()) return { ok: true, lines: input.map(() => ""), message: "" };
+
+  try {
+    const res = await ai().beta.messages.parse({
+      model: AI_MODEL,
+      max_tokens: 8000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "low", format: zodOutputFormat(TranslateSchema) },
+      system: TRANSLATE_SYSTEM,
+      messages: [{ role: "user", content: JSON.stringify({ lines: input, message: msg }) }],
+    });
+    const out = res.parsed_output;
+    if (res.stop_reason === "refusal" || !out || out.lines.length !== input.length) return { ok: false, problem: "other" };
+    return { ok: true, lines: out.lines.map((l, i) => (input[i].trim() ? l.trim().slice(0, 500) : "")), message: out.message.trim().slice(0, 2000) };
+  } catch (error) {
+    console.error("translateEstimate failed", error instanceof Anthropic.APIError ? `${error.status} ${error.type}` : error);
+    return { ok: false, problem: aiProblem(error) };
+  }
+}
