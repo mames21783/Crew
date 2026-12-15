@@ -13,7 +13,7 @@ Michael reviews and merges. The order can change after owner interviews.
 - Fence calculator covers 10 fence types: wood panels, wood privacy built on site, picket, vinyl, composite, aluminum, wrought iron, chain link, split rail and farm wire, plus pool gate hardware.
 - A calculator for every trade on the list (measured materials, or flat-rate price lists for plumbing, electrical, HVAC, pools, irrigation and handyman).
 - A simpler home screen (Estimar, Clientes, Cobrar) and a "what your plan includes" screen.
-- AI estimates: the owner says or types the job in Spanish, and Claude picks the calculator, fills in the measurements and adds custom lines (prices come from the owner's own price list, and Claude never invents a price). Dictation uses the phone's built-in voice typing, so there's no extra cost.
+- AI estimates: the owner says or types the job in Spanish, and Claude picks the calculator, fills in the measurements and adds custom lines (prices come from the owner's own price list, and Claude never invents a price). Voice goes to Deepgram (Nova-3 multilingual, handles Spanish, English and Spanglish, about $0.005 a minute) once its key is added; until then the browser's own dictation is used, with a Spanish/English choice.
 - Polished English for English-speaking customers: one tap translates the lines and the message.
 
 ## Design rule: simple first, more later

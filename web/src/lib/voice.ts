@@ -1,0 +1,40 @@
+import "server-only";
+import { clean } from "./env";
+
+// Speech to text with Deepgram (Nova-3, multilingual: Spanish, English and a mix of both).
+const apiKey = clean(process.env.DEEPGRAM_API_KEY, "DEEPGRAM_API_KEY");
+
+/** True when the Deepgram key is set. Without it, the app uses the browser's own dictation. */
+export const voiceConfigured = apiKey.length > 0;
+
+/** Longest recording we accept (about 3 minutes of compressed audio). */
+export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+
+export type TranscribeResult = { ok: true; text: string } | { ok: false; problem: "missing" | "invalid" | "busy" | "other" };
+
+export async function transcribe(audio: ArrayBuffer, contentType: string): Promise<TranscribeResult> {
+  if (!voiceConfigured) return { ok: false, problem: "missing" };
+  const url = new URL(process.env.DEEPGRAM_BASE_URL || "https://api.deepgram.com/v1/listen");
+  url.searchParams.set("model", "nova-3");
+  url.searchParams.set("language", "multi");
+  url.searchParams.set("smart_format", "true");
+  url.searchParams.set("punctuate", "true");
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Token ${apiKey}`, "Content-Type": contentType || "audio/webm" },
+      body: audio,
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!res.ok) {
+      console.error("Deepgram failed", res.status);
+      return { ok: false, problem: res.status === 401 || res.status === 403 ? "invalid" : res.status === 429 || res.status >= 500 ? "busy" : "other" };
+    }
+    const data = (await res.json()) as { results?: { channels?: { alternatives?: { transcript?: string }[] }[] } };
+    const text = data.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "";
+    return { ok: true, text: text.trim() };
+  } catch (error) {
+    console.error("Deepgram error", error);
+    return { ok: false, problem: "busy" };
+  }
+}

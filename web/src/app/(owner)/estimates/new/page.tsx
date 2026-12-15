@@ -4,6 +4,7 @@ import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
 import { EstimateForm } from "../EstimateForm";
 import { saveEstimate } from "../actions";
+import { voiceConfigured } from "@/lib/voice";
 
 export default async function NewEstimatePage({ searchParams }: PageProps<"/estimates/new">) {
   const { customer } = await searchParams;
@@ -30,6 +31,7 @@ export default async function NewEstimatePage({ searchParams }: PageProps<"/esti
           prices={business.price_book} settings={business.calc_settings}
           customerId={customers.some((c) => c.id === customerId) ? customerId : undefined}
           cancelHref={backHref}
+          serverVoice={voiceConfigured}
         />
       )}
     </main>

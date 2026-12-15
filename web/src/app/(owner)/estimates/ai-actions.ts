@@ -30,7 +30,9 @@ const DraftSchema = z.object({
 });
 
 // The same for every business, so Claude can reuse it between requests (cheaper and faster).
-const DRAFT_SYSTEM = `You help Latino trade-business owners in the US write estimates. The owner speaks or types in Spanish (often informal, mixed with English, or transcribed from voice with mistakes). You turn what they say into a draft estimate in the Cuadrix app.
+const DRAFT_SYSTEM = `You help Latino trade-business owners in the US write estimates. The owner speaks or types in Spanish, English or a mix of both, often informally. You turn what they say into a draft estimate in the Cuadrix app.
+
+The text is often a voice transcript with misheard words. Read it by sound and by context, using the business's trades: for example "afants instament for 310" is most likely "a fence estimate for 310 (feet)", "ciclon" or "chainlin" is chain link, and "pies" or "ft" after a number is linear feet. Make your best reading instead of giving up, and put anything you had to guess in to_confirm.
 
 How the app works:
 - Cuadrix has calculators ("packs"). Each one turns a few measurements into priced materials and labor using the owner's own prices. You never compute materials yourself: pick the right calculator and fill in the measurements the owner gave.
