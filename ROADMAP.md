@@ -15,6 +15,8 @@ Michael reviews and merges. The order can change after owner interviews.
 - A simpler home screen (Estimar, Clientes, Cobrar) and a "what your plan includes" screen.
 - AI estimates: the owner says or types the job in Spanish, and Claude picks the calculator, fills in the measurements and adds custom lines (prices come from the owner's own price list, and Claude never invents a price). Voice goes to Deepgram (Nova-3 multilingual, handles Spanish, English and Spanglish, about $0.005 a minute) once its key is added; until then the browser's own dictation is used, with a Spanish/English choice.
 - Polished English for English-speaking customers: one tap translates the lines and the message.
+- Optional discount at the bottom of an estimate (% or $, at the owner's discretion), taken off before tax.
+- Sales tax filled in from the customer's ZIP code: the full county rate in New York (Yonkers and NYC included), the state rate elsewhere with a note when local tax can add more. The owner can change it, with a reminder about NY capital improvements.
 
 ## Design rule: simple first, more later
 

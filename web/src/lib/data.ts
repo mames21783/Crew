@@ -154,6 +154,9 @@ export type Estimate = {
   message: string;
   notes: string;
   tax_percent: number;
+  discount_kind: "percent" | "amount";
+  discount_value: number;
+  discount_cents: number;
   subtotal_cents: number;
   tax_cents: number;
   total_cents: number;
@@ -171,7 +174,7 @@ export type Estimate = {
 export type EstimateWithItems = Estimate & { estimate_items: EstimateItem[] };
 
 const ESTIMATE_FIELDS =
-  "id, business_id, customer_id, number, title, message, notes, tax_percent, subtotal_cents, tax_cents, total_cents, valid_until, status, public_token, sent_at, viewed_at, responded_at, responder_name, created_at, customers (id, name, phone, email, language)";
+  "id, business_id, customer_id, number, title, message, notes, tax_percent, discount_kind, discount_value, discount_cents, subtotal_cents, tax_cents, total_cents, valid_until, status, public_token, sent_at, viewed_at, responded_at, responder_name, created_at, customers (id, name, phone, email, language)";
 
 /** Numbers come back from Postgres numeric columns as strings. */
 function toEstimate<T extends Estimate>(row: Record<string, unknown>): T {
@@ -180,6 +183,8 @@ function toEstimate<T extends Estimate>(row: Record<string, unknown>): T {
     ...row,
     customers: customers ?? null,
     tax_percent: Number(row.tax_percent),
+    discount_value: Number(row.discount_value ?? 0),
+    discount_cents: Number(row.discount_cents ?? 0),
     subtotal_cents: Number(row.subtotal_cents),
     tax_cents: Number(row.tax_cents),
     total_cents: Number(row.total_cents),

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listCustomers, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
+import { taxForAddress } from "@/lib/tax";
 import { PageHeader } from "@/components/PageHeader";
 import { EstimateForm } from "../EstimateForm";
 import { saveEstimate } from "../actions";
@@ -26,7 +27,7 @@ export default async function NewEstimatePage({ searchParams }: PageProps<"/esti
           t={t}
           lang={lang}
           action={saveEstimate}
-          customers={customers.map((c) => ({ id: c.id, name: c.name, language: c.language }))}
+          customers={customers.map((c) => ({ id: c.id, name: c.name, language: c.language, tax: taxForAddress(c.address) }))}
           trades={business.trades ?? []}
           prices={business.price_book} settings={business.calc_settings}
           customerId={customers.some((c) => c.id === customerId) ? customerId : undefined}

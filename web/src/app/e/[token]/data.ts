@@ -9,6 +9,7 @@ export type PublicEstimate = {
   status: "draft" | "sent" | "accepted" | "declined";
   valid_until: string | null;
   subtotal_cents: number;
+  discount_cents: number;
   tax_percent: number;
   tax_cents: number;
   total_cents: number;
@@ -34,6 +35,7 @@ export const getPublicEstimate = cache(async (token: string): Promise<PublicEsti
   return {
     ...e,
     tax_percent: Number(e.tax_percent),
+    discount_cents: Number(e.discount_cents ?? 0),
     items: e.items.map((i) => ({ ...i, quantity: Number(i.quantity) })),
   };
 });

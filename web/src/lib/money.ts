@@ -26,8 +26,17 @@ export function lineTotal(quantity: number, unitPriceCents: number): number {
   return Math.round(quantity * unitPriceCents);
 }
 
-export function totals(items: { quantity: number; unit_price_cents: number }[], taxPercent: number) {
+export type Discount = { kind: "percent" | "amount"; value: number };
+
+/** Same math as the database: the discount comes off before tax, and never below zero. */
+export function totals(
+  items: { quantity: number; unit_price_cents: number }[],
+  taxPercent: number,
+  discount: Discount = { kind: "percent", value: 0 },
+) {
   const subtotal = items.reduce((sum, i) => sum + lineTotal(i.quantity, i.unit_price_cents), 0);
-  const tax = Math.round((subtotal * taxPercent) / 100);
-  return { subtotal, tax, total: subtotal + tax };
+  const raw = discount.kind === "percent" ? Math.round((subtotal * discount.value) / 100) : Math.round(discount.value * 100);
+  const discountCents = Math.min(subtotal, Math.max(0, raw));
+  const tax = Math.round(((subtotal - discountCents) * taxPercent) / 100);
+  return { subtotal, discount: discountCents, tax, total: subtotal - discountCents + tax };
 }
