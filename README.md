@@ -8,8 +8,10 @@ A Spanish-first business app for Latino-owned landscaping and cleaning crews. Th
 
 ## What you can show an owner
 
+0. **Home has three big actions:** Estimar, Clientes and Cobrar, like the real app. The ⭐ plan card at the bottom shows the plans (Solo $29, Cuadrilla $69, Empresa $139, everything included) and the 0.5% card fee.
 1. **Inicio (Home)** — today's jobs, money owed, money collected. Tap a job to text the customer "we're on our way" (they get it in English), mark it done, and create an invoice.
 2. **Estimar (Estimate)** — tap the microphone and describe the job in Spanish (or tap an example). The "AI" builds a price list in Spanish for the owner and a professional English estimate for the customer. Tap any price to change it, then text it to the customer and turn it into an invoice.
+2b. **Estimar → Calculadora** — pick one of the 29 trades, type the measurements (for a fence: length, panel width, gates) and get the exact materials with prices and a total. These are the real app's calculators. Tap "Usar en el estimado" to get the customer's English estimate, send it by **WhatsApp, text or email**, and tap "Simular: el cliente acepta" to show the customer approving with one tap.
 3. **Mensajes (Messages)** — the owner writes in Spanish, the customer reads English, and replies come back in Spanish. Switch to **Vista del cliente** to show what the customer sees on their phone. The customer "answers" automatically a few seconds later.
 4. **Cobros (Payments)** — open an unpaid invoice and either:
    - **Simulate the customer paying by card** (with "save my card" for automatic weekly charges), or
@@ -25,6 +27,7 @@ The brand name lives in one place: `config.js` (`brandName`). Change `"Cuadrix"`
 
 - Plain HTML, CSS and JavaScript. No build step, no server, no accounts. Open `index.html` or host the folder anywhere static (GitHub Pages).
 - Data is kept in the browser's local storage.
+- The calculators come from the real app (`web/src/lib/packs`), bundled into `demo-packs.js`. After changing a pack, run `scripts/build-demo-packs.sh` to update the demo.
 - The "AI estimate" is a keyword parser in `app.js` (`parseJob`) — stands in for a real LLM call later.
 - Messages use built-in sample translations. Anything else typed is translated live with the free MyMemory API (no key, small daily limit); set `liveTranslation: false` in `config.js` to turn that off.
 - Voice uses the browser's built-in speech recognition (Chrome on Android, Safari on iPhone). If it isn't available, the demo types an example for you.

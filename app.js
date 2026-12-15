@@ -8,7 +8,7 @@
   const BIZ = (CFG.demoBusiness && CFG.demoBusiness.name) || "López Landscaping & Cleaning";
   const OWNER = (CFG.demoBusiness && CFG.demoBusiness.owner) || "Carlos";
   const BIZ_PHONE = (CFG.demoBusiness && CFG.demoBusiness.phone) || "(914) 555-0187";
-  const STORE_KEY = "crew-demo-v1";
+  const STORE_KEY = "crew-demo-v2";
 
   document.title = BRAND + " — Demo";
   if (CFG.primaryColor) document.documentElement.style.setProperty("--brand", CFG.primaryColor);
@@ -29,9 +29,9 @@
       examples: "Ejemplos", customer: "Cliente", generate: "Crear estimado", aiWorking: "La IA está preparando tu estimado",
       aiStep1: "Entendiendo el trabajo…", aiStep2: "Calculando precios…", aiStep3: "Escribiendo en inglés profesional…",
       whatAiUnderstood: "Lo que entendió la IA", tapPrice: "Toca un precio para cambiarlo",
-      customerSees: "Tu cliente lo recibe así, en inglés", sendEstimate: "Enviar estimado por texto",
+      customerSees: "Tu cliente lo recibe así, en inglés", sendEstimate: "Enviar estimado",
       makeInvoice: "Convertir en factura", startOver: "Empezar otro", total: "Total", addLine: "Agregar",
-      estimateSent: "Estimado enviado por texto a", needDescription: "Primero describe el trabajo",
+      estimateSent: "Estimado enviado a", needDescription: "Primero describe el trabajo",
       noMic: "Tu teléfono no permite dictado aquí. Escribimos un ejemplo por ti.",
       micDenied: "Permite el micrófono para dictar, o escribe el trabajo.",
       viewChat: "Ver conversación",
@@ -60,6 +60,17 @@
       estimateFor: "Estimado para", frequency: "Frecuencia", hours: "horas aprox.",
       collectSheet: "¿A quién quieres cobrar?", nothingToCollect: "No hay facturas pendientes. ¡Todo cobrado!",
       onWaySent: "Mensaje enviado en inglés a", today: "Hoy",
+      customers: "Clientes", customersSub: "Toca para escribirle", modeVoice: "Con voz (IA)", modeCalc: "Calculadora",
+      pickTrade: "Elige el oficio", trades29: "29 oficios. Pon las medidas y la app calcula materiales y precio.",
+      changeTrade: "Cambiar oficio", calcEmpty: "Pon las medidas para ver el cálculo.", useInEstimate: "Usar en el estimado",
+      customJob: "Este oficio usa líneas a tu gusto. En la demo, prueba otro oficio o usa la voz.",
+      sendVia: "¿Cómo lo mandas?", sendViaSub: "Sale desde tu número. Tu cliente lo recibe en inglés.",
+      channel: "Canal", sentVia: "Enviado por", plan: "Tu plan", plans: "Planes", perMonth: "/mes", current: "Tu plan actual",
+      allIncluded: "Todo incluido: mensajes de WhatsApp y texto, IA, fotos y almacenamiento. Sin cargos por mensaje ni sorpresas.",
+      cardFeeNote: "Pagos con tarjeta: Cuadrix cobra 0.5%, más el procesamiento de Stripe al costo (2.9% + 30¢). Se muestran antes de cobrar.",
+      founder: "Precio de fundador: los primeros 1,000 dueños mantienen su precio de por vida.",
+      stripeFee: "Procesamiento Stripe (2.9% + 30¢)", cuadrixFee: "Cuadrix (0.5%)", ifCard: "Si paga con tarjeta",
+      seePlans: "Ver planes",
     },
     en: {
       tabHome: "Home", tabEstimate: "Estimate", tabMessages: "Messages", tabMoney: "Payments",
@@ -75,9 +86,9 @@
       examples: "Examples", customer: "Customer", generate: "Create estimate", aiWorking: "AI is preparing your estimate",
       aiStep1: "Understanding the job…", aiStep2: "Calculating prices…", aiStep3: "Writing professional English…",
       whatAiUnderstood: "What the AI understood", tapPrice: "Tap a price to change it",
-      customerSees: "Your customer gets this, in English", sendEstimate: "Text estimate to customer",
+      customerSees: "Your customer gets this, in English", sendEstimate: "Send estimate",
       makeInvoice: "Turn into invoice", startOver: "Start another", total: "Total", addLine: "Add",
-      estimateSent: "Estimate texted to", needDescription: "Describe the job first",
+      estimateSent: "Estimate sent to", needDescription: "Describe the job first",
       noMic: "This phone doesn't allow dictation here. We typed an example for you.",
       micDenied: "Allow the microphone to dictate, or type the job.",
       viewChat: "View conversation",
@@ -106,6 +117,17 @@
       estimateFor: "Estimate for", frequency: "Frequency", hours: "hours approx.",
       collectSheet: "Who do you want to collect from?", nothingToCollect: "No unpaid invoices. All collected!",
       onWaySent: "Message sent in English to", today: "Today",
+      customers: "Customers", customersSub: "Tap to message", modeVoice: "Voice (AI)", modeCalc: "Calculator",
+      pickTrade: "Pick the trade", trades29: "29 trades. Enter measurements and the app works out materials and price.",
+      changeTrade: "Change trade", calcEmpty: "Enter measurements to see the calculation.", useInEstimate: "Use in estimate",
+      customJob: "This trade uses your own lines. In the demo, try another trade or use voice.",
+      sendVia: "How do you send it?", sendViaSub: "It goes from your number. Your customer gets it in English.",
+      channel: "Channel", sentVia: "Sent by", plan: "Your plan", plans: "Plans", perMonth: "/mo", current: "Your current plan",
+      allIncluded: "Everything included: WhatsApp and text messages, AI, photos and storage. No per-message fees or surprises.",
+      cardFeeNote: "Card payments: Cuadrix charges 0.5%, plus Stripe processing at cost (2.9% + 30¢). Shown before you collect.",
+      founder: "Founder price: the first 1,000 owners keep their price for life.",
+      stripeFee: "Stripe processing (2.9% + 30¢)", cuadrixFee: "Cuadrix (0.5%)", ifCard: "If paid by card",
+      seePlans: "See plans",
     },
   };
 
@@ -129,6 +151,26 @@
     oven:     { es: "Horno por dentro", en: "Inside oven cleaning", price: 40 },
     fridge:   { es: "Refrigerador por dentro", en: "Inside refrigerator cleaning", price: 40 },
     labor:    { es: "Mano de obra", en: "Labor", unitEs: "hora", unitEn: "hr", price: 45 },
+  };
+
+  /* Trade calculators: the same packs as the real app (demo-packs.js). */
+  const PACKLIB = window.CuadrixPacks || { PACKS: [], MATERIALS: {}, TRADE_INFO: {}, runPack: () => ({ lines: [], summary: { es: "", en: "" } }) };
+  for (const [k, m] of Object.entries(PACKLIB.MATERIALS)) if (!SERVICES[k]) SERVICES[k] = { es: m.es, en: m.en, price: m.cents / 100 };
+  const PLANS = [
+    { id: "solo", name: "Solo", price: 29, users: { es: "1 usuario", en: "1 user" } },
+    { id: "cuadrilla", name: "Cuadrilla", price: 69, users: { es: "Hasta 5 usuarios", en: "Up to 5 users" } },
+    { id: "empresa", name: "Empresa", price: 139, users: { es: "Hasta 15 usuarios, luego $5 por usuario extra", en: "Up to 15 users, then $5 per extra user" } },
+  ];
+  const CUADRIX_FEE = 0.005; // 0.5% on card payments
+  const cardFees = (total) => {
+    const stripe = Math.round((total * 0.029 + 0.3) * 100) / 100;
+    const ours = Math.round(total * CUADRIX_FEE * 100) / 100;
+    return { stripe, ours, net: Math.round((total - stripe - ours) * 100) / 100 };
+  };
+  const CHANNELS = {
+    whatsapp: { es: "WhatsApp", en: "WhatsApp", icon: "🟢" },
+    sms: { es: "Texto", en: "Text", icon: "💬" },
+    email: { es: "Correo", en: "Email", icon: "✉️" },
   };
 
   const FREQ = {
@@ -173,11 +215,11 @@
       tab: "home",
       invoiceFilter: "all",
       customers: [
-        { id: "c1", name: "Sarah Mitchell", phone: "(914) 555-0142", address: "14 Oak Ridge Rd, Scarsdale", color: "#0ea5e9", autopay: true },
-        { id: "c2", name: "David Chen", phone: "(914) 555-0199", address: "220 Palmer Ave, Larchmont", color: "#8b5cf6", autopay: false },
-        { id: "c3", name: "Linda Romano", phone: "(914) 555-0113", address: "7 Birch Ln, White Plains", color: "#f97316", autopay: false },
-        { id: "c4", name: "James Carter", phone: "(914) 555-0175", address: "41 Elm St, Rye", color: "#ec4899", autopay: false },
-        { id: "c5", name: "Emily Park", phone: "(914) 555-0128", address: "3 Hillside Ct, Mamaroneck", color: "#14b8a6", autopay: false },
+        { id: "c1", name: "Sarah Mitchell", phone: "(914) 555-0142", address: "14 Oak Ridge Rd, Scarsdale", color: "#0ea5e9", autopay: true, channel: "sms" },
+        { id: "c2", name: "David Chen", phone: "(914) 555-0199", address: "220 Palmer Ave, Larchmont", color: "#8b5cf6", autopay: false, channel: "sms" },
+        { id: "c3", name: "Linda Romano", phone: "(914) 555-0113", address: "7 Birch Ln, White Plains", color: "#f97316", autopay: false, channel: "whatsapp" },
+        { id: "c4", name: "James Carter", phone: "(914) 555-0175", address: "41 Elm St, Rye", color: "#ec4899", autopay: false, channel: "whatsapp" },
+        { id: "c5", name: "Emily Park", phone: "(914) 555-0128", address: "3 Hillside Ct, Mamaroneck", color: "#14b8a6", autopay: false, channel: "sms" },
       ],
       jobs: [
         { id: "j1", cust: "c1", time: "8:00", ampm: "AM", svc: ["mow", "edge"], price: 75, freq: "weekly", crew: "Luis y Pedro", status: "done" },
@@ -215,7 +257,8 @@
       },
       nextInv: 1044,
       nextEst: 2051,
-      est: { text: "", cust: "c3", stage: "input", lines: [], freq: "once", hours: 0, id: null, sent: false },
+      est: { text: "", cust: "c3", stage: "input", lines: [], freq: "once", hours: 0, id: null, sent: false, mode: "voice", trade: null, values: {} },
+      plan: "cuadrilla",
       view: null,
       chatMode: "owner",
       drafts: {},
@@ -321,6 +364,7 @@
   function estimateScopeEN(est, c) {
     const f = FREQ[est.freq].en.toLowerCase();
     const parts = est.lines.map((l) => SERVICES[l.key].en.toLowerCase());
+    if (parts.length > 4) return `Thank you for considering ${BIZ}. Based on our measurements at ${c.address}, we propose the materials and labor listed below. All debris will be cleaned up and removed before we leave.`;
     const list = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0];
     let txt = `Thank you for considering ${BIZ}. Based on your request, we propose ${f === "one-time service" ? "a one-time service" : f} at ${c.address}, including ${list}.`;
     if (est.hours) txt += ` We expect the crew to be on site for about ${est.hours} hours.`;
@@ -365,7 +409,7 @@
 
   function pushMsg(cid, msg) {
     if (!S.threads[cid]) S.threads[cid] = [];
-    const stored = Object.assign({ t: nowTime() }, msg);
+    const stored = Object.assign({ t: nowTime(), ch: (S.customers.find((c) => c.id === cid) || {}).channel }, msg);
     S.threads[cid].push(stored);
     save();
     return stored;
@@ -585,12 +629,14 @@
         <div class="stat amber"><div class="v">${money(owed)}</div><div class="l">${t("toCollect")}</div></div>
         <div class="stat green"><div class="v">${money(week)}</div><div class="l">${t("collectedWeek")}</div></div>
       </div>
-      <div class="quick">
-        <button class="primary" data-act="tab" data-v="estimate"><span class="qi">🎙️</span><span>${t("newEstimate")}<div class="tiny" style="opacity:.85;font-weight:500">${t("newEstimateSub")}</div></span></button>
-        <button data-act="collect"><span class="qi">💵</span>${t("collect")}</button>
+      <div class="big-actions">
+        <button class="primary" data-act="tab" data-v="estimate"><span class="qi">🎙️</span><span>${S.lang === "es" ? "Estimar" : "Estimate"}<small>${t("newEstimateSub")}</small></span></button>
+        <button data-act="customers"><span class="qi">👥</span><span>${t("customers")}<small>${S.customers.length}</small></span></button>
+        <button data-act="collect"><span class="qi">💵</span><span>${t("collect")}<small>${money(owed)}</small></span></button>
       </div>
       <h2>${t("schedule")}</h2>
       ${jobs}
+      <button class="item" data-act="plans" style="margin-top:18px"><span class="qi-sm">⭐</span><div class="grow"><div class="bold">${t("plan")}: ${planOf().name} · $${planOf().price}${t("perMonth")}</div><div class="tiny muted">${t("seePlans")}</div></div><div class="chev">›</div></button>
       <div class="demo-note">${t("demoNote")}</div>`;
   }
 
@@ -603,7 +649,9 @@
         <div class="ai-steps"><div class="${st >= 1 ? "done" : ""}">✓ ${t("aiStep1")}</div><div class="${st >= 2 ? "done" : ""}">✓ ${t("aiStep2")}</div><div class="${st >= 3 ? "done" : ""}">✓ ${t("aiStep3")}</div></div></div>`;
     }
     if (e.stage === "result") return viewEstimateResult();
-    return `
+    const modes = `<div class="view-switch" style="margin:0 0 14px"><button data-act="estmode" data-v="voice" class="${e.mode !== "calc" ? "on" : ""}">🎙️ ${t("modeVoice")}</button><button data-act="estmode" data-v="calc" class="${e.mode === "calc" ? "on" : ""}">🧮 ${t("modeCalc")}</button></div>`;
+    if (e.mode === "calc") return modes + viewCalc(custOpts);
+    return modes + `
       <div class="row between"><h1>${t("estimateTitle")}</h1><span class="ai-tag">✨ IA</span></div>
       <p class="muted small" style="margin-top:4px">${t("estimateIntro")}</p>
       <div class="field"><label>${t("customer")}</label><select class="select" id="est-cust" data-change="estcust">${custOpts}</select></div>
@@ -619,19 +667,63 @@
       <div style="margin-top:18px"><button class="btn" data-act="generate">✨ ${t("generate")}</button></div>`;
   }
 
+  function packFor(trade) { return PACKLIB.PACKS.find((p) => p.trade === trade); }
+
+  function viewCalc(custOpts) {
+    const e = S.est;
+    if (!e.trade) {
+      const tiles = Object.entries(PACKLIB.TRADE_INFO).map(([k, info]) =>
+        `<button class="trade" data-act="picktrade" data-v="${k}"><span>${info.emoji}</span>${esc(info[S.lang] || info.es)}</button>`).join("");
+      return `<h1>${t("pickTrade")}</h1><p class="muted small" style="margin-top:4px">${t("trades29")}</p><div class="trades">${tiles}</div>`;
+    }
+    const info = PACKLIB.TRADE_INFO[e.trade] || { emoji: "", es: e.trade, en: e.trade };
+    const pack = packFor(e.trade);
+    const head = `<div class="row between"><h1 style="font-size:21px">${info.emoji} ${esc(info[S.lang] || info.es)}</h1><button class="chip" data-act="picktrade" data-v="">${t("changeTrade")}</button></div>`;
+    if (!pack) return head + `<div class="card" style="margin-top:12px">${t("customJob")}</div>`;
+    const fields = pack.fields.map((f) => {
+      const label = esc(f[S.lang] || f.es);
+      const val = e.values[f.id];
+      if (f.type === "number") return `<div class="calc-field"><label for="cf-${f.id}">${label}</label><input class="input" id="cf-${f.id}" inputmode="decimal" data-input="calc" data-v="${f.id}" placeholder="${esc(f.placeholder || (f.value != null ? f.value : ""))}" value="${esc(val == null ? "" : val)}"/></div>`;
+      if (f.type === "choice") return `<div class="calc-field"><label for="cf-${f.id}">${label}</label><select class="select" id="cf-${f.id}" data-change="calc" data-v="${f.id}">${f.options.map((o) => `<option value="${esc(o.value)}" ${(val != null ? val : f.value) === o.value ? "selected" : ""}>${esc(o[S.lang] || o.es)}</option>`).join("")}</select></div>`;
+      return `<label class="check calc-check"><input type="checkbox" id="cf-${f.id}" data-change="calc" data-v="${f.id}" ${(val != null ? val : f.value) ? "checked" : ""}/><span>${label}</span></label>`;
+    }).join("");
+    return `${head}
+      <div class="field"><label>${t("customer")}</label><select class="select" id="est-cust" data-change="estcust">${custOpts}</select></div>
+      <div class="card calc-grid" style="margin-top:12px">${fields}</div>
+      <div id="calc-result" style="margin-top:12px">${calcResultHtml()}</div>`;
+  }
+
+  function calcResult() {
+    const pack = packFor(S.est.trade);
+    if (!pack) return null;
+    try { return PACKLIB.runPack(pack, S.est.values || {}); } catch (err) { return null; }
+  }
+
+  function calcResultHtml() {
+    const r = calcResult();
+    if (!r || !r.lines.length) return `<div class="empty small">${t("calcEmpty")}</div>`;
+    const total = r.lines.reduce((s, l) => s + l.quantity * l.unit_price_cents, 0) / 100;
+    const rows = r.lines.map((l) => `<div class="line"><div class="grow"><div class="bold small">${esc(svcName(l.key))}</div><div class="tiny muted">${l.quantity} × ${money2(l.unit_price_cents / 100)} · ${esc(l.why[S.lang] || l.why.es)}</div></div><div class="bold">${money2((l.quantity * l.unit_price_cents) / 100)}</div></div>`).join("");
+    return `<div class="card"><div class="row between"><div class="bold">${esc(r.summary[S.lang] || r.summary.es)}</div><span class="ai-tag">🧮</span></div>${rows}
+      <div class="row between" style="padding-top:10px"><span class="bold">${t("total")}</span><span class="bold" style="font-size:20px">${money2(total)}</span></div></div>
+      <div style="margin-top:12px"><button class="btn" data-act="calc-use">✓ ${t("useInEstimate")}</button></div>`;
+  }
+
+  function planOf() { return PLANS.find((p) => p.id === S.plan) || PLANS[1]; }
+
   function viewEstimateResult() {
     const e = S.est, c = cust(e.cust);
     const total = e.lines.reduce((s, l) => s + l.q * l.p, 0);
     const lines = e.lines.map((l, i) => {
       const sv = SERVICES[l.key];
-      const unit = sv.unitEs ? ` <span class="muted small">× ${l.q} ${S.lang === "es" ? sv.unitEs : sv.unitEn}${l.q > 1 ? "s" : ""}</span>` : "";
+      const unit = sv.unitEs ? ` <span class="muted small">× ${l.q} ${S.lang === "es" ? sv.unitEs : sv.unitEn}${l.q > 1 ? "s" : ""}</span>` : l.q !== 1 ? ` <span class="muted small">× ${l.q}</span>` : "";
       return `<div class="line"><div class="grow"><div class="bold">${svcName(l.key)}${unit}</div>${sv.unitEs ? `<div class="tiny muted">${money(l.p)} / ${S.lang === "es" ? sv.unitEs : sv.unitEn}</div>` : ""}</div>
         <input class="price-in" inputmode="decimal" id="price-${i}" data-change="price" data-v="${i}" value="${l.q * l.p}" ${e.sent ? "disabled" : ""}/>
         ${e.sent ? "" : `<button class="del" data-act="delline" data-v="${i}" aria-label="x">✕</button>`}</div>`;
     }).join("");
     const docRows = e.lines.map((l) => {
       const sv = SERVICES[l.key];
-      const label = sv.en + (sv.unitEn ? ` (${l.q} ${sv.unitEn}${l.q > 1 && !sv.unitEn.includes(".") ? "s" : ""} @ ${money(l.p)})` : "");
+      const label = sv.en + (sv.unitEn ? ` (${l.q} ${sv.unitEn}${l.q > 1 && !sv.unitEn.includes(".") ? "s" : ""} @ ${money(l.p)})` : l.q !== 1 ? ` (${l.q} @ ${money2(l.p)})` : "");
       return `<tr><td>${esc(label)}</td><td class="amt">${money2(l.q * l.p)}</td></tr>`;
     }).join("");
     const perVisit = e.freq !== "once" ? `<p class="fine">Price shown is per visit. ${FREQ[e.freq].en} continues until you ask us to pause or stop.</p>` : "";
@@ -652,12 +744,13 @@
         <table>${docRows}<tr class="total"><td>Total${e.freq !== "once" ? " per visit" : ""}</td><td class="amt">${money2(total)}</td></tr></table>
         ${perVisit}
         <p class="fine">This estimate is valid for 30 days. Payment is due upon completion. We accept card, bank transfer, cash, check, Zelle and Venmo.</p>
-        <div style="margin-top:12px;font-family:-apple-system,sans-serif"><span style="display:inline-block;background:var(--brand);color:#fff;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px">Approve estimate</span></div>
+        <div style="margin-top:12px;font-family:-apple-system,sans-serif">${e.accepted ? `<span class="pill green" style="font-size:14px;padding:8px 14px">✓ Approved by ${esc(c.name)} · ${esc(e.accepted)}</span>` : `<span style="display:inline-block;background:var(--brand);color:#fff;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px">Approve estimate</span>`}</div>
       </div>
       <div style="margin-top:16px">
+        ${e.sent && !e.accepted ? `<button class="btn blue" data-act="est-accept">👆 ${S.lang === "es" ? "Simular: el cliente acepta" : "Simulate: customer approves"}</button>` : ""}
         ${e.sent
-          ? `<button class="btn" data-act="est-invoice">🧾 ${t("makeInvoice")}</button><button class="btn secondary" data-act="openchat" data-v="${e.cust}">💬 ${t("viewChat")}</button>`
-          : `<button class="btn" data-act="est-send">📲 ${t("sendEstimate")}</button>`}
+          ? `<button class="btn${e.accepted ? "" : " secondary"}" data-act="est-invoice">🧾 ${t("makeInvoice")}</button><button class="btn secondary" data-act="openchat" data-v="${e.cust}">💬 ${t("viewChat")}</button>`
+          : `<button class="btn" data-act="est-sendsheet">📲 ${t("sendEstimate")}</button>`}
         <button class="btn secondary" data-act="est-reset">↺ ${t("startOver")}</button>
       </div>`;
   }
@@ -699,7 +792,7 @@
       } else {
         main = m.en || m.es;
       }
-      return `<div class="bubble-wrap ${side}"><div class="bubble">${esc(main)}${sub}</div><div class="meta">${esc(m.t)}${m.untranslated && !cm ? " · ⚠️" : ""}</div></div>`;
+      return `<div class="bubble-wrap ${side}"><div class="bubble">${esc(main)}${sub}</div><div class="meta">${m.ch ? CHANNELS[m.ch].icon + " " : ""}${esc(m.t)}${m.untranslated && !cm ? " · ⚠️" : ""}</div></div>`;
     }).join("");
     const typing = typingFor === cid ? `<div class="bubble-wrap ${cm ? "me" : "them"}"><div class="bubble typing"><span></span><span></span><span></span></div></div>` : "";
     const quick = cm ? "" : `<div class="quick-replies">${[["quick1", 0], ["quick2", 1], ["quick3", 2], ["quick4", 3]].map(([k, i]) => `<button data-act="quick" data-v="${i}">${t(k)}</button>`).join("")}</div>`;
@@ -711,7 +804,8 @@
         <div class="title ellipsis">${esc(c.name)}<small>${esc(c.phone)} · ${cm ? "English" : "Español ⇄ English"}</small></div>
       </header>
       <div class="view-switch"><button data-act="chatmode" data-v="owner" class="${!cm ? "on" : ""}">🇲🇽 ${t("ownerView")}</button><button data-act="chatmode" data-v="customer" class="${cm ? "on" : ""}">🇺🇸 ${t("customerView")}</button></div>
-      <div class="main flush ${cm ? "customer-mode" : ""}"><div class="chat">${bubbles}${typing}</div></div>
+      <div class="chips" style="padding:10px 12px 0">${Object.entries(CHANNELS).filter(([k]) => k !== "email").map(([k, ch]) => `<button class="chip ${(c.channel || "sms") === k ? "on" : ""}" data-act="setch" data-v="${k}">${ch.icon} ${ch[S.lang]}</button>`).join("")}<span class="tiny muted" style="align-self:center">${S.lang === "es" ? "Se traduce en los dos sentidos" : "Translated both ways"}</span></div>
+      <div class="main flush ${cm ? "customer-mode" : ""} ${cm && c.channel === "whatsapp" ? "wa-mode" : ""}"><div class="chat">${bubbles}${typing}</div></div>
       <div class="composer">
         ${quick}
         <div class="hint">${cm ? t("chatHintCustomer") : t("chatHint")}</div>
@@ -754,7 +848,7 @@
     const total = invTotal(inv);
     const rows = inv.items.map(([k, q, p]) => {
       const sv = SERVICES[k];
-      const label = sv.en + (sv.unitEn && q > 1 ? ` (${q} ${sv.unitEn}${sv.unitEn.includes(".") ? "" : "s"} @ ${money(p)})` : "");
+      const label = sv.en + (sv.unitEn && q > 1 ? ` (${q} ${sv.unitEn}${sv.unitEn.includes(".") ? "" : "s"} @ ${money(p)})` : !sv.unitEn && q !== 1 ? ` (${q} @ ${money2(p)})` : "");
       return `<tr><td>${esc(label)}</td><td class="amt">${money2(q * p)}</td></tr>`;
     }).join("");
     const mEn = { cash: "Cash", check: "Check", zelle: "Zelle", venmo: "Venmo", card: "Card (Visa •••• 4242)" }[inv.method] || "";
@@ -775,7 +869,12 @@
     const actions = inv.status === "paid"
       ? `<div class="card"><div class="kv"><span>${t("paidWith")}</span><b>${t(inv.method)}${inv.checkNo ? " #" + esc(inv.checkNo) : ""}</b></div>${inv.autopay ? `<div class="tiny muted">🔁 ${t("autopayOn")}</div>` : ""}</div>
          <div style="margin-top:12px"><button class="btn secondary" data-act="receipt" data-v="${inv.id}">🧾 ${t("viewReceipt")}</button></div>`
-      : `<button class="btn blue" data-act="paycard" data-v="${inv.id}">💳 ${t("customerPaysCard")}</button>
+      : `<div class="card" style="margin-bottom:12px"><div class="bold small">${t("ifCard")}</div>
+           <div class="kv"><span>${t("stripeFee")}</span><span>−${money2(cardFees(invTotal(inv)).stripe)}</span></div>
+           <div class="kv"><span>${t("cuadrixFee")}</span><span>−${money2(cardFees(invTotal(inv)).ours)}</span></div>
+           <div class="kv"><span class="bold" style="color:var(--text)">${t("youGet")}</span><b>${money2(cardFees(invTotal(inv)).net)}</b></div>
+           <div class="tiny muted">${S.lang === "es" ? "Efectivo, cheque, Zelle y Venmo: sin comisión." : "Cash, check, Zelle and Venmo: no fee."}</div></div>
+         <button class="btn blue" data-act="paycard" data-v="${inv.id}">💳 ${t("customerPaysCard")}</button>
          <button class="btn" data-act="markpaid" data-v="${inv.id}">💵 ${t("markPaid")}</button>
          <button class="btn secondary" data-act="paylink" data-v="${inv.id}">📲 ${t("sendPayLink")}</button>`;
     return `
@@ -831,12 +930,43 @@
           return `<button class="item" data-act="invoice" data-v="${inv.id}"><div class="avatar" style="background:${c.color}">${initials(c.name)}</div><div class="grow"><div class="bold">${esc(c.name)}</div><div class="tiny muted">${inv.id} · ${inv.date}</div></div><div class="bold">${money(invTotal(inv))}</div></button>`;
         }).join("") : `<div class="empty">🎉 ${t("nothingToCollect")}</div>`}</div>`;
     }
+    if (s.type === "accept") {
+      const e = S.est, c = cust(e.cust);
+      const total = e.lines.reduce((x, l) => x + l.q * l.p, 0);
+      return `${grab}<div class="co-head"><div class="tiny muted" style="font-weight:700;letter-spacing:1px">CUSTOMER'S PHONE · ENGLISH</div>
+        <div class="small" style="margin-top:6px">Estimate ${e.id} from ${esc(BIZ)}</div><div class="co-amt">${money2(total)}</div><div class="tiny muted">${esc(c.name)} · ${e.lines.length} item${e.lines.length > 1 ? "s" : ""}</div></div>
+        <p class="small" style="text-align:center">By tapping Approve, you accept the work and prices in this estimate.</p>
+        <button class="btn" data-act="do-accept">✓ Approve estimate</button>
+        <div class="secure">Demo · no signature or payment needed</div>`;
+    }
+    if (s.type === "accepted") {
+      return `${grab}<div class="success"><div class="big">✓</div><h3>${S.lang === "es" ? "¡El cliente aceptó!" : "Customer approved!"}</h3><div class="small muted">${S.lang === "es" ? "Te llega un aviso al instante. Ya puedes agendar el trabajo." : "You get notified instantly. Now you can schedule the job."}</div></div>
+        <div style="margin-top:14px"><button class="btn" data-act="closesheet">${t("close")}</button></div>`;
+    }
+    if (s.type === "sendvia") {
+      return `${grab}<h3>${t("sendVia")}</h3><div class="small muted">${t("sendViaSub")}</div>
+        <div class="methods" style="grid-template-columns:1fr 1fr 1fr">${Object.entries(CHANNELS).map(([k, c]) => `<button class="method ${s.ch === k ? "on" : ""}" data-act="pickch" data-v="${k}"><span class="mi">${c.icon}</span>${c[S.lang]}</button>`).join("")}</div>
+        <div style="margin-top:16px"><button class="btn ${s.ch === "whatsapp" ? "wa" : ""}" data-act="est-send">📲 ${t("sendEstimate")} · ${CHANNELS[s.ch][S.lang]}</button></div>`;
+    }
+    if (s.type === "customers") {
+      return `${grab}<h3>${t("customers")}</h3><div class="small muted">${t("customersSub")}</div><div style="margin-top:12px">${S.customers.map((c) =>
+        `<button class="item" data-act="openchat" data-v="${c.id}"><div class="avatar" style="background:${c.color}">${initials(c.name)}</div><div class="grow"><div class="bold">${esc(c.name)}</div><div class="tiny muted ellipsis">${esc(c.address)}</div></div><span class="pill ${c.channel === "whatsapp" ? "green" : "gray"}">${CHANNELS[c.channel || "sms"].icon} ${CHANNELS[c.channel || "sms"][S.lang]}</span></button>`).join("")}</div>`;
+    }
+    if (s.type === "plans") {
+      return `${grab}<h3>${t("plans")}</h3><div class="small muted">${t("allIncluded")}</div>
+        <div style="margin-top:12px">${PLANS.map((p) => `<button class="plan ${S.plan === p.id ? "on" : ""}" data-act="pickplan" data-v="${p.id}">
+          <div class="grow"><div class="bold" style="font-size:17px">${p.name}</div><div class="small muted">${p.users[S.lang]}</div>${S.plan === p.id ? `<span class="pill green" style="margin-top:6px">✓ ${t("current")}</span>` : ""}</div>
+          <div class="right"><span class="plan-price">$${p.price}</span><span class="small muted">${t("perMonth")}</span></div></button>`).join("")}</div>
+        <div class="card" style="margin-top:12px"><div class="small">💳 ${t("cardFeeNote")}</div><div class="small" style="margin-top:8px">🔒 ${t("founder")}</div></div>
+        <div class="demo-note">${t("demoNote")}</div>`;
+    }
     if (s.type === "settings") {
       return `${grab}<h3>${t("settings")}</h3>
         <div class="card" style="margin-top:12px">
           <div class="kv"><span>${S.lang === "es" ? "Negocio" : "Business"}</span><b>${esc(BIZ)}</b></div>
           <div class="kv"><span>${t("language")}</span><div class="lang-toggle" style="background:var(--brand)"><button data-act="lang" data-v="es" class="${S.lang === "es" ? "on" : ""}">Español</button><button data-act="lang" data-v="en" class="${S.lang === "en" ? "on" : ""}">English</button></div></div>
         </div>
+        <button class="item" data-act="plans" style="margin-top:10px"><div class="grow"><div class="bold">${t("plan")}: ${planOf().name}</div><div class="tiny muted">$${planOf().price}${t("perMonth")} · ${t("seePlans")}</div></div><div class="chev">›</div></button>
         <p class="small muted">${t("aboutDemo")}</p>
         <button class="btn secondary" data-act="reset">↺ ${t("resetDemo")}</button>
         <div class="demo-note">${esc(BRAND)} · demo v1</div>`;
@@ -849,13 +979,14 @@
     const total = invTotal(inv);
     const c = cust(inv.cust);
     if (s.stage === "done") {
-      const fee = Math.round(total * 0.034 * 100) / 100;
+      const f = cardFees(total);
       return `<div class="grab"></div><div class="success"><div class="big">✓</div><h3>${S.lang === "es" ? "¡Pago recibido!" : "Payment received!"}</h3>
         <div class="small muted">${esc(c.name)} · ${money2(total)} · Visa •••• 4242</div></div>
         <div class="card" style="margin-top:12px">
           <div class="kv"><span>${t("total")}</span><b>${money2(total)}</b></div>
-          <div class="kv"><span>${t("fee")} (tarjeta)</span><span>−${money2(fee)}</span></div>
-          <div class="kv"><span class="bold" style="color:var(--text)">${t("youGet")}</span><b style="color:var(--brand)">${money2(total - fee)}</b></div>
+          <div class="kv"><span>${t("stripeFee")}</span><span>−${money2(f.stripe)}</span></div>
+          <div class="kv"><span>${t("cuadrixFee")}</span><span>−${money2(f.ours)}</span></div>
+          <div class="kv"><span class="bold" style="color:var(--text)">${t("youGet")}</span><b style="color:var(--brand)">${money2(f.net)}</b></div>
           <div class="tiny muted">🏦 ${t("deposit")}</div>
           ${s.save ? `<div class="tiny muted" style="margin-top:6px">🔁 ${t("autopayOn")}</div>` : ""}
         </div>
@@ -924,18 +1055,24 @@
       case "example": S.est.text = EXAMPLES[+v]; save(); render(); break;
       case "generate": if (recognition) recognition.stop(); runEstimate(); break;
       case "delline": S.est.lines.splice(+v, 1); save(); render(); break;
-      case "est-reset": S.est = Object.assign(seed().est, { cust: S.est.cust }); save(); render(true); break;
+      case "est-reset": S.est = Object.assign(seed().est, { cust: S.est.cust, mode: S.est.mode, trade: S.est.trade }); save(); render(true); break;
+      case "est-sendsheet": openSheet({ type: "sendvia", ch: cust(S.est.cust).channel || "whatsapp" }); break;
+      case "pickch": sheet.ch = v; render(); break;
       case "est-send": {
         const e = S.est, c = cust(e.cust);
+        const ch = (sheet && sheet.ch) || c.channel || "sms";
+        c.channel = ch === "email" ? c.channel : ch;
+        sheet = null;
         const total = e.lines.reduce((s, l) => s + l.q * l.p, 0);
         e.sent = true;
         pushMsg(e.cust, {
           from: "me",
           es: `Le mandé el estimado ${e.id} por ${money2(total)}. ¿Tiene alguna pregunta?`,
           en: `Hi ${c.name.split(" ")[0]}, here is your estimate ${e.id} for ${money2(total)}. You can review and approve it here: ${BRAND.toLowerCase()}.app/e/${e.id.toLowerCase()}`,
+          ch,
         });
         save(); render();
-        toast("📲 " + t("estimateSent") + " " + c.name.split(" ")[0]);
+        toast(CHANNELS[ch].icon + " " + t("estimateSent") + " " + c.name.split(" ")[0] + " · " + CHANNELS[ch][S.lang]);
         scheduleCustomerReply(e.cust, "estimate");
         break;
       }
@@ -949,6 +1086,30 @@
         break;
       }
 
+      case "est-accept": openSheet({ type: "accept", cls: "checkout" }); break;
+      case "do-accept": {
+        const e = S.est, c = cust(e.cust);
+        e.accepted = todayShort() + ", " + nowTime();
+        pushMsg(e.cust, { from: "them", en: `I approved estimate ${e.id}. Thank you!`, es: `Aprobé el estimado ${e.id}. ¡Gracias!`, ch: c.channel });
+        sheet = { type: "accepted" }; save(); render();
+        break;
+      }
+      case "estmode": S.est.mode = v; save(); render(true); break;
+      case "picktrade": S.est.trade = v || null; S.est.values = {}; save(); render(true); break;
+      case "calc-use": {
+        const r = calcResult();
+        if (!r || !r.lines.length) break;
+        Object.assign(S.est, {
+          lines: r.lines.map((l) => ({ key: l.key, q: l.quantity, p: l.unit_price_cents / 100 })),
+          freq: "once", hours: 0, id: "EST-" + S.nextEst++, sent: false, stage: "result",
+          text: r.summary[S.lang] || r.summary.es,
+        });
+        save(); render(true); break;
+      }
+      case "customers": openSheet({ type: "customers" }); break;
+      case "plans": openSheet({ type: "plans" }); break;
+      case "pickplan": S.plan = v; save(); render(); break;
+      case "setch": { const c = cust(S.view.id); c.channel = v; save(); render(); break; }
       case "openchat": sheet = null; S.chatMode = "owner"; openView({ type: "chat", id: v }); break;
       case "chatmode": S.chatMode = v; save(); render(); break;
       case "quick": {
@@ -983,8 +1144,9 @@
           from: "me",
           es: `Su factura ${inv.id} por ${money2(invTotal(inv))} está lista. Puede pagar con tarjeta en el enlace.`,
           en: `Hi ${c.name.split(" ")[0]}, your invoice ${inv.id} for ${money2(invTotal(inv))} is ready. Pay securely here: ${BRAND.toLowerCase()}.app/p/${inv.id.toLowerCase()}`,
+          ch: c.channel,
         });
-        toast("📲 " + t("payLinkSent") + " " + c.name.split(" ")[0]);
+        toast(CHANNELS[c.channel || "sms"].icon + " " + t("payLinkSent") + " " + c.name.split(" ")[0] + " · " + CHANNELS[c.channel || "sms"][S.lang]);
         scheduleCustomerReply(inv.cust, "pay");
         break;
       }
@@ -1008,6 +1170,7 @@
     if (k === "esttext") { S.est.text = el.value; save(); }
     else if (k === "draft") { S.drafts[el.dataset.v] = el.value; }
     else if (k === "checkno" && sheet) { sheet.checkNo = el.value; }
+    else if (k === "calc") { S.est.values[el.dataset.v] = el.value; save(); const box = document.getElementById("calc-result"); if (box) box.innerHTML = calcResultHtml(); }
   });
 
   $app.addEventListener("change", (ev) => {
@@ -1020,6 +1183,10 @@
       if (line && !isNaN(val)) { line.p = Math.round((val / line.q) * 100) / 100; }
       save(); render();
     } else if (k === "savecard" && sheet) { sheet.save = el.checked; }
+    else if (k === "calc") {
+      S.est.values[el.dataset.v] = el.type === "checkbox" ? el.checked : el.value; save();
+      const box = document.getElementById("calc-result"); if (box) box.innerHTML = calcResultHtml();
+    }
   });
 
   $app.addEventListener("keydown", (ev) => {

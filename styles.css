@@ -255,3 +255,28 @@ h2 { font-size: 17px; margin: 22px 0 10px; }
 .divider { height: 1px; background: var(--line); margin: 14px 0; }
 .kv { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14.5px; }
 .kv span:first-child { color: var(--muted); }
+
+/* v2: home actions, trade calculators, plans, WhatsApp */
+.big-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 14px; }
+.big-actions button { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 6px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; text-align: center; }
+.big-actions button small { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+.big-actions .qi { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; background: var(--brand-soft); }
+.big-actions button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+.big-actions button.primary small { color: rgba(255,255,255,.85); }
+.big-actions button.primary .qi { background: rgba(255,255,255,.2); }
+.qi-sm { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; background: var(--accent-soft); flex-shrink: 0; }
+.trades { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 14px; }
+.trade { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; text-align: center; line-height: 1.2; min-height: 84px; }
+.trade span { font-size: 26px; }
+.trade:active { background: var(--brand-soft); }
+.calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 10px; }
+.calc-field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; line-height: 1.25; }
+.calc-check { grid-column: 1 / -1; margin-top: 0; }
+.plan { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 14px; text-align: left; }
+.plan + .plan { margin-top: 8px; }
+.plan.on { border-color: var(--brand); background: var(--brand-soft); }
+.plan-price { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+.btn.wa { background: #25d366; color: #073b1f; }
+.wa-mode { background: #efe7dd; }
+.customer-mode.wa-mode .me .bubble { background: #d9fdd3; color: #111; }
+.customer-mode.wa-mode .them .bubble { background: #fff; color: #111; }
