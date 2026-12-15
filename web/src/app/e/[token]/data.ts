@@ -13,6 +13,7 @@ export type PublicEstimate = {
   tax_percent: number;
   tax_cents: number;
   total_cents: number;
+  sent_at: string | null;
   responded_at: string | null;
   responder_name: string;
   preview: boolean;

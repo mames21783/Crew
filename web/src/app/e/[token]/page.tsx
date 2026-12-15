@@ -17,7 +17,11 @@ export async function generateMetadata({ params }: PageProps<"/e/[token]">): Pro
 
 function formatDate(iso: string, lang: "es" | "en") {
   const date = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return date.toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric" });
+  return date.toLocaleDateString(lang === "es" ? "es-US" : "en-US", {
+    month: "long", day: "numeric", year: "numeric",
+    // Pilot businesses are in the New York area; date-only values are already local.
+    ...(iso.length === 10 ? {} : { timeZone: "America/New_York" }),
+  });
 }
 
 export default async function PublicEstimatePage({ params }: PageProps<"/e/[token]">) {
@@ -64,6 +68,7 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
           <div className="text-right">
             <p className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{words.estimate}</p>
             <p className="text-xs text-muted">#{estimate.number}</p>
+            <p className="text-xs text-muted">{formatDate(estimate.sent_at ?? new Date().toISOString(), lang)}</p>
           </div>
         </header>
 

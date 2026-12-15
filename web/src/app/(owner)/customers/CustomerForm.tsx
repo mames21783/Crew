@@ -41,7 +41,8 @@ export function CustomerForm({
       <div>
         <label htmlFor="address" className="field-label">{t.address}</label>
         <input id="address" name="address" className="field-input" defaultValue={v.address}
-          maxLength={300} autoComplete="off" />
+          maxLength={300} autoComplete="off" placeholder={t.addressPh} />
+        <p className="mt-1 text-xs text-gray-500">{t.addressHelp}</p>
       </div>
       <div>
         <label htmlFor="email" className="field-label">{t.email}</label>
