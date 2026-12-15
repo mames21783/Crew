@@ -32,7 +32,7 @@ export function OnboardingForm({ t, lang }: { t: Dict; lang: Lang }) {
       </div>
       <fieldset>
         <legend className="field-label">{t.trade}</legend>
-        <TradePicker t={t} selected={v.trades ? v.trades.split(",") : ["landscaping"]} />
+        <TradePicker lang={lang} selected={v.trades ? v.trades.split(",") : ["landscaping"]} />
         <p className="mt-1 text-xs text-gray-500">{t.tradesHelp}</p>
       </fieldset>
       {state.error === "errorGeneric" && <p className="text-sm text-red-600">{t.errorGeneric}</p>}

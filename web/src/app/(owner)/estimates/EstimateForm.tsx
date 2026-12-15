@@ -7,8 +7,7 @@ import type { FormState } from "@/lib/forms";
 import type { EstimateWithItems } from "@/lib/data";
 import { formatMoney, parseMoney, parseQuantity, totals } from "@/lib/money";
 import type { ItemInput } from "./actions";
-import { LINE_TEMPLATES, type LineTemplate, type TradeKey } from "@/config/trades";
-import { tradeLabel } from "@/components/TradePicker";
+import { LINE_TEMPLATES, tradeLabel, type LineTemplate, type TradeKey } from "@/config/trades";
 import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/lib/packs";
 import { Calculator } from "./Calculator";
 
@@ -236,7 +235,7 @@ export function EstimateForm({
             <p className="text-xs font-semibold text-gray-500">{t.quickAdd}</p>
             {trades.map((trade) => (
               <div key={trade} className="mt-2">
-                {trades.length > 1 && <p className="mb-1 text-xs text-gray-500">{tradeLabel(t, trade)}</p>}
+                {trades.length > 1 && <p className="mb-1 text-xs text-gray-500">{tradeLabel(lang, trade)}</p>}
                 <div className="flex flex-wrap gap-2">
                   {LINE_TEMPLATES[trade].map((tpl) => (
                     <button key={tpl.es} type="button" onClick={() => quickAdd(tpl)}

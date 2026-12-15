@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PACKS, MATERIALS, getPack, runPack, materialPrice, ruleValue } from "./index.ts";
+import { isTrade } from "../../config/trades.ts";
 
 const qty = (r: { lines: { key: string; quantity: number }[] }, key: string) =>
   r.lines.filter((l) => l.key === key).reduce((n, l) => n + l.quantity, 0);
@@ -15,6 +16,7 @@ test("every pack is well formed", () => {
   assert.equal(new Set(ruleKeys).size, ruleKeys.length, "rule keys are unique across packs");
   for (const p of PACKS) {
     assert.ok(p.es && p.en && p.fields.length > 0, p.id);
+    assert.ok(isTrade(p.trade), `${p.id} belongs to a known trade`);
     for (const m of Object.values(p.materials)) assert.ok(m.es && m.en && m.cents >= 0, `${p.id} material`);
     // Empty input gives an empty list, never an error.
     assert.deepEqual(runPack(p, {}).lines, [], `${p.id} with no measurements`);
@@ -69,4 +71,73 @@ test("owner prices and rules override the defaults", () => {
   assert.equal(r.lines.find((l) => l.key === "fence_concrete_bag")!.unit_price_cents, 900);
   assert.equal(ruleValue(fence, "fence_bags_per_gate_post", {}), 3);
   assert.equal(materialPrice("fence_gate", {}), MATERIALS.fence_gate.cents);
+});
+
+const pack = (id: string) => getPack(id)!;
+
+test("landscaping: mulch, rock and sod", () => {
+  const mulch = runPack(pack("landscaping"), { job: "mulch", area_sqft: 400 });
+  assert.equal(mulch.numbers.yards, 4); // 3.7 yards, rounded up to the half yard
+  assert.equal(qty(mulch, "land_delivery"), 1);
+  assert.equal(qty(mulch, "land_labor_mulch_yard"), 4);
+  const rock = runPack(pack("landscaping"), { job: "rock", area_sqft: 300, depth_in: 2, fabric: true });
+  assert.equal(rock.numbers.yards, 2);
+  assert.equal(rock.numbers.tons, 3); // 2.8 tons, rounded up
+  assert.equal(qty(rock, "land_fabric_roll"), 1);
+  const sod = runPack(pack("landscaping"), { job: "sod", area_sqft: 1000, remove_old: true });
+  assert.equal(sod.numbers.pallets, 3);
+  assert.equal(qty(sod, "land_labor_removal_sqft"), 1000);
+  assert.equal(qty(sod, "land_delivery"), 0);
+});
+
+test("cleaning: hours by size, bathrooms and kind of cleaning", () => {
+  const std = runPack(pack("cleaning"), { sqft: 1800 });
+  assert.equal(std.numbers.hoursPerVisit, 5); // 3.6 + 2 baths × 0.5 = 4.6, rounded up
+  assert.equal(std.numbers.onSite, 2.5);
+  assert.equal(runPack(pack("cleaning"), { sqft: 1800, job: "deep" }).numbers.hoursPerVisit, 7);
+  const move = runPack(pack("cleaning"), { sqft: 1800, job: "move", oven: true, visits: 2 });
+  assert.equal(move.numbers.hoursPerVisit, 9.5);
+  assert.equal(qty(move, "clean_labor_hour"), 19);
+  assert.equal(qty(move, "clean_oven"), 2);
+  assert.equal(runPack(pack("cleaning"), { sqft: 300, bathrooms: 1 }).numbers.hoursPerVisit, 2); // minimum
+});
+
+test("concrete: 20×10 patio with rebar, and a small pad in bags", () => {
+  const r = runPack(pack("concrete"), { length: 20, width: 10 });
+  assert.equal(r.numbers.yards, 2.75);
+  assert.equal(qty(r, "conc_short_load"), 1);
+  assert.equal(r.numbers.gravelTons, 3.5);
+  assert.equal(r.numbers.rebarSticks, 16);
+  assert.equal(qty(r, "conc_form_ft"), 60);
+  assert.equal(qty(r, "conc_labor_sqft"), 200);
+  const pad = runPack(pack("concrete"), { length: 4, width: 4, reinforcement: "none", gravel_in: 0 });
+  assert.equal(pad.numbers.bags, 12);
+  assert.equal(qty(pad, "conc_readymix_yard"), 0);
+  assert.equal(qty(pad, "conc_short_load"), 0);
+});
+
+test("drywall: 12×14 room with ceiling", () => {
+  const r = runPack(pack("drywall"), { length: 12, width: 14, ceiling: true });
+  assert.equal(r.numbers.wallArea, 380);
+  assert.equal(r.numbers.area, 548);
+  assert.equal(r.numbers.sheets, 19);
+  assert.equal(r.numbers.buckets, 2);
+  assert.equal(qty(r, "dw_tape_roll"), 1);
+  assert.equal(runPack(pack("drywall"), { wall_sqft: 548, sheet: "4x12" }).numbers.sheets, 13);
+});
+
+test("roofing: 1,800 sq ft house at 6/12 with one layer off", () => {
+  const r = runPack(pack("roofing"), { footprint_sqft: 1800, eaves_ft: 120, rakes_ft: 80, ridge_ft: 40, pipes: 2 });
+  assert.equal(r.numbers.roofSquares, 20.12);
+  assert.equal(r.numbers.bundles, 67);
+  assert.equal(r.numbers.dumpsters, 1);
+  assert.equal(qty(r, "roof_underlayment_roll"), 3);
+  assert.equal(qty(r, "roof_ice_water_roll"), 2); // 360 sq ft of eaves
+  assert.equal(qty(r, "roof_starter_bundle"), 2);
+  assert.equal(qty(r, "roof_drip_edge"), 21);
+  assert.equal(qty(r, "roof_ridge_bundle"), 2);
+  assert.equal(qty(r, "roof_pipe_boot"), 2);
+  const measured = runPack(pack("roofing"), { squares: 30, layers: 2 });
+  assert.equal(qty(measured, "roof_tearoff_square"), 60);
+  assert.equal(measured.numbers.dumpsters, 2);
 });

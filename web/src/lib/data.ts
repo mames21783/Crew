@@ -2,10 +2,11 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { TradeKey } from "@/config/trades";
+import { isTrade, type TradeKey } from "@/config/trades";
 
 export type Role = "owner" | "office" | "crew_lead" | "worker";
-export type Trade = "landscaping" | "cleaning" | "both" | "painting" | "construction" | "fencing" | "other";
+/** The main trade (the first one picked). "both" is from before a business could pick several. */
+export type Trade = TradeKey | "both";
 
 export type Business = {
   id: string;
@@ -71,7 +72,7 @@ export const getMembership = cache(
     const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
     const b = business as Business;
     return {
-      business: { ...b, trades: b.trades ?? [], price_book: b.price_book ?? {}, calc_settings: b.calc_settings ?? {} },
+      business: { ...b, trades: (b.trades ?? []).filter(isTrade), price_book: b.price_book ?? {}, calc_settings: b.calc_settings ?? {} },
       role: data.role as Role,
     };
   },
