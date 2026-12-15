@@ -181,7 +181,7 @@ const es = {
   pricesTitle: "Precios y medidas",
   pricesLink: "Precios de materiales y medidas",
   pricesIntro:
-    "Estos precios son estimados para empezar, no precios reales de tienda. Cámbialos a lo que tú pagas y la app los usará en cada cálculo.",
+    "Estos precios para empezar son promedios de EE. UU. (diciembre 2026). En zonas caras como Nueva York suelen ser más altos. Cámbialos a lo que tú pagas y cobras, y la app los usará en cada cálculo.",
   pricesSaved: "Precios guardados",
   startingPrice: "estimado",
   measures: "Medidas y reglas",
@@ -374,7 +374,7 @@ const en: typeof es = {
   pricesTitle: "Prices and measurements",
   pricesLink: "Material prices and measurements",
   pricesIntro:
-    "These are rough starting prices, not real store prices. Change them to what you pay and the app will use them in every calculation.",
+    "These starting prices are US averages (December 2026). In high-cost areas like New York they're usually higher. Change them to what you pay and charge, and the app will use them in every calculation.",
   pricesSaved: "Prices saved",
   startingPrice: "estimate",
   measures: "Measurements and rules",

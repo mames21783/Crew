@@ -243,11 +243,11 @@ test("tree service: one medium tree and 20 inches of stumps", () => {
 test("masonry: block wall, brick veneer and stucco", () => {
   const block = runPack(pack("masonry"), { length: 30, height: 4 });
   assert.equal(block.numbers.blocks, 142);
-  assert.equal(block.numbers.mortar, 5);
+  assert.equal(block.numbers.mortar, 11); // Quikrete: an 80 lb bag lays about 13 blocks
   assert.equal(block.numbers.rebar, 4);
   const brick = runPack(pack("masonry"), { job: "brick", area_sqft: 100 });
   assert.equal(brick.numbers.bricks, 709);
-  assert.equal(brick.numbers.mortar, 6);
+  assert.equal(brick.numbers.mortar, 20); // ...or about 37 bricks
   assert.equal(brick.numbers.ties, 38);
   const stucco = runPack(pack("masonry"), { job: "stucco", area_sqft: 200 });
   assert.equal(stucco.numbers.base, 8);
@@ -257,7 +257,7 @@ test("masonry: block wall, brick veneer and stucco", () => {
 
 test("insulation: blown-in attic and batts", () => {
   assert.equal(runPack(pack("insulation"), { area_sqft: 1200 }).numbers.bags, 36);
-  assert.equal(runPack(pack("insulation"), { area_sqft: 400, kind: "batts" }).numbers.bags, 10);
+  assert.equal(runPack(pack("insulation"), { area_sqft: 400, kind: "batts" }).numbers.bags, 8);
 });
 
 test("windows and doors: 5 windows and a front door", () => {

@@ -17,7 +17,7 @@ export const gutters: Pack = {
     gut_guard_ft: { es: "Protector de canaleta (pie)", en: "Gutter guard (ft)", kind: "material", cents: 300 },
     gut_labor_ft: { es: "Instalación de canaleta (por pie)", en: "Gutter installation (per ft)", kind: "labor", cents: 600 },
     gut_downspout_labor: { es: "Instalar bajante", en: "Downspout installation", kind: "labor", cents: 4000 },
-    gut_guard_labor_ft: { es: "Instalar protector (por pie)", en: "Gutter guard installation (per ft)", kind: "labor", cents: 200 },
+    gut_guard_labor_ft: { es: "Instalar protector (por pie)", en: "Gutter guard installation (per ft)", kind: "labor", cents: 300 },
     gut_removal_ft: { es: "Quitar canaleta vieja (por pie)", en: "Old gutter removal (per ft)", kind: "labor", cents: 150 },
   },
   settings: {

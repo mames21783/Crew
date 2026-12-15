@@ -20,8 +20,8 @@ export const masonry: Pack = {
   },
   settings: {
     mas_waste_percent: { es: "Material extra (%)", en: "Extra material (%)", value: 5 },
-    mas_blocks_per_mortar_bag: { es: "Blocks por bolsa de mortero", en: "Blocks per bag of mortar", value: 30 },
-    mas_bricks_per_mortar_bag: { es: "Ladrillos por bolsa de mortero", en: "Bricks per bag of mortar", value: 140 },
+    mas_blocks_per_mortar_bag: { es: "Blocks por bolsa de mortero", en: "Blocks per bag of mortar", value: 13 },
+    mas_bricks_per_mortar_bag: { es: "Ladrillos por bolsa de mortero", en: "Bricks per bag of mortar", value: 37 },
     mas_sqft_per_base_bag: { es: "Pies² por bolsa de estuco base", en: "Sq ft per bag of base coat", value: 25 },
     mas_sqft_per_finish_bag: { es: "Pies² por bolsa de acabado", en: "Sq ft per bag of finish coat", value: 70 },
   },

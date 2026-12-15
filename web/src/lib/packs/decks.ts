@@ -7,7 +7,7 @@ export const decks: Pack = {
   en: "Deck",
   materials: {
     deck_board_pt: { es: "Tabla de deck tratada (16 pies)", en: "Pressure-treated deck board (16 ft)", kind: "material", cents: 2000 },
-    deck_board_composite: { es: "Tabla de deck compuesta (16 pies)", en: "Composite deck board (16 ft)", kind: "material", cents: 4500 },
+    deck_board_composite: { es: "Tabla de deck compuesta (16 pies)", en: "Composite deck board (16 ft)", kind: "material", cents: 5500 },
     deck_joist_ft: { es: "Viga 2×8 tratada (pie lineal)", en: "2×8 pressure-treated joist (linear ft)", kind: "material", cents: 150 },
     deck_beam_ft: { es: "Viga 2×10 tratada para trabe (pie lineal)", en: "2×10 pressure-treated beam (linear ft)", kind: "material", cents: 200 },
     deck_post: { es: "Poste 6×6 tratado", en: "6×6 pressure-treated post", kind: "material", cents: 4500 },
@@ -17,7 +17,7 @@ export const decks: Pack = {
     deck_railing_ft: { es: "Barandal (pie lineal)", en: "Railing (linear ft)", kind: "material", cents: 3000 },
     deck_stair_step: { es: "Escalón (materiales)", en: "Stair step (materials)", kind: "material", cents: 6000 },
     deck_permit: { es: "Permiso", en: "Permit", kind: "other", cents: 20000 },
-    deck_labor_sqft: { es: "Construcción de deck (por pie²)", en: "Deck build (per sq ft)", kind: "labor", cents: 1500 },
+    deck_labor_sqft: { es: "Construcción de deck (por pie²)", en: "Deck build (per sq ft)", kind: "labor", cents: 2000 },
     deck_railing_labor_ft: { es: "Instalar barandal (por pie lineal)", en: "Railing installation (per linear ft)", kind: "labor", cents: 1500 },
     deck_stair_labor_step: { es: "Construir escalón", en: "Build a stair step", kind: "labor", cents: 5000 },
   },

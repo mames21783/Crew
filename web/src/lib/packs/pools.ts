@@ -10,6 +10,6 @@ export const pools = flatRatePack({
     { id: "green", es: "Limpieza de agua verde", en: "Green pool cleanup", labor: 40000, parts: { es: "Químicos de choque", en: "Shock chemicals", cents: 10000 } },
     { id: "filter", es: "Limpiar filtro", en: "Filter cleaning", labor: 12500 },
     { id: "salt_bag", es: "Sal (bolsa 40 lb)", en: "Salt (40 lb bag)", labor: 0, parts: { es: "Sal para alberca (bolsa 40 lb)", en: "Pool salt (40 lb bag)", cents: 1000 } },
-    { id: "pump", es: "Cambiar bomba", en: "Pump replacement", labor: 30000, parts: { es: "Bomba", en: "Pump", cents: 60000 } },
+    { id: "pump", es: "Cambiar bomba", en: "Pump replacement", labor: 30000, parts: { es: "Bomba", en: "Pump", cents: 90000 } },
   ],
 });

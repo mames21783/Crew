@@ -23,8 +23,8 @@ export const roofing: Pack = {
     roof_vent: { es: "Ventila de techo", en: "Roof vent", kind: "material", cents: 3000 },
     roof_dumpster: { es: "Contenedor de basura", en: "Dumpster", kind: "other", cents: 45000 },
     roof_permit: { es: "Permiso", en: "Permit", kind: "other", cents: 25000 },
-    roof_labor_square: { es: "Instalación de techo (por square)", en: "Roof installation (per square)", kind: "labor", cents: 15000 },
-    roof_tearoff_square: { es: "Quitar techo viejo (por square, por capa)", en: "Tear-off (per square, per layer)", kind: "labor", cents: 5000 },
+    roof_labor_square: { es: "Instalación de techo (por square)", en: "Roof installation (per square)", kind: "labor", cents: 25000 },
+    roof_tearoff_square: { es: "Quitar techo viejo (por square, por capa)", en: "Tear-off (per square, per layer)", kind: "labor", cents: 12500 },
   },
   settings: {
     roof_waste_percent: { es: "Teja extra por cortes (%)", en: "Extra shingles for cuts (%)", value: 10 },
