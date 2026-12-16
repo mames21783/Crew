@@ -3,6 +3,7 @@ import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { paymentsConfigured, stripeTestMode } from "@/lib/stripe";
 import { refreshAccount } from "@/lib/payments";
+import { friendlyTodos } from "@/lib/stripe-todo";
 import { PageHeader } from "@/components/PageHeader";
 import { InvoiceList } from "./InvoiceList";
 
@@ -28,7 +29,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
       const { todo: needed, ok: _ok, ...rest } = status;
       void _ok;
       setup = { ...setup, ...rest };
-      todo = needed;
+      todo = friendlyTodos(needed, lang);
     }
   }
 
