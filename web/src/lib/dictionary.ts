@@ -250,7 +250,7 @@ const es = {
   connectButton: "Conectar mi banco",
   connectFinish: "Te falta terminar tu registro en Stripe.",
   connectFinishButton: "Terminar registro",
-  stripeStillNeeds: "Stripe todavía necesita (en inglés):",
+  stripeStillNeeds: "Stripe todavía necesita:",
   connectReview: "Stripe está revisando tus datos. Casi siempre tarda unos minutos.",
   connectReady: "Listo para cobrar con tarjeta",
   connectReadyBank: "Listo para cobrar con tarjeta y banco",
