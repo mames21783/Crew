@@ -33,22 +33,48 @@ function statusOf(account: Stripe.V2.Core.Account): AccountStatus {
 }
 
 /** Look up the account again at Stripe, save it, and return what it can do. */
-export async function refreshAccount(accountId: string): Promise<(AccountStatus & { todo: AccountTodo }) | null> {
+/** Same facts from the v1 Accounts API, which also reads accounts made with v2. */
+function statusOfV1(account: Stripe.Account): AccountStatus & { todo: AccountTodo } {
+  const due = [...(account.requirements?.past_due ?? []), ...(account.requirements?.currently_due ?? [])];
+  return {
+    charges_enabled: Boolean(account.charges_enabled),
+    bank_enabled: account.capabilities?.us_bank_account_ach_payments === "active",
+    details_submitted: due.length === 0,
+    todo: [...new Set(due)].slice(0, 8),
+  };
+}
+
+export type RefreshResult = ({ ok: true; todo: AccountTodo } & AccountStatus) | { ok: false; error: string };
+
+/**
+ * Look up the account again at Stripe, save it, and return what it can do.
+ * Tries Accounts v2 first and falls back to v1; if both fail, says why.
+ */
+export async function refreshAccount(accountId: string): Promise<RefreshResult> {
+  let result: AccountStatus & { todo: AccountTodo };
   try {
     const account = await stripe().v2.core.accounts.retrieve(accountId, {
       include: ["configuration.merchant", "requirements"],
     });
-    const status = statusOf(account);
-    const db = adminClient();
-    if (db) {
-      const { error } = await db.from("business_payments").update(status).eq("stripe_account_id", accountId);
-      if (error) console.error("refreshAccount save failed", error);
+    result = { ...statusOf(account), todo: todoOf(account) };
+  } catch (v2Error) {
+    console.error("refreshAccount v2 failed, trying v1", v2Error);
+    try {
+      result = statusOfV1(await stripe().accounts.retrieve(accountId));
+    } catch (error) {
+      console.error("refreshAccount failed", error);
+      const e = error as { code?: string; message?: string };
+      return { ok: false, error: [e.code, e.message].filter(Boolean).join(": ").slice(0, 300) || "unknown" };
     }
-    return { ...status, todo: todoOf(account) };
-  } catch (error) {
-    console.error("refreshAccount failed", error);
-    return null;
   }
+  const db = adminClient();
+  if (db) {
+    const { todo: _todo, ...status } = result;
+    void _todo;
+    const { error } = await db.from("business_payments").update(status).eq("stripe_account_id", accountId);
+    if (error) console.error("refreshAccount save failed", error);
+  }
+  return { ok: true, ...result };
 }
 
 type InvoiceRow = { id: string; business_id: string; status: string; total_cents: number };
