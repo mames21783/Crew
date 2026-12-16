@@ -259,6 +259,8 @@ export async function estimateStats() {
 // Invoices and payments
 // ---------------------------------------------------------------
 export type InvoiceStatus = "open" | "processing" | "paid" | "void";
+/** full: the whole job. deposit: part up front. balance: the rest after the deposit. */
+export type InvoiceKind = "full" | "deposit" | "balance";
 export type PaidMethod = "card" | "bank" | "cash" | "check" | "zelle" | "venmo" | "other";
 
 export type Invoice = {
@@ -266,6 +268,9 @@ export type Invoice = {
   business_id: string;
   customer_id: string;
   estimate_id: string | null;
+  kind: InvoiceKind;
+  /** On a balance invoice: the deposit taken off the job total. */
+  deposit_cents: number;
   number: number;
   title: string;
   message: string;
@@ -291,7 +296,7 @@ export type InvoiceItem = Omit<EstimateItem, "id"> & { id: string };
 export type InvoiceWithItems = Invoice & { invoice_items: InvoiceItem[] };
 
 const INVOICE_FIELDS =
-  "id, business_id, customer_id, estimate_id, number, title, message, subtotal_cents, discount_cents, tax_percent, tax_cents, total_cents, status, public_token, sent_at, viewed_at, paid_at, paid_method, paid_note, stripe_fee_cents, platform_fee_cents, created_at, customers (id, name, phone, email, language)";
+  "id, business_id, customer_id, estimate_id, kind, deposit_cents, number, title, message, subtotal_cents, discount_cents, tax_percent, tax_cents, total_cents, status, public_token, sent_at, viewed_at, paid_at, paid_method, paid_note, stripe_fee_cents, platform_fee_cents, created_at, customers (id, name, phone, email, language)";
 
 function toInvoice<T extends Invoice>(row: Record<string, unknown>): T {
   const customers = Array.isArray(row.customers) ? row.customers[0] : row.customers;
@@ -304,6 +309,8 @@ function toInvoice<T extends Invoice>(row: Record<string, unknown>): T {
     tax_percent: n(row.tax_percent),
     tax_cents: n(row.tax_cents),
     total_cents: n(row.total_cents),
+    deposit_cents: n(row.deposit_cents),
+    kind: (row.kind as InvoiceKind) ?? "full",
     platform_fee_cents: n(row.platform_fee_cents),
     stripe_fee_cents: row.stripe_fee_cents == null ? null : n(row.stripe_fee_cents),
   } as T;
@@ -354,38 +361,25 @@ export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
   return { ...toInvoice<Invoice>(row), invoice_items: items };
 }
 
-/** The invoice made from an estimate, if there is one. Undefined if invoices aren't set up yet. */
+export type EstimateInvoice = { id: string; number: number; status: InvoiceStatus; kind: InvoiceKind; total_cents: number };
+
 /**
  * Every invoice made from an estimate (there can be a deposit and a balance), and whether any of
  * them is paid or being paid, which locks the estimate against changes.
  */
-export async function invoicesForEstimate(estimateId: string): Promise<{ list: { id: string; number: number; status: InvoiceStatus }[]; locked: boolean }> {
+export async function invoicesForEstimate(estimateId: string): Promise<{ list: EstimateInvoice[]; locked: boolean }> {
   const { business } = await requireBusiness();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("invoices")
-    .select("id, number, status")
+    .select("id, number, status, kind, total_cents")
     .eq("business_id", business.id)
     .eq("estimate_id", estimateId)
     .order("number");
   if (missingTable(error)) return { list: [], locked: false };
   if (error) throw error;
-  const list = (data ?? []) as { id: string; number: number; status: InvoiceStatus }[];
+  const list = (data ?? []).map((i) => ({ ...i, total_cents: Number(i.total_cents) })) as EstimateInvoice[];
   return { list, locked: list.some((i) => i.status === "paid" || i.status === "processing") };
-}
-
-export async function getInvoiceForEstimate(estimateId: string): Promise<{ id: string; number: number; status: InvoiceStatus } | null | undefined> {
-  const { business } = await requireBusiness();
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("invoices")
-    .select("id, number, status")
-    .eq("business_id", business.id)
-    .eq("estimate_id", estimateId)
-    .maybeSingle();
-  if (missingTable(error)) return undefined;
-  if (error) throw error;
-  return (data as { id: string; number: number; status: InvoiceStatus }) ?? null;
 }
 
 export type PaymentSetup = {

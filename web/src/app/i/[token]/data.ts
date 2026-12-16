@@ -7,6 +7,8 @@ export type PublicInvoice = {
   title: string;
   message: string;
   status: "open" | "processing" | "paid" | "void";
+  kind: "full" | "deposit" | "balance";
+  deposit_cents: number;
   subtotal_cents: number;
   discount_cents: number;
   tax_percent: number;
@@ -44,6 +46,8 @@ export const getPublicInvoice = cache(async (token: string): Promise<PublicInvoi
     tax_percent: n(i.tax_percent),
     tax_cents: n(i.tax_cents),
     total_cents: n(i.total_cents),
+    deposit_cents: n(i.deposit_cents),
+    kind: i.kind ?? "full",
     items: i.items.map((item) => ({ ...item, quantity: n(item.quantity), unit_price_cents: n(item.unit_price_cents) })),
   };
 });

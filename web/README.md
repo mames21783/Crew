@@ -59,6 +59,7 @@ Owners get paid straight into their own bank account. Each owner connects their 
 5. **Developers → Webhooks → Add destination**: choose **Connected accounts**, select the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `account.updated`, and set the URL to `https://YOUR-VERCEL-ADDRESS/api/stripe/webhook`. After saving, copy the **Signing secret** (`whsec_...`) into Vercel as `STRIPE_WEBHOOK_SECRET`.
 6. In Supabase → **Project Settings → API Keys → Secret keys**, tap the eye icon to reveal the full secret key (`sb_secret_...`), copy it and paste it into Vercel as `SUPABASE_SECRET_KEY`.
 7. In Supabase → SQL Editor, run `web/supabase/migrations/0006_invoices.sql` once.
+   Then run `web/supabase/migrations/0008_deposits.sql` once (deposits: bill part of a job up front, then the rest). Run it **before** the app update that uses it goes live.
 8. In Vercel → **Deployments**, open the latest one → **⋯ → Redeploy**.
 
 To try it: accept an estimate, tap **Crear factura y cobrar**, go to **Cobros → Conectar mi banco** and fill in Stripe's test form (it has buttons to fill test data), then open the invoice link and pay with card `4242 4242 4242 4242`, any future date and any 3 digits. For bank, pick "Test Institution" in Stripe's bank list.

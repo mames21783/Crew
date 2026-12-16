@@ -35,7 +35,7 @@ export function InvoiceList({ invoices, t, lang }: { invoices: Invoice[]; t: Dic
               <span className="block truncate font-semibold">{i.customers?.name}</span>
               <span className="mt-1 flex items-center gap-2 text-sm text-muted">
                 <InvoiceStatusBadge status={i.status} t={t} />
-                <span className="truncate">{t.invoiceNo}{i.number}{i.title ? ` · ${i.title}` : ""}</span>
+                <span className="truncate">{t.invoiceNo}{i.number}{i.kind === "deposit" ? ` · ${t.kindDeposit}` : i.kind === "balance" ? ` · ${t.kindBalance}` : ""}{i.title ? ` · ${i.title}` : ""}</span>
               </span>
             </span>
             <span className="font-bold tabular-nums">{formatMoney(i.total_cents, lang)}</span>

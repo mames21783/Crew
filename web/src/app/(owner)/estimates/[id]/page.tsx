@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getEstimate, getInvoiceForEstimate, invoicesForEstimate, requireBusiness } from "@/lib/data";
+import { getEstimate, invoicesForEstimate, requireBusiness } from "@/lib/data";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
 import { getT } from "@/lib/i18n";
@@ -23,6 +23,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const { id } = await params;
   const query = await searchParams;
   const invoiceFailed = query.invoice === "error";
+  const depositFailed = query.invoice === "deposit";
   const justUpdated = query.updated === "1";
   const { t, lang } = await getT();
   const [{ business }, estimate] = await Promise.all([requireBusiness(), getEstimate(id)]);
@@ -35,11 +36,14 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const body = words.textMessage(firstName, business.name, url);
   const { smsHref, whatsappHref, mailHref } = shareLinks(customer, body, words.emailSubject(business.name, estimate.number));
   const answered = estimate.status === "accepted" || estimate.status === "declined";
-  const invoice = estimate.status === "accepted" ? await getInvoiceForEstimate(estimate.id) : undefined;
   // Unpaid (or voided) invoices are removed when the estimate is changed; a paid one locks it.
   const invoices = estimate.status === "accepted" ? await invoicesForEstimate(estimate.id) : { list: [], locked: false };
   const locked = invoices.locked;
   const invoiceNumbers = invoices.list.map((i) => `#${i.number}`).join(", ");
+  const live = invoices.list.filter((i) => i.status !== "void");
+  const full = live.find((i) => i.kind === "full");
+  const deposit = live.find((i) => i.kind === "deposit");
+  const balance = live.find((i) => i.kind === "balance");
   const repeats = repeatedLines(estimate.estimate_items.map((i) => ({
     description: i.description,
     description_customer: i.description_customer,
@@ -159,17 +163,60 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
       )}
 
       <div className="mx-4 mt-4">
-        {estimate.status === "accepted" && invoice !== undefined && (
-          <div className="mb-4">
-            {invoice ? (
-              <Link href={`/invoices/${invoice.id}`} className="btn-primary">💵 {t.seeInvoice}{invoice.number}</Link>
+        {estimate.status === "accepted" && (
+          <div className="mb-4 space-y-2">
+            {full ? (
+              <Link href={`/invoices/${full.id}`} className="btn-primary">💵 {t.seeInvoice}{full.number}</Link>
+            ) : deposit ? (
+              <>
+                <Link href={`/invoices/${deposit.id}`} className="btn-secondary">
+                  {t.seeDepositInvoice}{deposit.number} · {formatMoney(deposit.total_cents, lang)}
+                </Link>
+                {balance ? (
+                  <Link href={`/invoices/${balance.id}`} className="btn-primary">💵 {t.seeBalanceInvoice}{balance.number}</Link>
+                ) : (
+                  <form action={createInvoice}>
+                    <input type="hidden" name="$estimate" value={estimate.id} />
+                    <input type="hidden" name="kind" value="balance" />
+                    <button className="btn-primary">
+                      💵 {t.billRest} · {formatMoney(Math.max(estimate.total_cents - deposit.total_cents, 0), lang)}
+                    </button>
+                  </form>
+                )}
+              </>
             ) : (
-              <form action={createInvoice}>
-                <input type="hidden" name="$estimate" value={estimate.id} />
-                <button className="btn-primary">💵 {t.createInvoice}</button>
-              </form>
+              <>
+                <form action={createInvoice}>
+                  <input type="hidden" name="$estimate" value={estimate.id} />
+                  <button className="btn-primary">💵 {t.createInvoice}</button>
+                </form>
+                <details className="card" open={depositFailed}>
+                  <summary className="cursor-pointer font-semibold text-brand">{t.askDeposit}</summary>
+                  <form action={createInvoice} className="mt-3 space-y-3">
+                    <input type="hidden" name="$estimate" value={estimate.id} />
+                    <input type="hidden" name="kind" value="deposit" />
+                    <p className="text-sm text-gray-600">{t.depositHelp}</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[10, 25, 50].map((pct) => (
+                        <label key={pct} className="flex cursor-pointer flex-col items-center rounded-xl border border-line p-2 has-checked:border-brand has-checked:bg-brand-light">
+                          <input type="radio" name="percent" value={pct} defaultChecked={pct === 25} className="sr-only" />
+                          <span className="font-bold">{pct}%</span>
+                          <span className="text-xs text-gray-600 tabular-nums">{formatMoney(Math.round((estimate.total_cents * pct) / 100), lang)}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <label className="block text-sm font-semibold text-gray-700">
+                      {t.depositOther}
+                      <input name="amount" inputMode="decimal" placeholder="0.00" className="field-input mt-1" />
+                    </label>
+                    <p className="text-xs text-gray-500">{t.depositLawHint}</p>
+                    {depositFailed && <p role="alert" className="text-sm font-medium text-red-600">{t.depositError}</p>}
+                    <button className="btn-primary">{t.createDeposit}</button>
+                  </form>
+                </details>
+              </>
             )}
-            {invoiceFailed && <p role="alert" className="mt-2 text-sm font-medium text-red-600">{t.invoiceError}</p>}
+            {invoiceFailed && <p role="alert" className="text-sm font-medium text-red-600">{t.invoiceError}</p>}
           </div>
         )}
         {answered ? (

@@ -48,6 +48,9 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
             {customer && (
               <Link href={`/customers/${customer.id}`} className="block truncate text-lg font-bold text-brand">{customer.name}</Link>
             )}
+            {invoice.kind !== "full" && (
+              <p className="text-sm font-semibold text-amber-800">{invoice.kind === "deposit" ? t.kindDeposit : t.kindBalance}</p>
+            )}
             {invoice.title && <p className="text-gray-700">{invoice.title}</p>}
           </div>
           <InvoiceStatusBadge status={invoice.status} t={t} />
@@ -94,7 +97,15 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
         {invoice.tax_cents > 0 && (
           <div className="flex justify-between text-gray-600"><dt>{t.tax} ({invoice.tax_percent}%)</dt><dd className="tabular-nums">{money(invoice.tax_cents)}</dd></div>
         )}
-        <div className="flex justify-between text-xl font-bold"><dt>{t.total}</dt><dd className="tabular-nums">{money(invoice.total_cents)}</dd></div>
+        {invoice.kind === "balance" && invoice.deposit_cents > 0 && (
+          <>
+            <div className="flex justify-between text-gray-600"><dt>{t.jobTotal}</dt><dd className="tabular-nums">{money(invoice.total_cents + invoice.deposit_cents)}</dd></div>
+            <div className="flex justify-between text-brand-dark"><dt>{t.lessDeposit}</dt><dd className="tabular-nums">−{money(invoice.deposit_cents)}</dd></div>
+          </>
+        )}
+        <div className="flex justify-between text-xl font-bold">
+          <dt>{invoice.kind === "balance" ? t.balanceDue : t.total}</dt><dd className="tabular-nums">{money(invoice.total_cents)}</dd>
+        </div>
       </dl>
 
       {paidOnline && invoice.stripe_fee_cents != null && (

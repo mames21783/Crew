@@ -35,6 +35,11 @@ export const customerText = {
     emailSubject: (business: string, n: number) => `Your estimate #${n} from ${business}`,
     // Invoices
     invoice: "Invoice",
+    depositInvoice: "Deposit invoice",
+    finalInvoice: "Final invoice",
+    jobTotal: "Job total",
+    lessDeposit: "Less deposit",
+    balanceDue: "Balance due",
     billedTo: "Bill to",
     amountDue: "Amount due",
     payTitle: (amount: string) => `Pay ${amount}`,
@@ -90,6 +95,11 @@ export const customerText = {
     emailSubject: (business: string, n: number) => `Su presupuesto #${n} de ${business}`,
     // Invoices
     invoice: "Factura",
+    depositInvoice: "Factura de depósito",
+    finalInvoice: "Factura final",
+    jobTotal: "Total del trabajo",
+    lessDeposit: "Menos depósito",
+    balanceDue: "Saldo a pagar",
     billedTo: "Para",
     amountDue: "Total a pagar",
     payTitle: (amount: string) => `Pagar ${amount}`,
