@@ -48,7 +48,7 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
       {estimate.preview && (
-        <CustomerViewBar title={t.customerView} help={t.customerViewHelp} back={t.back} fallback="/estimates" />
+        <CustomerViewBar title={t.customerView} back={t.back} fallback="/estimates" />
       )}
 
       <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">

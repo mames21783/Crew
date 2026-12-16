@@ -4,7 +4,7 @@
  * Shown to the owner when they open a customer link (estimate or invoice).
  * Back returns to the app: the previous screen if there is one, otherwise `fallback`.
  */
-export function CustomerViewBar({ title, help, back, fallback }: { title: string; help: string; back: string; fallback: string }) {
+export function CustomerViewBar({ title, back, fallback }: { title: string; back: string; fallback: string }) {
   const goBack = () => {
     const fromApp = document.referrer.startsWith(window.location.origin);
     if (fromApp && window.history.length > 1) window.history.back();
@@ -16,10 +16,7 @@ export function CustomerViewBar({ title, help, back, fallback }: { title: string
         className="shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-amber-900 shadow-sm active:bg-amber-100">
         ← {back}
       </button>
-      <div className="min-w-0">
-        <p className="text-sm font-bold text-amber-900">👁️ {title}</p>
-        <p className="text-xs text-amber-800">{help}</p>
-      </div>
+      <p className="min-w-0 text-base font-bold text-amber-900">👁️ {title}</p>
     </div>
   );
 }
