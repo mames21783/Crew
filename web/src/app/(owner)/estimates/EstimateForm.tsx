@@ -14,9 +14,10 @@ import { Calculator } from "./Calculator";
 import { AiDraft } from "./AiDraft";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
+import { fromSameCalculator, placeRows } from "@/lib/estimate-rows";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
-type Row = ItemInput & { key: number };
+type Row = ItemInput & { key: number; pack?: string; fromDraft?: boolean };
 type CustomerOption = { id: string; name: string; language: "en" | "es"; tax?: TaxHint | null };
 
 let nextKey = 1;
@@ -121,12 +122,15 @@ export function EstimateForm({
   const [translatingNow, startTranslate] = useTransition();
   const [translateNote, setTranslateNote] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const isEmptyRow = (r: Row) => !r.description.trim() && !r.price.trim() && !r.description_customer.trim();
+  // Building again replaces what the last build added (and lines from the same calculators),
+  // so changing the description and tapping Build again doesn't list the work twice.
   const applyDraft = (d: DraftResult) => {
     setRows((all) => {
-      const kept = all.filter((r) => !isEmptyRow(r));
-      const added = d.rows.map((r) => ({ ...r, key: nextKey++ }));
-      const next = [...kept, ...added];
+      const added: Row[] = d.rows.map((r) => ({ ...r, key: nextKey++, fromDraft: true }));
+      const packs = new Set(d.rows.flatMap((r) => (r.pack ? [r.pack] : [])));
+      const names = new Set(d.rows.filter((r) => r.pack).map((r) => r.description.trim()));
+      const same = fromSameCalculator(packs, names);
+      const next = placeRows(all, added, (r) => Boolean(r.fromDraft) || same(r));
       return next.length ? next : [emptyRow()];
     });
     if (!title.trim() && d.title) setTitle(d.title);
@@ -154,7 +158,12 @@ export function EstimateForm({
     });
   };
 
-  const addCalculated = (lines: TakeoffLine[]) =>
+  // Rows already on the estimate from this calculator, so it can offer to replace them.
+  const calcMatch = (packId: string, lines: TakeoffLine[]) =>
+    fromSameCalculator(new Set([packId]), new Set(lines.map((l) => MATERIALS[l.key].es)));
+  const calcAlreadyOn = (packId: string, lines: TakeoffLine[]) => rows.some(calcMatch(packId, lines));
+
+  const addCalculated = (lines: TakeoffLine[], packId: string, replace: boolean) =>
     setRows((all) => {
       const added: Row[] = lines.map((l) => ({
         key: nextKey++,
@@ -163,9 +172,9 @@ export function EstimateForm({
         description_customer: customerLang === "en" ? MATERIALS[l.key].en : "",
         quantity: String(l.quantity),
         price: (l.unit_price_cents / 100).toFixed(2),
+        pack: packId,
       }));
-      const kept = all.filter((r) => r.description.trim() || r.price.trim() || r.description_customer.trim());
-      return [...kept, ...added];
+      return placeRows(all, added, replace ? calcMatch(packId, lines) : () => false);
     });
 
   const quickAdd = (tpl: LineTemplate) =>
@@ -310,7 +319,7 @@ export function EstimateForm({
         <button type="button" className="btn-secondary" onClick={() => setRows((all) => [...all, emptyRow()])}>
           + {t.addLine}
         </button>
-        <Calculator t={t} lang={lang} prices={prices} settings={settings} trades={trades} onAdd={addCalculated} />
+        <Calculator t={t} lang={lang} prices={prices} settings={settings} trades={trades} onAdd={addCalculated} alreadyOn={calcAlreadyOn} />
         {trades.length > 0 && (
           <div className="pt-1">
             <p className="text-xs font-semibold text-gray-500">{t.quickAdd}</p>

@@ -59,13 +59,16 @@ function FieldInput({ field, lang, value, onChange }: {
 }
 
 /** Measurements in, priced materials out, added to the estimate with one tap. */
-export function Calculator({ t, lang, prices, settings, trades, onAdd }: {
+export function Calculator({ t, lang, prices, settings, trades, onAdd, alreadyOn }: {
   t: Dict;
   lang: Lang;
   prices: PriceBook;
   settings: Settings;
   trades: string[];
-  onAdd: (lines: TakeoffLine[]) => void;
+  /** `replace` swaps out lines this calculator put on the estimate before. */
+  onAdd: (lines: TakeoffLine[], packId: string, replace: boolean) => void;
+  /** True when this calculator's lines are already on the estimate. */
+  alreadyOn: (packId: string, lines: TakeoffLine[]) => boolean;
 }) {
   // The business's own trades first.
   const packs = [...PACKS].sort((a, b) => Number(trades.includes(b.trade)) - Number(trades.includes(a.trade)));
@@ -155,9 +158,21 @@ export function Calculator({ t, lang, prices, settings, trades, onAdd }: {
             <span className="tabular-nums">{formatMoney(total, lang)}</span>
           </div>
           <Link href="/settings/prices" target="_blank" className="block text-xs font-semibold text-brand">{t.pricesLink} →</Link>
-          <button type="button" className="btn-primary" onClick={() => { onAdd(lines); setOpen(false); }}>
-            {t.addToEstimate}
-          </button>
+          {alreadyOn(pack.id, lines) ? (
+            <div className="space-y-2 rounded-xl bg-amber-50 p-3">
+              <p className="text-sm font-semibold text-amber-900">{t.calcAlready}</p>
+              <button type="button" className="btn-primary" onClick={() => { onAdd(lines, pack.id, true); setOpen(false); }}>
+                {t.calcReplace}
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => { onAdd(lines, pack.id, false); setOpen(false); }}>
+                {t.calcAddAgain}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="btn-primary" onClick={() => { onAdd(lines, pack.id, false); setOpen(false); }}>
+              {t.addToEstimate}
+            </button>
+          )}
         </>
       )}
     </section>

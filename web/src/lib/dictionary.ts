@@ -201,6 +201,9 @@ const es = {
   calcMoreTrades: "Otros oficios",
   calcClose: "Cerrar",
   addToEstimate: "Agregar al estimado",
+  calcAlready: "Estos materiales ya están en el estimado.",
+  calcReplace: "Cambiar las líneas de antes",
+  calcAddAgain: "Agregar aparte (otra área)",
   calcTotal: "Total de esta lista",
   calcEmpty: "Escribe las medidas para ver los materiales.",
   // Getting paid
@@ -494,6 +497,9 @@ const en: typeof es = {
   calcMoreTrades: "Other trades",
   calcClose: "Close",
   addToEstimate: "Add to estimate",
+  calcAlready: "These materials are already on the estimate.",
+  calcReplace: "Replace the earlier lines",
+  calcAddAgain: "Add separately (another area)",
   calcTotal: "Total for this list",
   calcEmpty: "Type the measurements to see the materials.",
   // Getting paid
