@@ -3,8 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireBusiness } from "@/lib/data";
-import { createClient } from "@/lib/supabase/server";
+import { requireBusiness, writeDb } from "@/lib/data";
 import { formValues, type FormState } from "@/lib/forms";
 
 const schema = z.object({
@@ -28,11 +27,11 @@ function check(formData: FormData) {
 
 export async function createCustomer(_prev: FormState, formData: FormData): Promise<FormState> {
   const { business, role } = await requireBusiness();
-  if (role !== "owner" && role !== "office") return { error: "errorGeneric" };
   const result = check(formData);
   if (!result.data) return result.state;
 
-  const supabase = await createClient();
+  const supabase = await writeDb(role, "customers", `added ${result.data.name}`);
+  if (!supabase) return { error: "errorGeneric" };
   const { data, error } = await supabase
     .from("customers")
     .insert({ ...result.data, business_id: business.id })
@@ -48,12 +47,12 @@ export async function createCustomer(_prev: FormState, formData: FormData): Prom
 
 export async function updateCustomer(_prev: FormState, formData: FormData): Promise<FormState> {
   const { business, role } = await requireBusiness();
-  if (role !== "owner" && role !== "office") return { error: "errorGeneric" };
   const id = String(formData.get("$id") ?? "");
   const result = check(formData);
   if (!result.data) return result.state;
 
-  const supabase = await createClient();
+  const supabase = await writeDb(role, "customers", `edited ${result.data.name}`);
+  if (!supabase) return { error: "errorGeneric" };
   const { error } = await supabase
     .from("customers")
     .update(result.data)
@@ -69,9 +68,9 @@ export async function updateCustomer(_prev: FormState, formData: FormData): Prom
 
 export async function deleteCustomer(formData: FormData) {
   const { business, role } = await requireBusiness();
-  if (role !== "owner" && role !== "office") return;
   const id = String(formData.get("$id") ?? "");
-  const supabase = await createClient();
+  const supabase = await writeDb(role, "customers", `removed customer ${id}`);
+  if (!supabase) return;
   // Archive rather than erase, so past invoices keep their customer.
   const { error } = await supabase
     .from("customers")

@@ -25,7 +25,7 @@ export type PrivacyNote = {
 };
 
 /** Date of the last change, shown on the page (YYYY-MM-DD). */
-export const privacyUpdated = "2026-12-15";
+export const privacyUpdated = "2026-12-16";
 
 export const privacy: Record<Lang, PrivacyNote> = {
   es: {
@@ -50,7 +50,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         heading: "Cómo la usamos",
         paragraphs: [
-          "Solo para que la app funcione para usted: para que entre, guardar su trabajo, hacer presupuestos, mostrarle a su cliente su presupuesto y avisarle cuando responda. También podemos ver cómo se usa la app para arreglar errores y mejorarla. El equipo de Cuadrix puede ver su cuenta para darle soporte y administrar el servicio.",
+          "Solo para que la app funcione para usted: para que entre, guardar su trabajo, hacer presupuestos, mostrarle a su cliente su presupuesto y avisarle cuando responda. También podemos ver cómo se usa la app para arreglar errores y mejorarla. El equipo de Cuadrix puede entrar a su cuenta para ayudarle a configurarla o resolver un problema, y puede cambiar sus oficios, precios, clientes y presupuestos en borrador. Nunca ve ni cambia su dinero, su banco, su plan ni sus datos personales, y nunca envía nada a sus clientes. Cada visita y cada cambio quedan anotados, y usted los ve en Ajustes → Ayuda.",
         ],
       },
     ],
@@ -132,7 +132,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         heading: "How we use it",
         paragraphs: [
-          "Only to run the app for you: to sign you in, save your work, make estimates, show your customer their estimate and tell you when they answer. We may also look at how the app is used to fix bugs and make it better. The Cuadrix team can see your account to support you and run the service.",
+          "Only to run the app for you: to sign you in, save your work, make estimates, show your customer their estimate and tell you when they answer. We may also look at how the app is used to fix bugs and make it better. The Cuadrix team can open your account to help you set it up or fix a problem, and can change your trades, prices, customers and draft estimates. It never sees or changes your money, bank, plan or personal details, and never sends anything to your customers. Every visit and change is recorded, and you can see them in Settings → Help.",
         ],
       },
     ],

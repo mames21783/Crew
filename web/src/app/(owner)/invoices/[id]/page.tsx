@@ -1,3 +1,4 @@
+import { SupportLocked } from "../../SupportLocked";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getInvoice, getPaymentSetup, requireBusiness } from "@/lib/data";
@@ -19,6 +20,7 @@ function formatDate(iso: string, lang: "es" | "en") {
 }
 
 export default async function InvoicePage({ params }: PageProps<"/invoices/[id]">) {
+  if ((await requireBusiness()).role === "support") return <SupportLocked what="This invoice" />;
   const { id } = await params;
   const { t, lang } = await getT();
   const [{ business }, invoice, setup] = await Promise.all([requireBusiness(), getInvoice(id), getPaymentSetup()]);

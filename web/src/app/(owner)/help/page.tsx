@@ -1,6 +1,5 @@
-import { requireBusiness } from "@/lib/data";
+import { readDb, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
-import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { sendSupportMessage } from "./actions";
 
@@ -10,7 +9,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
   const { business } = await requireBusiness();
   const { t, lang } = await getT();
   const { sent } = await searchParams;
-  const supabase = await createClient();
+  const supabase = await readDb();
   const { data, error } = await supabase
     .from("support_tickets")
     .select("id, body, status, reply, replied_at, created_at")
@@ -18,6 +17,12 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
     .order("created_at", { ascending: false })
     .limit(50);
   const ready = !error;
+  const { data: visits } = await supabase
+    .from("support_access_log")
+    .select("id, path, created_at")
+    .eq("business_id", business.id)
+    .order("created_at", { ascending: false })
+    .limit(30);
   const tickets = (data ?? []) as Ticket[];
   const when = (iso: string) =>
     new Date(iso).toLocaleString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -64,6 +69,22 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
             )}
           </>
         )}
+        <section className="card">
+          <h2 className="font-bold">{t.supportLogTitle}</h2>
+          <p className="mt-1 text-xs text-muted">{t.supportLogIntro}</p>
+          {(visits ?? []).length === 0 ? (
+            <p className="mt-2 text-sm text-muted">{t.supportLogNone}</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {(visits as { id: number; path: string; created_at: string }[]).map((v) => (
+                <li key={v.id} className="flex gap-2 py-1.5">
+                  <span className="shrink-0 text-xs text-muted">{when(v.created_at)}</span>
+                  <span className="min-w-0 break-words">{v.path}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </main>
   );

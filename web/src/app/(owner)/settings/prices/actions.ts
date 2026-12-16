@@ -2,14 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireBusiness } from "@/lib/data";
-import { createClient } from "@/lib/supabase/server";
+import { requireBusiness, writeDb } from "@/lib/data";
 import { parseMoney } from "@/lib/money";
 import { MATERIALS, PACKS } from "@/lib/packs";
 
 export async function savePrices(formData: FormData) {
   const { business, role } = await requireBusiness();
-  if (role !== "owner" && role !== "office") return;
 
   // Only keep numbers that differ from the starting estimates, so better
   // estimates in a future update still reach prices the owner never touched.
@@ -27,7 +25,8 @@ export async function savePrices(formData: FormData) {
     }
   }
 
-  const supabase = await createClient();
+  const supabase = await writeDb(role, "prices", "saved prices and calculator settings");
+  if (!supabase) return;
   const { error } = await supabase
     .from("businesses")
     .update({ price_book: priceBook, calc_settings: settings })

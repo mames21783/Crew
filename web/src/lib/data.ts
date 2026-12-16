@@ -3,8 +3,45 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isTrade, type TradeKey } from "@/config/trades";
+import { adminClient } from "@/lib/supabase/admin";
+import { getSupportSession, logSupportVisit } from "@/lib/support";
 
-export type Role = "owner" | "office" | "crew_lead" | "worker";
+/**
+ * The database client for reading the business's data: the person's own
+ * (with the access rules) normally, or the server's while Cuadrix support is
+ * viewing with the owner's permission. Writes always use createClient(), so
+ * support can never change anything: the access rules refuse it.
+ */
+export async function readDb() {
+  if (await getSupportSession()) return adminClient()!;
+  return createClient();
+}
+
+/** What Cuadrix support may change in an owner's app. Never money, banking, the plan or the owner's own details. */
+export type SupportEditArea = "customers" | "estimates" | "prices" | "trades";
+
+/**
+ * The database client for a change. Owners and office staff use their own
+ * (with the access rules). Cuadrix support gets the server's client only for
+ * the areas above, and every change is written to the owner's visit list.
+ * Returns null when the change isn't allowed.
+ */
+export async function writeDb(role: Role, area: SupportEditArea, what: string) {
+  if (role === "owner" || role === "office") return createClient();
+  if (role !== "support") return null;
+  const session = await getSupportSession();
+  const db = adminClient();
+  if (!session || !db) return null;
+  await logSupportVisit(session, `changed ${area}: ${what}`);
+  return db;
+}
+
+function toBusiness(b: Business): Business {
+  return { ...b, trades: (b.trades ?? []).filter(isTrade), price_book: b.price_book ?? {}, calc_settings: b.calc_settings ?? {} };
+}
+
+/** "support" is Cuadrix looking at the app with the owner's permission: view only. */
+export type Role = "owner" | "office" | "crew_lead" | "worker" | "support";
 /** The main trade (the first one picked). "both" is from before a business could pick several. */
 export type Trade = TradeKey | "both";
 
@@ -59,6 +96,11 @@ export const getViewer = cache(async (): Promise<Viewer> => {
 export const getMembership = cache(
   async (): Promise<{ business: Business; role: Role } | null> => {
     const viewer = await getViewer();
+    const support = await getSupportSession();
+    if (support) {
+      const { data } = await adminClient()!.from("businesses").select("*").eq("id", support.businessId).maybeSingle();
+      if (data) return { business: toBusiness(data as Business), role: "support" as Role };
+    }
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("business_members")
@@ -70,11 +112,7 @@ export const getMembership = cache(
     if (error) throw error;
     if (!data?.businesses) return null;
     const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
-    const b = business as Business;
-    return {
-      business: { ...b, trades: (b.trades ?? []).filter(isTrade), price_book: b.price_book ?? {}, calc_settings: b.calc_settings ?? {} },
-      role: data.role as Role,
-    };
+    return { business: toBusiness(business as Business), role: data.role as Role };
   },
 );
 
@@ -87,7 +125,7 @@ export async function requireBusiness() {
 
 export async function listCustomers(search?: string): Promise<Customer[]> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   let query = supabase
     .from("customers")
     .select("*")
@@ -109,7 +147,7 @@ export async function listCustomers(search?: string): Promise<Customer[]> {
 
 export async function countCustomers(): Promise<number> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   const { count, error } = await supabase
     .from("customers")
     .select("id", { count: "exact", head: true })
@@ -121,7 +159,7 @@ export async function countCustomers(): Promise<number> {
 
 export async function getCustomer(id: string): Promise<Customer | null> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   const { data, error } = await supabase
     .from("customers")
     .select("*")
@@ -193,7 +231,7 @@ function toEstimate<T extends Estimate>(row: Record<string, unknown>): T {
 
 export async function listEstimates(customerId?: string): Promise<Estimate[]> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   let query = supabase
     .from("estimates")
     .select(ESTIMATE_FIELDS)
@@ -208,7 +246,7 @@ export async function listEstimates(customerId?: string): Promise<Estimate[]> {
 
 export async function getEstimate(id: string): Promise<EstimateWithItems | null> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   const { data, error } = await supabase
     .from("estimates")
     .select(`${ESTIMATE_FIELDS}, estimate_items (id, position, kind, description, description_customer, quantity, unit_price_cents)`)
@@ -234,7 +272,7 @@ export async function getEstimate(id: string): Promise<EstimateWithItems | null>
 /** Numbers for the home screen tiles. */
 export async function estimateStats() {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
@@ -323,7 +361,7 @@ function missingTable(error: { code?: string } | null) {
 
 export async function listInvoices(customerId?: string): Promise<Invoice[]> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   let query = supabase
     .from("invoices")
     .select(INVOICE_FIELDS)
@@ -339,7 +377,7 @@ export async function listInvoices(customerId?: string): Promise<Invoice[]> {
 
 export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   const { data, error } = await supabase
     .from("invoices")
     .select(`${INVOICE_FIELDS}, invoice_items (id, position, kind, description, description_customer, quantity, unit_price_cents)`)
@@ -369,7 +407,7 @@ export type EstimateInvoice = { id: string; number: number; status: InvoiceStatu
  */
 export async function invoicesForEstimate(estimateId: string): Promise<{ list: EstimateInvoice[]; locked: boolean }> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   const { data, error } = await supabase
     .from("invoices")
     .select("id, number, status, kind, total_cents")
@@ -392,7 +430,7 @@ export type PaymentSetup = {
 /** The business's Stripe connection. Null if not connected; undefined if the setup file isn't run yet. */
 export async function getPaymentSetup(): Promise<PaymentSetup | null | undefined> {
   const { business } = await requireBusiness();
-  const supabase = await createClient();
+  const supabase = await readDb();
   const { data, error } = await supabase
     .from("business_payments")
     .select("stripe_account_id, charges_enabled, bank_enabled, details_submitted")
