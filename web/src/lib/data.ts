@@ -355,6 +355,25 @@ export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
 }
 
 /** The invoice made from an estimate, if there is one. Undefined if invoices aren't set up yet. */
+/**
+ * Every invoice made from an estimate (there can be a deposit and a balance), and whether any of
+ * them is paid or being paid, which locks the estimate against changes.
+ */
+export async function invoicesForEstimate(estimateId: string): Promise<{ list: { id: string; number: number; status: InvoiceStatus }[]; locked: boolean }> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("invoices")
+    .select("id, number, status")
+    .eq("business_id", business.id)
+    .eq("estimate_id", estimateId)
+    .order("number");
+  if (missingTable(error)) return { list: [], locked: false };
+  if (error) throw error;
+  const list = (data ?? []) as { id: string; number: number; status: InvoiceStatus }[];
+  return { list, locked: list.some((i) => i.status === "paid" || i.status === "processing") };
+}
+
 export async function getInvoiceForEstimate(estimateId: string): Promise<{ id: string; number: number; status: InvoiceStatus } | null | undefined> {
   const { business } = await requireBusiness();
   const supabase = await createClient();

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getEstimate, getInvoiceForEstimate, requireBusiness } from "@/lib/data";
+import { getEstimate, getInvoiceForEstimate, invoicesForEstimate, requireBusiness } from "@/lib/data";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
 import { getT } from "@/lib/i18n";
@@ -36,8 +36,10 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const { smsHref, whatsappHref, mailHref } = shareLinks(customer, body, words.emailSubject(business.name, estimate.number));
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   const invoice = estimate.status === "accepted" ? await getInvoiceForEstimate(estimate.id) : undefined;
-  // An answered estimate can be changed and sent again until it has an invoice.
-  const locked = Boolean(invoice);
+  // Unpaid (or voided) invoices are removed when the estimate is changed; a paid one locks it.
+  const invoices = estimate.status === "accepted" ? await invoicesForEstimate(estimate.id) : { list: [], locked: false };
+  const locked = invoices.locked;
+  const invoiceNumbers = invoices.list.map((i) => `#${i.number}`).join(", ");
   const repeats = repeatedLines(estimate.estimate_items.map((i) => ({
     description: i.description,
     description_customer: i.description_customer,
@@ -177,6 +179,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
             ) : (
               <>
                 <p className="text-sm text-gray-600">{t.changeAndResendHelp}</p>
+                {invoiceNumbers && <p className="mt-1 text-sm text-gray-600">{t.invoiceWillBeRemoved.replace("{n}", invoiceNumbers)}</p>}
                 <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-3">✏️ {t.changeAndResend}</Link>
               </>
             )}
