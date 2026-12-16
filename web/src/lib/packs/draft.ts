@@ -29,6 +29,8 @@ export type DraftRow = {
   description_customer: string;
   quantity: string;
   price: string;
+  /** The calculator the line came from, so a second run can replace it instead of adding it again. */
+  pack?: string;
 };
 
 export type DraftResult = {
@@ -95,6 +97,7 @@ export function draftToRows(
         description_customer: customerLang === "en" ? m.en : "",
         quantity: String(l.quantity),
         price: (l.unit_price_cents / 100).toFixed(2),
+        pack: pack.id,
       });
     }
   }
