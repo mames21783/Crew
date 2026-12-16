@@ -6,6 +6,7 @@ import { shareLinks } from "@/lib/share";
 import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { customerText } from "@/lib/estimate-text";
+import { repeatedLines } from "@/lib/estimate-rows";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "../StatusBadge";
 import { ShareButtons } from "./ShareButtons";
@@ -20,7 +21,9 @@ function formatDate(iso: string, lang: "es" | "en") {
 
 export default async function EstimatePage({ params, searchParams }: PageProps<"/estimates/[id]">) {
   const { id } = await params;
-  const invoiceFailed = (await searchParams).invoice === "error";
+  const query = await searchParams;
+  const invoiceFailed = query.invoice === "error";
+  const justUpdated = query.updated === "1";
   const { t, lang } = await getT();
   const [{ business }, estimate] = await Promise.all([requireBusiness(), getEstimate(id)]);
   if (!estimate) notFound();
@@ -33,6 +36,14 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const { smsHref, whatsappHref, mailHref } = shareLinks(customer, body, words.emailSubject(business.name, estimate.number));
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   const invoice = estimate.status === "accepted" ? await getInvoiceForEstimate(estimate.id) : undefined;
+  // An answered estimate can be changed and sent again until it has an invoice.
+  const locked = Boolean(invoice);
+  const repeats = repeatedLines(estimate.estimate_items.map((i) => ({
+    description: i.description,
+    description_customer: i.description_customer,
+    quantity: String(i.quantity),
+    price: String(i.unit_price_cents / 100),
+  }))).length;
 
   return (
     <main className="pb-6">
@@ -74,6 +85,12 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           </p>
         )}
       </div>
+
+      {repeats > 0 && !locked && (
+        <p role="note" className="mx-4 mt-3 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">
+          {t.repeatedOnEstimate.replace("{n}", String(repeats))}
+        </p>
+      )}
 
       <ul className="card mx-4 mt-3 divide-y divide-gray-100 py-1">
         {estimate.estimate_items.map((item) => (
@@ -155,11 +172,26 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
         )}
         {answered ? (
           <>
-            <p className="text-sm text-gray-600">{t.estimateFinal}</p>
+            {locked ? (
+              <p className="text-sm text-gray-600">{t.estimateInvoiced}</p>
+            ) : (
+              <>
+                <p className="text-sm text-gray-600">{t.changeAndResendHelp}</p>
+                <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-3">✏️ {t.changeAndResend}</Link>
+              </>
+            )}
             <a href={url} target="_blank" rel="noreferrer" className="btn-secondary mt-3">{t.seeAsCustomer}</a>
           </>
         ) : (
-          <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t} />
+          <>
+            {justUpdated && (
+              <p role="status" className="mb-3 rounded-xl bg-brand-light p-3 text-sm font-semibold text-brand-dark">
+                {t.updatedSendAgain.replace("{name}", firstName || t.customer)}
+              </p>
+            )}
+            <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t} />
+            <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-2">✏️ {t.editEstimate}</Link>
+          </>
         )}
       </div>
 

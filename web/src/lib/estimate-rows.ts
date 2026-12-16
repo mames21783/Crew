@@ -38,3 +38,28 @@ export function placeRows<T extends PlacedRow>(all: T[], added: T[], isOld: (r: 
 export function fromSameCalculator(packs: Set<string>, names: Set<string>) {
   return (r: PlacedRow) => (r.pack ? packs.has(r.pack) : names.has(r.description.trim()));
 }
+
+type LineLike = { description: string; description_customer: string; quantity: string; price: string };
+
+const lineKey = (r: LineLike) => {
+  const text = (r.description_customer.trim() || r.description.trim()).toLowerCase().replace(/\s+/g, " ");
+  const qty = Number((r.quantity.trim() || "1").replace(",", "."));
+  const price = Number(r.price.replace(/[$,\s]/g, ""));
+  return `${text}|${qty}|${price}`;
+};
+
+/**
+ * Positions of lines that are exact repeats of an earlier line (same text, quantity and price),
+ * so the owner can spot work that was added twice. The first copy is never counted.
+ */
+export function repeatedLines(rows: LineLike[]): number[] {
+  const seen = new Set<string>();
+  const out: number[] = [];
+  rows.forEach((r, i) => {
+    if (!r.description.trim() && !r.description_customer.trim()) return;
+    const key = lineKey(r);
+    if (seen.has(key)) out.push(i);
+    else seen.add(key);
+  });
+  return out;
+}

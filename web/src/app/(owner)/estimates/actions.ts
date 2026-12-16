@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireBusiness } from "@/lib/data";
+import { getInvoiceForEstimate, requireBusiness } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
 import { parseMoney, parseQuantity } from "@/lib/money";
@@ -102,6 +102,33 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
   if (!result.ok) return result.state;
 
   const supabase = await createClient();
+
+  // Editing an estimate the customer already has: an answered one is opened again (its answer is
+  // cleared) so they can approve the new version, and "viewed" starts over for the new version.
+  let before: { status: string; viewed_at: string | null; responded_at: string | null; responder_name: string } | null = null;
+  if (id) {
+    const { data: current } = await supabase
+      .from("estimates")
+      .select("status, viewed_at, responded_at, responder_name")
+      .eq("id", id)
+      .eq("business_id", business.id)
+      .maybeSingle();
+    before = current;
+    if (before && (before.status === "accepted" || before.status === "declined")) {
+      if (await getInvoiceForEstimate(id)) return { error: "estimateInvoiced", values: keepValues(formData) };
+      const { error: reopenError } = await supabase
+        .from("estimates")
+        .update({ status: "sent", responded_at: null, responder_name: "", viewed_at: null })
+        .eq("id", id)
+        .eq("business_id", business.id)
+        .eq("status", before.status);
+      if (reopenError) {
+        console.error("reopen estimate failed", reopenError);
+        return { error: "errorGeneric", values: keepValues(formData) };
+      }
+    }
+  }
+
   const { data, error } = await supabase.rpc("save_estimate", {
     p_estimate_id: id,
     p_business_id: business.id,
@@ -117,11 +144,21 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
   });
   if (error || !data) {
     console.error("saveEstimate failed", error);
-    return { error: "errorGeneric", values: { ...formValues(formData), $items: String(formData.get("$items") ?? "[]") } };
+    // Put the customer's answer back if the new version didn't save.
+    if (id && before && before.status !== "sent" && before.status !== "draft") {
+      await supabase.from("estimates").update(before).eq("id", id).eq("business_id", business.id);
+    }
+    return { error: "errorGeneric", values: keepValues(formData) };
+  }
+  const resend = Boolean(before && before.status !== "draft");
+  if (resend && before?.status === "sent" && before.viewed_at) {
+    await supabase.from("estimates").update({ viewed_at: null }).eq("id", data).eq("business_id", business.id);
   }
   revalidatePath("/estimates");
-  redirect(`/estimates/${data}`);
+  redirect(resend ? `/estimates/${data}?updated=1` : `/estimates/${data}`);
 }
+
+const keepValues = (formData: FormData) => ({ ...formValues(formData), $items: String(formData.get("$items") ?? "[]") });
 
 /** Called when the owner sends or copies the link: a draft becomes "sent". */
 export async function markEstimateSent(id: string) {

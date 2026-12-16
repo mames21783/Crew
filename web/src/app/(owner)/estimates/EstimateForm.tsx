@@ -14,7 +14,7 @@ import { Calculator } from "./Calculator";
 import { AiDraft } from "./AiDraft";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
-import { fromSameCalculator, placeRows } from "@/lib/estimate-rows";
+import { fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type Row = ItemInput & { key: number; pack?: string; fromDraft?: boolean };
@@ -62,6 +62,7 @@ export function EstimateForm({
   estimate,
   cancelHref,
   serverVoice = false,
+  note,
 }: {
   t: Dict;
   lang: Lang;
@@ -76,6 +77,8 @@ export function EstimateForm({
   cancelHref: string;
   /** True when recordings can go to the speech-to-text service. */
   serverVoice?: boolean;
+  /** Shown at the top, e.g. that the customer already has this estimate. */
+  note?: string;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const [rows, setRows] = useState<Row[]>(() => startingRows(state, estimate));
@@ -195,6 +198,13 @@ export function EstimateForm({
 
   const update = (key: number, patch: Partial<ItemInput>) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  // Lines that are on the estimate twice (same text, quantity and price), e.g. a calculator added again.
+  const repeated = new Set(repeatedLines(rows).map((i) => rows[i].key));
+  const removeRepeated = () => setRows((all) => {
+    const drop = new Set(repeatedLines(all).map((i) => all[i].key));
+    return all.filter((r) => !drop.has(r.key));
+  });
+
   const remove = (key: number) =>
     setRows((all) => (all.length > 1 ? all.filter((r) => r.key !== key) : [emptyRow()]));
 
@@ -214,6 +224,7 @@ export function EstimateForm({
   return (
     <form action={formAction} onSubmit={() => setSavedKeys(rows.map((r) => r.key))} className="space-y-4 px-4 pb-6">
       {estimate && <input type="hidden" name="$id" value={estimate.id} />}
+      {note && <p role="note" className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{note}</p>}
       <input type="hidden" name="$items" value={JSON.stringify(rows.map((r) => ({ kind: r.kind, description: r.description, description_customer: r.description_customer, quantity: r.quantity, price: r.price })))} />
 
       <div>
@@ -241,10 +252,19 @@ export function EstimateForm({
 
       <fieldset className="space-y-3">
         <legend className="field-label">{t.lines}</legend>
+        {repeated.size > 0 && (
+          <div className="rounded-xl bg-amber-50 p-3">
+            <button type="button" onClick={removeRepeated}
+              className="w-full rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-bold text-amber-900 active:bg-amber-100">
+              {t.removeRepeated.replace("{n}", String(repeated.size))}
+            </button>
+          </div>
+        )}
         {rows.map((row, index) => {
           const lineCents = Math.round(priced[index].quantity * priced[index].unit_price_cents);
           return (
-            <div key={row.key} className="card space-y-3 p-3">
+            <div key={row.key} className={`card space-y-3 p-3 ${repeated.has(row.key) ? "border-amber-400" : ""}`}>
+              {repeated.has(row.key) && <p className="text-sm font-semibold text-amber-800">{t.repeatedLine}</p>}
               <div>
                 <label htmlFor={`d-${row.key}`} className="sr-only">{t.lineDescription}</label>
                 <textarea id={`d-${row.key}`} rows={2} className="field-input" value={row.description}
@@ -436,7 +456,8 @@ export function EstimateForm({
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-red-600">
-          {state.error === "needOneLine" ? t.needOneLine : state.error === "required" ? t.required : t.errorGeneric}
+          {state.error === "needOneLine" ? t.needOneLine : state.error === "required" ? t.required
+            : state.error === "estimateInvoiced" ? t.estimateInvoiced : t.errorGeneric}
         </p>
       )}
       <div className="grid grid-cols-2 gap-3 pt-2">
