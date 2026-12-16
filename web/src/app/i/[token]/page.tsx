@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n";
+import { CustomerViewBar } from "@/components/CustomerViewBar";
 import { customerText } from "@/lib/estimate-text";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -41,6 +43,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
 
   const lang = invoice.customer.language;
   const words = customerText[lang];
+  const { t } = await getT();
   const { business, customer } = invoice;
   const money = (c: number) => formatMoney(c, lang);
   const invoiceWord = invoice.kind === "deposit" ? words.depositInvoice : invoice.kind === "balance" ? words.finalInvoice : words.invoice;
@@ -66,7 +69,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
       {invoice.preview && (
-        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 print:hidden">{words.preview}</p>
+        <CustomerViewBar title={t.customerView} help={t.customerViewHelp} back={t.back} fallback="/money" />
       )}
 
       {invoice.status === "open" && (

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n";
+import { CustomerViewBar } from "@/components/CustomerViewBar";
 import { customerText } from "@/lib/estimate-text";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
@@ -39,15 +41,14 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
 
   const lang = estimate.customer.language;
   const words = customerText[lang];
+  const { t } = await getT();
   const { business, customer } = estimate;
   const answered = estimate.status === "accepted" || estimate.status === "declined";
 
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
       {estimate.preview && (
-        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 print:hidden">
-          {words.preview}
-        </p>
+        <CustomerViewBar title={t.customerView} help={t.customerViewHelp} back={t.back} fallback="/estimates" />
       )}
 
       <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">
