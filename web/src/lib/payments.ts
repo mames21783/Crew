@@ -213,3 +213,30 @@ export async function checkPayments(): Promise<PaymentsCheck> {
   }
   return { stripe: stripeState, testMode: stripeTestMode, webhook, database, databaseDetail };
 }
+
+/**
+ * Before a customer sees the invoice, make sure we know whether the owner can
+ * take payments yet. Stripe may finish checking the owner's account after the
+ * owner last opened Cobros, and doesn't always send an update for it.
+ */
+export async function refreshForInvoice(token: string) {
+  const db = adminClient();
+  if (!db) return;
+  try {
+    const { data: invoice } = await db
+      .from("invoices")
+      .select("business_id, status")
+      .eq("public_token", token)
+      .maybeSingle();
+    if (!invoice || invoice.status !== "open") return;
+    const { data: setup } = await db
+      .from("business_payments")
+      .select("stripe_account_id, charges_enabled, bank_enabled")
+      .eq("business_id", invoice.business_id)
+      .maybeSingle();
+    if (!setup || (setup.charges_enabled && setup.bank_enabled)) return;
+    await refreshAccount(setup.stripe_account_id);
+  } catch (error) {
+    console.error("refreshForInvoice failed", error);
+  }
+}
