@@ -69,7 +69,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
       {invoice.preview && (
-        <CustomerViewBar title={t.customerView} help={t.customerViewHelp} back={t.back} fallback="/money" />
+        <CustomerViewBar title={t.customerView} back={t.back} fallback="/money" />
       )}
 
       {invoice.status === "open" && (
