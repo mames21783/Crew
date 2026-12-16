@@ -16,11 +16,16 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
   const detail = problem === "error" && typeof query.detail === "string" ? query.detail.slice(0, 300) : null;
   const [initialSetup, invoices] = await Promise.all([getPaymentSetup(), listInvoices()]);
   let setup = initialSetup;
+  let todo: string[] = [];
 
   // Coming back from Stripe (or still waiting on it): ask Stripe for the latest.
   if (paymentsConfigured && setup && !(setup.charges_enabled && setup.bank_enabled)) {
     const status = await refreshAccount(setup.stripe_account_id);
-    if (status) setup = { ...setup, ...status };
+    if (status) {
+      const { todo: needed, ...rest } = status;
+      setup = { ...setup, ...rest };
+      todo = needed;
+    }
   }
 
   const stats = invoiceStats(invoices);
@@ -54,6 +59,14 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
     ) : (
       <>
         <p className="text-sm font-semibold text-gray-800">{t.connectFinish}</p>
+        {todo.length > 0 && (
+          <>
+            <p className="mt-2 text-xs font-semibold text-muted">{t.stripeStillNeeds}</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-gray-700">
+              {todo.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </>
+        )}
         {connectForm(t.connectFinishButton)}
       </>
     );
