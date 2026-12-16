@@ -8,8 +8,20 @@ import { stripe, stripeTestMode, webhookSecret } from "@/lib/stripe";
 // even if a webhook is late.
 
 export type AccountStatus = { charges_enabled: boolean; bank_enabled: boolean; details_submitted: boolean };
+/** What Stripe still needs from the owner, in Stripe's words (most urgent first). */
+export type AccountTodo = string[];
 
 /** What an Accounts v2 account can do, in the same terms as our table. */
+function todoOf(account: Stripe.V2.Core.Account): AccountTodo {
+  const rank = { past_due: 0, currently_due: 1, eventually_due: 2 } as Record<string, number>;
+  return (account.requirements?.entries ?? [])
+    .filter((e) => e.awaiting_action_from === "user")
+    .sort((a, b) => (rank[a.minimum_deadline?.status] ?? 3) - (rank[b.minimum_deadline?.status] ?? 3))
+    .map((e) => e.description)
+    .filter((d, i, all) => d && all.indexOf(d) === i)
+    .slice(0, 8);
+}
+
 function statusOf(account: Stripe.V2.Core.Account): AccountStatus {
   const caps = account.configuration?.merchant?.capabilities;
   const userTodo = (account.requirements?.entries ?? []).filter((e) => e.awaiting_action_from === "user");
@@ -21,7 +33,7 @@ function statusOf(account: Stripe.V2.Core.Account): AccountStatus {
 }
 
 /** Look up the account again at Stripe, save it, and return what it can do. */
-export async function refreshAccount(accountId: string): Promise<AccountStatus | null> {
+export async function refreshAccount(accountId: string): Promise<(AccountStatus & { todo: AccountTodo }) | null> {
   try {
     const account = await stripe().v2.core.accounts.retrieve(accountId, {
       include: ["configuration.merchant", "requirements"],
@@ -32,7 +44,7 @@ export async function refreshAccount(accountId: string): Promise<AccountStatus |
       const { error } = await db.from("business_payments").update(status).eq("stripe_account_id", accountId);
       if (error) console.error("refreshAccount save failed", error);
     }
-    return status;
+    return { ...status, todo: todoOf(account) };
   } catch (error) {
     console.error("refreshAccount failed", error);
     return null;
