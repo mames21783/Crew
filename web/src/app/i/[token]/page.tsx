@@ -43,6 +43,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const words = customerText[lang];
   const { business, customer } = invoice;
   const money = (c: number) => formatMoney(c, lang);
+  const invoiceWord = invoice.kind === "deposit" ? words.depositInvoice : invoice.kind === "balance" ? words.finalInvoice : words.invoice;
   const canPayOnline = paymentsConfigured && invoice.can_pay_card && invoice.total_cents >= MIN_ONLINE_PAYMENT_CENTS;
   const payError = query.pay === "error";
   const phoneHref = business.phone ? `tel:${business.phone.replace(/[^\d+]/g, "")}` : null;
@@ -108,7 +109,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
             {phoneHref && <a href={phoneHref} className="text-xs text-muted">{formatPhone(business.phone)}</a>}
           </div>
           <div className="text-right">
-            <p className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{words.invoice}</p>
+            <p className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{invoiceWord}</p>
             <p className="text-xs text-muted">#{invoice.number}</p>
             <p className="text-xs text-muted">{formatDate(invoice.created_at, lang)}</p>
           </div>
@@ -151,8 +152,20 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
                 <td className="py-[7px] text-right tabular-nums">{money(invoice.tax_cents)}</td>
               </tr>
             )}
+            {invoice.kind === "balance" && invoice.deposit_cents > 0 && (
+              <>
+                <tr className="border-b border-dotted border-[#ddd]">
+                  <td className="py-[7px]">{words.jobTotal}</td>
+                  <td className="py-[7px] text-right tabular-nums">{money(invoice.total_cents + invoice.deposit_cents)}</td>
+                </tr>
+                <tr className="border-b border-dotted border-[#ddd] text-brand-dark">
+                  <td className="py-[7px]">{words.lessDeposit}</td>
+                  <td className="py-[7px] text-right tabular-nums">−{money(invoice.deposit_cents)}</td>
+                </tr>
+              </>
+            )}
             <tr className="text-base font-bold">
-              <td className="pt-2.5">{words.total}</td>
+              <td className="pt-2.5">{invoice.kind === "balance" ? words.balanceDue : words.total}</td>
               <td className="pt-2.5 text-right tabular-nums">{money(invoice.total_cents)}</td>
             </tr>
           </tbody>

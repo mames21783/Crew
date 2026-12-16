@@ -11,13 +11,34 @@ function canManage(role: string) {
   return role === "owner" || role === "office";
 }
 
-/** One tap: an accepted estimate becomes an invoice (or opens the one it has). */
+/**
+ * An accepted estimate becomes an invoice (or opens the one it has).
+ * kind "deposit" bills part of the job up front (a % or a dollar amount);
+ * kind "balance" bills the rest after the deposit.
+ */
 export async function createInvoice(formData: FormData) {
   const { role } = await requireBusiness();
   if (!canManage(role)) return;
   const estimateId = String(formData.get("$estimate") ?? "");
+  const rawKind = String(formData.get("kind") ?? "full");
+  const kind = rawKind === "deposit" || rawKind === "balance" ? rawKind : "full";
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("create_invoice_from_estimate", { p_estimate_id: estimateId });
+
+  let depositCents: number | null = null;
+  if (kind === "deposit") {
+    const { data: est } = await supabase.from("estimates").select("total_cents").eq("id", estimateId).maybeSingle();
+    const total = Number(est?.total_cents ?? 0);
+    const amount = Number(String(formData.get("amount") ?? "").replace(/[$,\s]/g, ""));
+    const percent = Number(formData.get("percent") ?? 0);
+    depositCents = amount > 0 ? Math.round(amount * 100) : Math.round((total * percent) / 100);
+    if (!(depositCents >= 1 && depositCents < total)) redirect(`/estimates/${estimateId}?invoice=deposit`);
+  }
+
+  const { data, error } = await supabase.rpc("create_invoice_from_estimate", {
+    p_estimate_id: estimateId,
+    p_kind: kind,
+    p_deposit_cents: depositCents,
+  });
   if (error || !data) {
     console.error("createInvoice failed", error);
     redirect(`/estimates/${estimateId}?invoice=error`);

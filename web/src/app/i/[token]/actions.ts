@@ -30,7 +30,7 @@ async function startCheckout(token: string, method: PayMethod): Promise<string> 
   if (!paymentsConfigured || !db) return "error";
   const { data: invoice } = await db
     .from("invoices")
-    .select("id, business_id, number, title, total_cents, status, businesses (name), customers (email, language)")
+    .select("id, business_id, number, kind, title, total_cents, status, businesses (name), customers (email, language)")
     .eq("public_token", token)
     .maybeSingle();
   if (!invoice || invoice.status !== "open") return "back";
@@ -52,7 +52,8 @@ async function startCheckout(token: string, method: PayMethod): Promise<string> 
   const fee = cuadrixFee(total, method);
   const origin = await siteOrigin();
   const email = customer?.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email) ? customer.email : undefined;
-  const name = `${words.invoice} #${invoice.number} · ${business?.name ?? ""}`.slice(0, 250);
+  const label = invoice.kind === "deposit" ? words.depositInvoice : invoice.kind === "balance" ? words.finalInvoice : words.invoice;
+  const name = `${label} #${invoice.number} · ${business?.name ?? ""}`.slice(0, 250);
 
   const session = await stripe().checkout.sessions.create(
     {
