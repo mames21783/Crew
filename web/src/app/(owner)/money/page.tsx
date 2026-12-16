@@ -17,12 +17,16 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
   const [initialSetup, invoices] = await Promise.all([getPaymentSetup(), listInvoices()]);
   let setup = initialSetup;
   let todo: string[] = [];
+  let checkError: string | null = null;
 
   // Coming back from Stripe (or still waiting on it): ask Stripe for the latest.
   if (paymentsConfigured && setup && !(setup.charges_enabled && setup.bank_enabled)) {
     const status = await refreshAccount(setup.stripe_account_id);
-    if (status) {
-      const { todo: needed, ...rest } = status;
+    if (!status.ok) {
+      checkError = status.error;
+    } else {
+      const { todo: needed, ok: _ok, ...rest } = status;
+      void _ok;
       setup = { ...setup, ...rest };
       todo = needed;
     }
@@ -67,6 +71,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
             </ul>
           </>
         )}
+        {checkError && <p className="mt-2 text-xs break-words text-red-600">Stripe: {checkError}</p>}
         {connectForm(t.connectFinishButton)}
       </>
     );
