@@ -3,10 +3,10 @@ import { customerText } from "@/lib/estimate-text";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { MIN_ONLINE_PAYMENT_CENTS } from "@/lib/fees";
-import { confirmReturn } from "@/lib/payments";
+import { confirmReturn, refreshForInvoice } from "@/lib/payments";
 import { paymentsConfigured } from "@/lib/stripe";
 import { PrintButton } from "../../e/[token]/PrintButton";
-import { getPublicInvoice } from "./data";
+import { getPublicInvoice, isToken } from "./data";
 import { payInvoice } from "./actions";
 
 export async function generateMetadata({ params }: PageProps<"/i/[token]">): Promise<Metadata> {
@@ -27,6 +27,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const query = await searchParams;
   const returned = typeof query.paid === "string" ? query.paid : null;
   if (returned && paymentsConfigured) await confirmReturn(token, returned);
+  else if (paymentsConfigured && isToken(token)) await refreshForInvoice(token);
   const invoice = await getPublicInvoice(token);
 
   if (!invoice) {
