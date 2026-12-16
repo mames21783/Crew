@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getInvoiceForEstimate, requireBusiness } from "@/lib/data";
+import { invoicesForEstimate, requireBusiness } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
 import { parseMoney, parseQuantity } from "@/lib/money";
@@ -106,6 +106,7 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
   // Editing an estimate the customer already has: an answered one is opened again (its answer is
   // cleared) so they can approve the new version, and "viewed" starts over for the new version.
   let before: { status: string; viewed_at: string | null; responded_at: string | null; responder_name: string } | null = null;
+  let invoicesToRemove: string[] = [];
   if (id) {
     const { data: current } = await supabase
       .from("estimates")
@@ -115,7 +116,10 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
       .maybeSingle();
     before = current;
     if (before && (before.status === "accepted" || before.status === "declined")) {
-      if (await getInvoiceForEstimate(id)) return { error: "estimateInvoiced", values: keepValues(formData) };
+      // A paid invoice locks the estimate; an unpaid or voided one is removed once the new version saves.
+      const invoices = await invoicesForEstimate(id);
+      if (invoices.locked) return { error: "estimateInvoiced", values: keepValues(formData) };
+      invoicesToRemove = invoices.list.map((i) => i.id);
       const { error: reopenError } = await supabase
         .from("estimates")
         .update({ status: "sent", responded_at: null, responder_name: "", viewed_at: null })
@@ -149,6 +153,16 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
       await supabase.from("estimates").update(before).eq("id", id).eq("business_id", business.id);
     }
     return { error: "errorGeneric", values: keepValues(formData) };
+  }
+  if (invoicesToRemove.length) {
+    const { error: invoiceError } = await supabase
+      .from("invoices")
+      .delete()
+      .in("id", invoicesToRemove)
+      .eq("business_id", business.id)
+      .in("status", ["open", "void"]);
+    if (invoiceError) console.error("remove invoice for changed estimate failed", invoiceError);
+    revalidatePath("/money");
   }
   const resend = Boolean(before && before.status !== "draft");
   if (resend && before?.status === "sent" && before.viewed_at) {

@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { getEstimate, getInvoiceForEstimate, listCustomers, requireBusiness } from "@/lib/data";
+import { getEstimate, invoicesForEstimate, listCustomers, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { taxForAddress } from "@/lib/tax";
 import { PageHeader } from "@/components/PageHeader";
@@ -13,9 +13,12 @@ export default async function EditEstimatePage({ params }: PageProps<"/estimates
   if (!estimate) notFound();
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   // Once there's an invoice the estimate stays as it is.
-  if (answered && (await getInvoiceForEstimate(id))) redirect(`/estimates/${id}`);
+  const invoices = answered ? await invoicesForEstimate(id) : { list: [], locked: false };
+  if (invoices.locked) redirect(`/estimates/${id}`);
+  const invoiceNumbers = invoices.list.map((i) => `#${i.number}`).join(", ");
   const note = answered
-    ? t.editAnsweredNote.replace("{answer}", estimate.status === "accepted" ? t.answerAccepted : t.answerDeclined)
+    ? t.editAnsweredNote.replace("{answer}", estimate.status === "accepted" ? t.answerAccepted : t.answerDeclined) +
+      (invoiceNumbers ? ` ${t.invoiceWillBeRemoved.replace("{n}", invoiceNumbers)}` : "")
     : estimate.status === "sent" ? t.editSentNote : undefined;
 
   // Keep the estimate's customer in the list even if they were archived.
