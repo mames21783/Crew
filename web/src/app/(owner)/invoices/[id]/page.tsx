@@ -161,7 +161,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
       )}
       {(invoice.status === "paid" || invoice.status === "void") && (
         <div className="mx-4 mt-4">
-          <a href={url} target="_blank" rel="noreferrer" className="btn-secondary">{t.seeAsCustomer}</a>
+          <a href={url} className="btn-secondary">{t.seeAsCustomer}</a>
         </div>
       )}
 

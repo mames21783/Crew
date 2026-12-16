@@ -230,7 +230,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
                 <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-3">✏️ {t.changeAndResend}</Link>
               </>
             )}
-            <a href={url} target="_blank" rel="noreferrer" className="btn-secondary mt-3">{t.seeAsCustomer}</a>
+            <a href={url} className="btn-secondary mt-3">{t.seeAsCustomer}</a>
           </>
         ) : (
           <>
