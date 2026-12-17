@@ -36,6 +36,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
               <textarea name="body" required maxLength={4000} rows={4} placeholder={t.helpPlaceholder} className="field-input mt-3" />
               <button className="btn-primary mt-3">{t.helpSend}</button>
               {sent === "1" && <p role="status" className="mt-2 text-sm font-medium text-brand-dark">✓ {t.helpSent}</p>}
+              {sent === "demo" && <p role="status" className="mt-2 text-sm font-medium text-amber-800">🧪 {t.demoHelpNote}</p>}
               {sent === "error" && <p role="alert" className="mt-2 text-sm font-medium text-red-700">{t.errorGeneric}</p>}
             </form>
 

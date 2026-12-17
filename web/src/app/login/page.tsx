@@ -27,7 +27,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <h1 className="text-xl font-bold">{t.loginTitle}</h1>
         <p className="mt-1 text-sm text-gray-600">{t.loginIntro}</p>
         <LinkError
-          initial={error === "browser" ? t.linkOtherBrowser : error === "link" ? t.linkFailed : null}
+          initial={error === "browser" ? t.linkOtherBrowser : error === "link" ? t.linkFailed
+            : error === "demo" ? t.demoFailed : error === "demo-busy" ? t.demoBusy : null}
           linkFailed={t.linkFailed}
         />
         <LoginForm t={t} methods={loginMethods} />

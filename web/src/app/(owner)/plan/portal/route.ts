@@ -1,5 +1,6 @@
 import { billingConfigured } from "@/lib/billing";
 import { getMembership } from "@/lib/data";
+import { isDemoViewer } from "@/lib/demo-server";
 import { siteOrigin } from "@/lib/origin";
 import { stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
@@ -11,6 +12,7 @@ export async function POST() {
   const membership = await getMembership();
   if (!membership) return Response.redirect(`${origin}/onboarding`, 303);
   if (membership.role !== "owner") return back("owner-only");
+  if (await isDemoViewer()) return back("demo");
   if (!billingConfigured) return back("not-configured");
   try {
     const { data } = await adminClient()!

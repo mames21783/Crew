@@ -33,6 +33,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
     : billing === "owner-only" ? t.planOwnerOnly
     : billing === "error" || billing === "not-configured" ? t.planBillingError
     : billing === "closed" ? t.planClosed
+    : billing === "demo" ? t.demoNotHere
     : "";
 
   return (

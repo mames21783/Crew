@@ -4,6 +4,7 @@ import { formatMoney } from "@/lib/money";
 import { paymentsConfigured, stripeTestMode } from "@/lib/stripe";
 import { refreshAccount } from "@/lib/payments";
 import { friendlyTodos } from "@/lib/stripe-todo";
+import { isDemoViewer } from "@/lib/demo-server";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { ChevronRightIcon } from "@/components/Icons";
@@ -13,6 +14,7 @@ const STRIPE_DASHBOARD = "https://dashboard.stripe.com/";
 
 export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
   const { role } = await requireBusiness();
+  const demo = await isDemoViewer();
   const { t, lang } = await getT();
   const query = await searchParams;
   const problem = query.stripe;
@@ -49,7 +51,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
   let paymentsCard: React.ReactNode;
   if (setup === undefined) {
     paymentsCard = <p className="text-sm text-amber-800">{t.connectNeedsFile}</p>;
-  } else if (!paymentsConfigured) {
+  } else if (!paymentsConfigured && !demo) {
     paymentsCard = <p className="text-sm text-muted">{t.connectNotConfigured}</p>;
   } else if (!setup) {
     paymentsCard = (
@@ -83,9 +85,9 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
       <>
         <p className="font-semibold text-brand-dark">✓ {setup.bank_enabled ? t.connectReadyBank : t.connectReady}</p>
         <p className="mt-1 text-xs text-muted">{t.connectFees}</p>
-        <a href={STRIPE_DASHBOARD} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-brand">
+        {!demo && <a href={STRIPE_DASHBOARD} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-brand">
           {t.stripeDashboard} ↗
-        </a>
+        </a>}
       </>
     );
   }
@@ -111,6 +113,9 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
           <ChevronRightIcon className="h-4 w-4 text-gray-400" />
         </Link>
 
+        {problem === "demo" && (
+          <p role="status" className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">🧪 {t.demoNotHere}</p>
+        )}
         {(problem === "error" || problem === "not-configured" || problem === "owner-only") && (
           <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
             {problem === "owner-only" ? t.connectOwnerOnly : problem === "not-configured" ? t.connectNotConfigured : t.connectError}
@@ -119,7 +124,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
         )}
 
         <section className="card mt-3">{paymentsCard}</section>
-        {paymentsConfigured && stripeTestMode && setup && (
+        {!demo && paymentsConfigured && stripeTestMode && setup && (
           <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{t.testMode}</p>
         )}
 

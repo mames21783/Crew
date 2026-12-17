@@ -113,3 +113,14 @@ npx supabase start   # applies supabase/migrations, prints the local URL and pub
 Sign-in emails go to Mailpit at http://127.0.0.1:54324.
 
 Checks before a pull request: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm test`, and the phone click-through `bash e2e/run-local.sh` (see [e2e/README.md](e2e/README.md)).
+
+## Demo mode ("Probar demo")
+
+Send an owner `https://YOUR-APP-ADDRESS/demo?negocio=Luis%20Family%20Construction&dueno=Luis` (the names are optional). With no sign-up, they get the real app with their own private sample business: a painting and remodeling company on the Solo plan with customers, estimates, invoices, payments and notes already in it.
+
+- Nothing is really sent: WhatsApp, text and email buttons show what the customer would get.
+- Nothing is really charged: on the customer's invoice page, "Pay by card (demo)" and "Pay from my bank (demo)" mark it paid with the normal fees. Connecting a bank, buying a plan and help messages are turned off.
+- AI estimates and voice work (they cost real money), up to 40 per demo.
+- Opening the link again on the same phone returns to the same demo; add `&nuevo=1` for a fresh one. "Salir" deletes it, and every demo deletes itself after 30 days.
+- Demo businesses never show in Cuadrix HQ, except what their AI use cost.
+- Needs `SUPABASE_SECRET_KEY` (already set for payments). No new setup file to run.

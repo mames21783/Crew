@@ -1,4 +1,5 @@
 import "server-only";
+import { isDemoEmail } from "@/lib/demo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { stripeFee } from "@/lib/fees";
 import { microsToCents } from "@/lib/costs";
@@ -148,6 +149,17 @@ export async function loadSnapshot(db: SupabaseClient, monthsBack = 12): Promise
     rows<{ business_id: string; status: string }>(db.from("support_tickets").select("business_id, status").neq("status", "closed").limit(10000)),
     rows<{ due_on: string | null; done_at: string | null }>(db.from("founder_tasks").select("due_on, done_at").is("done_at", null).limit(1000)),
   ]);
+
+  // Demo logins ("Probar demo") are sample data: keep them out of owners, money and sign-up counts.
+  // What their AI use cost stays in, because that money was really spent.
+  const demoUsers = new Set(auth.users.filter((u) => isDemoEmail(u.email)).map((u) => u.id));
+  if (demoUsers.size) {
+    const demoBiz = new Set(members.data.filter((m) => demoUsers.has(m.user_id)).map((m) => m.business_id));
+    const keep = <T extends { business_id: string }>(list: { data: T[] }) => { list.data = list.data.filter((r) => !demoBiz.has(r.business_id)); };
+    businesses.data = businesses.data.filter((b) => !demoBiz.has(b.id));
+    [members, customers, estimates, invoices, payments, subs, tickets].forEach((list) => keep(list as { data: { business_id: string }[] }));
+    auth.users = auth.users.filter((u) => !demoUsers.has(u.id));
+  }
 
   // People who signed in but never finished setting up their business.
   const memberUsers = new Set(members.data.map((m) => m.user_id));

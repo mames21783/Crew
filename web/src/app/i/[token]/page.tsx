@@ -9,7 +9,8 @@ import { confirmReturn, refreshForInvoice } from "@/lib/payments";
 import { paymentsConfigured } from "@/lib/stripe";
 import { PrintButton } from "../../e/[token]/PrintButton";
 import { getPublicInvoice, isToken } from "./data";
-import { payInvoice } from "./actions";
+import { demoPayInvoice, payInvoice } from "./actions";
+import { isDemoToken } from "@/lib/demo-server";
 import { formatDay } from "@/lib/dates";
 
 export async function generateMetadata({ params }: PageProps<"/i/[token]">): Promise<Metadata> {
@@ -29,7 +30,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const { token } = await params;
   const query = await searchParams;
   const returned = typeof query.paid === "string" ? query.paid : null;
-  if (returned && paymentsConfigured) await confirmReturn(token, returned);
+  if (returned && returned !== "demo" && paymentsConfigured) await confirmReturn(token, returned);
   else if (paymentsConfigured && isToken(token)) await refreshForInvoice(token);
   const invoice = await getPublicInvoice(token);
 
@@ -50,6 +51,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const invoiceWord = invoice.kind === "deposit" ? words.depositInvoice : invoice.kind === "balance" ? words.finalInvoice : words.invoice;
   const canPayOnline = paymentsConfigured && invoice.can_pay_card && invoice.total_cents >= MIN_ONLINE_PAYMENT_CENTS;
   const payError = query.pay === "error";
+  const demo = invoice.status === "open" && (await isDemoToken("invoices", token));
   const phoneHref = business.phone ? `tel:${business.phone.replace(/[^\d+]/g, "")}` : null;
 
   const payButton = (method: "card" | "bank", label: string, sub: string, icon: string, primary: boolean) => (
@@ -78,7 +80,24 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
           <p className="text-sm font-semibold text-muted">{words.amountDue}</p>
           <p className="-mt-2 text-3xl font-extrabold tracking-tight tabular-nums">{money(invoice.total_cents)}</p>
           {payError && <p role="alert" className="text-sm font-medium text-red-600">{words.payError}</p>}
-          {canPayOnline ? (
+          {demo ? (
+            <>
+              {([["card", "💳", words.demoPay, words.demoPaySub], ["bank", "🏦", words.demoPayBank, words.demoPayBankSub]] as const).map(([method, icon, label, sub]) => (
+                <form key={method} action={demoPayInvoice}>
+                  <input type="hidden" name="token" value={token} />
+                  <input type="hidden" name="method" value={method} />
+                  <button className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left font-semibold ${method === "card" ? "border-brand bg-brand text-white active:bg-brand-dark" : "border-line bg-white text-gray-900 active:bg-gray-50"}`}>
+                    <span className="text-2xl" aria-hidden="true">{icon}</span>
+                    <span className="flex-1">
+                      {label}
+                      <span className={`block text-xs font-medium ${method === "card" ? "opacity-90" : "text-muted"}`}>{sub}</span>
+                    </span>
+                  </button>
+                </form>
+              ))}
+              <p className="text-xs text-muted">🔒 {words.paySecure}</p>
+            </>
+          ) : canPayOnline ? (
             <>
               {payButton("card", words.payCard, words.payCardSub, "💳", true)}
               {invoice.can_pay_bank && payButton("bank", words.payBank, words.payBankSub, "🏦", false)}

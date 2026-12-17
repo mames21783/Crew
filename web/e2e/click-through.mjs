@@ -252,9 +252,12 @@ await step("invoice-customer-view", async () => {
 
 await step("mark-deposit-paid-zelle", async () => {
   await go(`/invoices/${invoiceId}`);
+  // "Mark as paid" is folded under "¿Te pagó fuera de la app?".
+  const fold = page.locator("summary", { hasText: "Te pagó" });
+  if (await fold.count()) await fold.evaluate((s) => { s.parentElement.open = true; });
   await page.selectOption("#method", "zelle");
   await page.fill("#note", "Zelle TEST");
-  await tap(/Marcar como pagada/);
+  await tap(/Anotar pago recibido|Marcar como pagada/);
   await see("Zelle");
 });
 

@@ -15,9 +15,16 @@ if [ "$MODE" = "test" ]; then
 else
   docker info >/dev/null 2>&1 || (dockerd >/tmp/dockerd.log 2>&1 &) ; sleep 3
   # Local Supabase: applies supabase/migrations. Only the services the app uses.
-  npx -y supabase@latest start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,storage-api,postgres-meta,supavisor >/tmp/supabase-start.log 2>&1 || { tail -20 /tmp/supabase-start.log; exit 1; }
+  # Retried: right after a previous run the database can still be starting.
+  started=""
+  for _ in 1 2 3; do
+    npx -y supabase@latest start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,storage-api,postgres-meta,supavisor >/tmp/supabase-start.log 2>&1 && { started=1; break; }
+    sleep 10
+  done
+  [ -n "$started" ] || { tail -20 /tmp/supabase-start.log; exit 1; }
   npx -y supabase@latest db reset >/tmp/supabase-reset.log 2>&1 || { tail -20 /tmp/supabase-reset.log; exit 1; }
-  STATUS=$(npx -y supabase@latest status -o json 2>/dev/null)
+  # The database restarts after a reset; wait until it answers.
+  for _ in $(seq 30); do STATUS=$(npx -y supabase@latest status -o json 2>/dev/null) && break; sleep 2; done
   SB_URL=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).API_URL')
   SB_PUB=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).PUBLISHABLE_KEY')
   SB_SECRET=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).SECRET_KEY')
