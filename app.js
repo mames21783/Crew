@@ -5,10 +5,15 @@
 
   const CFG = window.APP_CONFIG || {};
   const BRAND = CFG.brandName || "Cuadrix";
-  const BIZ = (CFG.demoBusiness && CFG.demoBusiness.name) || "López Landscaping & Cleaning";
-  const OWNER = (CFG.demoBusiness && CFG.demoBusiness.owner) || "Carlos";
-  const BIZ_PHONE = (CFG.demoBusiness && CFG.demoBusiness.phone) || "(914) 555-0187";
-  const STORE_KEY = "crew-demo-v2";
+  // Painting version: open the demo with ?oficio=pintura (or set demoTrade: "pintura" in config.js).
+  const QS = new URLSearchParams(location.search);
+  const PAINT = /^(pintura|pintor|painting|painter)$/i.test(QS.get("oficio") || QS.get("trade") || CFG.demoTrade || "");
+  const PAINT_BIZ = CFG.paintingBusiness || {};
+  const BIZ = PAINT ? PAINT_BIZ.name || "Rivera Painting & Remodeling" : (CFG.demoBusiness && CFG.demoBusiness.name) || "López Landscaping & Cleaning";
+  const OWNER = PAINT ? PAINT_BIZ.owner || "Miguel" : (CFG.demoBusiness && CFG.demoBusiness.owner) || "Carlos";
+  const BIZ_PHONE = (PAINT ? PAINT_BIZ.phone : CFG.demoBusiness && CFG.demoBusiness.phone) || "(914) 555-0187";
+  const STORE_KEY = PAINT ? "crew-demo-paint-v1" : "crew-demo-v3";
+  const DAY = 864e5;
 
   document.title = BRAND + " — Demo";
   if (CFG.primaryColor) document.documentElement.style.setProperty("--brand", CFG.primaryColor);
@@ -25,7 +30,7 @@
       crew: "Cuadrilla", weekly: "Semanal", biweekly: "Cada 2 semanas", monthly: "Mensual", oneTime: "Una vez",
       estimateTitle: "Estimado con IA", estimateIntro: "Describe el trabajo en español, como se lo dirías a un compañero. La IA escribe un estimado profesional en inglés para tu cliente.",
       tapToTalk: "Toca para hablar", listening: "Escuchando… toca para parar", orType: "o escribe aquí",
-      placeholder: "Ej: Cortar el césped y las orillas, poner 4 yardas de mulch en el frente, cada semana",
+      placeholder: PAINT ? "Ej: Pintar 2 cuartos de 12 por 14 con el techo, 2 puertas y 3 ventanas" : "Ej: Cortar el césped y las orillas, poner 4 yardas de mulch en el frente, cada semana",
       examples: "Ejemplos", customer: "Cliente", generate: "Crear estimado", aiWorking: "La IA está preparando tu estimado",
       aiStep1: "Entendiendo el trabajo…", aiStep2: "Calculando precios…", aiStep3: "Escribiendo en inglés profesional…",
       whatAiUnderstood: "Lo que entendió la IA", tapPrice: "Toca un precio para cambiarlo",
@@ -71,6 +76,24 @@
       founder: "Precio de fundador: los primeros 1,000 dueños mantienen su precio de por vida.",
       stripeFee: "Procesamiento Stripe (2.9% + 30¢)", cuadrixFee: "Cuadrix (0.5%)", ifCard: "Si paga con tarjeta",
       seePlans: "Ver planes",
+      todayTitle: "Para hoy", todaySub: "Clientes a los que conviene escribir hoy", todayEmpty: "Todo al día. Nadie te espera hoy.",
+      todayWrite: "Escribir", todayDone: "Listo", todayEstimate: "Estimado", todayInvoice: "Factura sin pagar",
+      todayViewed: "Lo vio", todayNotViewed: "No lo ha abierto", followSent: "Recordatorio enviado a",
+      reportLink: "Tu negocio: cuánto ganaste y de dónde", reportTitle: "Tu negocio",
+      reportThisMonth: "Este mes", reportLastMonth: "Mes pasado", reportThisYear: "Este año",
+      reportCollected: "Cobrado", reportOwedNow: "Te deben hoy", reportByMethod: "Cómo te pagaron",
+      reportEstimates: "Estimados", reportSent: "Enviados", reportWon: "Ganados", reportWaiting: "Esperando respuesta",
+      reportAverageJob: "Trabajo promedio", reportFees: "Comisiones de pago con tarjeta",
+      reportSources: "De dónde vienen tus clientes", reportSourcesHelp: "Clientes nuevos y lo que te pagaron. Anota \"¿Cómo te encontró?\" en cada cliente.",
+      reportNothing: "Todavía no hay números para este periodo.",
+      sourceLabel: "¿Cómo te encontró?", sourceUnknown: "No sé",
+      historyTitle: "Historial", totalPaid: "Pagado", stillOwed: "Debe", jobsWon: "Trabajos",
+      addNote: "Agregar nota", notePh: "Ej: Llamó, quiere empezar en marzo", noteSaved: "Nota guardada",
+      historyEstimateSent: "Estimado enviado", historyEstimateAccepted: "Aceptó el estimado", historyEstimateDeclined: "Rechazó el estimado",
+      historyInvoice: "Factura", historyPaid: "Pagó", historyNote: "Nota", newEstimateFor: "Nuevo estimado",
+      seeAsCustomer: "Vista del cliente", custViewHint: "Así lo ve tu cliente en su teléfono, en inglés.",
+      askDeposit: "Pedir un depósito primero", depositHelp: "El cliente paga esta parte ahora. Cuando termines el trabajo, cobras el resto.",
+      createDeposit: "Crear factura de depósito", depositDone: "Depósito", finalInvoice: "Factura final (menos el depósito)",
     },
     en: {
       tabHome: "Home", tabEstimate: "Estimate", tabMessages: "Messages", tabMoney: "Payments",
@@ -82,7 +105,7 @@
       crew: "Crew", weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly", oneTime: "One time",
       estimateTitle: "AI estimate", estimateIntro: "Describe the job in Spanish, the way you'd tell a coworker. AI writes a professional English estimate for your customer.",
       tapToTalk: "Tap to talk", listening: "Listening… tap to stop", orType: "or type here",
-      placeholder: "E.g.: Cortar el césped y las orillas, poner 4 yardas de mulch en el frente, cada semana",
+      placeholder: PAINT ? "E.g.: Pintar 2 cuartos de 12 por 14 con el techo, 2 puertas y 3 ventanas" : "E.g.: Cortar el césped y las orillas, poner 4 yardas de mulch en el frente, cada semana",
       examples: "Examples", customer: "Customer", generate: "Create estimate", aiWorking: "AI is preparing your estimate",
       aiStep1: "Understanding the job…", aiStep2: "Calculating prices…", aiStep3: "Writing professional English…",
       whatAiUnderstood: "What the AI understood", tapPrice: "Tap a price to change it",
@@ -128,6 +151,24 @@
       founder: "Founder price: the first 1,000 owners keep their price for life.",
       stripeFee: "Stripe processing (2.9% + 30¢)", cuadrixFee: "Cuadrix (0.5%)", ifCard: "If paid by card",
       seePlans: "See plans",
+      todayTitle: "For today", todaySub: "Customers worth messaging today", todayEmpty: "All caught up. Nobody is waiting on you today.",
+      todayWrite: "Message", todayDone: "Done", todayEstimate: "Estimate", todayInvoice: "Unpaid invoice",
+      todayViewed: "Viewed it", todayNotViewed: "Hasn't opened it", followSent: "Reminder sent to",
+      reportLink: "Your business: what you made and where it came from", reportTitle: "Your business",
+      reportThisMonth: "This month", reportLastMonth: "Last month", reportThisYear: "This year",
+      reportCollected: "Collected", reportOwedNow: "Owed to you now", reportByMethod: "How you got paid",
+      reportEstimates: "Estimates", reportSent: "Sent", reportWon: "Won", reportWaiting: "Waiting for an answer",
+      reportAverageJob: "Average job", reportFees: "Card payment fees",
+      reportSources: "Where your customers come from", reportSourcesHelp: "New customers and what they paid you. Fill in \"How did they find you?\" on each customer.",
+      reportNothing: "No numbers for this period yet.",
+      sourceLabel: "How did they find you?", sourceUnknown: "Don't know",
+      historyTitle: "History", totalPaid: "Paid", stillOwed: "Owes", jobsWon: "Jobs",
+      addNote: "Add note", notePh: "E.g.: Called, wants to start in March", noteSaved: "Note saved",
+      historyEstimateSent: "Estimate sent", historyEstimateAccepted: "Accepted the estimate", historyEstimateDeclined: "Declined the estimate",
+      historyInvoice: "Invoice", historyPaid: "Paid", historyNote: "Note", newEstimateFor: "New estimate",
+      seeAsCustomer: "Customer view", custViewHint: "This is what your customer sees on their phone, in English.",
+      askDeposit: "Ask for a deposit first", depositHelp: "The customer pays this part now. When the job is done, you bill the rest.",
+      createDeposit: "Create deposit invoice", depositDone: "Deposit", finalInvoice: "Final invoice (less the deposit)",
     },
   };
 
@@ -151,6 +192,22 @@
     oven:     { es: "Horno por dentro", en: "Inside oven cleaning", price: 40 },
     fridge:   { es: "Refrigerador por dentro", en: "Inside refrigerator cleaning", price: 40 },
     labor:    { es: "Mano de obra", en: "Labor", unitEs: "hora", unitEn: "hr", price: 45 },
+    // Painting jobs (used by the ?oficio=pintura demo)
+    int_room: { es: "Pintar cuartos por dentro", en: "Interior painting (walls)", unitEs: "cuarto", unitEn: "room", price: 450 },
+    ceiling:  { es: "Pintar techos", en: "Ceiling painting", price: 350 },
+    trim:     { es: "Molduras, puertas y marcos", en: "Trim, doors and frames", price: 400 },
+    ext_house:{ es: "Pintura exterior de la casa", en: "Exterior house painting", price: 4800 },
+    cabinets: { es: "Pintar gabinetes de cocina", en: "Kitchen cabinet painting", price: 3200 },
+    deck_stain:{ es: "Lavar y sellar el deck", en: "Deck wash and stain", price: 750 },
+    drywall_fix:{ es: "Resanar paredes (drywall)", en: "Drywall patch and repair", price: 300 },
+    visit:    { es: "Visita para estimado", en: "Estimate visit", price: 0 },
+    deposit:  { es: "Depósito", en: "Deposit", price: 0 },
+    lessdeposit: { es: "Menos depósito", en: "Less deposit", price: 0 },
+  };
+  const SOURCES = {
+    referral: { es: "Recomendado", en: "Referral" }, repeat: { es: "Ya era cliente", en: "Repeat customer" },
+    facebook: { es: "Facebook", en: "Facebook" }, google: { es: "Google", en: "Google" }, nextdoor: { es: "Nextdoor", en: "Nextdoor" },
+    sign: { es: "Letrero o camioneta", en: "Yard sign or truck" }, other: { es: "Otro", en: "Other" },
   };
 
   /* Trade calculators: the same packs as the real app (demo-packs.js). */
@@ -180,7 +237,15 @@
     once:     { es: "Una vez", en: "One-time service" },
   };
 
-  const EXAMPLES = [
+  const EXAMPLES = PAINT ? [
+    "Pintar 3 cuartos de 12 por 14, con el techo, 2 puertas y 2 ventanas cada uno.",
+    "Pintar por fuera una casa de 2,500 pies cuadrados de dos pisos.",
+    "Pintar la sala de 16 por 20 con primer, 1 puerta y 3 ventanas.",
+    "Lavar a presión y sellar un deck de 300 pies cuadrados.",
+    "Poner drywall nuevo en un cuarto de 10 por 12, con cinta y masilla.",
+    "Deck nuevo de 12 por 16 de madera.",
+    "Piso laminado de 400 pies cuadrados, quitar la alfombra vieja.",
+  ] : [
     "Cortar el césped y las orillas, poner 4 yardas de mulch en el frente. Cada semana.",
     "Limpieza profunda de una casa de 3 cuartos y 2 baños, incluye horno y refrigerador.",
     "Limpiar las hojas del patio de atrás, podar los arbustos y limpiar las canaletas.",
@@ -204,7 +269,9 @@
     { es: "Llegamos tarde por el tráfico, disculpe.", en: "We're running late because of traffic, sorry." },
   ];
   const CUSTOMER_REPLIES = {
-    rain:    { en: "Thursday works. Could you also trim the hedges by the driveway?", es: "El jueves está bien. ¿Podrían también podar los arbustos junto a la entrada?" },
+    rain:    PAINT ? { en: "Thursday works. Could you also paint the front door while you're here?", es: "El jueves está bien. ¿Podrían también pintar la puerta de enfrente ya que están aquí?" }
+                   : { en: "Thursday works. Could you also trim the hedges by the driveway?", es: "El jueves está bien. ¿Podrían también podar los arbustos junto a la entrada?" },
+    followup:{ en: "Thanks for the reminder! I'll look at it tonight and let you know.", es: "¡Gracias por recordarme! Lo reviso esta noche y le aviso." },
     pay:     { en: "Got it, I'll pay it tonight. Thanks!", es: "Entendido, la pago esta noche. ¡Gracias!" },
     onway:   { en: "Great, the side gate is unlocked.", es: "Perfecto, la puerta del costado está abierta." },
     done:    { en: "Looks amazing, thank you!", es: "Se ve increíble, ¡gracias!" },
@@ -213,17 +280,96 @@
   };
 
   /* ---------------- Sample data ---------------- */
-  function seed() {
+  function shortDate(ts) { return new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
+  // Keeps "this month" sample money inside the current month, whatever day the demo is opened.
+  // Things still waiting (unpaid invoices, unanswered estimates) keep their real age for "Para hoy".
+  function fit(d) { const dom = new Date().getDate(); return d <= 16 ? Math.min(d, Math.max(0, dom - 1)) : d; }
+  // An invoice d days ago; paid ones are paid p days ago (default: same day).
+  function inv(id, cust, items, d, status, method, extra) {
+    const ts = Date.now() - (status === "paid" ? fit(d) : d) * DAY;
+    const o = { id, cust, items, date: shortDate(ts), ts, status };
+    if (status === "paid") { o.method = method; o.paidTs = Date.now() - fit((extra && extra.paidDays != null) ? extra.paidDays : d) * DAY; o.paidAt = shortDate(o.paidTs); }
+    return Object.assign(o, extra || {});
+  }
+  // A sent estimate d days ago. status: sent | accepted | declined. decided = days ago they answered.
+  function est(id, cust, es, en, total, d, status, extra) {
+    const o = { id, cust, title: { es, en }, total, sentTs: Date.now() - (status === "sent" ? d : fit(d)) * DAY, status, viewed: status !== "sent" };
+    if (extra && extra.decided != null) o.decidedTs = Date.now() - fit(extra.decided) * DAY;
+    else if (status !== "sent") o.decidedTs = o.sentTs + DAY;
+    return Object.assign(o, extra || {});
+  }
+
+  function seedPainting() {
     return {
-      lang: "es",
-      tab: "home",
-      invoiceFilter: "all",
       customers: [
-        { id: "c1", name: "Sarah Mitchell", phone: "(914) 555-0142", address: "14 Oak Ridge Rd, Scarsdale", color: "#0ea5e9", autopay: true, channel: "sms" },
-        { id: "c2", name: "David Chen", phone: "(914) 555-0199", address: "220 Palmer Ave, Larchmont", color: "#8b5cf6", autopay: false, channel: "sms" },
-        { id: "c3", name: "Linda Romano", phone: "(914) 555-0113", address: "7 Birch Ln, White Plains", color: "#f97316", autopay: false, channel: "whatsapp" },
-        { id: "c4", name: "James Carter", phone: "(914) 555-0175", address: "41 Elm St, Rye", color: "#ec4899", autopay: false, channel: "whatsapp" },
-        { id: "c5", name: "Emily Park", phone: "(914) 555-0128", address: "3 Hillside Ct, Mamaroneck", color: "#14b8a6", autopay: false, channel: "sms" },
+        { id: "c1", name: "Sarah Mitchell", phone: "(914) 555-0142", address: "14 Oak Ridge Rd, Scarsdale", color: "#0ea5e9", autopay: false, channel: "whatsapp", source: "referral", since: 30 },
+        { id: "c2", name: "David Chen", phone: "(914) 555-0199", address: "220 Palmer Ave, Larchmont", color: "#8b5cf6", autopay: false, channel: "sms", source: "google", since: 20 },
+        { id: "c3", name: "Linda Romano", phone: "(914) 555-0113", address: "7 Birch Ln, White Plains", color: "#f97316", autopay: false, channel: "whatsapp", source: "facebook", since: 9 },
+        { id: "c4", name: "James Carter", phone: "(914) 555-0175", address: "41 Elm St, Rye", color: "#ec4899", autopay: false, channel: "whatsapp", source: "repeat", since: 200 },
+        { id: "c5", name: "Emily Park", phone: "(914) 555-0128", address: "3 Hillside Ct, Mamaroneck", color: "#14b8a6", autopay: false, channel: "sms", source: "nextdoor", since: 6 },
+        { id: "c6", name: "Karen Walsh", phone: "(914) 555-0164", address: "88 Pelham Rd, New Rochelle", color: "#eab308", autopay: false, channel: "sms", source: "sign", since: 28 },
+      ],
+      jobs: [
+        { id: "j1", cust: "c1", time: "8:00", ampm: "AM", svc: ["int_room", "ceiling"], price: 2500, freq: "once", crew: "Luis y Pedro", status: "inProgress", note: { es: "Día 2 de 3", en: "Day 2 of 3" }, depInv: "INV-1043", deposit: 1250 },
+        { id: "j2", cust: "c3", time: "9:00", ampm: "AM", svc: ["cabinets"], price: 3200, freq: "once", crew: "Miguel y Ana", status: "scheduled" },
+        { id: "j3", cust: "c5", time: "1:00", ampm: "PM", svc: ["visit"], price: 0, freq: "once", crew: "Miguel", status: "scheduled" },
+        { id: "j4", cust: "c2", time: "3:30", ampm: "PM", svc: ["drywall_fix"], price: 300, freq: "once", crew: "Luis y Pedro", status: "scheduled" },
+      ],
+      invoices: [
+        inv("INV-1044", "c3", [["deposit", 1, 1600]], 4, "unpaid", null, { kind: "deposit", estId: "EST-2048" }),
+        inv("INV-1043", "c1", [["deposit", 1, 1250]], 9, "paid", "card", { kind: "deposit", estId: "EST-2047", paidDays: 6 }),
+        inv("INV-1042", "c6", [["int_room", 2, 450], ["trim", 1, 250]], 16, "overdue"),
+        inv("INV-1041", "c4", [["ext_house", 1, 4800], ["trim", 1, 900]], 12, "paid", "check", { paidDays: 10 }),
+        inv("INV-1040", "c2", [["deck_stain", 1, 750]], 14, "paid", "zelle", { paidDays: 13 }),
+        inv("INV-1039", "c4", [["deck_stain", 1, 1100]], 45, "paid", "cash"),
+        inv("INV-1038", "c1", [["drywall_fix", 1, 300]], 38, "paid", "venmo"),
+        inv("INV-1037", "c4", [["int_room", 4, 450], ["ceiling", 1, 350]], 150, "paid", "check"),
+      ],
+      estimates: [
+        est("EST-2050", "c5", "Pintura exterior, casa de 2 pisos", "Exterior painting, 2-story house", 5200, 4, "sent", { viewed: true }),
+        est("EST-2049", "c2", "Sala, comedor y pasillo", "Living room, dining room and hallway", 1850, 6, "sent", { viewed: false }),
+        est("EST-2048", "c3", "Gabinetes de cocina", "Kitchen cabinets", 3200, 7, "accepted", { decided: 5 }),
+        est("EST-2047", "c1", "3 cuartos con techos", "3 bedrooms with ceilings", 2500, 12, "accepted", { decided: 10 }),
+        est("EST-2046", "c6", "2 cuartos y molduras", "2 bedrooms and trim", 1150, 27, "accepted", { decided: 25 }),
+        est("EST-2045", "c4", "Pintura exterior y molduras", "Exterior painting and trim", 5700, 22, "accepted", { decided: 20 }),
+        est("EST-2044", "c2", "Deck nuevo de madera", "New wood deck", 6400, 19, "declined", { decided: 15 }),
+        est("EST-2043", "c2", "Lavar y sellar el deck", "Deck wash and stain", 750, 18, "accepted", { decided: 17 }),
+      ],
+      notes: {
+        c1: [{ es: "Quiere el mismo color (Agreeable Gray) en el pasillo. Darle precio al terminar.", ts: Date.now() - 2 * DAY }],
+        c5: [{ es: "La vecina de Sarah. Quiere empezar en primavera, antes de mayo.", ts: Date.now() - 4 * DAY }],
+      },
+      threads: {
+        c1: [
+          { from: "me", es: "Buenos días, vamos en camino. Llegamos en unos 15 minutos.", en: "Good morning, we're on our way. We'll arrive in about 15 minutes.", t: "7:40 AM", ch: "whatsapp" },
+          { from: "them", en: "The bedrooms look amazing! Could you use the same color in the hallway?", es: "¡Los cuartos se ven increíbles! ¿Podrían usar el mismo color en el pasillo?", t: "7:52 AM", unread: true, ch: "whatsapp" },
+        ],
+        c3: [
+          { from: "me", es: "Mañana a las 9 empezamos con los gabinetes. Por favor vacíe los de arriba.", en: "Tomorrow at 9 we start on the cabinets. Please empty the upper ones.", t: "Yesterday", ch: "whatsapp" },
+          { from: "them", en: "Will do! Do I need to be home the whole time?", es: "¡Claro! ¿Tengo que estar en casa todo el tiempo?", t: "Yesterday", unread: true, ch: "whatsapp" },
+        ],
+        c6: [
+          { from: "them", en: "Hi, sorry for the delay. I'll pay the invoice this week.", es: "Hola, perdón por la demora. Pago la factura esta semana.", t: "Mon" },
+        ],
+        c2: [
+          { from: "them", en: "Can you come in the afternoon to patch the walls?", es: "¿Pueden venir en la tarde a resanar las paredes?", t: "Mon" },
+          { from: "me", es: "Sí, claro. Nos vemos a las 3:30.", en: "Yes, of course. See you at 3:30.", t: "Mon" },
+        ],
+      },
+      nextInv: 1045,
+      nextEst: 2051,
+      estCust: "c5",
+    };
+  }
+
+  function seedLandscaping() {
+    return {
+      customers: [
+        { id: "c1", name: "Sarah Mitchell", phone: "(914) 555-0142", address: "14 Oak Ridge Rd, Scarsdale", color: "#0ea5e9", autopay: true, channel: "sms", source: "referral", since: 90 },
+        { id: "c2", name: "David Chen", phone: "(914) 555-0199", address: "220 Palmer Ave, Larchmont", color: "#8b5cf6", autopay: false, channel: "sms", source: "google", since: 60 },
+        { id: "c3", name: "Linda Romano", phone: "(914) 555-0113", address: "7 Birch Ln, White Plains", color: "#f97316", autopay: false, channel: "whatsapp", source: "facebook", since: 12 },
+        { id: "c4", name: "James Carter", phone: "(914) 555-0175", address: "41 Elm St, Rye", color: "#ec4899", autopay: false, channel: "whatsapp", source: "nextdoor", since: 25 },
+        { id: "c5", name: "Emily Park", phone: "(914) 555-0128", address: "3 Hillside Ct, Mamaroneck", color: "#14b8a6", autopay: false, channel: "sms", source: "sign", since: 8 },
       ],
       jobs: [
         { id: "j1", cust: "c1", time: "8:00", ampm: "AM", svc: ["mow", "edge"], price: 75, freq: "weekly", crew: "Luis y Pedro", status: "done" },
@@ -233,14 +379,20 @@
         { id: "j5", cust: "c4", time: "2:00", ampm: "PM", svc: ["deep", "oven"], price: 320, freq: "once", crew: "María y Rosa", status: "scheduled" },
       ],
       invoices: [
-        { id: "INV-1043", cust: "c1", items: [["mow", 1, 55], ["edge", 1, 20]], date: "Dec 13", status: "paid", method: "card", autopay: true },
-        { id: "INV-1042", cust: "c2", items: [["house", 1, 150]], date: "Dec 10", status: "paid", method: "zelle" },
-        { id: "INV-1041", cust: "c4", items: [["windows", 15, 8], ["baths", 2, 30]], date: "Dec 2", status: "overdue" },
-        { id: "INV-1040", cust: "c3", items: [["gutters", 1, 140], ["leaves", 1, 175]], date: "Dec 9", status: "unpaid" },
-        { id: "INV-1039", cust: "c5", items: [["mow", 1, 50], ["edge", 1, 20]], date: "Dec 6", status: "paid", method: "cash" },
-        { id: "INV-1038", cust: "c1", items: [["mow", 1, 55], ["edge", 1, 20]], date: "Dec 6", status: "paid", method: "card", autopay: true },
-        { id: "INV-1037", cust: "c2", items: [["house", 1, 150]], date: "Nov 26", status: "paid", method: "check" },
+        inv("INV-1043", "c1", [["mow", 1, 55], ["edge", 1, 20]], 4, "paid", "card", { autopay: true }),
+        inv("INV-1042", "c2", [["house", 1, 150]], 7, "paid", "zelle"),
+        inv("INV-1041", "c4", [["windows", 15, 8], ["baths", 2, 30]], 15, "overdue"),
+        inv("INV-1040", "c3", [["gutters", 1, 140], ["leaves", 1, 175]], 8, "unpaid"),
+        inv("INV-1039", "c5", [["mow", 1, 50], ["edge", 1, 20]], 11, "paid", "cash"),
+        inv("INV-1038", "c1", [["mow", 1, 55], ["edge", 1, 20]], 11, "paid", "card", { autopay: true }),
+        inv("INV-1037", "c2", [["house", 1, 150]], 21, "paid", "check"),
       ],
+      estimates: [
+        est("EST-2050", "c5", "Limpieza de primavera", "Spring cleanup", 450, 5, "sent", { viewed: true }),
+        est("EST-2049", "c4", "Limpieza profunda", "Deep cleaning", 320, 18, "accepted", { decided: 16 }),
+        est("EST-2048", "c3", "Hojas, arbustos y canaletas", "Leaves, shrubs and gutters", 435, 10, "accepted", { decided: 9 }),
+      ],
+      notes: {},
       threads: {
         c3: [
           { from: "them", en: "Hi Carlos, are you still coming this morning? The leaves are piling up!", es: "Hola Carlos, ¿todavía vienen esta mañana? ¡Las hojas se están acumulando!", t: "7:42 AM" },
@@ -261,12 +413,25 @@
       },
       nextInv: 1044,
       nextEst: 2051,
-      est: { text: "", cust: "c3", stage: "input", lines: [], freq: "once", hours: 0, id: null, sent: false, mode: "voice", trade: null, values: {} },
+      estCust: "c3",
+    };
+  }
+
+  function seed() {
+    const d = PAINT ? seedPainting() : seedLandscaping();
+    d.customers.forEach((c) => { c.createdTs = Date.now() - fit(c.since || 0) * DAY; });
+    const estCust = d.estCust; delete d.estCust;
+    return Object.assign({
+      lang: "es",
+      tab: "home",
+      invoiceFilter: "all",
+      est: { text: "", cust: estCust, stage: "input", lines: [], freq: "once", hours: 0, id: null, sent: false, mode: "voice", trade: null, values: {} },
       plan: "cuadrilla",
       view: null,
       chatMode: "owner",
       drafts: {},
-    };
+      reportPeriod: "month",
+    }, d);
   }
 
   let S = load();
@@ -373,6 +538,8 @@
     ["windows_doors", /(cambiar|instalar|reemplazar|poner|install|replace|new)\b.{0,25}(ventanas?|puertas?|windows?|doors?)/],
     ["roofing", /techo nuevo|tejas?\b|shingle|\broof|techar|(cambiar|reparar|arreglar) (el )?techo/],
     ["fencing", /cerca|barda|fence/],
+    // Before decks and concrete: "lavar a presión el deck" is a pressure-washing job.
+    ["pressure_washing", /presion|pressure|power ?wash|hidrolav/],
     ["pavers", /adoquin|paver|muro de contencion|retaining wall/],
     ["concrete", /concret|cemento|losa|banqueta|slab|sidewalk/],
     ["drywall", /drywall|tablaroca|sheetrock/],
@@ -384,7 +551,6 @@
     ["framing", /framing|estructura|levantar paredes|frame/],
     ["demolition", /demol|tumbar|derribar|tear out/],
     ["junk_removal", /basura|junk|escombro|haul away|cacharros|tiliches/],
-    ["pressure_washing", /presion|pressure|power ?wash|hidrolav/],
     ["tree_service", /arbol|arboles|tree|tocon|stump/],
     ["masonry", /ladrillo|\bblock|bloque|estuco|stucco|brick/],
     ["insulation", /aislamiento|aislante|insulat/],
@@ -589,9 +755,9 @@
   }
 
   /* ---------------- Actions ---------------- */
-  function go(tab) { S.tab = tab; S.view = null; sheet = null; save(); render(true); }
-  function openView(v) { S.view = v; save(); render(true); }
-  function closeView() { S.view = null; save(); render(true); }
+  function go(tab) { S.tab = tab; S.view = null; S.viewStack = []; sheet = null; save(); render(true); }
+  function openView(v) { S.viewStack = (S.viewStack || []).concat(S.view ? [S.view] : []).slice(-8); S.view = v; save(); render(true); }
+  function closeView() { S.view = (S.viewStack || []).pop() || null; save(); render(true); }
   function openSheet(s) { sheet = s; render(); }
   function closeSheet() { sheet = null; render(); }
 
@@ -654,8 +820,8 @@
   function createInvoice(cid, items, opts) {
     const id = "INV-" + S.nextInv++;
     const c = cust(cid);
-    const inv = { id, cust: cid, items, date: todayShort(), status: "unpaid", autopay: !!c.autopay };
-    if (c.autopay && opts && opts.allowAutopay) { inv.status = "paid"; inv.method = "card"; }
+    const inv = Object.assign({ id, cust: cid, items, date: todayShort(), ts: Date.now(), status: "unpaid", autopay: !!c.autopay }, (opts && opts.extra) || {});
+    if (c.autopay && opts && opts.allowAutopay) { inv.status = "paid"; inv.method = "card"; inv.paidTs = Date.now(); }
     S.invoices.unshift(inv);
     save();
     return inv;
@@ -664,7 +830,7 @@
   function markPaid(invId, method, extra) {
     const inv = S.invoices.find((i) => i.id === invId);
     if (!inv) return;
-    inv.status = "paid"; inv.method = method; inv.paidAt = todayShort();
+    inv.status = "paid"; inv.method = method; inv.paidAt = todayShort(); inv.paidTs = Date.now();
     if (extra && extra.checkNo) inv.checkNo = extra.checkNo;
     const total = invTotal(inv);
     const mEn = { cash: "cash", check: "check", zelle: "Zelle", venmo: "Venmo", card: "card" }[method];
@@ -766,6 +932,9 @@
     let html = "";
     if (S.view && S.view.type === "chat") html = viewChat(S.view.id);
     else if (S.view && S.view.type === "invoice") html = viewInvoice(S.view.id);
+    else if (S.view && S.view.type === "report") html = viewReport();
+    else if (S.view && S.view.type === "customer") html = viewCustomer(S.view.id);
+    else if (S.view && S.view.type === "custview") html = viewCustView(S.view);
     else {
       html = header() + `<div class="main">${({ home: viewHome, estimate: viewEstimate, messages: viewMessages, money: viewMoney }[S.tab] || viewHome)()}</div>` + tabbar();
     }
@@ -811,17 +980,17 @@
     const h = new Date().getHours();
     const greet = h < 12 ? t("morning") : h < 19 ? t("afternoon") : t("evening");
     const owed = S.invoices.filter((i) => i.status !== "paid").reduce((s, i) => s + invTotal(i), 0);
-    const week = S.invoices.filter((i) => i.status === "paid").slice(0, 5).reduce((s, i) => s + invTotal(i), 0);
+    const week = S.invoices.filter((i) => i.status === "paid" && i.paidTs && Date.now() - i.paidTs < 7 * DAY).reduce((s, i) => s + invTotal(i), 0);
     const jobs = S.jobs.map((j) => {
       const c = cust(j.cust);
       return `<button class="item" data-act="job" data-v="${j.id}">
         <div class="time"><b>${j.time}</b><span>${j.ampm}</span></div>
         <div class="grow">
           <div class="bold ellipsis">${esc(c.name)}</div>
-          <div class="small muted ellipsis">${j.svc.map((k) => svcName(k)).join(" + ")}</div>
+          <div class="small muted ellipsis">${j.svc.map((k) => svcName(k)).join(" + ")}${j.note ? " · " + esc(j.note[S.lang] || j.note.es) : ""}</div>
           <div class="row" style="gap:6px;margin-top:5px">${statusPill(j.status)}<span class="tiny muted">👷 ${esc(j.crew)}</span></div>
         </div>
-        <div class="right"><div class="bold">${money(j.price)}</div><div class="chev">›</div></div>
+        <div class="right"><div class="bold">${j.price ? money(j.price) : "📝"}</div><div class="chev">›</div></div>
       </button>`;
     }).join("");
     return `
@@ -837,10 +1006,201 @@
         <button data-act="customers"><span class="qi">👥</span><span>${t("customers")}<small>${S.customers.length}</small></span></button>
         <button data-act="collect"><span class="qi">💵</span><span>${t("collect")}<small>${money(owed)}</small></span></button>
       </div>
+      ${followupsHtml()}
       <h2>${t("schedule")}</h2>
       ${jobs}
-      <button class="item" data-act="plans" style="margin-top:18px"><span class="qi-sm">⭐</span><div class="grow"><div class="bold">${t("plan")}: ${planOf().name} · $${planOf().price}${t("perMonth")}</div><div class="tiny muted">${t("seePlans")}</div></div><div class="chev">›</div></button>
+      <button class="item report-link" data-act="report" style="margin-top:18px"><span class="qi-sm">📊</span><div class="grow"><div class="bold">${t("reportLink")}</div><div class="tiny muted">${t("reportThisMonth")}: ${money(reportNumbers("month").collected)} ${t("reportCollected").toLowerCase()}</div></div><div class="chev">›</div></button>
+      <button class="item" data-act="plans"><span class="qi-sm">⭐</span><div class="grow"><div class="bold">${t("plan")}: ${planOf().name} · $${planOf().price}${t("perMonth")}</div><div class="tiny muted">${t("seePlans")}</div></div><div class="chev">›</div></button>
       <div class="demo-note">${t("demoNote")}</div>`;
+  }
+
+  /* ---------------- Para hoy: who to get back to (same rules as the real app) ---------------- */
+  const ESTIMATE_WAIT_DAYS = 3, INVOICE_WAIT_DAYS = 5;
+  const daysSince = (ts) => Math.max(0, Math.floor((Date.now() - ts) / DAY));
+  const daysText = (n) => S.lang === "es" ? (n === 1 ? "hace 1 día" : `hace ${n} días`) : (n === 1 ? "1 day ago" : `${n} days ago`);
+  function dueFollowups() {
+    const out = [];
+    const recent = (x) => x.nudgedTs && daysSince(x.nudgedTs) < 3;
+    for (const e of S.estimates) {
+      if (e.status !== "sent" || recent(e) || daysSince(e.sentTs) < ESTIMATE_WAIT_DAYS) continue;
+      out.push({ kind: "estimate", id: e.id, cust: e.cust, total: e.total, title: e.title, days: daysSince(e.sentTs), viewed: e.viewed, score: e.total + (e.viewed ? 2000 : 0) });
+    }
+    for (const i of S.invoices) {
+      if (i.status === "paid" || recent(i) || daysSince(i.ts || Date.now()) < INVOICE_WAIT_DAYS) continue;
+      out.push({ kind: "invoice", id: i.id, cust: i.cust, total: invTotal(i), days: daysSince(i.ts), viewed: true, score: invTotal(i) + 10000 });
+    }
+    return out.sort((a, b) => b.score - a.score);
+  }
+  function followupsHtml() {
+    const items = dueFollowups();
+    if (!items.length) return `<h2>📌 ${t("todayTitle")}</h2><div class="empty small">✓ ${t("todayEmpty")}</div>`;
+    return `<h2>📌 ${t("todayTitle")} · ${items.length}</h2><div class="tiny muted" style="margin:-6px 0 8px">${t("todaySub")}</div>` + items.map((f) => {
+      const c = cust(f.cust);
+      const ch = CHANNELS[c.channel || "sms"];
+      const label = f.kind === "invoice" ? t("todayInvoice") : t("todayEstimate");
+      return `<div class="fu">
+        <button class="fu-main" data-act="${f.kind === "invoice" ? "invoice" : "customer"}" data-v="${f.kind === "invoice" ? f.id : f.cust}">
+          <div class="grow"><div class="bold ellipsis">${esc(c.name)}</div>
+            <div class="tiny muted ellipsis">${label} #${f.id.replace(/^\D+-/, "")}${f.title ? " · " + esc(f.title[S.lang] || f.title.es) : ""} · ${daysText(f.days)}</div>
+            <div class="row" style="gap:6px;margin-top:5px">${f.viewed ? `<span class="pill green">👀 ${t("todayViewed")}</span>` : `<span class="pill gray">${t("todayNotViewed")}</span>`}</div></div>
+          <div class="bold ${f.kind === "invoice" ? "amber-t" : ""}">${money(f.total)}</div>
+        </button>
+        <div class="fu-acts"><button class="btn-sm ${c.channel === "whatsapp" ? "wa" : "green"}" data-act="fu-send" data-v="${f.kind}:${f.id}">${ch.icon} ${t("todayWrite")}</button><button class="btn-sm ghost" data-act="fu-done" data-v="${f.kind}:${f.id}">✓ ${t("todayDone")}</button></div>
+      </div>`;
+    }).join("");
+  }
+  function findFollow(v) {
+    const [kind, id] = v.split(":");
+    return kind === "invoice" ? S.invoices.find((i) => i.id === id) : S.estimates.find((e) => e.id === id);
+  }
+
+  /* ---------------- Tu negocio: simple numbers an owner can read in 10 seconds ---------------- */
+  function periodRange(period) {
+    const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    if (period === "year") return [new Date(y, 0, 1).getTime(), new Date(y + 1, 0, 1).getTime()];
+    if (period === "last_month") return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime()];
+    return [new Date(y, m, 1).getTime(), new Date(y, m + 1, 1).getTime()];
+  }
+  function reportNumbers(period) {
+    const [from, to] = periodRange(period);
+    const inR = (ts) => ts != null && ts >= from && ts < to;
+    const byMethod = {}, paidByCust = {};
+    let collected = 0, payments = 0, fees = 0, owed = 0;
+    for (const i of S.invoices) {
+      const total = invTotal(i);
+      if (i.status !== "paid") { owed += total; continue; }
+      if (!inR(i.paidTs)) continue;
+      collected += total; payments += 1;
+      if (i.method === "card") { const f = cardFees(total); fees += f.stripe + f.ours; }
+      byMethod[i.method] = (byMethod[i.method] || 0) + total;
+      paidByCust[i.cust] = (paidByCust[i.cust] || 0) + total;
+    }
+    const sent = S.estimates.filter((e) => inR(e.sentTs));
+    const won = sent.filter((e) => e.status === "accepted");
+    const lost = sent.filter((e) => e.status === "declined");
+    const waiting = sent.filter((e) => e.status === "sent");
+    const wonSum = won.reduce((x, e) => x + e.total, 0);
+    const sources = {};
+    for (const c of S.customers) {
+      const isNew = inR(c.createdTs), paid = paidByCust[c.id] || 0;
+      if (!isNew && !paid) continue;
+      const k = c.source || "";
+      sources[k] = sources[k] || { customers: 0, paid: 0 };
+      if (isNew) sources[k].customers += 1;
+      sources[k].paid += paid;
+    }
+    return {
+      collected, payments, owed, fees: Math.round(fees * 100) / 100,
+      byMethod: Object.entries(byMethod).sort((a, b) => b[1] - a[1]),
+      sent: sent.length, won: won.length, wonSum, waiting: waiting.length,
+      closeRate: won.length + lost.length ? Math.round((won.length / (won.length + lost.length)) * 10) : null,
+      avgJob: won.length ? Math.round(wonSum / won.length) : 0,
+      sources: Object.entries(sources).sort((a, b) => b[1].paid - a[1].paid || b[1].customers - a[1].customers),
+    };
+  }
+  function bar(value, max, cls) { return `<div class="bar"><span class="${cls || ""}" style="width:${max ? Math.max(4, Math.round((value / max) * 100)) : 0}%"></span></div>`; }
+  function viewReport() {
+    const p = S.reportPeriod || "month";
+    const r = reportNumbers(p);
+    const periods = [["month", t("reportThisMonth")], ["last_month", t("reportLastMonth")], ["year", t("reportThisYear")]];
+    const maxM = r.byMethod.length ? r.byMethod[0][1] : 0;
+    const maxS = Math.max(1, ...r.sources.map(([, v]) => v.paid));
+    const empty = !r.collected && !r.sent;
+    const es = S.lang === "es";
+    return `
+      <header class="topbar sub"><button class="icon-btn" data-act="back" aria-label="${t("back")}">‹</button><div class="title">📊 ${t("reportTitle")}<small>${esc(BIZ)}</small></div></header>
+      <div class="main">
+        <div class="chips" style="margin-bottom:12px">${periods.map(([k, l]) => `<button class="chip ${p === k ? "on" : ""}" data-act="period" data-v="${k}">${l}</button>`).join("")}</div>
+        ${empty ? `<div class="empty">${t("reportNothing")}</div>` : ""}
+        <div class="stats" style="grid-template-columns:1fr 1fr">
+          <div class="stat green"><div class="v">${money(r.collected)}</div><div class="l">${t("reportCollected")} · ${r.payments} ${es ? (r.payments === 1 ? "pago" : "pagos") : (r.payments === 1 ? "payment" : "payments")}</div></div>
+          <div class="stat amber"><div class="v">${money(r.owed)}</div><div class="l">${t("reportOwedNow")}</div></div>
+        </div>
+        ${r.byMethod.length ? `<h2>${t("reportByMethod")}</h2><div class="card">${r.byMethod.map(([m, v]) => `<div class="rep-row"><div class="row between"><span class="small bold">${t(m)}</span><span class="small bold">${money(v)}</span></div>${bar(v, maxM)}</div>`).join("")}
+          ${r.fees ? `<div class="kv" style="margin-top:6px"><span>${t("reportFees")}</span><span>−${money2(r.fees)}</span></div>` : ""}</div>` : ""}
+        <h2>${t("reportEstimates")}</h2>
+        <div class="card">
+          <div class="stats" style="margin:0;grid-template-columns:1fr 1fr 1fr">
+            <div class="stat"><div class="v">${r.sent}</div><div class="l">${t("reportSent")}</div></div>
+            <div class="stat green"><div class="v">${r.won}</div><div class="l">${t("reportWon")} · ${money(r.wonSum)}</div></div>
+            <div class="stat amber"><div class="v">${r.waiting}</div><div class="l">${t("reportWaiting")}</div></div>
+          </div>
+          ${r.closeRate != null ? `<div class="small bold" style="margin-top:10px">🎯 ${es ? `Ganas ${r.closeRate} de cada 10 estimados que te contestan` : `You win ${r.closeRate} of every 10 estimates that get an answer`}</div>` : ""}
+          ${r.avgJob ? `<div class="kv" style="margin-top:6px"><span>${t("reportAverageJob")}</span><b>${money(r.avgJob)}</b></div>` : ""}
+        </div>
+        ${r.sources.length ? `<h2>${t("reportSources")}</h2><div class="tiny muted" style="margin:-6px 0 8px">${t("reportSourcesHelp")}</div><div class="card">${r.sources.map(([k, v]) => `<div class="rep-row"><div class="row between"><span class="small bold">${esc(SOURCES[k] ? SOURCES[k][S.lang] : t("sourceUnknown"))}</span><span class="small bold">${money(v.paid)}</span></div>${bar(v.paid, maxS, "blue")}<div class="tiny muted">${v.customers ? (es ? (v.customers === 1 ? "1 cliente nuevo" : `${v.customers} clientes nuevos`) : (v.customers === 1 ? "1 new customer" : `${v.customers} new customers`)) : "&nbsp;"}</div></div>`).join("")}</div>` : ""}
+        <div class="demo-note">${t("demoNote")}</div>
+      </div>`;
+  }
+
+  /* ---------------- Customer page with history ---------------- */
+  function customerHistory(cid) {
+    const ev = [];
+    for (const e of S.estimates.filter((x) => x.cust === cid)) {
+      ev.push({ ts: e.sentTs, icon: "📄", label: t("historyEstimateSent"), sub: `#${e.id.replace(/^\D+-/, "")} · ${esc(e.title[S.lang] || e.title.es)}`, amt: e.total });
+      if (e.status === "accepted" && e.decidedTs) ev.push({ ts: e.decidedTs, icon: "✅", label: t("historyEstimateAccepted"), sub: `#${e.id.replace(/^\D+-/, "")}`, amt: e.total, cls: "green-t" });
+      if (e.status === "declined" && e.decidedTs) ev.push({ ts: e.decidedTs, icon: "✖️", label: t("historyEstimateDeclined"), sub: `#${e.id.replace(/^\D+-/, "")}`, amt: e.total, cls: "muted" });
+    }
+    for (const i of S.invoices.filter((x) => x.cust === cid)) {
+      ev.push({ ts: i.ts || Date.now(), icon: "🧾", label: t("historyInvoice") + (i.kind === "deposit" ? " · " + t("depositDone") : ""), sub: `#${i.id.replace(/^\D+-/, "")}${i.status === "paid" ? "" : " · " + (i.status === "overdue" ? t("overdue") : t("pending"))}`, amt: invTotal(i), act: "invoice", v: i.id });
+      if (i.status === "paid") ev.push({ ts: i.paidTs || i.ts, icon: "💵", label: t("historyPaid"), sub: `${t(i.method)} · #${i.id.replace(/^\D+-/, "")}`, amt: invTotal(i), cls: "green-t" });
+    }
+    for (const n of (S.notes[cid] || [])) ev.push({ ts: n.ts, icon: "📝", label: t("historyNote"), sub: esc(n.es), note: true });
+    return ev.sort((a, b) => b.ts - a.ts);
+  }
+  function viewCustomer(cid) {
+    const c = cust(cid);
+    const invs = S.invoices.filter((i) => i.cust === cid);
+    const paid = invs.filter((i) => i.status === "paid").reduce((x, i) => x + invTotal(i), 0);
+    const owes = invs.filter((i) => i.status !== "paid").reduce((x, i) => x + invTotal(i), 0);
+    const jobs = S.estimates.filter((e) => e.cust === cid && e.status === "accepted").length;
+    const hist = customerHistory(cid).map((h) => `<${h.act ? `button class="hist" data-act="${h.act}" data-v="${h.v}"` : `div class="hist"`}>
+        <span class="hist-ico">${h.icon}</span><div class="grow"><div class="small bold">${h.label}</div><div class="tiny muted ${h.note ? "" : "ellipsis"}" style="${h.note ? "white-space:normal" : ""}">${h.sub}</div><div class="tiny muted">${shortDate(h.ts)}</div></div>
+        ${h.amt != null ? `<div class="small bold ${h.cls || ""}">${money(h.amt)}</div>` : ""}</${h.act ? "button" : "div"}>`).join("");
+    const srcOpts = `<option value="">${t("sourceUnknown")}</option>` + Object.entries(SOURCES).map(([k, v]) => `<option value="${k}" ${c.source === k ? "selected" : ""}>${v[S.lang]}</option>`).join("");
+    return `
+      <header class="topbar sub"><button class="icon-btn" data-act="back" aria-label="${t("back")}">‹</button>
+        <div class="avatar" style="background:${c.color};width:36px;height:36px;font-size:13px">${initials(c.name)}</div>
+        <div class="title ellipsis">${esc(c.name)}<small>${esc(c.phone)}</small></div></header>
+      <div class="main">
+        <div class="small muted">📍 ${esc(c.address)}</div>
+        <div class="stats" style="margin-top:10px">
+          <div class="stat green"><div class="v">${money(paid)}</div><div class="l">${t("totalPaid")}</div></div>
+          <div class="stat amber"><div class="v">${money(owes)}</div><div class="l">${t("stillOwed")}</div></div>
+          <div class="stat"><div class="v">${jobs}</div><div class="l">${t("jobsWon")}</div></div>
+        </div>
+        <div class="row" style="gap:8px;margin-top:12px">
+          <button class="btn secondary" style="margin:0" data-act="openchat" data-v="${cid}">💬 ${t("messages")}</button>
+          <button class="btn" style="margin:0" data-act="cust-estimate" data-v="${cid}">🎙️ ${t("newEstimateFor")}</button>
+        </div>
+        <div class="field"><label>${t("sourceLabel")}</label><select class="select" data-change="source" data-v="${cid}">${srcOpts}</select></div>
+        <h2>${t("historyTitle")}</h2>
+        <div class="row" style="gap:8px;margin-bottom:10px"><input class="input" id="note-input" data-input="note" placeholder="${esc(t("notePh"))}" value="${esc(S.drafts["note-" + cid] || "")}"/><button class="btn-sm green" data-act="addnote" data-v="${cid}">＋ ${t("addNote")}</button></div>
+        <div class="card" style="padding:4px 12px">${hist || `<div class="empty small">—</div>`}</div>
+      </div>`;
+  }
+
+  /* ---------------- "Vista del cliente": the customer's own page, in English ---------------- */
+  function viewCustView(v) {
+    let body = "", actions = "";
+    if (v.kind === "estimate") {
+      body = estimateDoc();
+      const e = S.est;
+      if (e.sent && !e.accepted) actions = `<button class="btn" data-act="do-accept">✓ Approve estimate</button>`;
+    } else {
+      const inv = S.invoices.find((i) => i.id === v.id);
+      if (!inv) return "";
+      body = invoiceDoc(inv, false, true);
+      if (inv.status !== "paid") actions = `<button class="btn blue" data-act="paycard" data-v="${inv.id}">💳 Pay ${money2(invTotal(inv))}</button>`;
+    }
+    return `
+      <header class="custbar"><button class="cb-back" data-act="back">← ${t("back")}</button><div class="cb-title">👁️ ${t("seeAsCustomer")}</div></header>
+      <div class="main customer-page">
+        <div class="tiny muted" style="margin-bottom:10px">${t("custViewHint")}</div>
+        ${body}
+        <div style="margin-top:14px">${actions}</div>
+        <div class="secure">Demo · ${esc(BRAND)}</div>
+      </div>`;
   }
 
   function viewEstimate() {
@@ -914,6 +1274,27 @@
 
   function planOf() { return PLANS.find((p) => p.id === S.plan) || PLANS[1]; }
 
+  function estimateDoc() {
+    const e = S.est, c = cust(e.cust);
+    const total = e.lines.reduce((s, l) => s + l.q * l.p, 0);
+    const docRows = e.lines.map((l) => {
+      const sv = SERVICES[l.key];
+      const label = sv.en + (sv.unitEn ? ` (${l.q} ${sv.unitEn}${l.q > 1 && !sv.unitEn.includes(".") ? "s" : ""} @ ${money(l.p)})` : l.q !== 1 ? ` (${l.q} @ ${money2(l.p)})` : "");
+      return `<tr><td>${esc(label)}</td><td class="amt">${money2(l.q * l.p)}</td></tr>`;
+    }).join("");
+    const perVisit = e.freq !== "once" ? `<p class="fine">Price shown is per visit. ${FREQ[e.freq].en} continues until you ask us to pause or stop.</p>` : "";
+    return `<div class="doc">
+        <div class="doc-head"><div><div class="biz">${esc(BIZ)}</div><div class="fine">${esc(BIZ_PHONE)}</div></div><div class="right"><div class="kind">Estimate</div><div class="fine">#${e.id}<br>${todayShort()}</div></div></div>
+        <p><b>Prepared for:</b> ${esc(c.name)}<br><span class="fine">${esc(c.address)}</span></p>
+        <p>${esc(estimateScopeEN(e, c))}</p>
+        <table>${docRows}<tr class="total"><td>Total${e.freq !== "once" ? " per visit" : ""}</td><td class="amt">${money2(total)}</td></tr></table>
+        ${perVisit}
+        ${e.deposit ? `<p class="fine">A deposit of ${money2(e.deposit)} is due before we start. The balance is due when the job is done.</p>` : ""}
+        <p class="fine">This estimate is valid for 30 days. Payment is due upon completion. We accept card, bank transfer, cash, check, Zelle and Venmo.</p>
+        ${e.accepted ? `<div style="margin-top:12px;font-family:-apple-system,sans-serif"><span class="pill green" style="font-size:14px;padding:8px 14px">✓ Approved by ${esc(c.name)} · ${esc(e.accepted)}</span></div>` : ""}
+      </div>`;
+  }
+
   function viewEstimateResult() {
     const e = S.est, c = cust(e.cust);
     const total = e.lines.reduce((s, l) => s + l.q * l.p, 0);
@@ -924,12 +1305,6 @@
         <input class="price-in" inputmode="decimal" id="price-${i}" data-change="price" data-v="${i}" value="${l.q * l.p}" ${e.sent ? "disabled" : ""}/>
         ${e.sent ? "" : `<button class="del" data-act="delline" data-v="${i}" aria-label="x">✕</button>`}</div>`;
     }).join("");
-    const docRows = e.lines.map((l) => {
-      const sv = SERVICES[l.key];
-      const label = sv.en + (sv.unitEn ? ` (${l.q} ${sv.unitEn}${l.q > 1 && !sv.unitEn.includes(".") ? "s" : ""} @ ${money(l.p)})` : l.q !== 1 ? ` (${l.q} @ ${money2(l.p)})` : "");
-      return `<tr><td>${esc(label)}</td><td class="amt">${money2(l.q * l.p)}</td></tr>`;
-    }).join("");
-    const perVisit = e.freq !== "once" ? `<p class="fine">Price shown is per visit. ${FREQ[e.freq].en} continues until you ask us to pause or stop.</p>` : "";
     return `
       <div class="row between"><h1 style="font-size:21px">${t("estimateFor")} ${esc(c.name.split(" ")[0])}</h1><span class="ai-tag">✨ IA</span></div>
       <div class="card" style="margin-top:12px">
@@ -941,19 +1316,12 @@
         ${e.sent ? "" : `<div class="tiny muted">${t("tapPrice")}</div>`}
       </div>
       <h2>${t("customerSees")}</h2>
-      <div class="doc">
-        <div class="doc-head"><div><div class="biz">${esc(BIZ)}</div><div class="fine">${esc(BIZ_PHONE)}</div></div><div class="right"><div class="kind">Estimate</div><div class="fine">#${e.id}<br>${todayShort()}</div></div></div>
-        <p><b>Prepared for:</b> ${esc(c.name)}<br><span class="fine">${esc(c.address)}</span></p>
-        <p>${esc(estimateScopeEN(e, c))}</p>
-        <table>${docRows}<tr class="total"><td>Total${e.freq !== "once" ? " per visit" : ""}</td><td class="amt">${money2(total)}</td></tr></table>
-        ${perVisit}
-        <p class="fine">This estimate is valid for 30 days. Payment is due upon completion. We accept card, bank transfer, cash, check, Zelle and Venmo.</p>
-        <div style="margin-top:12px;font-family:-apple-system,sans-serif">${e.accepted ? `<span class="pill green" style="font-size:14px;padding:8px 14px">✓ Approved by ${esc(c.name)} · ${esc(e.accepted)}</span>` : `<span style="display:inline-block;background:var(--brand);color:#fff;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px">Approve estimate</span>`}</div>
-      </div>
+      ${estimateDoc()}
+      <button class="btn soft" style="margin-top:10px" data-act="custview-est">👁️ ${t("seeAsCustomer")}</button>
       <div style="margin-top:16px">
         ${e.sent && !e.accepted ? `<button class="btn blue" data-act="est-accept">👆 ${S.lang === "es" ? "Simular: el cliente acepta" : "Simulate: customer approves"}</button>` : ""}
         ${e.sent
-          ? `<button class="btn${e.accepted ? "" : " secondary"}" data-act="est-invoice">🧾 ${t("makeInvoice")}</button><button class="btn secondary" data-act="openchat" data-v="${e.cust}">💬 ${t("viewChat")}</button>`
+          ? `${e.depositInv ? `<button class="btn secondary" data-act="invoice" data-v="${e.depositInv}">💰 ${t("depositDone")}: ${e.depositInv} · ${money(e.deposit)}</button>` : `<button class="btn${e.accepted ? "" : " secondary"}" data-act="deposit-sheet">💰 ${t("askDeposit")}</button>`}<button class="btn secondary" data-act="est-invoice">🧾 ${e.depositInv ? t("finalInvoice") : t("makeInvoice")}</button><button class="btn secondary" data-act="openchat" data-v="${e.cust}">💬 ${t("viewChat")}</button>`
           : `<button class="btn" data-act="est-sendsheet">📲 ${t("sendEstimate")}</button>`}
         <button class="btn secondary" data-act="est-reset">↺ ${t("startOver")}</button>
       </div>`;
@@ -1047,22 +1415,24 @@
       ${rows || `<div class="empty">—</div>`}`;
   }
 
-  function invoiceDoc(inv, receipt) {
+  function invoiceDoc(inv, receipt, live) {
     const c = cust(inv.cust);
     const total = invTotal(inv);
     const rows = inv.items.map(([k, q, p]) => {
       const sv = SERVICES[k];
+      if (k === "deposit") return `<tr><td>Deposit${inv.estId ? " for estimate #" + esc(inv.estId) : ""}</td><td class="amt">${money2(q * p)}</td></tr>`;
+      if (k === "lessdeposit") return `<tr><td>Less deposit paid${inv.depInv ? " (invoice #" + esc(inv.depInv) + ")" : ""}</td><td class="amt">−${money2(Math.abs(q * p))}</td></tr>`;
       const label = sv.en + (sv.unitEn && q > 1 ? ` (${q} ${sv.unitEn}${sv.unitEn.includes(".") ? "" : "s"} @ ${money(p)})` : !sv.unitEn && q !== 1 ? ` (${q} @ ${money2(p)})` : "");
       return `<tr><td>${esc(label)}</td><td class="amt">${money2(q * p)}</td></tr>`;
     }).join("");
     const mEn = { cash: "Cash", check: "Check", zelle: "Zelle", venmo: "Venmo", card: "Card (Visa •••• 4242)" }[inv.method] || "";
     return `<div class="doc">
       ${inv.status === "paid" ? `<div class="stamp">PAID</div>` : ""}
-      <div class="doc-head"><div><div class="biz">${esc(BIZ)}</div><div class="fine">${esc(BIZ_PHONE)}</div></div><div class="right"><div class="kind">${receipt ? "Receipt" : "Invoice"}</div><div class="fine">#${inv.id}<br>${inv.date}</div></div></div>
+      <div class="doc-head"><div><div class="biz">${esc(BIZ)}</div><div class="fine">${esc(BIZ_PHONE)}</div></div><div class="right"><div class="kind">${receipt ? "Receipt" : inv.kind === "deposit" ? "Deposit" : "Invoice"}</div><div class="fine">#${inv.id}<br>${inv.date}</div></div></div>
       <p><b>Bill to:</b> ${esc(c.name)}<br><span class="fine">${esc(c.address)}</span></p>
-      <table>${rows}<tr class="total"><td>${receipt ? "Amount paid" : "Total due"}</td><td class="amt">${money2(total)}</td></tr></table>
+      <table>${rows}<tr class="total"><td>${receipt || inv.status === "paid" ? "Amount paid" : inv.depInv ? "Balance due" : "Total due"}</td><td class="amt">${money2(total)}</td></tr></table>
       ${inv.status === "paid" ? `<p class="fine">Paid ${inv.paidAt || inv.date} · ${esc(mEn)}${inv.checkNo ? " #" + esc(inv.checkNo) : ""}</p><p>Thank you for your business!</p>` : `<p class="fine">Due upon receipt. Pay securely by card or bank transfer with the button below. We also accept cash, check, Zelle and Venmo.</p>
-      <div style="margin-top:10px;font-family:-apple-system,sans-serif"><span style="display:inline-block;background:#635bff;color:#fff;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px">Pay ${money2(total)}</span></div>`}
+      ${live ? "" : `<div style="margin-top:10px;font-family:-apple-system,sans-serif"><span style="display:inline-block;background:#635bff;color:#fff;border-radius:10px;padding:9px 16px;font-weight:700;font-size:14px">Pay ${money2(total)}</span></div>`}`}
     </div>`;
   }
 
@@ -1082,10 +1452,11 @@
          <button class="btn" data-act="markpaid" data-v="${inv.id}">💵 ${t("markPaid")}</button>
          <button class="btn secondary" data-act="paylink" data-v="${inv.id}">📲 ${t("sendPayLink")}</button>`;
     return `
-      <header class="topbar sub"><button class="icon-btn" data-act="back">‹</button><div class="title">${t("invoice")} ${inv.id}<small>${esc(c.name)}</small></div></header>
+      <header class="topbar sub"><button class="icon-btn" data-act="back">‹</button><div class="title">${inv.kind === "deposit" ? t("depositDone") : t("invoice")} ${inv.id}<small>${esc(c.name)}</small></div></header>
       <div class="main">
         <div class="en-banner">🇺🇸 ${t("customerSees")}</div>
         ${invoiceDoc(inv)}
+        <button class="btn soft" style="margin-top:10px" data-act="custview-inv" data-v="${inv.id}">👁️ ${t("seeAsCustomer")}</button>
         <div style="margin-top:16px">${actions}</div>
       </div>`;
   }
@@ -1100,16 +1471,17 @@
       if (j.status === "scheduled") btns = `<button class="btn soft" data-act="onway" data-v="${j.id}">🚚 ${t("notifyOnWay")}</button><button class="btn secondary" data-act="jobstart" data-v="${j.id}">🛠️ ${t("startJob")}</button>`;
       else if (j.status === "onTheWay") btns = `<button class="btn" data-act="jobstart" data-v="${j.id}">🛠️ ${t("startJob")}</button>`;
       else if (j.status === "inProgress") btns = `<button class="btn" data-act="jobdone" data-v="${j.id}">✓ ${t("markDone")}</button>`;
+      else if (j.svc[0] === "visit") btns = `<button class="btn" data-act="cust-estimate" data-v="${c.id}">🎙️ ${t("newEstimateFor")}</button>`;
       else btns = j.invoice ? `<button class="btn" data-act="invoice" data-v="${j.invoice}">🧾 ${t("openInvoice")}</button>` : `<button class="btn" data-act="jobinvoice" data-v="${j.id}">🧾 ${t("createInvoice")}</button>`;
       return `${grab}<div class="row"><div class="avatar" style="background:${c.color}">${initials(c.name)}</div><div class="grow"><h3>${esc(c.name)}</h3><div class="small muted">${j.time} ${j.ampm} · 👷 ${esc(j.crew)}</div></div>${statusPill(j.status)}</div>
         <div class="card" style="margin-top:14px">
           <div class="kv"><span>${t("address")}</span><b class="right">${esc(c.address)}</b></div>
           <div class="kv"><span>${t("service")}</span><b class="right">${j.svc.map((k) => svcName(k)).join(" + ")}</b></div>
           <div class="kv"><span>${t("frequency")}</span><b>${FREQ[j.freq][S.lang] || FREQ[j.freq].es}</b></div>
-          <div class="kv"><span>${t("price")}</span><b>${money2(j.price)}</b></div>
+          ${j.price ? `<div class="kv"><span>${t("price")}</span><b>${money2(j.price)}</b></div>` : ""}
           ${c.autopay ? `<div class="tiny muted" style="margin-top:6px">🔁 ${t("autopayOn")}</div>` : ""}
         </div>
-        <div style="margin-top:14px">${btns}<button class="btn secondary" data-act="openchat" data-v="${c.id}">💬 ${t("messages")}</button></div>`;
+        <div style="margin-top:14px">${btns}<button class="btn secondary" data-act="openchat" data-v="${c.id}">💬 ${t("messages")}</button><button class="btn secondary" data-act="customer" data-v="${c.id}">📇 ${t("historyTitle")}</button></div>`;
     }
     if (s.type === "markpaid") {
       const inv = S.invoices.find((i) => i.id === s.id);
@@ -1147,14 +1519,22 @@
       return `${grab}<div class="success"><div class="big">✓</div><h3>${S.lang === "es" ? "¡El cliente aceptó!" : "Customer approved!"}</h3><div class="small muted">${S.lang === "es" ? "Te llega un aviso al instante. Ya puedes agendar el trabajo." : "You get notified instantly. Now you can schedule the job."}</div></div>
         <div style="margin-top:14px"><button class="btn" data-act="closesheet">${t("close")}</button></div>`;
     }
+    if (s.type === "deposit") {
+      const total = S.est.lines.reduce((x, l) => x + l.q * l.p, 0);
+      const amt = Math.round(total * s.pct / 100);
+      return `${grab}<h3>💰 ${t("askDeposit")}</h3><div class="small muted">${t("depositHelp")}</div>
+        <div class="methods" style="grid-template-columns:1fr 1fr 1fr">${[25, 33, 50].map((p) => `<button class="method ${s.pct === p ? "on" : ""}" data-act="pickpct" data-v="${p}"><span class="mi">${p}%</span>${money(Math.round(total * p / 100))}</button>`).join("")}</div>
+        <div class="card" style="margin-top:12px"><div class="kv"><span>${t("total")}</span><b>${money2(total)}</b></div><div class="kv"><span>${t("depositDone")}</span><b>${money2(amt)}</b></div><div class="kv"><span>${S.lang === "es" ? "Al terminar" : "When done"}</span><b>${money2(total - amt)}</b></div></div>
+        <div style="margin-top:16px"><button class="btn" data-act="create-deposit">🧾 ${t("createDeposit")} · ${money(amt)}</button></div>`;
+    }
     if (s.type === "sendvia") {
       return `${grab}<h3>${t("sendVia")}</h3><div class="small muted">${t("sendViaSub")}</div>
         <div class="methods" style="grid-template-columns:1fr 1fr 1fr">${Object.entries(CHANNELS).map(([k, c]) => `<button class="method ${s.ch === k ? "on" : ""}" data-act="pickch" data-v="${k}"><span class="mi">${c.icon}</span>${c[S.lang]}</button>`).join("")}</div>
         <div style="margin-top:16px"><button class="btn ${s.ch === "whatsapp" ? "wa" : ""}" data-act="est-send">📲 ${t("sendEstimate")} · ${CHANNELS[s.ch][S.lang]}</button></div>`;
     }
     if (s.type === "customers") {
-      return `${grab}<h3>${t("customers")}</h3><div class="small muted">${t("customersSub")}</div><div style="margin-top:12px">${S.customers.map((c) =>
-        `<button class="item" data-act="openchat" data-v="${c.id}"><div class="avatar" style="background:${c.color}">${initials(c.name)}</div><div class="grow"><div class="bold">${esc(c.name)}</div><div class="tiny muted ellipsis">${esc(c.address)}</div></div><span class="pill ${c.channel === "whatsapp" ? "green" : "gray"}">${CHANNELS[c.channel || "sms"].icon} ${CHANNELS[c.channel || "sms"][S.lang]}</span></button>`).join("")}</div>`;
+      return `${grab}<h3>${t("customers")}</h3><div class="small muted">${S.lang === "es" ? "Toca para ver su historial" : "Tap to see their history"}</div><div style="margin-top:12px">${S.customers.map((c) =>
+        `<button class="item" data-act="customer" data-v="${c.id}"><div class="avatar" style="background:${c.color}">${initials(c.name)}</div><div class="grow"><div class="bold">${esc(c.name)}</div><div class="tiny muted ellipsis">${esc(c.address)}</div></div><span class="pill ${c.channel === "whatsapp" ? "green" : "gray"}">${CHANNELS[c.channel || "sms"].icon} ${CHANNELS[c.channel || "sms"][S.lang]}</span></button>`).join("")}</div>`;
     }
     if (s.type === "plans") {
       return `${grab}<h3>${t("plans")}</h3><div class="small muted">${t("allIncluded")}</div>
@@ -1228,6 +1608,47 @@
       case "back": closeView(); break;
       case "job": openSheet({ type: "job", id: v }); break;
       case "collect": openSheet({ type: "collect" }); break;
+      case "report": sheet = null; openView({ type: "report" }); break;
+      case "period": S.reportPeriod = v; save(); render(); break;
+      case "customer": sheet = null; openView({ type: "customer", id: v }); break;
+      case "cust-estimate":
+        S.est = Object.assign(seed().est, { cust: v, mode: S.est.mode });
+        sheet = null; go("estimate"); break;
+      case "addnote": {
+        const input = document.getElementById("note-input");
+        const text = (input ? input.value : "").trim();
+        if (!text) break;
+        (S.notes[v] = S.notes[v] || []).push({ es: text, ts: Date.now() });
+        S.drafts["note-" + v] = ""; save(); render(); toast("📝 " + t("noteSaved")); break;
+      }
+      case "fu-send": {
+        const x = findFollow(v);
+        if (!x) break;
+        const isInv = v.startsWith("invoice"), c = cust(x.cust), first = c.name.split(" ")[0];
+        const link = BRAND.toLowerCase() + ".app/" + (isInv ? "i/" : "e/") + x.id.toLowerCase();
+        pushMsg(x.cust, isInv
+          ? { from: "me", es: `Hola ${first}, le escribe ${BIZ}. Un recordatorio amable de su factura. Puede verla y pagar aquí: ${link} ¡Gracias!`, en: `Hi ${first}, this is ${BIZ}. A friendly reminder about your invoice. You can see it and pay here: ${link} Thank you!` }
+          : { from: "me", es: `Hola ${first}, le escribe ${BIZ}. Solo para saber si vio el estimado que le mandamos. ¿Tiene preguntas? Aquí está otra vez: ${link}`, en: `Hi ${first}, this is ${BIZ}. Just checking in on the estimate we sent you. Any questions? Here it is again: ${link}` });
+        x.nudgedTs = Date.now(); save(); render();
+        toast(CHANNELS[c.channel || "sms"].icon + " " + t("followSent") + " " + first + " · " + CHANNELS[c.channel || "sms"][S.lang]);
+        scheduleCustomerReply(x.cust, isInv ? "pay" : "followup");
+        break;
+      }
+      case "fu-done": { const x = findFollow(v); if (x) { x.nudgedTs = Date.now(); save(); render(); } break; }
+      case "custview-est": openView({ type: "custview", kind: "estimate" }); break;
+      case "custview-inv": openView({ type: "custview", kind: "invoice", id: v }); break;
+      case "deposit-sheet": openSheet({ type: "deposit", pct: 50 }); break;
+      case "pickpct": sheet.pct = +v; render(); break;
+      case "create-deposit": {
+        const e = S.est;
+        const total = e.lines.reduce((x, l) => x + l.q * l.p, 0);
+        const amt = Math.round(total * sheet.pct / 100);
+        const inv = createInvoice(e.cust, [["deposit", 1, amt]], { extra: { kind: "deposit", estId: e.id } });
+        e.depositInv = inv.id; e.deposit = amt; sheet = null; save();
+        openView({ type: "invoice", id: inv.id });
+        toast("🧾 " + t("invoiceCreated"));
+        break;
+      }
 
       case "onway": {
         const j = S.jobs.find((x) => x.id === v);
@@ -1248,7 +1669,8 @@
       case "jobinvoice": {
         const j = S.jobs.find((x) => x.id === v);
         const items = j.svc.map((k, i) => [k, 1, i === 0 ? j.price - j.svc.slice(1).reduce((s, kk) => s + SERVICES[kk].price, 0) : SERVICES[k].price]);
-        const inv = createInvoice(j.cust, items);
+        if (j.depInv) items.push(["lessdeposit", 1, -j.deposit]);
+        const inv = createInvoice(j.cust, items, { extra: j.depInv ? { depInv: j.depInv } : {} });
         j.invoice = inv.id; save();
         sheet = null; openView({ type: "invoice", id: inv.id });
         toast("🧾 " + t("invoiceCreated"));
@@ -1269,6 +1691,7 @@
         sheet = null;
         const total = e.lines.reduce((s, l) => s + l.q * l.p, 0);
         e.sent = true;
+        S.estimates.unshift({ id: e.id, cust: e.cust, title: { es: (e.notes && e.notes[0] && e.notes[0].es) || svcName(e.lines[0].key, "es"), en: (e.notes && e.notes[0] && e.notes[0].en) || svcName(e.lines[0].key, "en") }, total, sentTs: Date.now(), status: "sent", viewed: false });
         pushMsg(e.cust, {
           from: "me",
           es: `Le mandé el estimado ${e.id} por ${money2(total)}. ¿Tiene alguna pregunta?`,
@@ -1282,7 +1705,9 @@
       }
       case "est-invoice": {
         const e = S.est;
-        const inv = createInvoice(e.cust, e.lines.map((l) => [l.key, l.q, l.p]));
+        const items = e.lines.map((l) => [l.key, l.q, l.p]);
+        if (e.depositInv) items.push(["lessdeposit", 1, -e.deposit]);
+        const inv = createInvoice(e.cust, items, { extra: e.depositInv ? { depInv: e.depositInv, estId: e.id } : { estId: e.id } });
         S.est = Object.assign(seed().est, { cust: e.cust });
         S.tab = "money";
         openView({ type: "invoice", id: inv.id });
@@ -1294,6 +1719,8 @@
       case "do-accept": {
         const e = S.est, c = cust(e.cust);
         e.accepted = todayShort() + ", " + nowTime();
+        const rec = S.estimates.find((x) => x.id === e.id);
+        if (rec) { rec.status = "accepted"; rec.viewed = true; rec.decidedTs = Date.now(); }
         pushMsg(e.cust, { from: "them", en: `I approved estimate ${e.id}. Thank you!`, es: `Aprobé el estimado ${e.id}. ¡Gracias!`, ch: c.channel });
         sheet = { type: "accepted" }; save(); render();
         break;
@@ -1374,6 +1801,7 @@
     if (k === "esttext") { S.est.text = el.value; save(); }
     else if (k === "draft") { S.drafts[el.dataset.v] = el.value; }
     else if (k === "checkno" && sheet) { sheet.checkNo = el.value; }
+    else if (k === "note" && S.view) { S.drafts["note-" + S.view.id] = el.value; }
     else if (k === "calc") { S.est.values[el.dataset.v] = el.value; save(); const box = document.getElementById("calc-result"); if (box) box.innerHTML = calcResultHtml(); }
   });
 
@@ -1387,6 +1815,7 @@
       if (line && !isNaN(val)) { line.p = Math.round((val / line.q) * 100) / 100; }
       save(); render();
     } else if (k === "savecard" && sheet) { sheet.save = el.checked; }
+    else if (k === "source") { cust(el.dataset.v).source = el.value; save(); }
     else if (k === "calc") {
       S.est.values[el.dataset.v] = el.type === "checkbox" ? el.checked : el.value; save();
       const box = document.getElementById("calc-result"); if (box) box.innerHTML = calcResultHtml();
@@ -1394,6 +1823,7 @@
   });
 
   $app.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.id === "note-input") { ev.preventDefault(); const b = $app.querySelector('[data-act="addnote"]'); if (b) b.click(); return; }
     if (ev.key === "Enter" && ev.target.id === "chat-input") {
       ev.preventDefault();
       const btn = $app.querySelector('[data-act="send"]');
