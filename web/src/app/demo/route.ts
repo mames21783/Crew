@@ -5,6 +5,7 @@ import { isConfigured } from "@/lib/env";
 import { DEMO_EMAIL_DOMAIN, cleanDemoText, isDemoEmail } from "@/lib/demo";
 import { DEMO_TRADES } from "@/lib/demo-seed";
 import { cleanupOldDemos, deleteDemoUser, seedDemoBusiness } from "@/lib/demo-server";
+import { stashOwnerSession } from "@/lib/owner-stash-server";
 
 export const maxDuration = 60;
 
@@ -28,15 +29,21 @@ export async function GET(request: NextRequest) {
   const ownerName = cleanDemoText(params.get("dueno"), 60) || "Luis";
   const fresh = params.has("nuevo");
 
-  const supabase = await createClient();
-  const { data: current } = await supabase.auth.getClaims();
+  const { data: current } = await (await createClient()).auth.getClaims();
   const email = current?.claims?.email as string | undefined;
   if (current?.claims?.sub) {
     if (isDemoEmail(email) && !fresh) return goTo("/home");
-    // A real owner opening the demo link: sign out on this phone only, their account stays as it is.
-    if (isDemoEmail(email)) await deleteDemoUser(db, current.claims.sub);
-    await supabase.auth.signOut({ scope: "local" });
+    if (isDemoEmail(email)) {
+      // A fresh demo replaces the old one. A real owner put aside earlier stays put aside.
+      await deleteDemoUser(db, current.claims.sub);
+      await (await createClient()).auth.signOut({ scope: "local" });
+    } else {
+      // A real owner opening the demo link: put their sign-in aside (never sign it out),
+      // so "Volver a mi cuenta" in the demo brings them straight back.
+      await stashOwnerSession();
+    }
   }
+  const supabase = await createClient();
 
   const recent = await cleanupOldDemos(db);
   if (recent >= DEMOS_PER_HOUR) return goTo("/login?error=demo-busy");

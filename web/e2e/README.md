@@ -11,7 +11,7 @@ bash e2e/run-local.sh        # private local database in Docker (default)
 bash e2e/run-local.sh test   # the cuadrix-test Supabase project (TEST_SUPABASE_* env vars)
 ```
 
-It ends with "31 of 31 steps passed". Look at the screenshots of the screens you changed.
+It ends with "35 of 35 steps passed". Look at the screenshots of the screens you changed.
 
 ## How it works
 
