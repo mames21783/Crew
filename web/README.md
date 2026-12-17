@@ -83,6 +83,10 @@ Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadri
 
 **About phone sign-in:** signing in with a text-message code works too, but Supabase needs an SMS provider (Twilio Verify, about 5¢ per code). When that's set up, change `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone`.
 
+### 6. "Para hoy" follow-ups
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0010_followups.sql` once. It only adds two columns, so it's safe before or after the app update. Until it's run, the list still shows, but "Listo" and "Escribir" can't hide an item for a few days.
+
 ## For developers
 
 ```bash

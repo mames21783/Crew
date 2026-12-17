@@ -21,6 +21,14 @@ Michael reviews and merges. The order can change after owner interviews.
 - **Monthly plans through Stripe Billing**: owners pick Solo, Cuadrilla or Empresa in Ajustes → Tu plan, pay on Stripe's page, and change their card or cancel in Stripe's portal. The first 1,000 to pay get a founding-member number (price locked for life). Plans stay closed during the free pilot until the founder opens them. The founder can also give an owner a plan for free.
 - Sales tax filled in from the customer's ZIP code: the full county rate in New York (Yonkers and NYC included), the state rate elsewhere with a note when local tax can add more. The owner can change it, with a reminder about NY capital improvements.
 
+## Daily operating system (Dec 17, 2026)
+
+Michael wants Cuadrix to grow into the owner's operating system for the day, with reporting, starting simple so nobody is overwhelmed.
+
+- **Phase 1, before the Jan 5 pilots:** "Para hoy" follow-ups on Home (estimates with no answer after 3 days, "lo vio" when the customer opened it, unpaid invoices after 5 days, estimates about to expire, one tap to nudge on WhatsApp in the customer's language). Then the full customer history with notes and where the customer came from, and a simple "Tu negocio" report (money collected by method, still owed, close rate, sales tax collected).
+- **Phase 2, once pilots are comfortable:** jobs and scheduling ("Mi día" on Home), photos and assigning crew to jobs.
+- **Phase 3:** automatic WhatsApp messages and the translated inbox, crew time clock, profit per job, reviews.
+
 ## Design rule: simple first, more later
 
 Every plan includes everything, so the price is justified. But a crew owner should never feel the app is complicated. Every new feature follows these rules:

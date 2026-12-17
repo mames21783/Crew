@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isTrade, type TradeKey } from "@/config/trades";
+import { dueFollowups, type Followup, type FollowupSource } from "@/lib/followups";
 
 export type Role = "owner" | "office" | "crew_lead" | "worker";
 /** The main trade (the first one picked). "both" is from before a business could pick several. */
@@ -415,4 +416,36 @@ export function invoiceStats(invoices: Invoice[]) {
     else if (i.status === "paid" && i.paid_at && new Date(i.paid_at) >= monthStart) collectedThisMonth += i.total_cents;
   }
   return { owed, collectedThisMonth };
+}
+
+// ---------------------------------------------------------------
+// "Para hoy": who to get back to
+// ---------------------------------------------------------------
+const FOLLOWUP_BASE = "id, number, title, total_cents, public_token, sent_at, viewed_at, created_at, customers (id, name, phone, email, language)";
+
+/** Sent estimates with no answer and open invoices, with when each was last nudged. */
+export async function listFollowups(): Promise<Followup[]> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const load = async (table: "estimates" | "invoices", status: string, extra: string) => {
+    const run = (fields: string) =>
+      supabase.from(table).select(fields).eq("business_id", business.id).eq("status", status)
+        .order("created_at", { ascending: false }).limit(300);
+    let { data, error } = await run(`${FOLLOWUP_BASE}${extra}, followup_at`);
+    // 42703: the follow-up setup file (0010) isn't run yet, so nothing has been nudged.
+    if (error?.code === "42703") ({ data, error } = await run(`${FOLLOWUP_BASE}${extra}`));
+    if (missingTable(error)) return [];
+    if (error) throw error;
+    return ((data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
+      ...row,
+      customers: (Array.isArray(row.customers) ? row.customers[0] : row.customers) ?? null,
+      total_cents: Number(row.total_cents),
+      followup_at: (row.followup_at as string | null | undefined) ?? null,
+    })) as FollowupSource[];
+  };
+  const [estimates, invoices] = await Promise.all([
+    load("estimates", "sent", ", valid_until"),
+    load("invoices", "open", ""),
+  ]);
+  return dueFollowups(estimates, invoices);
 }
