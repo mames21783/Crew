@@ -133,7 +133,11 @@ export async function getCustomer(id: string): Promise<Customer | null> {
     .eq("business_id", business.id)
     .eq("id", id)
     .maybeSingle();
-  if (error) throw error;
+  if (error) {
+    // A badly formed id (a mistyped or cut-off link) is "not found", not a crash.
+    if (error.code === "22P02") return null;
+    throw error;
+  }
   return (data as Customer) ?? null;
 }
 
