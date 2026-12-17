@@ -1,5 +1,7 @@
 // All words the owner sees, in Spanish and English.
 // Add a key to BOTH languages; TypeScript will complain if one is missing.
+// Plain text only, never functions: these words are handed to browser components,
+// and a function there crashes every page. Use "{n}" and fill() for numbers.
 const es = {
   appLoading: "Cargando…",
   // Login
@@ -76,8 +78,11 @@ const es = {
   todayInvoice: "Factura sin pagar",
   todayViewed: "Lo vio",
   todayNotViewed: "No lo ha abierto",
-  todayDays: (n: number) => (n === 1 ? "hace 1 día" : `hace ${n} días`),
-  todayExpires: (n: number) => (n <= 0 ? "Vence hoy" : n === 1 ? "Vence mañana" : `Vence en ${n} días`),
+  todayDay1: "hace 1 día",
+  todayDays: "hace {n} días",
+  todayExpiresToday: "Vence hoy",
+  todayExpiresTomorrow: "Vence mañana",
+  todayExpiresIn: "Vence en {n} días",
   todayNoPhone: "Sin teléfono",
   // Customer history
   sourceLabel: "¿Cómo te encontró?",
@@ -106,21 +111,23 @@ const es = {
   reportLastMonth: "Mes pasado",
   reportThisYear: "Este año",
   reportCollected: "Cobrado",
-  reportPayments: (n: number) => (n === 1 ? "1 pago" : `${n} pagos`),
+  reportPayment1: "1 pago",
+  reportPayments: "{n} pagos",
   reportOwedNow: "Te deben hoy",
   reportByMethod: "Cómo te pagaron",
   reportEstimates: "Estimados",
   reportSent: "Enviados",
   reportWon: "Ganados",
   reportWaiting: "Esperando respuesta",
-  reportCloseRate: (n: number) => `Ganas ${n} de cada 10 estimados que te contestan`,
+  reportCloseRate: "Ganas {n} de cada 10 estimados que te contestan",
   reportAverageJob: "Trabajo promedio",
   reportTax: "Impuesto de venta cobrado",
   reportTaxHelp: "En las facturas pagadas. Guárdalo para tu declaración de impuestos de venta.",
   reportFees: "Comisiones de pago con tarjeta y banco",
   reportSources: "De dónde vienen tus clientes",
   reportSourcesHelp: "Clientes nuevos y lo que te pagaron. Anota \"¿Cómo te encontró?\" en cada cliente.",
-  reportNewCustomers: (n: number) => (n === 1 ? "1 cliente nuevo" : `${n} clientes nuevos`),
+  reportNewCustomer1: "1 cliente nuevo",
+  reportNewCustomers: "{n} clientes nuevos",
   reportNothing: "Todavía no hay números para este periodo.",
   recentEstimates: "Estimados recientes",
   seeAll: "Ver todos",
@@ -460,8 +467,11 @@ const en: typeof es = {
   todayInvoice: "Unpaid invoice",
   todayViewed: "Opened it",
   todayNotViewed: "Hasn't opened it",
-  todayDays: (n: number) => (n === 1 ? "1 day ago" : `${n} days ago`),
-  todayExpires: (n: number) => (n <= 0 ? "Expires today" : n === 1 ? "Expires tomorrow" : `Expires in ${n} days`),
+  todayDay1: "1 day ago",
+  todayDays: "{n} days ago",
+  todayExpiresToday: "Expires today",
+  todayExpiresTomorrow: "Expires tomorrow",
+  todayExpiresIn: "Expires in {n} days",
   todayNoPhone: "No phone",
   // Customer history
   sourceLabel: "How did they find you?",
@@ -490,21 +500,23 @@ const en: typeof es = {
   reportLastMonth: "Last month",
   reportThisYear: "This year",
   reportCollected: "Collected",
-  reportPayments: (n: number) => (n === 1 ? "1 payment" : `${n} payments`),
+  reportPayment1: "1 payment",
+  reportPayments: "{n} payments",
   reportOwedNow: "Owed to you today",
   reportByMethod: "How you got paid",
   reportEstimates: "Estimates",
   reportSent: "Sent",
   reportWon: "Won",
   reportWaiting: "Waiting for an answer",
-  reportCloseRate: (n: number) => `You win ${n} out of every 10 estimates that get an answer`,
+  reportCloseRate: "You win {n} out of every 10 estimates that get an answer",
   reportAverageJob: "Average job",
   reportTax: "Sales tax collected",
   reportTaxHelp: "On paid invoices. Set it aside for your sales tax return.",
   reportFees: "Card and bank payment fees",
   reportSources: "Where your customers come from",
   reportSourcesHelp: "New customers and what they paid you. Fill in \"How did they find you?\" on each customer.",
-  reportNewCustomers: (n: number) => (n === 1 ? "1 new customer" : `${n} new customers`),
+  reportNewCustomer1: "1 new customer",
+  reportNewCustomers: "{n} new customers",
   reportNothing: "No numbers for this period yet.",
   recentEstimates: "Recent estimates",
   seeAll: "See all",
@@ -768,5 +780,10 @@ const en: typeof es = {
 };
 
 export const dict = { es, en };
+
+/** Puts a number into a phrase like "hace {n} días". */
+export function fill(text: string, n: number | string): string {
+  return text.replace("{n}", String(n));
+}
 export type Lang = keyof typeof dict;
 export type Dict = typeof es;
