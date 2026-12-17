@@ -1,4 +1,5 @@
 import { getMembership, getViewer } from "@/lib/data";
+import { isDemoViewer } from "@/lib/demo-server";
 import { siteOrigin } from "@/lib/origin";
 import { paymentsConfigured, stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
@@ -18,6 +19,7 @@ async function connect() {
   if (!membership) return Response.redirect(`${origin}/onboarding`, 303);
   // Only the owner can connect where the money goes.
   if (membership.role !== "owner") return back("owner-only");
+  if (await isDemoViewer()) return back("demo");
   if (!paymentsConfigured) return back("not-configured");
   const { business } = membership;
   const db = adminClient()!;

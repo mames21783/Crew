@@ -8,6 +8,7 @@ import { AI_MODEL, ai, aiConfigured, aiProblem, type AiProblem } from "@/lib/ai"
 import { draftToRows, packCatalog, type DraftResult } from "@/lib/packs/draft";
 import { PACKS } from "@/lib/packs";
 import { logAiUsage } from "@/lib/usage";
+import { demoAiLimitReached } from "@/lib/demo-server";
 
 const DraftSchema = z.object({
   title: z.string(),
@@ -58,6 +59,7 @@ export type DraftResponse = ({ ok: true } & DraftResult) | { ok: false; problem:
 /** Turn the owner's spoken or typed description of a job into estimate lines. */
 export async function draftEstimate(text: string, customerLang: "en" | "es"): Promise<DraftResponse> {
   const { business, role } = await requireBusiness();
+  if (await demoAiLimitReached(business.id)) return { ok: false, problem: "busy" };
   if (role !== "owner" && role !== "office") return { ok: false, problem: "notAllowed" };
   const job = String(text ?? "").trim().slice(0, 4000);
   if (job.length < 5) return { ok: false, problem: "tooShort" };
