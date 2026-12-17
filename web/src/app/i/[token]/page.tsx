@@ -10,6 +10,7 @@ import { paymentsConfigured } from "@/lib/stripe";
 import { PrintButton } from "../../e/[token]/PrintButton";
 import { getPublicInvoice, isToken } from "./data";
 import { payInvoice } from "./actions";
+import { formatDay } from "@/lib/dates";
 
 export async function generateMetadata({ params }: PageProps<"/i/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/i/[token]">): Pro
 }
 
 function formatDate(iso: string, lang: "es" | "en") {
-  return new Date(iso).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric" });
+  return formatDay(iso, lang, "long");
 }
 
 export default async function PublicInvoicePage({ params, searchParams }: PageProps<"/i/[token]">) {

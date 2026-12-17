@@ -3,6 +3,7 @@ import { getT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/PageHeader";
 import { sendSupportMessage } from "./actions";
+import { formatDayTime } from "@/lib/dates";
 
 type Ticket = { id: string; body: string; status: string; reply: string; replied_at: string | null; created_at: string };
 
@@ -20,7 +21,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
   const ready = !error;
   const tickets = (data ?? []) as Ticket[];
   const when = (iso: string) =>
-    new Date(iso).toLocaleString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    formatDayTime(iso, lang);
 
   return (
     <main className="pb-6">

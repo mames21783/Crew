@@ -10,9 +10,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { ChatIcon, MapIcon, PhoneIcon } from "@/components/Icons";
 import { DeleteCustomerButton } from "./DeleteCustomerButton";
 import { DeleteNoteButton, NoteForm } from "./NoteForm";
+import { formatDay } from "@/lib/dates";
 
 function shortDate(iso: string, lang: Lang) {
-  return new Date(iso).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDay(iso, lang);
 }
 
 function eventView(e: HistoryEvent, t: Dict): { icon: string; label: string; href: string | null } {

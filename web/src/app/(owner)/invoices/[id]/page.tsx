@@ -13,9 +13,10 @@ import { ShareButtons } from "../../estimates/[id]/ShareButtons";
 import { InvoiceStatusBadge, methodLabel } from "../../money/InvoiceList";
 import { markInvoicePaid, markInvoiceUnpaid } from "../../money/actions";
 import { DeleteInvoiceButton } from "./DeleteInvoiceButton";
+import { formatDay } from "@/lib/dates";
 
 function formatDate(iso: string, lang: "es" | "en") {
-  return new Date(iso).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDay(iso, lang);
 }
 
 export default async function InvoicePage({ params }: PageProps<"/invoices/[id]">) {
