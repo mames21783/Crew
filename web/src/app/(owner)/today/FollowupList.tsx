@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Business } from "@/lib/data";
 import type { Followup } from "@/lib/followups";
-import type { Dict, Lang } from "@/lib/dictionary";
+import { fill, type Dict, type Lang } from "@/lib/dictionary";
 import { customerText } from "@/lib/estimate-text";
 import { formatMoney } from "@/lib/money";
 import { shareLinks } from "@/lib/share";
@@ -34,11 +34,11 @@ export function FollowupList({ items, business, origin, t, lang }: {
                 <span className="block truncate font-semibold">{c?.name ?? "—"}</span>
                 <span className="mt-0.5 block truncate text-sm text-muted">
                   {f.kind === "invoice" ? t.todayInvoice : t.todayEstimate} #{f.number}
-                  {f.title ? ` · ${f.title}` : ""} · {t.todayDays(f.daysWaiting)}
+                  {f.title ? ` · ${f.title}` : ""} · {f.daysWaiting === 1 ? t.todayDay1 : fill(t.todayDays, f.daysWaiting)}
                 </span>
                 <span className="mt-1 flex flex-wrap gap-1.5 text-xs font-semibold">
                   {f.expiresInDays !== null && (
-                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">{t.todayExpires(f.expiresInDays)}</span>
+                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">{f.expiresInDays <= 0 ? t.todayExpiresToday : f.expiresInDays === 1 ? t.todayExpiresTomorrow : fill(t.todayExpiresIn, f.expiresInDays)}</span>
                   )}
                   {f.viewed ? (
                     <span className="rounded-full bg-brand-light px-2 py-0.5 text-brand-dark">👀 {t.todayViewed}</span>

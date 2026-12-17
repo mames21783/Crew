@@ -3,7 +3,7 @@ import { reportData } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { buildReport, periodRange, type ReportPeriod } from "@/lib/report";
-import type { Dict } from "@/lib/dictionary";
+import { fill, type Dict } from "@/lib/dictionary";
 import type { CustomerSource } from "@/config/sources";
 import { PageHeader } from "@/components/PageHeader";
 
@@ -45,7 +45,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div className="rounded-[14px] border border-line bg-white p-3">
             <p className="text-[22px] font-extrabold tracking-tight text-brand">{money(report.collected)}</p>
-            <p className="text-[12px] font-semibold text-muted">{t.reportCollected} · {t.reportPayments(report.paymentsCount)}</p>
+            <p className="text-[12px] font-semibold text-muted">{t.reportCollected} · {report.paymentsCount === 1 ? t.reportPayment1 : fill(t.reportPayments, report.paymentsCount)}</p>
           </div>
           <Link href="/money" className="rounded-[14px] border border-line bg-white p-3 active:bg-gray-50">
             <p className="text-[22px] font-extrabold tracking-tight text-amber-700">{money(report.owed)}</p>
@@ -84,7 +84,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
               ))}
             </dl>
             {report.closeRate !== null && (
-              <p className="mt-3 text-sm font-semibold">🎯 {t.reportCloseRate(Math.round(report.closeRate * 10))}</p>
+              <p className="mt-3 text-sm font-semibold">🎯 {fill(t.reportCloseRate, Math.round(report.closeRate * 10))}</p>
             )}
             {report.averageJob !== null && (
               <p className="mt-1 text-sm">{t.reportAverageJob}: <b>{money(report.averageJob)}</b></p>
@@ -115,7 +115,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
                 <li key={source || "none"} className="flex items-center justify-between py-1.5">
                   <span>
                     <span className="font-semibold">{source ? t.sources[source as Exclude<CustomerSource, "">] ?? source : t.sourceUnknown}</span>
-                    {v.customers > 0 && <span className="text-muted"> · {t.reportNewCustomers(v.customers)}</span>}
+                    {v.customers > 0 && <span className="text-muted"> · {v.customers === 1 ? t.reportNewCustomer1 : fill(t.reportNewCustomers, v.customers)}</span>}
                   </span>
                   <b className="tabular-nums">{v.paid > 0 ? money(v.paid) : ""}</b>
                 </li>
