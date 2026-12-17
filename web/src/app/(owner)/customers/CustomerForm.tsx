@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Dict } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import type { Customer } from "@/lib/data";
+import { CUSTOMER_SOURCES } from "@/config/sources";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
@@ -63,6 +64,19 @@ export function CustomerForm({
           ))}
         </div>
         <p className="mt-1 text-xs text-gray-500">{t.customerLanguageHelp}</p>
+      </fieldset>
+      <fieldset>
+        <legend className="field-label">{t.sourceLabel}</legend>
+        <div className="flex flex-wrap gap-2">
+          {([["", t.sourceUnknown], ...CUSTOMER_SOURCES.map((k) => [k, t.sources[k]])] as [string, string][]).map(([value, label]) => (
+            <label key={value || "none"}
+              className="rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium has-[:checked]:border-brand has-[:checked]:bg-brand-light">
+              <input type="radio" name="source" value={value} className="sr-only"
+                defaultChecked={(v.source ?? "") === value} />
+              {label}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <div>
         <label htmlFor="notes" className="field-label">{t.notes}</label>

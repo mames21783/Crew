@@ -1,19 +1,42 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCustomer, listEstimates } from "@/lib/data";
+import { getCustomer, listCustomerNotes, listEstimates, listInvoices } from "@/lib/data";
+import { customerHistory, customerTotals, type HistoryEvent } from "@/lib/customer-history";
+import { formatMoney } from "@/lib/money";
+import type { Dict, Lang } from "@/lib/dictionary";
 import { getT } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/PageHeader";
 import { ChatIcon, MapIcon, PhoneIcon } from "@/components/Icons";
 import { DeleteCustomerButton } from "./DeleteCustomerButton";
-import { EstimateList } from "../../estimates/EstimateList";
+import { DeleteNoteButton, NoteForm } from "./NoteForm";
+
+function shortDate(iso: string, lang: Lang) {
+  return new Date(iso).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function eventView(e: HistoryEvent, t: Dict): { icon: string; label: string; href: string | null } {
+  switch (e.type) {
+    case "estimate_draft": return { icon: "📝", label: `${t.historyEstimateDraft} #${e.number}`, href: `/estimates/${e.id}` };
+    case "estimate_sent": return { icon: "📤", label: `${t.historyEstimateSent} #${e.number}`, href: `/estimates/${e.id}` };
+    case "estimate_accepted": return { icon: "✅", label: `${t.historyEstimateAccepted} #${e.number}`, href: `/estimates/${e.id}` };
+    case "estimate_declined": return { icon: "✕", label: `${t.historyEstimateDeclined} #${e.number}`, href: `/estimates/${e.id}` };
+    case "invoice": return { icon: "🧾", label: `${t.historyInvoice} #${e.number}`, href: `/invoices/${e.id}` };
+    case "paid": return { icon: "💵", label: `${t.historyPaid} · ${t.historyInvoice} #${e.number}`, href: `/invoices/${e.id}` };
+    case "note": return { icon: "🗒️", label: t.historyNote, href: null };
+  }
+}
 
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const { id } = await params;
   const { t, lang } = await getT();
   const customer = await getCustomer(id);
   if (!customer || customer.archived) notFound();
-  const estimates = await listEstimates(customer.id);
+  const [estimates, invoices, notes] = await Promise.all([
+    listEstimates(customer.id), listInvoices(customer.id), listCustomerNotes(customer.id),
+  ]);
+  const history = customerHistory(estimates, invoices, notes);
+  const totals = customerTotals(estimates, invoices);
 
   const tel = customer.phone.replace(/[^\d+]/g, "");
   const actions = [
@@ -64,6 +87,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           [t.address, customer.address],
           [t.email, customer.email],
           [t.customerLanguage, customer.language === "es" ? t.langSpanish : t.langEnglish],
+          [t.sourceLabel, customer.source ? t.sources[customer.source] : ""],
           [t.notes, customer.notes],
         ]
           .filter(([, value]) => value)
@@ -75,15 +99,72 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           ))}
       </dl>
 
+      {(totals.paid > 0 || totals.owed > 0 || totals.jobs > 0) && (
+        <div className="mx-4 mt-4 grid grid-cols-3 gap-2 text-center">
+          {[
+            [t.totalPaid, formatMoney(totals.paid, lang).replace(/\.00$/, ""), "text-brand"],
+            [t.stillOwed, formatMoney(totals.owed, lang).replace(/\.00$/, ""), totals.owed > 0 ? "text-amber-700" : ""],
+            [t.jobsWon, String(totals.jobs), ""],
+          ].map(([label, value, color]) => (
+            <div key={label} className="rounded-[14px] border border-line bg-white p-2.5">
+              <p className={`text-[17px] font-extrabold tabular-nums ${color}`}>{value}</p>
+              <p className="text-[11.5px] font-semibold text-muted">{label}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <section className="mx-4 mt-6">
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{t.estimates}</h2>
+          <h2 className="text-lg font-bold">{t.historyTitle}</h2>
           <Link href={`/estimates/new?customer=${customer.id}`}
             className="rounded-full px-3 py-1.5 text-sm font-semibold text-brand active:bg-black/5">
             + {t.newEstimate}
           </Link>
         </div>
-        {estimates.length > 0 && <EstimateList estimates={estimates} t={t} lang={lang} showCustomer={false} />}
+        <NoteForm customerId={customer.id} labels={{ placeholder: t.notePh, add: t.addNote, saving: t.noteSaving }} />
+        {history.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">{t.historyEmpty}</p>
+        ) : (
+          <ol className="mt-3 space-y-2">
+            {history.map((e) => {
+              const v = eventView(e, t);
+              const inner = (
+                <>
+                  <span className="mt-0.5 text-lg" aria-hidden="true">{v.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{v.label}</span>
+                    {e.type === "note" ? (
+                      <span className="block whitespace-pre-wrap text-sm text-gray-700">{e.body}</span>
+                    ) : (
+                      "title" in e && e.title && <span className="block truncate text-sm text-muted">{e.title}</span>
+                    )}
+                    <span className="block text-xs text-muted">{shortDate(e.at, lang)}</span>
+                  </span>
+                  {"total_cents" in e && (
+                    <span className={`font-bold tabular-nums ${e.type === "paid" ? "text-brand" : ""}`}>
+                      {formatMoney(e.total_cents, lang)}
+                    </span>
+                  )}
+                </>
+              );
+              return (
+                <li key={`${e.type}-${e.id}`}>
+                  {v.href ? (
+                    <Link href={v.href} className="flex items-start gap-3 rounded-[14px] border border-line bg-white p-3 active:bg-[#f8faf9]">
+                      {inner}
+                    </Link>
+                  ) : (
+                    <div className="flex items-start gap-3 rounded-[14px] border border-line bg-amber-50/40 p-3">
+                      {inner}
+                      <DeleteNoteButton customerId={customer.id} noteId={e.id} label={t.deleteNote} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </section>
 
       <div className="px-4 pt-6">

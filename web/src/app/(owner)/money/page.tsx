@@ -4,7 +4,9 @@ import { formatMoney } from "@/lib/money";
 import { paymentsConfigured, stripeTestMode } from "@/lib/stripe";
 import { refreshAccount } from "@/lib/payments";
 import { friendlyTodos } from "@/lib/stripe-todo";
+import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
+import { ChevronRightIcon } from "@/components/Icons";
 import { InvoiceList } from "./InvoiceList";
 
 const STRIPE_DASHBOARD = "https://dashboard.stripe.com/";
@@ -102,6 +104,12 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
             <p className="text-[11.5px] font-semibold text-muted">{t.collectedMonth}</p>
           </div>
         </div>
+
+        <Link href="/report" className="mt-2 flex items-center gap-2 rounded-[14px] border border-line bg-white px-3 py-2.5 text-sm font-semibold active:bg-gray-50">
+          <span aria-hidden="true">📊</span>
+          <span className="flex-1">{t.reportLink}</span>
+          <ChevronRightIcon className="h-4 w-4 text-gray-400" />
+        </Link>
 
         {(problem === "error" || problem === "not-configured" || problem === "owner-only") && (
           <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">

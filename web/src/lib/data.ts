@@ -3,6 +3,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isTrade, type TradeKey } from "@/config/trades";
+import type { CustomerSource } from "@/config/sources";
+import { dueFollowups, type Followup, type FollowupSource } from "@/lib/followups";
+import type { ReportCustomer, ReportEstimate, ReportInvoice } from "@/lib/report";
 
 export type Role = "owner" | "office" | "crew_lead" | "worker";
 /** The main trade (the first one picked). "both" is from before a business could pick several. */
@@ -32,6 +35,8 @@ export type Customer = {
   address: string;
   language: "en" | "es";
   notes: string;
+  /** Where the customer came from. Empty if not known (or before 0011 was run). */
+  source?: CustomerSource;
   archived: boolean;
   created_at: string;
 };
@@ -415,4 +420,90 @@ export function invoiceStats(invoices: Invoice[]) {
     else if (i.status === "paid" && i.paid_at && new Date(i.paid_at) >= monthStart) collectedThisMonth += i.total_cents;
   }
   return { owed, collectedThisMonth };
+}
+
+// ---------------------------------------------------------------
+// "Para hoy": who to get back to
+// ---------------------------------------------------------------
+const FOLLOWUP_BASE = "id, number, title, total_cents, public_token, sent_at, viewed_at, created_at, customers (id, name, phone, email, language)";
+
+/** Sent estimates with no answer and open invoices, with when each was last nudged. */
+export async function listFollowups(): Promise<Followup[]> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const load = async (table: "estimates" | "invoices", status: string, extra: string) => {
+    const run = (fields: string) =>
+      supabase.from(table).select(fields).eq("business_id", business.id).eq("status", status)
+        .order("created_at", { ascending: false }).limit(300);
+    let { data, error } = await run(`${FOLLOWUP_BASE}${extra}, followup_at`);
+    // 42703: the follow-up setup file (0010) isn't run yet, so nothing has been nudged.
+    if (error?.code === "42703") ({ data, error } = await run(`${FOLLOWUP_BASE}${extra}`));
+    if (missingTable(error)) return [];
+    if (error) throw error;
+    return ((data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
+      ...row,
+      customers: (Array.isArray(row.customers) ? row.customers[0] : row.customers) ?? null,
+      total_cents: Number(row.total_cents),
+      followup_at: (row.followup_at as string | null | undefined) ?? null,
+    })) as FollowupSource[];
+  };
+  const [estimates, invoices] = await Promise.all([
+    load("estimates", "sent", ", valid_until"),
+    load("invoices", "open", ""),
+  ]);
+  return dueFollowups(estimates, invoices);
+}
+
+// ---------------------------------------------------------------
+// Customer notes
+// ---------------------------------------------------------------
+export type CustomerNote = { id: string; body: string; created_at: string };
+
+export async function listCustomerNotes(customerId: string): Promise<CustomerNote[]> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("customer_notes")
+    .select("id, body, created_at")
+    .eq("business_id", business.id)
+    .eq("customer_id", customerId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  // Before 0011 is run there are simply no notes yet.
+  if (missingTable(error)) return [];
+  if (error) throw error;
+  return (data ?? []) as CustomerNote[];
+}
+
+// ---------------------------------------------------------------
+// "Tu negocio" report
+// ---------------------------------------------------------------
+/** Everything the report needs since a date (open invoices are always included). */
+export async function reportData(since: Date): Promise<{ estimates: ReportEstimate[]; invoices: ReportInvoice[]; customers: ReportCustomer[] }> {
+  const { business } = await requireBusiness();
+  const supabase = await createClient();
+  const from = since.toISOString();
+  const [est, inv, cust] = await Promise.all([
+    supabase.from("estimates").select("status, total_cents, sent_at, responded_at, created_at")
+      .eq("business_id", business.id).neq("status", "draft").gte("created_at", from).limit(5000),
+    supabase.from("invoices").select("customer_id, status, total_cents, tax_cents, paid_at, paid_method, stripe_fee_cents, platform_fee_cents")
+      .eq("business_id", business.id).or(`status.in.(open,processing),paid_at.gte."${from}"`).limit(5000),
+    // "*" so the report works before the customer-history file (0011, adds "source") is run.
+    supabase.from("customers").select("*").eq("business_id", business.id).limit(5000),
+  ]);
+  if (est.error) throw est.error;
+  if (inv.error && !missingTable(inv.error)) throw inv.error;
+  if (cust.error) throw cust.error;
+  const n = (v: unknown) => Number(v ?? 0);
+  return {
+    estimates: (est.data ?? []).map((e) => ({ ...e, total_cents: n(e.total_cents) })) as ReportEstimate[],
+    invoices: (inv.data ?? []).map((i) => ({
+      ...i,
+      total_cents: n(i.total_cents),
+      tax_cents: n(i.tax_cents),
+      platform_fee_cents: n(i.platform_fee_cents),
+      stripe_fee_cents: i.stripe_fee_cents == null ? null : n(i.stripe_fee_cents),
+    })) as ReportInvoice[],
+    customers: (cust.data ?? []).map((c) => ({ id: c.id, source: c.source ?? "", created_at: c.created_at })) as ReportCustomer[],
+  };
 }
