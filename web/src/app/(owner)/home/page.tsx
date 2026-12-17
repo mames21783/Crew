@@ -29,7 +29,9 @@ export default async function HomePage() {
   const { t, lang } = await getT();
   const [customers, stats, estimates, invoices, settings, newReply, followups, origin] = await Promise.all([
     countCustomers(), estimateStats(), listEstimates(), listInvoices(), getPlatformSettings(), hasNewReply(business.id),
-    listFollowups(), siteOrigin(),
+    // The follow-up card is extra: if it fails, Home still loads without it.
+    listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
+    siteOrigin(),
   ]);
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const { owed } = invoiceStats(invoices);
