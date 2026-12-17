@@ -5,7 +5,7 @@
 
 export const DEMO_EMAIL_DOMAIN = "demo.cuadrix.app";
 /** A demo business and its login are deleted after this many days. */
-export const DEMO_DAYS = 7;
+export const DEMO_DAYS = 30;
 /** Most AI estimates plus voice recordings one demo business can make (they cost real money). */
 export const DEMO_AI_LIMIT = 40;
 
