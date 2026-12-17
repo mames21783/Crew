@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n";
+import { CustomerViewBar } from "@/components/CustomerViewBar";
 import { customerText } from "@/lib/estimate-text";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { getPublicEstimate } from "./data";
+import { isDemoToken } from "@/lib/demo-server";
 import { ResponseForm } from "./ResponseForm";
 import { PrintButton } from "./PrintButton";
+import { formatDay } from "@/lib/dates";
 
 export async function generateMetadata({ params }: PageProps<"/e/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -16,12 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/e/[token]">): Pro
 }
 
 function formatDate(iso: string, lang: "es" | "en") {
-  const date = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return date.toLocaleDateString(lang === "es" ? "es-US" : "en-US", {
-    month: "long", day: "numeric", year: "numeric",
-    // Pilot businesses are in the New York area; date-only values are already local.
-    ...(iso.length === 10 ? {} : { timeZone: "America/New_York" }),
-  });
+  return formatDay(iso, lang, "long");
 }
 
 export default async function PublicEstimatePage({ params }: PageProps<"/e/[token]">) {
@@ -39,15 +38,14 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
 
   const lang = estimate.customer.language;
   const words = customerText[lang];
+  const { t } = await getT();
   const { business, customer } = estimate;
   const answered = estimate.status === "accepted" || estimate.status === "declined";
 
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
       {estimate.preview && (
-        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 print:hidden">
-          {words.preview}
-        </p>
+        <CustomerViewBar title={t.customerView} back={t.back} fallback="/estimates" />
       )}
 
       <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">
@@ -136,7 +134,7 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
             {estimate.responded_at && ` · ${formatDate(estimate.responded_at, lang)}`}
           </p>
         ) : (
-          <ResponseForm token={token} disabled={estimate.preview} words={{
+          <ResponseForm token={token} disabled={estimate.preview && !(await isDemoToken("estimates", token))} words={{
             acceptTitle: words.acceptTitle, yourName: words.yourName, accept: words.accept,
             decline: words.decline, thanksAccepted: words.thanksAccepted,
             thanksDeclined: words.thanksDeclined, nameNeeded: words.nameNeeded, tryAgain: words.tryAgain,

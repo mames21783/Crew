@@ -85,6 +85,18 @@ Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadri
 
 **About phone sign-in:** signing in with a text-message code works too, but Supabase needs an SMS provider (Twilio Verify, about 5¢ per code). When that's set up, change `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone`.
 
+### 6. "Para hoy" follow-ups
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0010_followups.sql` once. It only adds two columns, so it's safe before or after the app update. Until it's run, the list still shows, but "Listo" and "Escribir" can't hide an item for a few days.
+
+### 7. Customer history
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0011_customer_history.sql` once. It adds "¿Cómo te encontró?" on customers and quick notes. Until it's run, customer pages still show the history, but notes can't be saved.
+
+### 8. Para hoy on unpaid invoices
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0012_invoice_followup_grant.sql` once (one line). It lets **Listo** and **Escribir** hide an unpaid invoice from Para hoy for a few days. Until it's run, they work for estimates but not for invoices. Run it in the **cuadrix-test** project too.
+
 ## For developers
 
 ```bash
@@ -102,4 +114,15 @@ npx supabase start   # applies supabase/migrations, prints the local URL and pub
 
 Sign-in emails go to Mailpit at http://127.0.0.1:54324.
 
-Checks before a pull request: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
+Checks before a pull request: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm test`, and the phone click-through `bash e2e/run-local.sh` (see [e2e/README.md](e2e/README.md)).
+
+## Demo mode ("Probar demo")
+
+Send an owner `https://YOUR-APP-ADDRESS/demo?negocio=Luis%20Family%20Construction&dueno=Luis` (the names are optional). With no sign-up, they get the real app with their own private sample business: a painting and remodeling company on the Solo plan with customers, estimates, invoices, payments and notes already in it.
+
+- Nothing is really sent: WhatsApp, text and email buttons show what the customer would get.
+- Nothing is really charged: on the customer's invoice page, "Pay by card (demo)" and "Pay from my bank (demo)" mark it paid with the normal fees. Connecting a bank, buying a plan and help messages are turned off.
+- AI estimates and voice work (they cost real money), up to 40 per demo.
+- Opening the link again on the same phone returns to the same demo; add `&nuevo=1` for a fresh one. "Salir" deletes it, and every demo deletes itself after 30 days.
+- Demo businesses never show in Cuadrix HQ, except what their AI use cost.
+- Needs `SUPABASE_SECRET_KEY` (already set for payments). No new setup file to run.

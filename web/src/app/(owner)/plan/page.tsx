@@ -7,6 +7,7 @@ import { billingConfigured, confirmCheckout, getPlatformSettings, getSubscriptio
 import { formatMoney } from "@/lib/money";
 import { stripeTestMode } from "@/lib/stripe";
 import { PageHeader } from "@/components/PageHeader";
+import { formatDay } from "@/lib/dates";
 
 export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const { business, role } = await requireBusiness();
@@ -25,7 +26,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const currentPlan = paying || comped ? sub!.plan : "pilot";
   const canBuy = billingConfigured && settings.billing_open && sub !== undefined && isOwner && !comped;
   const date = (iso: string | null | undefined) =>
-    iso ? new Date(iso).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric" }) : "";
+    iso ? formatDay(iso, lang, "long") : "";
   const money = (cents: number) => formatMoney(cents, lang).replace(/\.00$/, "");
 
   const notice =
@@ -34,6 +35,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
     : billing === "owner-only" ? t.planOwnerOnly
     : billing === "error" || billing === "not-configured" ? t.planBillingError
     : billing === "closed" ? t.planClosed
+    : billing === "demo" ? t.demoNotHere
     : "";
 
   return (

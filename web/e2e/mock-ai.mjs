@@ -1,0 +1,40 @@
+// A stand-in for the Claude API, for click-through tests only.
+// It answers with fixed, believable output so the app's voice-estimate and
+// translate plumbing can be tested without a real key or cost.
+import http from "node:http";
+
+const port = Number(process.env.MOCK_AI_PORT || 4010);
+
+function reply(body) {
+  const system = JSON.stringify(body.system ?? "");
+  if (system.includes("You translate estimate text")) {
+    const input = JSON.parse(body.messages[0].content);
+    return { lines: input.lines.map((l) => (l ? `[EN] ${l}` : "")), message: input.message ? `[EN] ${input.message}` : "" };
+  }
+  if (Array.isArray(body.messages) && body.max_tokens === 200) return null; // AI check
+  return {
+    title: "Interior painting, 2 bedrooms",
+    calculators: [{ pack: "painting", values: [{ field: "length", value: "12" }, { field: "width", value: "14" }, { field: "rooms", value: "2" }] }],
+    extra_lines: [{ kind: "labor", es: "Mover muebles", en: "Move furniture", quantity: 1, unit_price_dollars: 150 }],
+    // The owner's own items, when the app listed any: use the first one.
+    custom_items: [...JSON.stringify(body.messages ?? "").matchAll(/id \\"(\w+)\\"/g)].slice(0, 1).map((m) => ({ id: m[1], quantity: 2 })),
+    to_confirm: ["¿Pintan también el techo?"],
+    message: "Thank you for the opportunity. Here is your estimate.",
+  };
+}
+
+http.createServer((req, res) => {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
+  req.on("end", () => {
+    const body = raw ? JSON.parse(raw) : {};
+    const out = reply(body);
+    const text = out === null ? "ok" : JSON.stringify(out);
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({
+      id: "msg_mock", type: "message", role: "assistant", model: body.model ?? "mock",
+      content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null,
+      usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    }));
+  });
+}).listen(port, "127.0.0.1", () => console.log(`mock AI on http://127.0.0.1:${port}`));

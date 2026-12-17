@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { countCustomers, estimateStats, invoiceStats, listEstimates, listInvoices, readDb, requireBusiness } from "@/lib/data";
+import { countCustomers, estimateStats, invoiceStats, listEstimates, listFollowups, listInvoices, readDb, requireBusiness } from "@/lib/data";
+import { siteOrigin } from "@/lib/origin";
+import { FollowupList } from "../today/FollowupList";
 import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { Greeting } from "@/components/Greeting";
@@ -24,8 +26,11 @@ async function hasNewReply(businessId: string) {
 export default async function HomePage() {
   const { business } = await requireBusiness();
   const { t, lang } = await getT();
-  const [customers, stats, estimates, invoices, settings, newReply] = await Promise.all([
+  const [customers, stats, estimates, invoices, settings, newReply, followups, origin] = await Promise.all([
     countCustomers(), estimateStats(), listEstimates(), listInvoices(), getPlatformSettings(), hasNewReply(business.id),
+    // The follow-up card is extra: if it fails, Home still loads without it.
+    listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
+    siteOrigin(),
   ]);
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const { owed } = invoiceStats(invoices);
@@ -91,6 +96,18 @@ export default async function HomePage() {
           </Link>
         </div>
       </div>
+
+      {followups.length > 0 && (
+        <section className="mt-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="section-title">📌 {t.todayTitle} · {followups.length}</h2>
+            {followups.length > 3 && (
+              <Link href="/today" className="text-sm font-semibold text-brand">{t.seeAll}</Link>
+            )}
+          </div>
+          <FollowupList items={followups.slice(0, 3)} business={business} origin={origin} t={t} lang={lang} />
+        </section>
+      )}
 
       {customers === 0 ? (
         <Link href="/customers/new" className="card mt-4 flex items-center gap-3 active:bg-gray-50">

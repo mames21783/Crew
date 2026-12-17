@@ -9,14 +9,16 @@ import { customerText } from "@/lib/estimate-text";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
 import { paymentsConfigured } from "@/lib/stripe";
+import { isDemoViewer } from "@/lib/demo-server";
 import { PageHeader } from "@/components/PageHeader";
 import { ShareButtons } from "../../estimates/[id]/ShareButtons";
 import { InvoiceStatusBadge, methodLabel } from "../../money/InvoiceList";
 import { markInvoicePaid, markInvoiceUnpaid } from "../../money/actions";
 import { DeleteInvoiceButton } from "./DeleteInvoiceButton";
+import { formatDay } from "@/lib/dates";
 
 function formatDate(iso: string, lang: "es" | "en") {
-  return new Date(iso).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDay(iso, lang);
 }
 
 export default async function InvoicePage({ params }: PageProps<"/invoices/[id]">) {
@@ -33,7 +35,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
   const body = words.invoiceTextMessage(firstName, business.name, url);
   const { smsHref, whatsappHref, mailHref } = shareLinks(customer, body, words.invoiceEmailSubject(business.name, invoice.number));
 
-  const onlineReady = paymentsConfigured && Boolean(setup?.charges_enabled) && invoice.total_cents >= MIN_ONLINE_PAYMENT_CENTS;
+  const onlineReady = (paymentsConfigured || (await isDemoViewer())) && Boolean(setup?.charges_enabled) && invoice.total_cents >= MIN_ONLINE_PAYMENT_CENTS;
   const card = feeBreakdown(invoice.total_cents, "card");
   const bank = feeBreakdown(invoice.total_cents, "bank");
   const paidOnline = invoice.status === "paid" && (invoice.paid_method === "card" || invoice.paid_method === "bank");
@@ -163,13 +165,15 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
       )}
       {(invoice.status === "paid" || invoice.status === "void") && (
         <div className="mx-4 mt-4">
-          <a href={url} target="_blank" rel="noreferrer" className="btn-secondary">{t.seeAsCustomer}</a>
+          <a href={url} className="btn-secondary">{t.seeAsCustomer}</a>
         </div>
       )}
 
       {invoice.status === "open" && (
-        <form action={markInvoicePaid} className="card mx-4 mt-4 space-y-3">
-          <h2 className="font-bold">{t.markPaidTitle}</h2>
+        <details className="card mx-4 mt-4">
+        <summary className="cursor-pointer font-semibold text-gray-700">{t.markPaidTitle}</summary>
+        <form action={markInvoicePaid} className="mt-3 space-y-3">
+          <p className="text-sm text-muted">{t.markPaidHelp}</p>
           <input type="hidden" name="$id" value={invoice.id} />
           <div>
             <label htmlFor="method" className="field-label">{t.markPaidMethod}</label>
@@ -187,6 +191,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
           </div>
           <button className="btn-secondary">✓ {t.markPaid}</button>
         </form>
+        </details>
       )}
 
       {paidByHand && (

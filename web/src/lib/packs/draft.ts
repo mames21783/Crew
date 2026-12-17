@@ -5,6 +5,7 @@
 
 import { MATERIALS, PACKS, getPack, runPack } from "./index.ts";
 import type { MaterialKind, PriceBook, Settings, Values } from "./types.ts";
+import { customLabel, type CustomItem } from "../custom-items.ts";
 
 export type DraftCalculator = { pack: string; values: { field: string; value: string }[] };
 export type DraftExtraLine = {
@@ -19,6 +20,8 @@ export type Draft = {
   title: string;
   calculators: DraftCalculator[];
   extra_lines: DraftExtraLine[];
+  /** The owner's own items (from the prices screen) that the job uses, by id. */
+  custom_items?: { id: string; quantity: number }[];
   to_confirm: string[];
   message: string;
 };
@@ -69,6 +72,7 @@ export function draftToRows(
   settings: Settings,
   /** What the owner said. A line keeps a price only if that number appears in it, so a guessed price never slips in. */
   sourceText?: string,
+  customItems: CustomItem[] = [],
 ): DraftResult {
   const said = new Set(
     (sourceText ?? "").replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [],
@@ -100,6 +104,22 @@ export function draftToRows(
         pack: pack.id,
       });
     }
+  }
+
+  const usedOwn = new Set<string>();
+  for (const x of (draft.custom_items ?? []).slice(0, 30)) {
+    const item = customItems.find((i) => i.id === x.id);
+    if (!item || usedOwn.has(item.id)) continue;
+    usedOwn.add(item.id);
+    const q = Number(x.quantity);
+    rows.push({
+      kind: item.kind,
+      description: customLabel(item),
+      description_customer: "",
+      quantity: Number.isFinite(q) && q > 0 && q < 1_000_000 ? String(Math.round(q * 100) / 100) : "1",
+      price: (item.cents / 100).toFixed(2),
+      ...(item.pack && used.has(item.pack) ? { pack: item.pack } : {}),
+    });
   }
 
   for (const x of draft.extra_lines.slice(0, 30)) {
@@ -137,4 +157,12 @@ export function packCatalog(): string {
     });
     return `pack "${p.id}" — ${p.en} (${p.es}), trade ${p.trade}\n${fields.join("\n")}`;
   }).join("\n\n");
+}
+
+/** The owner's own items, for Claude. Sent with each request (it differs per business). */
+export function customCatalog(items: CustomItem[]): string {
+  return items
+    .slice(0, 150)
+    .map((i) => `- id "${i.id}": ${JSON.stringify(customLabel(i))}, ${i.kind}, $${(i.cents / 100).toFixed(2)}${i.unit ? ` per ${i.unit}` : ""}${i.pack ? ` (${i.pack})` : ""}`)
+    .join("\n");
 }

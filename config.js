@@ -18,6 +18,15 @@ window.APP_CONFIG = {
     phone: "(914) 555-0187",
   },
 
+  // Painting version of the demo (for painters). Open the demo link with
+  // ?oficio=pintura, or set demoTrade: "pintura" here to make it the default.
+  demoTrade: "",
+  paintingBusiness: {
+    name: "Rivera Painting & Remodeling",
+    owner: "Miguel",
+    phone: "(914) 555-0187",
+  },
+
   // Free live translation for messages you type yourself.
   // Set to false to use only the built-in sample phrases.
   liveTranslation: true,

@@ -45,6 +45,10 @@ export const customerText = {
     payTitle: (amount: string) => `Pay ${amount}`,
     payCard: "Pay by card",
     payCardSub: "Credit or debit card",
+    demoPay: "Pay by card (demo)",
+    demoPaySub: "Demo: no card is charged",
+    demoPayBank: "Pay from my bank (demo)",
+    demoPayBankSub: "Demo: no money moves",
     payBank: "Pay from bank account",
     payBankSub: "Bank transfer (ACH)",
     paySecure: "Secure payment by Stripe. We never see your card or bank details.",
@@ -60,6 +64,13 @@ export const customerText = {
     invoiceTextMessage: (name: string, business: string, url: string) =>
       `Hi ${name}, here is your invoice from ${business}: ${url}`,
     invoiceEmailSubject: (business: string, n: number) => `Your invoice #${n} from ${business}`,
+    // Friendly follow-ups the owner sends from "Para hoy".
+    followUpEstimate: (name: string, business: string, url: string) =>
+      `Hi ${name}, this is ${business}. Just checking in on the estimate we sent you. Any questions? Here it is again: ${url}`,
+    followUpEstimateExpiring: (name: string, business: string, url: string) =>
+      `Hi ${name}, this is ${business}. A quick reminder that your estimate expires soon. You can accept it here: ${url}`,
+    followUpInvoice: (name: string, business: string, url: string) =>
+      `Hi ${name}, this is ${business}. A friendly reminder about your invoice. You can see it and pay here: ${url} Thank you!`,
   },
   es: {
     estimate: "Presupuesto",
@@ -105,6 +116,10 @@ export const customerText = {
     payTitle: (amount: string) => `Pagar ${amount}`,
     payCard: "Pagar con tarjeta",
     payCardSub: "Tarjeta de crédito o débito",
+    demoPay: "Pagar con tarjeta (demo)",
+    demoPaySub: "Demo: no se cobra ninguna tarjeta",
+    demoPayBank: "Pagar desde mi banco (demo)",
+    demoPayBankSub: "Demo: no se mueve dinero",
     payBank: "Pagar desde su cuenta de banco",
     payBankSub: "Transferencia bancaria (ACH)",
     paySecure: "Pago seguro con Stripe. Nunca vemos los datos de su tarjeta o banco.",
@@ -120,6 +135,12 @@ export const customerText = {
     invoiceTextMessage: (name: string, business: string, url: string) =>
       `Hola ${name}, aquí está su factura de ${business}: ${url}`,
     invoiceEmailSubject: (business: string, n: number) => `Su factura #${n} de ${business}`,
+    followUpEstimate: (name: string, business: string, url: string) =>
+      `Hola ${name}, le saluda ${business}. Quería saber si pudo ver el presupuesto que le enviamos. ¿Tiene alguna pregunta? Aquí está otra vez: ${url}`,
+    followUpEstimateExpiring: (name: string, business: string, url: string) =>
+      `Hola ${name}, le saluda ${business}. Le recordamos que su presupuesto vence pronto. Puede aceptarlo aquí: ${url}`,
+    followUpInvoice: (name: string, business: string, url: string) =>
+      `Hola ${name}, le saluda ${business}. Un recordatorio amable sobre su factura. Puede verla y pagarla aquí: ${url} ¡Gracias!`,
   },
 };
 

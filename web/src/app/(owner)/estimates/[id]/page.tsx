@@ -12,11 +12,10 @@ import { StatusBadge } from "../StatusBadge";
 import { ShareButtons } from "./ShareButtons";
 import { DeleteEstimateButton } from "./DeleteEstimateButton";
 import { createInvoice } from "../../money/actions";
+import { formatDay } from "@/lib/dates";
 
 function formatDate(iso: string, lang: "es" | "en") {
-  // Dates without a time are shown as that calendar day, not shifted by time zone.
-  const date = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return date.toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDay(iso, lang);
 }
 
 export default async function EstimatePage({ params, searchParams }: PageProps<"/estimates/[id]">) {
@@ -230,7 +229,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
                 <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-3">✏️ {t.changeAndResend}</Link>
               </>
             )}
-            <a href={url} target="_blank" rel="noreferrer" className="btn-secondary mt-3">{t.seeAsCustomer}</a>
+            <a href={url} className="btn-secondary mt-3">{t.seeAsCustomer}</a>
           </>
         ) : (
           <>
