@@ -364,6 +364,17 @@ await step("english-switch", async () => {
   await page.getByRole("button", { name: "ES" }).first().click();
   await page.waitForLoadState("networkidle");
 });
+await step("owner-opens-demo", async () => {
+  await go("/demo");
+  await page.waitForURL(/\/home/);
+  await see("Volver a mi cuenta");
+});
+await step("demo-back-to-owner", async () => {
+  await tap(/Volver a mi cuenta/);
+  await page.waitForURL(/\/home/);
+  await see("Miguel");
+  if ((await page.innerText("body")).includes("Demo:")) throw new Error("still in the demo");
+});
 await step("sign-out", async () => {
   await go("/settings");
   await tap(/Salir|Cerrar sesión/);
