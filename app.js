@@ -9,10 +9,13 @@
   const QS = new URLSearchParams(location.search);
   const PAINT = /^(pintura|pintor|painting|painter)$/i.test(QS.get("oficio") || QS.get("trade") || CFG.demoTrade || "");
   const PAINT_BIZ = CFG.paintingBusiness || {};
-  const BIZ = PAINT ? PAINT_BIZ.name || "Rivera Painting & Remodeling" : (CFG.demoBusiness && CFG.demoBusiness.name) || "López Landscaping & Cleaning";
-  const OWNER = PAINT ? PAINT_BIZ.owner || "Miguel" : (CFG.demoBusiness && CFG.demoBusiness.owner) || "Carlos";
+  // Personalize a link for one owner: ?oficio=pintura&negocio=Luis%20Family%20Construction&dueno=Luis
+  const clean = (v) => (v || "").replace(/[<>]/g, "").trim().slice(0, 60);
+  const QBIZ = clean(QS.get("negocio")), QOWNER = clean(QS.get("dueno"));
+  const BIZ = QBIZ ? QBIZ : PAINT ? PAINT_BIZ.name || "Rivera Painting & Remodeling" : (CFG.demoBusiness && CFG.demoBusiness.name) || "López Landscaping & Cleaning";
+  const OWNER = QOWNER ? QOWNER : PAINT ? PAINT_BIZ.owner || "Miguel" : (CFG.demoBusiness && CFG.demoBusiness.owner) || "Carlos";
   const BIZ_PHONE = (PAINT ? PAINT_BIZ.phone : CFG.demoBusiness && CFG.demoBusiness.phone) || "(914) 555-0187";
-  const STORE_KEY = PAINT ? "crew-demo-paint-v1" : "crew-demo-v3";
+  const STORE_KEY = (PAINT ? "crew-demo-paint-v1" : "crew-demo-v3") + (QBIZ ? "-" + QBIZ.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "");
   const DAY = 864e5;
 
   document.title = BRAND + " — Demo";
@@ -310,10 +313,10 @@
         { id: "c6", name: "Karen Walsh", phone: "(914) 555-0164", address: "88 Pelham Rd, New Rochelle", color: "#eab308", autopay: false, channel: "sms", source: "sign", since: 28 },
       ],
       jobs: [
-        { id: "j1", cust: "c1", time: "8:00", ampm: "AM", svc: ["int_room", "ceiling"], price: 2500, freq: "once", crew: "Luis y Pedro", status: "inProgress", note: { es: "Día 2 de 3", en: "Day 2 of 3" }, depInv: "INV-1043", deposit: 1250 },
-        { id: "j2", cust: "c3", time: "9:00", ampm: "AM", svc: ["cabinets"], price: 3200, freq: "once", crew: "Miguel y Ana", status: "scheduled" },
-        { id: "j3", cust: "c5", time: "1:00", ampm: "PM", svc: ["visit"], price: 0, freq: "once", crew: "Miguel", status: "scheduled" },
-        { id: "j4", cust: "c2", time: "3:30", ampm: "PM", svc: ["drywall_fix"], price: 300, freq: "once", crew: "Luis y Pedro", status: "scheduled" },
+        { id: "j1", cust: "c1", time: "8:00", ampm: "AM", svc: ["int_room", "ceiling"], price: 2500, freq: "once", crew: "Pedro y José", status: "inProgress", note: { es: "Día 2 de 3", en: "Day 2 of 3" }, depInv: "INV-1043", deposit: 1250 },
+        { id: "j2", cust: "c3", time: "9:00", ampm: "AM", svc: ["cabinets"], price: 3200, freq: "once", crew: OWNER + " y Ana", status: "scheduled" },
+        { id: "j3", cust: "c5", time: "1:00", ampm: "PM", svc: ["visit"], price: 0, freq: "once", crew: OWNER, status: "scheduled" },
+        { id: "j4", cust: "c2", time: "3:30", ampm: "PM", svc: ["drywall_fix"], price: 300, freq: "once", crew: "Pedro y José", status: "scheduled" },
       ],
       invoices: [
         inv("INV-1044", "c3", [["deposit", 1, 1600]], 4, "unpaid", null, { kind: "deposit", estId: "EST-2048" }),
@@ -372,10 +375,10 @@
         { id: "c5", name: "Emily Park", phone: "(914) 555-0128", address: "3 Hillside Ct, Mamaroneck", color: "#14b8a6", autopay: false, channel: "sms", source: "sign", since: 8 },
       ],
       jobs: [
-        { id: "j1", cust: "c1", time: "8:00", ampm: "AM", svc: ["mow", "edge"], price: 75, freq: "weekly", crew: "Luis y Pedro", status: "done" },
-        { id: "j2", cust: "c3", time: "9:30", ampm: "AM", svc: ["leaves", "shrubs"], price: 295, freq: "once", crew: "Luis y Pedro", status: "inProgress" },
+        { id: "j1", cust: "c1", time: "8:00", ampm: "AM", svc: ["mow", "edge"], price: 75, freq: "weekly", crew: "Pedro y José", status: "done" },
+        { id: "j2", cust: "c3", time: "9:30", ampm: "AM", svc: ["leaves", "shrubs"], price: 295, freq: "once", crew: "Pedro y José", status: "inProgress" },
         { id: "j3", cust: "c2", time: "10:00", ampm: "AM", svc: ["house"], price: 150, freq: "biweekly", crew: "María y Rosa", status: "scheduled" },
-        { id: "j4", cust: "c5", time: "12:30", ampm: "PM", svc: ["mow", "edge"], price: 70, freq: "weekly", crew: "Luis y Pedro", status: "scheduled" },
+        { id: "j4", cust: "c5", time: "12:30", ampm: "PM", svc: ["mow", "edge"], price: 70, freq: "weekly", crew: "Pedro y José", status: "scheduled" },
         { id: "j5", cust: "c4", time: "2:00", ampm: "PM", svc: ["deep", "oven"], price: 320, freq: "once", crew: "María y Rosa", status: "scheduled" },
       ],
       invoices: [

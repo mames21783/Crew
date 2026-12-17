@@ -6,7 +6,7 @@ A Spanish-first business app for Latino-owned landscaping and cleaning crews. Th
 
 **Try it on your phone:** https://mames21783.github.io/Crew/
 
-**Painting version (for painters):** https://mames21783.github.io/Crew/?oficio=pintura — same demo with a painting company, painting jobs, deposits and painting voice examples. It keeps its own sample data, separate from the landscaping version.
+**Painting version (for painters):** https://mames21783.github.io/Crew/?oficio=pintura — same demo with a painting company, painting jobs, deposits and painting voice examples. It keeps its own sample data, separate from the landscaping version. Add `&negocio=Business%20Name&dueno=FirstName` to show a specific owner their own business name and greeting (each name keeps its own saved data).
 
 ## What you can show an owner
 
