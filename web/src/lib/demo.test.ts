@@ -1,0 +1,55 @@
+// Run with: npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cleanDemoText, isDemoEmail } from "./demo.ts";
+import { DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, DEMO_NOTES, DEMO_TRADES, fitDays, lineTotal } from "./demo-seed.ts";
+import { CUSTOMER_SOURCES } from "../config/sources.ts";
+
+test("only demo logins count as demo", () => {
+  assert.equal(isDemoEmail("1234@demo.cuadrix.app"), true);
+  assert.equal(isDemoEmail("1234@DEMO.cuadrix.app"), true);
+  assert.equal(isDemoEmail("owner@gmail.com"), false);
+  assert.equal(isDemoEmail("demo.cuadrix.app@gmail.com"), false);
+  assert.equal(isDemoEmail(null), false);
+});
+
+test("names from a demo link are cleaned", () => {
+  assert.equal(cleanDemoText("  Luis   Family <b>Construction</b> "), "Luis Family bConstruction/b");
+  assert.equal(cleanDemoText("x".repeat(200)).length, 80);
+  assert.equal(cleanDemoText(null), "");
+});
+
+test("sample data points at real customers and estimates", () => {
+  const customers = new Set(DEMO_CUSTOMERS.map((c) => c.key));
+  const estimates = new Set(DEMO_ESTIMATES.map((e) => e.key));
+  for (const e of DEMO_ESTIMATES) assert.ok(customers.has(e.customer), e.key);
+  for (const i of DEMO_INVOICES) assert.ok(estimates.has(i.estimate), i.estimate);
+  for (const n of DEMO_NOTES) assert.ok(customers.has(n.customer), n.customer);
+  for (const c of DEMO_CUSTOMERS) assert.ok((CUSTOMER_SOURCES as readonly string[]).includes(c.source), c.source);
+  for (const t of DEMO_TRADES) assert.match(t, /^[a-z_]{2,30}$/);
+});
+
+test("invoices only bill accepted estimates, and deposits are less than the job", () => {
+  for (const i of DEMO_INVOICES) {
+    const est = DEMO_ESTIMATES.find((e) => e.key === i.estimate)!;
+    assert.equal(est.status, "accepted", i.estimate);
+    if (i.kind === "deposit") assert.ok(i.depositCents! > 0 && i.depositCents! < lineTotal(est.lines));
+  }
+  for (const e of DEMO_ESTIMATES) for (const l of e.lines) {
+    assert.ok(l.qty > 0 && l.cents >= 0 && l.es && l.en, e.key);
+  }
+});
+
+test("'Para hoy' has something to show on day one", () => {
+  // Same waits as the real app: estimates after 3 days, invoices after 5.
+  const estimates = DEMO_ESTIMATES.filter((e) => e.status === "sent" && e.sentDays >= 3);
+  const invoices = DEMO_INVOICES.filter((i) => !i.paid && i.createdDays >= 5);
+  assert.ok(estimates.length + invoices.length >= 3);
+});
+
+test("this month's money stays inside the month", () => {
+  assert.equal(fitDays(10, new Date(2027, 0, 3)), 2);
+  assert.equal(fitDays(10, new Date(2027, 0, 1)), 0);
+  assert.equal(fitDays(10, new Date(2027, 0, 25)), 10);
+  assert.equal(fitDays(40, new Date(2027, 0, 3)), 40);
+});

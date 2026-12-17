@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isConfigured, supabaseKey, supabaseUrl } from "@/lib/env";
 
 /** Pages anyone can open without signing in. */
-const PUBLIC_PATHS = ["/login", "/auth", "/setup", "/e", "/i", "/privacy", "/api/stripe"];
+const PUBLIC_PATHS = ["/login", "/auth", "/setup", "/e", "/i", "/privacy", "/api/stripe", "/demo"];
 
 export async function updateSession(request: NextRequest) {
   try {

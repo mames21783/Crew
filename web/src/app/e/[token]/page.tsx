@@ -5,6 +5,7 @@ import { customerText } from "@/lib/estimate-text";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { getPublicEstimate } from "./data";
+import { isDemoToken } from "@/lib/demo-server";
 import { ResponseForm } from "./ResponseForm";
 import { PrintButton } from "./PrintButton";
 
@@ -137,7 +138,7 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
             {estimate.responded_at && ` · ${formatDate(estimate.responded_at, lang)}`}
           </p>
         ) : (
-          <ResponseForm token={token} disabled={estimate.preview} words={{
+          <ResponseForm token={token} disabled={estimate.preview && !(await isDemoToken("estimates", token))} words={{
             acceptTitle: words.acceptTitle, yourName: words.yourName, accept: words.accept,
             decline: words.decline, thanksAccepted: words.thanksAccepted,
             thanksDeclined: words.thanksDeclined, nameNeeded: words.nameNeeded, tryAgain: words.tryAgain,

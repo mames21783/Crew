@@ -7,6 +7,15 @@ import { siteOrigin } from "@/lib/origin";
 import { paymentsConfigured, stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
 import { isToken } from "./data";
+import { demoPayByToken } from "@/lib/demo-server";
+
+/** Demo only: the sample customer "pays by card". Nothing is charged. */
+export async function demoPayInvoice(formData: FormData) {
+  const token = String(formData.get("token") ?? "");
+  if (!isToken(token)) redirect("/");
+  const ok = await demoPayByToken(token, formData.get("method") === "bank" ? "bank" : "card");
+  redirect(ok ? `/i/${token}?paid=demo` : `/i/${token}?pay=error`);
+}
 
 /** The customer tapped "Pay": open Stripe's secure payment page for this invoice. */
 export async function payInvoice(formData: FormData) {
