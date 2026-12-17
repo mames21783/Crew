@@ -8,6 +8,7 @@ import { getPublicEstimate } from "./data";
 import { isDemoToken } from "@/lib/demo-server";
 import { ResponseForm } from "./ResponseForm";
 import { PrintButton } from "./PrintButton";
+import { formatDay } from "@/lib/dates";
 
 export async function generateMetadata({ params }: PageProps<"/e/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -19,12 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/e/[token]">): Pro
 }
 
 function formatDate(iso: string, lang: "es" | "en") {
-  const date = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return date.toLocaleDateString(lang === "es" ? "es-US" : "en-US", {
-    month: "long", day: "numeric", year: "numeric",
-    // Pilot businesses are in the New York area; date-only values are already local.
-    ...(iso.length === 10 ? {} : { timeZone: "America/New_York" }),
-  });
+  return formatDay(iso, lang, "long");
 }
 
 export default async function PublicEstimatePage({ params }: PageProps<"/e/[token]">) {

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Click through every main screen of Cuadrix at phone size, before a merge.
+#
+#   bash e2e/run-local.sh          # private local database (needs Docker)
+#   bash e2e/run-local.sh test     # the cuadrix-test Supabase project
+#
+# Never the real database: "test" mode reads TEST_SUPABASE_* only.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+MODE="${1:-local}"
+
+if [ "$MODE" = "test" ]; then
+  : "${TEST_SUPABASE_URL:?set TEST_SUPABASE_URL}" "${TEST_SUPABASE_PUBLISHABLE_KEY:?}" "${TEST_SUPABASE_SECRET_KEY:?}"
+  SB_URL="$TEST_SUPABASE_URL"; SB_PUB="$TEST_SUPABASE_PUBLISHABLE_KEY"; SB_SECRET="$TEST_SUPABASE_SECRET_KEY"
+else
+  docker info >/dev/null 2>&1 || (dockerd >/tmp/dockerd.log 2>&1 &) ; sleep 3
+  # Local Supabase: applies supabase/migrations. Only the services the app uses.
+  # Retried: right after a previous run the database can still be starting.
+  started=""
+  for _ in 1 2 3; do
+    npx -y supabase@latest start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,storage-api,postgres-meta,supavisor >/tmp/supabase-start.log 2>&1 && { started=1; break; }
+    sleep 10
+  done
+  [ -n "$started" ] || { tail -20 /tmp/supabase-start.log; exit 1; }
+  npx -y supabase@latest db reset >/tmp/supabase-reset.log 2>&1 || { tail -20 /tmp/supabase-reset.log; exit 1; }
+  # The database restarts after a reset; wait until it answers.
+  for _ in $(seq 30); do STATUS=$(npx -y supabase@latest status -o json 2>/dev/null) && break; sleep 2; done
+  SB_URL=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).API_URL')
+  SB_PUB=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).PUBLISHABLE_KEY')
+  SB_SECRET=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).SECRET_KEY')
+fi
+
+# Stand-in for the Claude API, so voice estimates can be tested for free.
+node e2e/mock-ai.mjs >/tmp/mock-ai.log 2>&1 & MOCK=$!
+# Explicit env wins over .env.local and over any ANTHROPIC_BASE_URL already set.
+NEXT_PUBLIC_SUPABASE_URL="$SB_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" \
+NEXT_PUBLIC_LOGIN_METHODS=email ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://127.0.0.1:4010 \
+STRIPE_SECRET_KEY= FOUNDER_EMAILS= \
+  npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
+trap 'kill $MOCK $APP 2>/dev/null || true' EXIT
+for _ in $(seq 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
+
+SUPABASE_URL="$SB_URL" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs

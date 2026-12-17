@@ -1,0 +1,26 @@
+# Click-through before merge
+
+`e2e/click-through.mjs` acts like a painter on an iPhone: signs in, sets up the business, adds two fake customers, writes a note, makes a voice estimate and a manual one, sends the link, accepts it as the customer, asks for a 50% deposit, marks it paid with Zelle, bills the rest, follows up from Para hoy (estimate and invoice), and opens customer history, Tu negocio, Cobros, settings, prices, plan, Ayuda, privacy, the English switch and sign-out. It fails a step on any crash, server error, React hydration mismatch or missing text, and saves a full-page screenshot of every step in `e2e/shots/`.
+
+Run it before merging any change to the app:
+
+```bash
+cd web
+npm ci
+bash e2e/run-local.sh        # private local database in Docker (default)
+bash e2e/run-local.sh test   # the cuadrix-test Supabase project (TEST_SUPABASE_* env vars)
+```
+
+It ends with "31 of 31 steps passed". Look at the screenshots of the screens you changed.
+
+## How it works
+
+- **Database.** Local mode starts Supabase in Docker and runs every file in `supabase/migrations`, from empty, each time. `supabase/config.jsonc` sets `auto_expose_new_tables: false` so tables get only the permissions our migrations give, like the cloud projects. (With the default, a missing permission works locally and breaks for real owners.) Test mode uses the cuadrix-test project; new migrations must be run there first.
+- **Sign-in.** Sign-in is by emailed code, so the script makes a sign-in link with the Supabase admin API and opens `/auth/callback?token_hash=...` — the same page the email link opens.
+- **Voice estimates.** `e2e/mock-ai.mjs` stands in for the Claude API with a fixed answer (painting, 2 rooms 12×14, move furniture $150). This tests our side (the request, the calculators, the lines) for free; it does not test how well Claude understands Spanish.
+- **Not covered:** real card or bank payments (Stripe), the microphone itself, sending WhatsApp/text/email (those open the owner's own apps), the founder area.
+- Each run makes a new owner (`owner-<random>@cuadrix-test.local`), so runs don't collide. Never point it at the real database or the live app; the script refuses `crew-jet-nine`.
+
+## Adding a step
+
+Add a `await step("name", async () => { ... })` block in `click-through.mjs`. Helpers: `go(path)`, `see(text)` (waits for visible text, any case), `tap(/button name/)`, `link(/link name/)`.

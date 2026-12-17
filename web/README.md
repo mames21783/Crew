@@ -91,6 +91,10 @@ In Supabase → SQL Editor, run `web/supabase/migrations/0010_followups.sql` onc
 
 In Supabase → SQL Editor, run `web/supabase/migrations/0011_customer_history.sql` once. It adds "¿Cómo te encontró?" on customers and quick notes. Until it's run, customer pages still show the history, but notes can't be saved.
 
+### 8. Para hoy on unpaid invoices
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0012_invoice_followup_grant.sql` once (one line). It lets **Listo** and **Escribir** hide an unpaid invoice from Para hoy for a few days. Until it's run, they work for estimates but not for invoices. Run it in the **cuadrix-test** project too.
+
 ## For developers
 
 ```bash
@@ -108,7 +112,7 @@ npx supabase start   # applies supabase/migrations, prints the local URL and pub
 
 Sign-in emails go to Mailpit at http://127.0.0.1:54324.
 
-Checks before a pull request: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
+Checks before a pull request: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm test`, and the phone click-through `bash e2e/run-local.sh` (see [e2e/README.md](e2e/README.md)).
 
 ## Demo mode ("Probar demo")
 

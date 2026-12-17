@@ -20,9 +20,12 @@ type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type Row = ItemInput & { key: number; pack?: string; fromDraft?: boolean };
 type CustomerOption = { id: string; name: string; language: "en" | "es"; tax?: TaxHint | null };
 
+// Rows added on the phone get keys from this counter. The first rows use fixed
+// keys (-1, -2...) instead, so the server and the phone draw the same page
+// (a shared counter differs between them and breaks the labels' links).
 let nextKey = 1;
-const emptyRow = (): Row => ({
-  key: nextKey++,
+const emptyRow = (key = nextKey++): Row => ({
+  key,
   kind: "labor",
   description: "",
   description_customer: "",
@@ -34,12 +37,12 @@ function startingRows(state: FormState, estimate?: EstimateWithItems): Row[] {
   if (state.values?.$items) {
     try {
       const saved = JSON.parse(state.values.$items) as ItemInput[];
-      if (saved.length) return saved.map((i) => ({ ...i, key: nextKey++ }));
+      if (saved.length) return saved.map((i, n) => ({ ...i, key: -(n + 1) }));
     } catch {}
   }
   if (estimate?.estimate_items.length) {
-    return estimate.estimate_items.map((i) => ({
-      key: nextKey++,
+    return estimate.estimate_items.map((i, n) => ({
+      key: -(n + 1),
       kind: i.kind,
       description: i.description,
       description_customer: i.description_customer,
@@ -47,7 +50,7 @@ function startingRows(state: FormState, estimate?: EstimateWithItems): Row[] {
       price: (i.unit_price_cents / 100).toFixed(2),
     }));
   }
-  return [emptyRow()];
+  return [emptyRow(-1)];
 }
 
 export function EstimateForm({
