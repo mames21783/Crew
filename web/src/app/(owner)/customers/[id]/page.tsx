@@ -33,7 +33,8 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const customer = await getCustomer(id);
   if (!customer || customer.archived) notFound();
   const [estimates, invoices, notes] = await Promise.all([
-    listEstimates(customer.id), listInvoices(customer.id), listCustomerNotes(customer.id),
+    listEstimates(customer.id), listInvoices(customer.id),
+    listCustomerNotes(customer.id).catch((error) => { console.error("listCustomerNotes failed", error); return []; }),
   ]);
   const history = customerHistory(estimates, invoices, notes);
   const totals = customerTotals(estimates, invoices);
