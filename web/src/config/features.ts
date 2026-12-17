@@ -41,7 +41,9 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
   {
     es: "Tu negocio", en: "Your business",
     items: [
-      f("👥", "Clientes", "Customers", "Todos tus clientes en un lugar.", "All your customers in one place.", true),
+      f("👥", "Clientes con historial", "Customers with full history", "Estimados, facturas, pagos y notas de cada cliente.", "Every customer's estimates, invoices, payments and notes.", true),
+      f("📌", "Para hoy", "Today's follow-ups", "Te dice a quién escribir hoy para ganar más trabajos y cobrar.", "Tells you who to message today to win jobs and get paid.", true),
+      f("📊", "Reporte de tu negocio", "Business report", "Cuánto cobraste, cuánto te deben y de dónde vienen tus clientes.", "What you collected, what's owed and where customers come from.", true),
       f("⭐", "Reseñas de Google", "Google reviews", "Pídelas y contéstalas desde la app.", "Ask for them and answer from the app."),
       f("📋", "Recordatorios de papeles", "Paperwork reminders", "Licencias, seguros, permisos y 1099.", "Licenses, insurance, permits and 1099s."),
     ],

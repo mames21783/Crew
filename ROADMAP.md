@@ -20,6 +20,9 @@ Michael reviews and merges. The order can change after owner interviews.
 - **Cuadrix HQ**, the founder's private dashboard (`/founder`): every owner with their plan, activity, money collected and Cuadrix's fees; profit and loss by month (plan revenue, card fees, AI and voice costs logged per request, and Cuadrix's own bills); cost and margin per owner; a support inbox (owners write from Ajustes → Ayuda and see the answer in the app); private notes and to-dos per owner; a home-screen announcement; a CSV export; and a system check of keys and setup files.
 - **Monthly plans through Stripe Billing**: owners pick Solo, Cuadrilla or Empresa in Ajustes → Tu plan, pay on Stripe's page, and change their card or cancel in Stripe's portal. The first 1,000 to pay get a founding-member number (price locked for life). Plans stay closed during the free pilot until the founder opens them. The founder can also give an owner a plan for free.
 - Sales tax filled in from the customer's ZIP code: the full county rate in New York (Yonkers and NYC included), the state rate elsewhere with a note when local tax can add more. The owner can change it, with a reminder about NY capital improvements.
+- **Para hoy**: Home lists who to message today (unanswered estimates, with "lo vio" when the customer opened it; estimates about to expire; unpaid invoices), with one tap to nudge on WhatsApp in the customer's language.
+- **Customer history**: each customer shows paid, owed and jobs won, plus one timeline of estimates, invoices, payments and quick notes, and "¿Cómo te encontró?".
+- **Tu negocio** report (from Cobros): collected this month, last month or year, by payment method; owed today; estimates sent, won and close rate; average job; sales tax collected; payment fees; where customers come from.
 
 ## Daily operating system (Dec 17, 2026)
 

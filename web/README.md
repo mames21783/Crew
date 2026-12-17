@@ -87,6 +87,10 @@ Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadri
 
 In Supabase → SQL Editor, run `web/supabase/migrations/0010_followups.sql` once. It only adds two columns, so it's safe before or after the app update. Until it's run, the list still shows, but "Listo" and "Escribir" can't hide an item for a few days.
 
+### 7. Customer history
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0011_customer_history.sql` once. It adds "¿Cómo te encontró?" on customers and quick notes. Until it's run, customer pages still show the history, but notes can't be saved.
+
 ## For developers
 
 ```bash

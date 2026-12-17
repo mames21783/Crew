@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireBusiness } from "@/lib/data";
+import { CUSTOMER_SOURCES } from "@/config/sources";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
 
@@ -14,7 +15,18 @@ const schema = z.object({
   address: z.string().trim().max(300).default(""),
   language: z.enum(["en", "es"]).default("en"),
   notes: z.string().trim().max(2000).default(""),
+  source: z.enum(["", ...CUSTOMER_SOURCES]).catch(""),
 });
+
+/** Saves without "source" when the customer-history setup file (0011) isn't run yet. */
+function withoutMissingSource<T extends { source?: string }>(row: T, error: { code?: string; message?: string } | null) {
+  if (!error) return null;
+  const missing = error.code === "PGRST204" || error.code === "42703";
+  if (!missing || !error.message?.includes("source")) return null;
+  const rest = { ...row };
+  delete rest.source;
+  return rest;
+}
 
 function check(formData: FormData) {
   const values = formValues(formData);
@@ -33,12 +45,11 @@ export async function createCustomer(_prev: FormState, formData: FormData): Prom
   if (!result.data) return result.state;
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("customers")
-    .insert({ ...result.data, business_id: business.id })
-    .select("id")
-    .single();
-  if (error) {
+  const insert = (row: Record<string, unknown>) => supabase.from("customers").insert(row).select("id").single();
+  let { data, error } = await insert({ ...result.data, business_id: business.id });
+  const retry = withoutMissingSource({ ...result.data, business_id: business.id }, error);
+  if (retry) ({ data, error } = await insert(retry));
+  if (error || !data) {
     console.error("createCustomer failed", error);
     return { error: "errorGeneric", values: result.values };
   }
@@ -54,11 +65,10 @@ export async function updateCustomer(_prev: FormState, formData: FormData): Prom
   if (!result.data) return result.state;
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("customers")
-    .update(result.data)
-    .eq("id", id)
-    .eq("business_id", business.id);
+  const update = (row: Record<string, unknown>) => supabase.from("customers").update(row).eq("id", id).eq("business_id", business.id);
+  let { error } = await update(result.data);
+  const retry = withoutMissingSource(result.data, error);
+  if (retry) ({ error } = await update(retry));
   if (error) {
     console.error("updateCustomer failed", error);
     return { error: "errorGeneric", values: result.values };
@@ -81,4 +91,30 @@ export async function deleteCustomer(formData: FormData) {
   if (error) console.error("deleteCustomer failed", error);
   revalidatePath("/customers");
   redirect("/customers");
+}
+
+export async function addCustomerNote(customerId: string, body: string) {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return { ok: false };
+  const text = body.trim().slice(0, 1000);
+  if (!text) return { ok: false };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("customer_notes")
+    .insert({ business_id: business.id, customer_id: customerId, body: text });
+  if (error) {
+    console.error("addCustomerNote failed", error);
+    return { ok: false };
+  }
+  revalidatePath(`/customers/${customerId}`);
+  return { ok: true };
+}
+
+export async function deleteCustomerNote(customerId: string, noteId: string) {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return;
+  const supabase = await createClient();
+  const { error } = await supabase.from("customer_notes").delete().eq("id", noteId).eq("business_id", business.id);
+  if (error) console.error("deleteCustomerNote failed", error);
+  revalidatePath(`/customers/${customerId}`);
 }
