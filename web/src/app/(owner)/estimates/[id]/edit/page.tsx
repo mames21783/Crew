@@ -31,7 +31,7 @@ export default async function EditEstimatePage({ params }: PageProps<"/estimates
     <main>
       <PageHeader title={`${t.estimateNo}${estimate.number}`} backHref={`/estimates/${id}`} backLabel={t.back} />
       <EstimateForm t={t} lang={lang} action={saveEstimate} customers={options} trades={business.trades ?? []}
-          prices={business.price_book} settings={business.calc_settings}
+          prices={business.price_book} settings={business.calc_settings} customItems={business.custom_items}
         estimate={estimate} cancelHref={`/estimates/${id}`} note={note} />
     </main>
   );

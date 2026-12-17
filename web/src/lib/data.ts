@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isTrade, type TradeKey } from "@/config/trades";
 import type { CustomerSource } from "@/config/sources";
 import { dueFollowups, type Followup, type FollowupSource } from "@/lib/followups";
+import { readCustomItems, type CustomItem } from "@/lib/custom-items";
 import type { ReportCustomer, ReportEstimate, ReportInvoice } from "@/lib/report";
 
 export type Role = "owner" | "office" | "crew_lead" | "worker";
@@ -23,6 +24,10 @@ export type Business = {
   price_book: Record<string, number>;
   /** The owner's own calculator measurements. Missing keys use defaults. */
   calc_settings: Record<string, number>;
+  /** The owner's own materials and line items. Empty before 0013 is run. */
+  custom_items: CustomItem[];
+  /** False when the custom_items column doesn't exist yet (0013 not run). */
+  custom_items_ready: boolean;
   owner_language: "es" | "en";
 };
 
@@ -77,7 +82,8 @@ export const getMembership = cache(
     const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
     const b = business as Business;
     return {
-      business: { ...b, trades: (b.trades ?? []).filter(isTrade), price_book: b.price_book ?? {}, calc_settings: b.calc_settings ?? {} },
+      business: { ...b, trades: (b.trades ?? []).filter(isTrade), price_book: b.price_book ?? {}, calc_settings: b.calc_settings ?? {},
+        custom_items: readCustomItems(b.custom_items), custom_items_ready: "custom_items" in b },
       role: data.role as Role,
     };
   },

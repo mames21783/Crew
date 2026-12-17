@@ -15,6 +15,13 @@ import {
   type TakeoffLine,
   type Values,
 } from "@/lib/packs";
+import { customLabel, customLine, findCustom, type CustomItem } from "@/lib/custom-items";
+
+/** The name of a calculator line: a pack material, or one of the owner's own items. */
+export function lineName(key: string, lang: Lang, custom: CustomItem[]): string {
+  const own = findCustom(key, custom);
+  return own ? customLabel(own) : (MATERIALS[key]?.[lang] ?? key);
+}
 
 function FieldInput({ field, lang, value, onChange }: {
   field: Field;
@@ -59,12 +66,14 @@ function FieldInput({ field, lang, value, onChange }: {
 }
 
 /** Measurements in, priced materials out, added to the estimate with one tap. */
-export function Calculator({ t, lang, prices, settings, trades, onAdd, alreadyOn }: {
+export function Calculator({ t, lang, prices, settings, trades, customItems = [], onAdd, alreadyOn }: {
   t: Dict;
   lang: Lang;
   prices: PriceBook;
   settings: Settings;
   trades: string[];
+  /** The owner's own items, shown under the calculator they were added to. */
+  customItems?: CustomItem[];
   /** `replace` swaps out lines this calculator put on the estimate before. */
   onAdd: (lines: TakeoffLine[], packId: string, replace: boolean) => void;
   /** True when this calculator's lines are already on the estimate. */
@@ -76,6 +85,8 @@ export function Calculator({ t, lang, prices, settings, trades, onAdd, alreadyOn
   const [packId, setPackId] = useState(packs[0].id);
   const [showAll, setShowAll] = useState(false);
   const [values, setValues] = useState<Record<string, Values>>({});
+  /** How many of each of the owner's own items, by item id. */
+  const [counts, setCounts] = useState<Record<string, string>>({});
 
   if (!open) {
     return (
@@ -93,7 +104,11 @@ export function Calculator({ t, lang, prices, settings, trades, onAdd, alreadyOn
   const setValue = (id: string, v: string | boolean) =>
     setValues((all) => ({ ...all, [pack.id]: { ...all[pack.id], [id]: v } }));
   const result = runPack(pack, packValues, settings, prices);
-  const lines = result.lines;
+  const mine = customItems.filter((i) => i.pack === pack.id);
+  const ownLines = mine
+    .map((i) => customLine(i, Number(String(counts[i.id] ?? "").replace(",", "."))))
+    .filter((l): l is TakeoffLine => l !== null);
+  const lines = [...result.lines, ...ownLines];
   const total = lines.reduce((sum, l) => sum + Math.round(l.quantity * l.unit_price_cents), 0);
   const shown = pack.fields.filter((f) => fieldVisible(pack, f, packValues));
   const checks = shown.filter((f) => f.type === "check");
@@ -136,17 +151,39 @@ export function Calculator({ t, lang, prices, settings, trades, onAdd, alreadyOn
         </div>
       )}
 
+      {mine.length > 0 ? (
+        <div className="space-y-2 rounded-xl border border-line p-3">
+          <p className="text-sm font-bold">{t.customCalcTitle}</p>
+          <p className="text-xs text-muted">{t.customCalcHelp}</p>
+          <ul className="space-y-2">
+            {mine.map((i) => (
+              <li key={i.id} className="flex items-center gap-2 text-sm">
+                <label htmlFor={`own-${i.id}`} className="min-w-0 flex-1">
+                  {i.name}
+                  <span className="block text-xs text-muted">{formatMoney(i.cents, lang)}{i.unit ? ` / ${i.unit}` : ""}</span>
+                </label>
+                <input id={`own-${i.id}`} inputMode="decimal" placeholder="0" className="field-input w-20 px-2 py-2 text-right"
+                  value={counts[i.id] ?? ""} onChange={(e) => setCounts((c) => ({ ...c, [i.id]: e.target.value }))}
+                  onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <Link href={`/settings/prices?at=${pack.id}#pack-${pack.id}`} target="_blank" className="block text-xs font-semibold text-brand">+ {t.customCalcEmpty}</Link>
+      )}
+
       {lines.length === 0 ? (
         <p className="text-sm text-muted">{t.calcEmpty}</p>
       ) : (
         <>
-          <p className="rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark" aria-live="polite">{result.summary[lang]}</p>
+          <p className="rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark" aria-live="polite">{result.lines.length > 0 ? result.summary[lang] : t.customCalcTitle}</p>
           <ul className="divide-y divide-line" aria-live="polite">
             {lines.map((l) => (
               <li key={l.key + l.why.en} className="flex gap-2 py-2 text-sm">
                 <span className="w-12 shrink-0 font-bold tabular-nums">{l.quantity}</span>
                 <span className="min-w-0 flex-1">
-                  {MATERIALS[l.key][lang]}
+                  {lineName(l.key, lang, customItems)}
                   <span className="block text-xs text-muted">{l.why[lang]}</span>
                 </span>
                 <span className="font-semibold tabular-nums">{formatMoney(Math.round(l.quantity * l.unit_price_cents), lang)}</span>

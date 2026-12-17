@@ -174,6 +174,30 @@ await step("customer-note", async () => {
   await see("Llamó, quiere empezar en enero");
 });
 
+await step("own-item-add", async () => {
+  await go("/settings/prices");
+  const box = page.locator("#pack-painting");
+  await box.locator('input[name="new_painting_name"]').fill("Masilla TEST");
+  await box.locator('input[name="new_painting_unit"]').fill("tubo");
+  await box.locator('input[name="new_painting_price"]').fill("8.99");
+  await box.getByRole("button", { name: /Agregar$/ }).click();
+  await page.waitForURL(/custom=added/);
+  await see("Agregado");
+  await page.reload({ waitUntil: "networkidle" });
+  if ((await page.locator('#pack-painting input[value="Masilla TEST"]').count()) !== 1) throw new Error("own item not kept after reload");
+});
+
+await step("own-item-in-calculator", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  await tap(/Calcular materiales/);
+  await page.getByRole("tab", { name: "Pintura" }).click();
+  await page.getByLabel(/Masilla TEST/).fill("3");
+  await see("26.97");
+  await tap(/Agregar al estimado/);
+  const lines = await page.locator('[id^="d-"]').evaluateAll((els) => els.map((e) => e.value));
+  if (!lines.includes("Masilla TEST (tubo)")) throw new Error("own item not on the estimate");
+});
+
 await step("voice-estimate-ai-draft", async () => {
   await go(`/estimates/new?customer=${customerA}`);
   await page.fill("#ai-text", "pintar dos cuartos de 12 por 14, mover muebles 150");
@@ -185,6 +209,9 @@ await step("voice-estimate-ai-draft", async () => {
   for (let i = 0; i < (await prices.count()); i++) {
     if (!(await prices.nth(i).inputValue())) await prices.nth(i).fill("25");
   }
+  // The voice draft used the owner's own item, with their price.
+  const drafted = await page.locator('[id^="d-"]').evaluateAll((els) => els.map((e) => e.value));
+  if (!drafted.includes("Masilla TEST (tubo)")) throw new Error("voice draft skipped the owner's own item");
   await tap(/^Guardar$/);
   await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
   estimateId = page.url().split("/").pop();

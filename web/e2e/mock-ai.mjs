@@ -16,6 +16,8 @@ function reply(body) {
     title: "Interior painting, 2 bedrooms",
     calculators: [{ pack: "painting", values: [{ field: "length", value: "12" }, { field: "width", value: "14" }, { field: "rooms", value: "2" }] }],
     extra_lines: [{ kind: "labor", es: "Mover muebles", en: "Move furniture", quantity: 1, unit_price_dollars: 150 }],
+    // The owner's own items, when the app listed any: use the first one.
+    custom_items: [...JSON.stringify(body.messages ?? "").matchAll(/id \\"(\w+)\\"/g)].slice(0, 1).map((m) => ({ id: m[1], quantity: 2 })),
     to_confirm: ["¿Pintan también el techo?"],
     message: "Thank you for the opportunity. Here is your estimate.",
   };
