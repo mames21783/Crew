@@ -1,0 +1,347 @@
+// Cuadrix click-through: signs in a fake test owner, adds fake customers and
+// clicks through every main screen at phone size, saving a screenshot of each.
+// See e2e/README.md for how to run it. NEVER point this at the real database.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+
+// Plain require so a globally installed Playwright is found too (npm i -g playwright).
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
+
+const BASE = process.env.APP_URL || "http://localhost:3000";
+const SB_URL = (process.env.SUPABASE_URL || "http://127.0.0.1:54321").replace(/\/+$/, "");
+const SB_SECRET = process.env.SUPABASE_SECRET_KEY || "";
+const OUT = process.env.SHOTS_DIR || path.resolve("e2e/shots");
+const PROD_HINTS = (process.env.PROD_SUPABASE_REFS || "").split(",").filter(Boolean);
+
+if (!SB_SECRET) throw new Error("Set SUPABASE_SECRET_KEY (the TEST project's secret key, or the local one).");
+if (PROD_HINTS.some((ref) => SB_URL.includes(ref)) || /crew-jet-nine/.test(BASE)) {
+  throw new Error("This looks like the real app or database. Use the test project or local Supabase only.");
+}
+fs.mkdirSync(OUT, { recursive: true });
+
+const run = Date.now().toString(36);
+const EMAIL = `owner-${run}@cuadrix-test.local`;
+const results = [];
+let shotNo = 0;
+let expectNotFound = false;
+
+// ---------- helpers ----------
+async function admin(pathname, { method = "GET", body, rest = false } = {}) {
+  const url = `${SB_URL}/${rest ? "rest/v1" : "auth/v1/admin"}/${pathname}`;
+  const res = await fetch(url, {
+    method,
+    headers: { apikey: SB_SECRET, Authorization: `Bearer ${SB_SECRET}`, "content-type": "application/json", Prefer: "return=representation" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${pathname} → ${res.status} ${text.slice(0, 200)}`);
+  return text ? JSON.parse(text) : null;
+}
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write"] });
+const page = await ctx.newPage();
+let problems = [];
+page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
+page.on("console", (m) => {
+  if (m.type() !== "error") return;
+  const text = m.text();
+  // The test browser sets caret-color on inputs, which React reports as a hydration mismatch. Not an app bug.
+  if (text.includes("hydrat")) {
+    // Keep only the lines React marks as different (+ client, - server).
+    const diff = text.split("\n").filter((l) => /^[+-] /.test(l.trim()) && !l.includes("caret-color"));
+    if (diff.length) problems.push(`hydration mismatch: ${diff.slice(0, 6).map((l) => l.trim()).join(" | ").slice(0, 400)}`);
+    return;
+  }
+  problems.push(`console: ${text.slice(0, 300)}`);
+});
+page.on("response", (r) => { if (r.status() >= 500) problems.push(`HTTP ${r.status()} ${r.url()}`); });
+
+async function shot(name) {
+  shotNo += 1;
+  const file = path.join(OUT, `${String(shotNo).padStart(2, "0")}-${name}.png`);
+  await page.screenshot({ path: file, fullPage: true });
+  return file;
+}
+
+async function step(name, fn) {
+  problems = [];
+  let error = null;
+  try { await fn(); } catch (e) { error = e.message.split("\n")[0]; }
+  await page.waitForTimeout(300);
+  const body = await page.innerText("body").catch(() => "");
+  if (expectNotFound) { expectNotFound = false; problems = problems.filter((p) => !p.includes("404")); }
+  else if (/Application error|Internal Server Error|This page could not be found|Something went wrong|Algo salió mal/i.test(body)) problems.push("error page shown");
+  const file = await shot(name).catch(() => "");
+  const ok = !error && problems.length === 0;
+  results.push({ name, ok, error, problems: [...problems], url: page.url(), file });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${error ? `\n      ${error}` : ""}${problems.map((p) => `\n      ${p}`).join("")}`);
+}
+
+const go = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
+/** Wait until the page's visible text contains this. */
+async function see(text, on = page) {
+  const until = Date.now() + 10000;
+  while (Date.now() < until) {
+    // innerText follows CSS uppercase, so compare without case.
+    if ((await on.innerText("body").catch(() => "")).toLowerCase().includes(text.toLowerCase())) return;
+    await on.waitForTimeout(250);
+  }
+  throw new Error(`never saw "${text}" on ${on.url()}`);
+}
+const tap = (name) => page.getByRole("button", { name }).first().click();
+const link = (name) => page.getByRole("link", { name }).first().click();
+
+// ---------- the click-through ----------
+let customerA, customerB, estimateId, estimateToken, invoiceId;
+
+await step("sign-in-page", async () => {
+  await go("/login");
+  await see("Entrar");
+});
+
+await step("sign-in-with-code-link", async () => {
+  await admin("users", { method: "POST", body: { email: EMAIL, email_confirm: true } });
+  const link = await admin("generate_link", { method: "POST", body: { type: "magiclink", email: EMAIL } });
+  const token = link.hashed_token ?? link.properties?.hashed_token;
+  await go(`/auth/callback?token_hash=${token}&type=magiclink`);
+  await page.waitForURL(/onboarding|home/);
+});
+
+await step("onboarding", async () => {
+  await page.fill("#name", "Rivera Painting TEST");
+  await page.fill("#owner_name", "Miguel Prueba");
+  await page.fill("#phone", "(914) 555-0100");
+  await page.locator('input[name="trades"][value="landscaping"]').uncheck();
+  await page.locator('input[name="trades"][value="painting"]').check();
+  await tap(/Guardar y seguir/);
+  await page.waitForURL(/\/home/);
+  await see("Miguel");
+});
+
+await step("add-customer-1", async () => {
+  await go("/customers/new");
+  await page.fill("#name", "Jane Testcustomer");
+  await page.fill("#phone", "(914) 555-0111");
+  await page.fill("#address", "12 Main St, White Plains, NY 10601");
+  await page.fill("#email", "jane@example.com");
+  await page.locator('label:has(input[name="source"][value="referral"])').click();
+  await page.fill("#notes", "Prefers mornings");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+  customerA = page.url().split("/").pop();
+  await see("Jane Testcustomer");
+});
+
+await step("add-customer-2-spanish", async () => {
+  await go("/customers/new");
+  await page.fill("#name", "José Prueba");
+  await page.fill("#phone", "(914) 555-0122");
+  await page.locator('label:has(input[name="language"][value="es"])').click();
+  await page.locator('label:has(input[name="source"][value="facebook"])').click();
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+  customerB = page.url().split("/").pop();
+});
+
+await step("broken-customer-link-shows-not-found", async () => {
+  const res = await page.goto(BASE + "/customers/not-a-real-id");
+  if (res.status() !== 404) throw new Error(`expected 404, got ${res.status()}`);
+  expectNotFound = true;
+});
+
+await step("customers-list-and-search", async () => {
+  await go("/customers");
+  await see("Jane Testcustomer");
+  await see("José Prueba");
+  const search = page.locator('input[type="search"], input[name="q"]').first();
+  if (await search.count()) {
+    await search.fill("Jane");
+    await search.press("Enter");
+    await page.waitForLoadState("networkidle");
+    await see("Jane Testcustomer");
+  }
+});
+
+await step("customer-note", async () => {
+  await go(`/customers/${customerA}`);
+  const box = page.getByPlaceholder(/Llamó/).first();
+  await box.fill("Llamó, quiere empezar en enero");
+  await tap(/Agregar nota|Guardar/);
+  await see("Llamó, quiere empezar en enero");
+  await page.reload({ waitUntil: "networkidle" });
+  await see("Llamó, quiere empezar en enero");
+});
+
+await step("voice-estimate-ai-draft", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  await page.fill("#ai-text", "pintar dos cuartos de 12 por 14, mover muebles 150");
+  await tap(/Armar estimado/);
+  await see("Listo");
+  await page.fill("#title", "Pintura interior TEST");
+  // Every line needs a price before saving.
+  const prices = page.locator('input[id^="p-"]');
+  for (let i = 0; i < (await prices.count()); i++) {
+    if (!(await prices.nth(i).inputValue())) await prices.nth(i).fill("25");
+  }
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  estimateId = page.url().split("/").pop();
+  await see("Pintura interior TEST");
+});
+
+await step("manual-estimate", async () => {
+  await go(`/estimates/new?customer=${customerB}`);
+  await page.fill("#title", "Cerca TEST manual");
+  await page.locator('[id^="d-"]').first().fill("Pintar cerca de madera");
+  await page.locator('input[id^="q-"]').first().fill("1");
+  await page.locator('input[id^="p-"]').first().fill("800");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await see("$800");
+});
+
+await step("estimate-send-copy-link", async () => {
+  await go(`/estimates/${estimateId}`);
+  await tap(/Copiar enlace/);
+  await page.waitForTimeout(800);
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  estimateToken = url.split("/e/")[1];
+  if (!estimateToken) throw new Error("no customer link copied");
+});
+
+await step("estimate-customer-view-bar", async () => {
+  await go(`/estimates/${estimateId}`);
+  await link(/Vista del cliente/);
+  await page.waitForURL(/\/e\//);
+  await see("Estimate");
+});
+
+await step("customer-accepts-from-link", async () => {
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
+  const p = await customer.newPage();
+  p.on("pageerror", (e) => problems.push(`customer page error: ${e.message}`));
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await p.fill("#name", "Jane Testcustomer");
+  await p.getByRole("button", { name: /Accept|Aceptar/ }).first().click();
+  await see("We'll be in touch to schedule the work", p);
+  await p.reload({ waitUntil: "networkidle" });
+  await see("Accepted by Jane Testcustomer", p);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-accepted.png`), fullPage: true });
+  await customer.close();
+  await go(`/estimates/${estimateId}`);
+  await see("Aceptado");
+});
+
+await step("deposit-invoice", async () => {
+  await go(`/estimates/${estimateId}`);
+  await page.locator("summary", { hasText: "Pedir un depósito primero" }).click();
+  await page.locator('label:has(input[name="percent"][value="50"])').click();
+  await tap(/Crear factura de depósito/);
+  await page.waitForURL(/\/invoices\//);
+  invoiceId = page.url().split("/").pop();
+  await see("Factura");
+});
+
+await step("invoice-customer-view", async () => {
+  await go(`/invoices/${invoiceId}`);
+  await link(/Vista del cliente/);
+  await page.waitForURL(/\/i\//);
+});
+
+await step("mark-deposit-paid-zelle", async () => {
+  await go(`/invoices/${invoiceId}`);
+  await page.selectOption("#method", "zelle");
+  await page.fill("#note", "Zelle TEST");
+  await tap(/Marcar como pagada/);
+  await see("Zelle");
+});
+
+await step("bill-the-rest", async () => {
+  await go(`/estimates/${estimateId}`);
+  await tap(/Cobrar el resto/);
+  await page.waitForURL(/\/invoices\//);
+  await see("depósito");
+});
+
+await step("cobros", async () => {
+  await go("/money");
+  await see("Cobros");
+});
+
+await step("para-hoy-followups", async () => {
+  // Make the unpaid balance invoice and the manual estimate look old enough to follow up on.
+  const old = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const ids = biz.map((b) => b.id).join(",");
+  await admin(`invoices?business_id=in.(${ids})&status=neq.paid`, { method: "PATCH", rest: true, body: { sent_at: old, created_at: old } });
+  await admin(`estimates?business_id=in.(${ids})&status=eq.draft`, { method: "PATCH", rest: true, body: { status: "sent", sent_at: old } });
+  await go("/home");
+  await see("Para hoy");
+  await go("/today");
+  await see("Para hoy");
+});
+
+await step("para-hoy-listo-on-estimate", async () => {
+  await go("/today");
+  const row = page.locator("li", { hasText: "Estimado #" }).first();
+  await row.waitFor({ timeout: 10000 });
+  const number = (await row.innerText()).match(/Estimado #(\d+)/)[1];
+  await row.getByRole("button", { name: /Listo/ }).click();
+  await page.waitForTimeout(1500);
+  await page.reload({ waitUntil: "networkidle" });
+  if ((await page.innerText("body")).includes(`Estimado #${number}`)) throw new Error(`Listo did not hide estimate #${number}`);
+});
+
+await step("para-hoy-listo-on-unpaid-invoice", async () => {
+  await go("/today");
+  const row = page.locator("li", { hasText: "Factura sin pagar #" }).first();
+  await row.waitFor({ timeout: 10000 });
+  const number = (await row.innerText()).match(/Factura sin pagar #(\d+)/)[1];
+  await row.getByRole("button", { name: /Listo/ }).click();
+  await page.waitForTimeout(1500);
+  await page.reload({ waitUntil: "networkidle" });
+  if ((await page.innerText("body")).includes(`Factura sin pagar #${number}`)) throw new Error(`Listo did not hide invoice #${number}`);
+});
+
+await step("customer-history", async () => {
+  await go(`/customers/${customerA}`);
+  await see("Pintura interior TEST");
+  await see("Llamó, quiere empezar en enero");
+});
+
+await step("tu-negocio-report", async () => {
+  await go("/report");
+  await see("Tu negocio");
+  for (const p of ["last", "year"]) {
+    const l = page.locator(`a[href="/report?p=${p}"]`);
+    if (await l.count()) { await l.click(); await page.waitForLoadState("networkidle"); }
+  }
+});
+
+await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
+await step("settings", async () => { await go("/settings"); await see("Ajustes"); });
+await step("settings-prices", async () => { await go("/settings/prices"); });
+await step("plan", async () => { await go("/plan"); });
+await step("help", async () => { await go("/help"); await see("Ayuda"); });
+await step("privacy", async () => { await go("/privacy"); });
+await step("english-switch", async () => {
+  await go("/home");
+  await page.getByRole("button", { name: "EN" }).first().click();
+  await page.waitForLoadState("networkidle");
+  await see("Customers");
+  await page.getByRole("button", { name: "ES" }).first().click();
+  await page.waitForLoadState("networkidle");
+});
+await step("sign-out", async () => {
+  await go("/settings");
+  await tap(/Salir|Cerrar sesión/);
+  await page.waitForURL(/\/login/);
+});
+
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify({ email: EMAIL, results }, null, 2));
+console.log(`\n${results.length - failed.length} of ${results.length} steps passed. Screenshots: ${OUT}`);
+process.exit(failed.length ? 1 : 0);
