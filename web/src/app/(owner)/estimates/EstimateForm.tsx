@@ -10,7 +10,8 @@ import type { TaxHint } from "@/lib/tax";
 import type { ItemInput } from "./actions";
 import { LINE_TEMPLATES, tradeLabel, type LineTemplate, type TradeKey } from "@/config/trades";
 import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/lib/packs";
-import { Calculator } from "./Calculator";
+import { Calculator, lineName } from "./Calculator";
+import { customLabel, findCustom, type CustomItem } from "@/lib/custom-items";
 import { AiDraft } from "./AiDraft";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
@@ -61,6 +62,7 @@ export function EstimateForm({
   trades,
   prices,
   settings,
+  customItems = [],
   customerId,
   estimate,
   cancelHref,
@@ -75,6 +77,8 @@ export function EstimateForm({
   trades: TradeKey[];
   prices: PriceBook;
   settings: Settings;
+  /** The owner's own materials and line items, from the prices screen. */
+  customItems?: CustomItem[];
   customerId?: string;
   estimate?: EstimateWithItems;
   cancelHref: string;
@@ -166,33 +170,38 @@ export function EstimateForm({
 
   // Rows already on the estimate from this calculator, so it can offer to replace them.
   const calcMatch = (packId: string, lines: TakeoffLine[]) =>
-    fromSameCalculator(new Set([packId]), new Set(lines.map((l) => MATERIALS[l.key].es)));
+    fromSameCalculator(new Set([packId]), new Set(lines.map((l) => lineName(l.key, "es", customItems))));
   const calcAlreadyOn = (packId: string, lines: TakeoffLine[]) => rows.some(calcMatch(packId, lines));
 
   const addCalculated = (lines: TakeoffLine[], packId: string, replace: boolean) =>
     setRows((all) => {
-      const added: Row[] = lines.map((l) => ({
+      const added: Row[] = lines.map((l) => {
+        const own = findCustom(l.key, customItems);
+        return {
         key: nextKey++,
-        kind: MATERIALS[l.key].kind,
-        description: MATERIALS[l.key].es,
-        description_customer: customerLang === "en" ? MATERIALS[l.key].en : "",
+        kind: own ? own.kind : MATERIALS[l.key].kind,
+        description: own ? customLabel(own) : MATERIALS[l.key].es,
+        // The owner's own items are in their words only; "Translate" fills the English.
+        description_customer: customerLang === "en" && !own ? MATERIALS[l.key].en : "",
         quantity: String(l.quantity),
         price: (l.unit_price_cents / 100).toFixed(2),
         pack: packId,
-      }));
+      };
+      });
       return placeRows(all, added, replace ? calcMatch(packId, lines) : () => false);
     });
 
-  const quickAdd = (tpl: LineTemplate) =>
+  const quickAdd = (tpl: LineTemplate | CustomItem) =>
     setRows((all) => {
+      const own = "id" in tpl;
       const row: Row = {
         key: nextKey++,
         kind: tpl.kind,
-        description: tpl.es,
+        description: own ? customLabel(tpl) : tpl.es,
         // Spanish-speaking customers read the Spanish line as it is.
-        description_customer: customerLang === "en" ? tpl.en : "",
+        description_customer: customerLang === "en" && !own ? tpl.en : "",
         quantity: "1",
-        price: "",
+        price: own ? (tpl.cents / 100).toFixed(2) : "",
       };
       const last = all[all.length - 1];
       const lastEmpty = last && !last.description.trim() && !last.price.trim() && !last.description_customer.trim();
@@ -342,7 +351,7 @@ export function EstimateForm({
         <button type="button" className="btn-secondary" onClick={() => setRows((all) => [...all, emptyRow()])}>
           + {t.addLine}
         </button>
-        <Calculator t={t} lang={lang} prices={prices} settings={settings} trades={trades} onAdd={addCalculated} alreadyOn={calcAlreadyOn} />
+        <Calculator t={t} lang={lang} prices={prices} settings={settings} trades={trades} customItems={customItems} onAdd={addCalculated} alreadyOn={calcAlreadyOn} />
         {trades.length > 0 && (
           <div className="pt-1">
             <p className="text-xs font-semibold text-gray-500">{t.quickAdd}</p>
@@ -359,6 +368,19 @@ export function EstimateForm({
                 </div>
               </div>
             ))}
+          </div>
+        )}
+        {customItems.length > 0 && (
+          <div className="pt-1">
+            <p className="text-xs font-semibold text-gray-500">{t.customQuick}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {customItems.map((item) => (
+                <button key={item.id} type="button" onClick={() => quickAdd(item)}
+                  className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-sm text-amber-900 active:bg-amber-50">
+                  + {customLabel(item)}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </fieldset>

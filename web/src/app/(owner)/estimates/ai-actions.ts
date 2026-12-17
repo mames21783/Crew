@@ -5,7 +5,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { requireBusiness } from "@/lib/data";
 import { AI_MODEL, ai, aiConfigured, aiProblem, type AiProblem } from "@/lib/ai";
-import { draftToRows, packCatalog, type DraftResult } from "@/lib/packs/draft";
+import { customCatalog, draftToRows, packCatalog, type DraftResult } from "@/lib/packs/draft";
 import { PACKS } from "@/lib/packs";
 import { logAiUsage } from "@/lib/usage";
 import { demoAiLimitReached } from "@/lib/demo-server";
@@ -27,6 +27,7 @@ const DraftSchema = z.object({
       unit_price_dollars: z.number().nullable(),
     }),
   ),
+  custom_items: z.array(z.object({ id: z.string(), quantity: z.number() })),
   to_confirm: z.array(z.string()),
   message: z.string(),
 });
@@ -38,7 +39,8 @@ The text is often a voice transcript with misheard words. Read it by sound and b
 
 How the app works:
 - Cuadrix has calculators ("packs"). Each one turns a few measurements into priced materials and labor using the owner's own prices. You never compute materials yourself: pick the right calculator and fill in the measurements the owner gave.
-- Anything no calculator covers goes in extra_lines.
+- The owner may also have their own items with their own prices (listed with the job). When the owner mentions one of them, put its id and quantity in custom_items instead of extra_lines. Leave custom_items empty otherwise.
+- Anything no calculator or own item covers goes in extra_lines.
 
 Rules:
 1. Use a calculator whenever one fits the job. Fill only the fields the owner said or clearly implied (for example "dos puertas" means gates = 2; "de vinil" means material = "vinyl"). Leave everything else out so the defaults apply. Values are strings: numbers as plain digits ("200", "4.5"), checks as "true" or "false", choices as the exact option value.
@@ -80,7 +82,7 @@ export async function draftEstimate(text: string, customerLang: "en" | "es"): Pr
           role: "user",
           content: `Business trades: ${(business.trades ?? []).join(", ") || "not set"}${ownPacks.length ? ` (prefer these calculators: ${ownPacks.join(", ")})` : ""}.
 Customer's language: ${lang === "en" ? "English" : "Spanish"}.
-
+${business.custom_items.length ? `\nThe owner's own items:\n${customCatalog(business.custom_items)}\n` : ""}
 The owner's description of the job:
 <job>
 ${job}
@@ -90,7 +92,7 @@ ${job}
     });
     await logAiUsage(business.id, "ai_draft", res.usage);
     if (res.stop_reason === "refusal" || !res.parsed_output) return { ok: false, problem: "other" };
-    return { ok: true, ...draftToRows(res.parsed_output, lang, business.price_book, business.calc_settings, job) };
+    return { ok: true, ...draftToRows(res.parsed_output, lang, business.price_book, business.calc_settings, job, business.custom_items) };
   } catch (error) {
     console.error("draftEstimate failed", error instanceof Anthropic.APIError ? `${error.status} ${error.type}` : error);
     return { ok: false, problem: aiProblem(error) };

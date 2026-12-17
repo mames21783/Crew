@@ -29,7 +29,7 @@ export default async function NewEstimatePage({ searchParams }: PageProps<"/esti
           action={saveEstimate}
           customers={customers.map((c) => ({ id: c.id, name: c.name, language: c.language, tax: taxForAddress(c.address) }))}
           trades={business.trades ?? []}
-          prices={business.price_book} settings={business.calc_settings}
+          prices={business.price_book} settings={business.calc_settings} customItems={business.custom_items}
           customerId={customers.some((c) => c.id === customerId) ? customerId : undefined}
           cancelHref={backHref}
           serverVoice={voiceConfigured}
