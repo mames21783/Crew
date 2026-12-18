@@ -93,8 +93,14 @@ async function see(text, on = page) {
 const tap = (name) => page.getByRole("button", { name }).first().click();
 const link = (name) => page.getByRole("link", { name }).first().click();
 
+/** A one-time sign-in token, like the one in the emailed link. */
+async function signInToken(email) {
+  const link = await admin("generate_link", { method: "POST", body: { type: "magiclink", email } });
+  return link.hashed_token ?? link.properties?.hashed_token;
+}
+
 // ---------- the click-through ----------
-let customerA, customerB, estimateId, estimateToken, invoiceId;
+let customerA, customerB, estimateId, estimateToken, invoiceId, ownerId, secondPhone;
 
 await step("sign-in-page", async () => {
   await go("/login");
@@ -102,10 +108,9 @@ await step("sign-in-page", async () => {
 });
 
 await step("sign-in-with-code-link", async () => {
-  await admin("users", { method: "POST", body: { email: EMAIL, email_confirm: true } });
-  const link = await admin("generate_link", { method: "POST", body: { type: "magiclink", email: EMAIL } });
-  const token = link.hashed_token ?? link.properties?.hashed_token;
-  await go(`/auth/callback?token_hash=${token}&type=magiclink`);
+  const created = await admin("users", { method: "POST", body: { email: EMAIL, email_confirm: true } });
+  ownerId = created.id ?? created.user?.id;
+  await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
   await page.waitForURL(/onboarding|home/);
 });
 
@@ -375,11 +380,70 @@ await step("demo-back-to-owner", async () => {
   await see("Miguel");
   if ((await page.innerText("body")).includes("Demo:")) throw new Error("still in the demo");
 });
+await step("signed-in-on-a-second-phone", async () => {
+  const other = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US" });
+  secondPhone = await other.newPage();
+  await secondPhone.goto(`${BASE}/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`, { waitUntil: "networkidle" });
+  if (!/\/home/.test(secondPhone.url())) throw new Error(`second phone ended on ${secondPhone.url()}`);
+});
 await step("sign-out", async () => {
   await go("/settings");
   await tap(/Salir|Cerrar sesión/);
   await page.waitForURL(/\/login/);
 });
+await step("sign-out-leaves-other-phone-signed-in", async () => {
+  // Signing out on one phone must not sign the owner out everywhere (Supabase's default does).
+  // Ask Supabase itself: a revoked session is refused even while its access token hasn't expired.
+  const cookies = (await secondPhone.context().cookies()).filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const raw = cookies.map((c) => c.value).join("");
+  const session = JSON.parse(raw.startsWith("base64-") ? Buffer.from(raw.slice(7), "base64url").toString() : decodeURIComponent(raw));
+  const res = await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_SECRET, Authorization: `Bearer ${session.access_token}` } });
+  if (!res.ok) throw new Error(`the other phone was signed out too (Supabase says ${res.status})`);
+  await secondPhone.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  if (/\/login/.test(secondPhone.url())) throw new Error("the other phone was signed out too");
+  await see("Ajustes", secondPhone);
+  await secondPhone.context().close();
+});
+
+// ---------- Cuadrix HQ and admin mode (run-local.sh makes FOUNDER_EMAIL the founder) ----------
+const FOUNDER_EMAIL = process.env.FOUNDER_EMAIL || "";
+if (FOUNDER_EMAIL) {
+  let businessId = "";
+  await step("founder-signs-in-to-hq", async () => {
+    await admin("users", { method: "POST", body: { email: FOUNDER_EMAIL, email_confirm: true } }).catch(() => null);
+    await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+    await go("/founder");
+    await see("Cuadrix HQ");
+    const rows = await admin(`business_members?select=business_id&user_id=eq.${ownerId}`, { rest: true });
+    businessId = rows[0].business_id;
+  });
+  await step("hq-owner-page-fits-a-phone", async () => {
+    await go(`/founder/owners/${businessId}`);
+    await see("Admin mode");
+    // The name gets the full width; Call/WhatsApp/Email sit on their own row below it.
+    const name = await page.locator("main h2").first().boundingBox();
+    const email = await page.locator('main a[href^="mailto:"]').first().boundingBox();
+    if (!name || !email) throw new Error("owner name or Email button missing");
+    if (email.y < name.y + name.height - 1) throw new Error("contact buttons still squeeze the owner's name");
+  });
+  await step("admin-mode-opens-owner-app", async () => {
+    await tap(/Open their app/);
+    await page.waitForURL(/\/home/);
+    await see("Admin mode");
+  });
+  await step("admin-mode-money-locked", async () => {
+    await go("/money");
+    await see("is private");
+    await go("/report");
+    await see("is private");
+  });
+  await step("admin-mode-exit", async () => {
+    await link(/^Exit$/);
+    await page.waitForURL(/\/founder\/owners\//);
+    await see("opened the app");
+  });
+}
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);

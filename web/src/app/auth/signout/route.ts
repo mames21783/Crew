@@ -8,7 +8,9 @@ export async function POST() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const demo = Boolean(data?.claims?.sub && isDemoEmail(data.claims.email as string | undefined));
-  await supabase.auth.signOut(demo ? { scope: "local" } : undefined);
+  // "local" signs out this phone only. Supabase's default ("global") would also sign the
+  // owner out on every other phone and computer they use.
+  await supabase.auth.signOut({ scope: "local" });
   if (!demo) {
     await clearOwnerStash();
     return new Response(null, { status: 303, headers: { Location: "/login" } });

@@ -35,9 +35,9 @@ node e2e/mock-ai.mjs >/tmp/mock-ai.log 2>&1 & MOCK=$!
 # Explicit env wins over .env.local and over any ANTHROPIC_BASE_URL already set.
 NEXT_PUBLIC_SUPABASE_URL="$SB_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" \
 NEXT_PUBLIC_LOGIN_METHODS=email ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://127.0.0.1:4010 \
-STRIPE_SECRET_KEY= FOUNDER_EMAILS= \
+STRIPE_SECRET_KEY= FOUNDER_EMAILS=founder@cuadrix-test.local \
   npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
 trap 'kill $MOCK $APP 2>/dev/null || true' EXIT
 for _ in $(seq 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
 
-SUPABASE_URL="$SB_URL" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs
+FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs
