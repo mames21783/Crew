@@ -75,7 +75,7 @@ export default async function PrivacyPage() {
         </p>
       </article>
       <p className="mt-8 text-center text-xs text-gray-400">
-        {brand.name} · {brand.company}
+        © {new Date().getFullYear()} {brand.company} · {brand.name}
       </p>
     </main>
   );

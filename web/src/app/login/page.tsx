@@ -37,6 +37,20 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <Link href="/privacy" className="mt-6 self-center text-sm text-gray-500 underline">
         {t.privacyLink}
       </Link>
+
+      {/* Legal name on the public front page: Meta business verification checks
+          that the website shows the company's exact legal name. */}
+      <p className="mt-4 text-center text-xs text-gray-400">
+        © {new Date().getFullYear()} {brand.company} · {brand.name}
+        {brand.contactEmail ? (
+          <>
+            {" · "}
+            <a href={`mailto:${brand.contactEmail}`} className="underline">
+              {brand.contactEmail}
+            </a>
+          </>
+        ) : null}
+      </p>
     </main>
   );
 }
