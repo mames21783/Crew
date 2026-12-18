@@ -1,4 +1,6 @@
 import { requireBusiness } from "@/lib/data";
+import { getSupportSession } from "@/lib/support";
+import { SupportBanner } from "./SupportBanner";
 import { getT } from "@/lib/i18n";
 import { AppTopBar } from "@/components/AppTopBar";
 import { TabBar } from "@/components/TabBar";
@@ -7,12 +9,14 @@ import { isDemoViewer } from "@/lib/demo-server";
 import { ownerIsStashed } from "@/lib/owner-stash-server";
 
 export default async function OwnerLayout({ children }: LayoutProps<"/">) {
-  await requireBusiness();
+  const { business } = await requireBusiness();
   const { t, lang } = await getT();
+  const support = await getSupportSession();
   const demo = await isDemoViewer();
   const ownerWaiting = demo && (await ownerIsStashed());
   return (
     <div className="mx-auto min-h-dvh max-w-md bg-page pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+      {support && <SupportBanner name={business.name} />}
       <AppTopBar t={t} lang={lang} />
       {demo && (
         <div className="flex items-center gap-2 bg-amber-50 px-4 py-2 text-[13px] font-semibold text-amber-900">

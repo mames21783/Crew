@@ -424,6 +424,9 @@ const es = {
   helpNone: "Todavía no nos has escrito.",
   helpNotReady: "Los mensajes todavía no están listos. Vuelve pronto.",
   helpNewReply: "Cuadrix te contestó",
+  supportLogTitle: "Visitas de Cuadrix a tu cuenta",
+  supportLogIntro: "Para ayudarte, el equipo de Cuadrix puede entrar a tu cuenta. Nunca ve ni cambia tu dinero, tu banco, tu plan ni tus datos personales, y nunca envía nada a tus clientes. Aquí ves cada visita y cada cambio.",
+  supportLogNone: "Cuadrix no ha entrado a tu cuenta.",
 };
 
 const en: typeof es = {
@@ -837,6 +840,9 @@ const en: typeof es = {
   helpNone: "You haven't written to us yet.",
   helpNotReady: "Messages aren't ready yet. Check back soon.",
   helpNewReply: "Cuadrix answered you",
+  supportLogTitle: "Cuadrix visits to your account",
+  supportLogIntro: "To help you, the Cuadrix team can open your account. It never sees or changes your money, bank, plan or personal details, and never sends anything to your customers. Every visit and change is listed here.",
+  supportLogNone: "Cuadrix hasn't opened your account.",
 };
 
 export const dict = { es, en };

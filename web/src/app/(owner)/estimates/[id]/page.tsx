@@ -25,7 +25,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const depositFailed = query.invoice === "deposit";
   const justUpdated = query.updated === "1";
   const { t, lang } = await getT();
-  const [{ business }, estimate] = await Promise.all([requireBusiness(), getEstimate(id)]);
+  const [{ business, role }, estimate] = await Promise.all([requireBusiness(), getEstimate(id)]);
   if (!estimate) notFound();
 
   const customer = estimate.customers;
@@ -238,7 +238,11 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
                 {t.updatedSendAgain.replace("{name}", firstName || t.customer)}
               </p>
             )}
-            <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t} />
+            {role === "support" ? (
+              <p className="text-sm text-muted">🔒 Admin mode can&apos;t send estimates. The owner sends it from their phone.</p>
+            ) : (
+              <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t} />
+            )}
             <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-2">✏️ {t.editEstimate}</Link>
           </>
         )}

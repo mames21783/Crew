@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { countCustomers, estimateStats, invoiceStats, listEstimates, listFollowups, listInvoices, requireBusiness } from "@/lib/data";
+import { countCustomers, estimateStats, invoiceStats, listEstimates, listFollowups, listInvoices, readDb, requireBusiness } from "@/lib/data";
 import { siteOrigin } from "@/lib/origin";
 import { FollowupList } from "../today/FollowupList";
 import { getT } from "@/lib/i18n";
@@ -9,11 +9,10 @@ import { TodayDate } from "@/components/TodayDate";
 import { ChevronRightIcon } from "@/components/Icons";
 import { EstimateList } from "../estimates/EstimateList";
 import { getPlatformSettings } from "@/lib/billing";
-import { createClient } from "@/lib/supabase/server";
 
 /** True when Cuadrix answered one of this business's messages in the last week. */
 async function hasNewReply(businessId: string) {
-  const supabase = await createClient();
+  const supabase = await readDb();
   const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
   const { count, error } = await supabase
     .from("support_tickets")

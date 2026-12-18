@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireBusiness } from "@/lib/data";
+import { requireBusiness, writeDb } from "@/lib/data";
 import { CUSTOMER_SOURCES } from "@/config/sources";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
@@ -40,11 +40,11 @@ function check(formData: FormData) {
 
 export async function createCustomer(_prev: FormState, formData: FormData): Promise<FormState> {
   const { business, role } = await requireBusiness();
-  if (role !== "owner" && role !== "office") return { error: "errorGeneric" };
   const result = check(formData);
   if (!result.data) return result.state;
 
-  const supabase = await createClient();
+  const supabase = await writeDb(role, "customers", `added ${result.data.name}`);
+  if (!supabase) return { error: "errorGeneric" };
   const insert = (row: Record<string, unknown>) => supabase.from("customers").insert(row).select("id").single();
   let { data, error } = await insert({ ...result.data, business_id: business.id });
   const retry = withoutMissingSource({ ...result.data, business_id: business.id }, error);
@@ -59,12 +59,12 @@ export async function createCustomer(_prev: FormState, formData: FormData): Prom
 
 export async function updateCustomer(_prev: FormState, formData: FormData): Promise<FormState> {
   const { business, role } = await requireBusiness();
-  if (role !== "owner" && role !== "office") return { error: "errorGeneric" };
   const id = String(formData.get("$id") ?? "");
   const result = check(formData);
   if (!result.data) return result.state;
 
-  const supabase = await createClient();
+  const supabase = await writeDb(role, "customers", `edited ${result.data.name}`);
+  if (!supabase) return { error: "errorGeneric" };
   const update = (row: Record<string, unknown>) => supabase.from("customers").update(row).eq("id", id).eq("business_id", business.id);
   let { error } = await update(result.data);
   const retry = withoutMissingSource(result.data, error);
@@ -79,9 +79,9 @@ export async function updateCustomer(_prev: FormState, formData: FormData): Prom
 
 export async function deleteCustomer(formData: FormData) {
   const { business, role } = await requireBusiness();
-  if (role !== "owner" && role !== "office") return;
   const id = String(formData.get("$id") ?? "");
-  const supabase = await createClient();
+  const supabase = await writeDb(role, "customers", `removed customer ${id}`);
+  if (!supabase) return;
   // Archive rather than erase, so past invoices keep their customer.
   const { error } = await supabase
     .from("customers")

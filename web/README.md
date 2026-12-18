@@ -77,6 +77,8 @@ A private area at `/founder` where you see every owner, their plan, what they've
 5. In Stripe → **Settings → Billing → Customer portal**, click **Save** once (turns on the page where owners change their card, see receipts or cancel).
 6. Redeploy. Then open the app → **Ajustes → Cuadrix HQ (founder)**, or go to `/founder`.
 
+**Admin mode (helping an owner):** in Cuadrix HQ → Owners → pick an owner → **Open their app**. Run `web/supabase/migrations/0009_support_access.sql` once first. You see their app as they do and can fix their trades, prices, customers and draft estimates. Their money, bank, plan and personal details stay locked, and nothing can be sent to their customers. Every screen and change is logged, and the owner sees the list in Ajustes → Ayuda. Tap **Exit** on the black bar to leave; it also turns off after 4 hours.
+
 Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadrix HQ → Settings. The pilot promise is "never charged": nobody pays until they choose a plan themselves. The Stripe prices (Solo $29, Cuadrilla $69, Empresa $139) are made automatically the first time someone picks a plan. The first 1,000 owners to pay get a founding-member number and keep their price for life.
 
 **About email limits:** Supabase's built-in email sender only allows a few sign-in emails an hour. That's fine for testing. Before pilot owners join, we'll connect a proper email sender (milestone 6).

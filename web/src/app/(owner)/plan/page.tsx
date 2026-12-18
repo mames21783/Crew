@@ -1,3 +1,4 @@
+import { SupportLocked } from "../SupportLocked";
 import { getT } from "@/lib/i18n";
 import { FEATURE_GROUPS } from "@/config/features";
 import { PAID_PLANS, PLANS, planName } from "@/config/plans";
@@ -10,6 +11,7 @@ import { formatDay } from "@/lib/dates";
 
 export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const { business, role } = await requireBusiness();
+  if (role === "support") return <SupportLocked what="The plan" />;
   const { t, lang } = await getT();
   const params = await searchParams;
   const billing = typeof params.billing === "string" ? params.billing : "";

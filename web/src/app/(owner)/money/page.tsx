@@ -1,3 +1,4 @@
+import { SupportLocked } from "../SupportLocked";
 import { getPaymentSetup, invoiceStats, listInvoices, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
@@ -14,6 +15,7 @@ const STRIPE_DASHBOARD = "https://dashboard.stripe.com/";
 
 export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
   const { role } = await requireBusiness();
+  if (role === "support") return <SupportLocked what="Cobros" />;
   const demo = await isDemoViewer();
   const { t, lang } = await getT();
   const query = await searchParams;

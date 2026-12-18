@@ -18,12 +18,13 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
   const { comp } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const [snap, notesRes, ticketsRes, estimatesRes, subRes] = await Promise.all([
+  const [snap, notesRes, ticketsRes, estimatesRes, subRes, visitsRes] = await Promise.all([
     loadSnapshot(db, 1),
     db.from("founder_notes").select("id, body, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(100),
     db.from("support_tickets").select("id, body, status, reply, created_at, replied_at").eq("business_id", id).order("created_at", { ascending: false }).limit(30),
     db.from("estimates").select("id, number, title, status, total_cents, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(10),
     db.from("subscriptions").select("current_period_end, cancel_at_period_end, started_at, stripe_subscription_id").eq("business_id", id).maybeSingle(),
+    db.from("support_access_log").select("id, path, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(15),
   ]);
   const o = snap.owners.find((x) => x.id === id);
   if (!o) notFound();
@@ -31,6 +32,7 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
   const tickets = (ticketsRes.data ?? []) as { id: string; body: string; status: string; reply: string; created_at: string; replied_at: string | null }[];
   const estimates = (estimatesRes.data ?? []) as { id: string; number: number; title: string; status: string; total_cents: number; created_at: string }[];
   const sub = subRes.data as { current_period_end: string | null; cancel_at_period_end: boolean; started_at: string | null; stripe_subscription_id: string | null } | null;
+  const visits = (visitsRes.data ?? []) as { id: number; path: string; created_at: string }[];
   const phone = o.phone || o.login_phone || "";
   const digits = phone.replace(/\D/g, "");
   const wa = digits.length === 10 ? `1${digits}` : digits;
@@ -63,6 +65,34 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
         <Stat label="Your card fees" value={usd(o.fees_cents)} sub="all time" tone="good" />
         <Stat label="AI + voice cost" value={usd(costMonth)} sub={`this month · ${usd(microsToCents(o.usage_total_micros))} all time`} tone="warn" />
         <Stat label="Margin this month" value={usd(margin)} sub="plan price − cost" tone={margin >= 0 ? "good" : "bad"} />
+      </section>
+
+      <section className="card space-y-2 border-2 border-ink">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <h3 className="font-bold">🛠️ Admin mode</h3>
+            <p className="text-xs text-muted">
+              Opens their app as they see it. You can change trades, prices, customers and draft estimates. Money, bank, plan and their
+              personal details stay locked, and nothing can be sent to their customers. Every screen and change is logged, and they see the
+              list in Ajustes → Ayuda. Turns off after 4 hours, or tap Exit.
+            </p>
+          </div>
+          <form action={`/founder/view/${o.id}`} method="post">
+            <button className="f-btn">Open their app</button>
+          </form>
+        </div>
+        {visitsRes.error ? (
+          <p className="text-xs text-amber-700">Run 0009_support_access.sql in Supabase to turn on admin mode logging.</p>
+        ) : visits.length > 0 && (
+          <ul className="divide-y divide-line border-t border-line text-xs">
+            {visits.map((v) => (
+              <li key={v.id} className="flex gap-2 py-1">
+                <span className="shrink-0 text-muted">{dateTime(v.created_at)}</span>
+                <span className="min-w-0 break-words">{v.path}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">

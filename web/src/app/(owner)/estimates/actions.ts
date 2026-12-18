@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { invoicesForEstimate, requireBusiness } from "@/lib/data";
+import { invoicesForEstimate, readDb, requireBusiness, writeDb } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
 import { parseMoney, parseQuantity } from "@/lib/money";
@@ -96,12 +96,18 @@ function check(formData: FormData): Checked {
 
 export async function saveEstimate(_prev: FormState, formData: FormData): Promise<FormState> {
   const { business, role } = await requireBusiness();
-  if (role !== "owner" && role !== "office") return { error: "errorGeneric" };
   const id = String(formData.get("$id") ?? "") || null;
   const result = check(formData);
   if (!result.ok) return result.state;
 
-  const supabase = await createClient();
+  // Cuadrix support may make new estimates and change drafts, never one the customer already has.
+  if (role === "support" && id) {
+    const { data: draft } = await (await readDb())
+      .from("estimates").select("status").eq("id", id).eq("business_id", business.id).maybeSingle();
+    if (draft?.status !== "draft") return { error: "errorGeneric", values: keepValues(formData) };
+  }
+  const supabase = await writeDb(role, "estimates", id ? `edited draft estimate ${id}` : `made a draft estimate: ${result.data.title}`);
+  if (!supabase) return { error: "errorGeneric" };
 
   // Editing an estimate the customer already has: an answered one is opened again (its answer is
   // cleared) so they can approve the new version, and "viewed" starts over for the new version.

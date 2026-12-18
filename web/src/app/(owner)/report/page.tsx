@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { reportData } from "@/lib/data";
+import { reportData, requireBusiness } from "@/lib/data";
+import { SupportLocked } from "../SupportLocked";
 import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { buildReport, periodRange, type ReportPeriod } from "@/lib/report";
@@ -19,6 +20,8 @@ function methodLabel(method: string, t: Dict) {
 }
 
 export default async function ReportPage({ searchParams }: PageProps<"/report">) {
+  const { role } = await requireBusiness();
+  if (role === "support") return <SupportLocked what="Tu negocio" />;
   const { t, lang } = await getT();
   const query = await searchParams;
   const period: ReportPeriod = PERIODS.includes(query.p as ReportPeriod) ? (query.p as ReportPeriod) : "month";

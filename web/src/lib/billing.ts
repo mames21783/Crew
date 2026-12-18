@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { PLANS, PRICE_VERSION, isPaidPlan, type PaidPlan, type PlanKey } from "@/config/plans";
 import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { readDb } from "@/lib/data";
 import { paymentsConfigured, stripe } from "@/lib/stripe";
 
 // Owners paying Cuadrix for their monthly plan. This uses Cuadrix's own
@@ -51,7 +52,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings & { ready:
 
 /** A business's plan, read with the owner's own rights. Undefined if 0007 isn't run yet. */
 export async function getSubscription(businessId: string): Promise<Subscription | null | undefined> {
-  const supabase = await createClient();
+  const supabase = await readDb();
   const { data, error } = await supabase
     .from("subscriptions")
     .select("business_id, plan, status, price_cents, founding_number, stripe_customer_id, stripe_subscription_id, current_period_end, cancel_at_period_end")
