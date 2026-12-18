@@ -43,10 +43,10 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
   return (
     <main className="space-y-4">
       <Link href="/founder/owners" className="text-sm font-semibold text-brand">← All owners</Link>
-      <header className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-2xl font-extrabold tracking-tight">{o.name}</h2>
-          <p className="text-sm text-muted">
+      <header className="flex flex-col gap-3 md:flex-row md:items-start">
+        <div className="min-w-0 md:flex-1">
+          <h2 className="text-2xl font-extrabold tracking-tight break-words">{o.name}</h2>
+          <p className="text-sm text-muted break-words">
             {[o.owner_name, o.email, phone].filter(Boolean).join(" · ")} · {o.trades.join(", ") || "no trades"} · speaks {o.owner_language === "es" ? "Spanish" : "English"}
           </p>
           <p className="text-xs text-muted">Joined {shortDate(o.created_at)} · last signed in {ago(o.last_sign_in_at)} · last active {ago(o.last_active_at)}</p>
@@ -68,8 +68,8 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
       </section>
 
       <section className="card space-y-2 border-2 border-ink">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <div className="min-w-0 md:flex-1">
             <h3 className="font-bold">🛠️ Admin mode</h3>
             <p className="text-xs text-muted">
               Opens their app as they see it. You can change trades, prices, customers and draft estimates. Money, bank, plan and their
