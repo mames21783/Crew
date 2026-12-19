@@ -15,7 +15,7 @@ const OUT = process.env.SHOTS_DIR || path.resolve("e2e/shots");
 const PROD_HINTS = (process.env.PROD_SUPABASE_REFS || "").split(",").filter(Boolean);
 
 if (!SB_SECRET) throw new Error("Set SUPABASE_SECRET_KEY (the TEST project's secret key, or the local one).");
-if (PROD_HINTS.some((ref) => SB_URL.includes(ref)) || /crew-jet-nine/.test(BASE)) {
+if (PROD_HINTS.some((ref) => SB_URL.includes(ref)) || /crew-jet-nine|cuadrix\.app/.test(BASE)) {
   throw new Error("This looks like the real app or database. Use the test project or local Supabase only.");
 }
 fs.mkdirSync(OUT, { recursive: true });
@@ -105,6 +105,46 @@ let customerA, customerB, estimateId, estimateToken, invoiceId, ownerId, secondP
 await step("sign-in-page", async () => {
   await go("/login");
   await see("Entrar");
+});
+
+// Sign-in codes: Supabase limits how often it sends them. The person must always be
+// able to type a code they already have. Supabase's answer is faked here, so no email goes out.
+const OTP = "**/auth/v1/otp*";
+const fakeOtp = (status, body) => page.route(OTP, (r) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }));
+const typeEmail = (email) => page.getByLabel(/correo/i).fill(email);
+
+await step("sign-in-limit-opens-code-box", async () => {
+  await fakeOtp(429, { code: "over_email_send_rate_limit", message: "email rate limit exceeded" });
+  await typeEmail(`limit-${run}@cuadrix-test.local`);
+  await tap(/Enviar código/);
+  await see("Todavía no podemos enviar otro código");
+  await page.getByLabel("Código").waitFor();
+  await see("Enviar otro código en");
+  if (!(await page.getByRole("button", { name: /Enviar otro código en/ }).isDisabled())) throw new Error("resend button should wait");
+  await page.unroute(OTP);
+  // The browser itself logs the refused (429) request; that's the point of this step.
+  problems = problems.filter((p) => !/429|rate limit/i.test(p));
+});
+
+await step("sign-in-i-already-have-a-code", async () => {
+  await go("/login");
+  await typeEmail(`have-${run}@cuadrix-test.local`);
+  await tap(/Ya tengo un código/);
+  await see("Enviamos un código a");
+  await page.getByLabel("Código").waitFor();
+});
+
+await step("sign-in-second-request-uses-first-code", async () => {
+  await go("/login");
+  await fakeOtp(200, {});
+  await typeEmail(`twice-${run}@cuadrix-test.local`);
+  await tap(/Enviar código/);
+  await see("Enviar otro código en");
+  await tap(/Cambiar/);
+  await tap(/Enviar código/);
+  await see("Ya te enviamos un código hace poco");
+  await page.unroute(OTP);
+  await page.evaluate(() => localStorage.clear());
 });
 
 await step("sign-in-with-code-link", async () => {

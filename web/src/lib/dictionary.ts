@@ -37,7 +37,11 @@ const es = {
     "Abriste el enlace en otro navegador. Pide un código nuevo aquí y abre el correo en este mismo navegador.",
   linkFailed:
     "Ese enlace no funcionó o ya venció. Pide uno nuevo y ábrelo en este mismo navegador.",
-  tooManyTries: "Demasiados intentos. Espera unos minutos e intenta otra vez.",
+  tooManyTries: "Todavía no podemos enviar otro código. Si te llegó uno en la última hora, escríbelo aquí.",
+  haveCode: "Ya tengo un código",
+  resendIn: "Enviar otro código en {n} s",
+  alreadySent: "Ya te enviamos un código hace poco. Búscalo en tu correo (y en spam) y usa el más reciente. Vale por una hora.",
+  useNewest: "Si pides varios, solo funciona el más reciente.",
   emailNotAllowed:
     "Todavía no podemos enviar correos a esta dirección. Falta conectar el servicio de correo en Supabase.",
   // Setup
@@ -463,7 +467,11 @@ const en: typeof es = {
     "The link opened in a different browser. Ask for a new code here and open the email in this same browser.",
   linkFailed:
     "That sign-in link didn't work or has expired. Ask for a new one and open it in this same browser.",
-  tooManyTries: "Too many tries. Wait a few minutes and try again.",
+  tooManyTries: "We can't send another code just yet. If you got one in the last hour, type it here.",
+  haveCode: "I already have a code",
+  resendIn: "Send another code in {n} s",
+  alreadySent: "We already sent you a code a moment ago. Look in your email (and spam) and use the newest one. It works for one hour.",
+  useNewest: "If you ask for several, only the newest one works.",
   emailNotAllowed:
     "We can't send email to this address yet. The email service still needs to be connected in Supabase.",
   setupTitle: "The database isn't connected yet",
