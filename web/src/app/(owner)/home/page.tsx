@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { countCustomers, estimateStats, invoiceStats, listEstimates, listFollowups, listInvoices, readDb, requireBusiness } from "@/lib/data";
+import { countCustomers, estimateStats, listEstimates, listFollowups, owedTotal, readDb, requireBusiness } from "@/lib/data";
 import { siteOrigin } from "@/lib/origin";
 import { FollowupList } from "../today/FollowupList";
 import { getT } from "@/lib/i18n";
@@ -26,16 +26,15 @@ async function hasNewReply(businessId: string) {
 export default async function HomePage() {
   const { business } = await requireBusiness();
   const { t, lang } = await getT();
-  const [customers, stats, estimates, invoices, settings, newReply, followups, origin] = await Promise.all([
-    countCustomers(), estimateStats(), listEstimates(), listInvoices(), getPlatformSettings(), hasNewReply(business.id),
+  // Only what Home shows: the 5 newest estimates and the owed total, not every row.
+  const [customers, stats, recent, owed, settings, newReply, followups, origin] = await Promise.all([
+    countCustomers(), estimateStats(), listEstimates(undefined, 5), owedTotal(), getPlatformSettings(), hasNewReply(business.id),
     // The follow-up card is extra: if it fails, Home still loads without it.
     listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
     siteOrigin(),
   ]);
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
-  const { owed } = invoiceStats(invoices);
   const firstName = business.owner_name.split(" ")[0] ?? "";
-  const recent = estimates.slice(0, 5);
 
   return (
     <main className="px-4 pt-4">

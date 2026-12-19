@@ -192,8 +192,12 @@ await step("add-customer-2-spanish", async () => {
 
 await step("broken-customer-link-shows-not-found", async () => {
   const res = await page.goto(BASE + "/customers/not-a-real-id");
-  if (res.status() !== 404) throw new Error(`expected 404, got ${res.status()}`);
   expectNotFound = true;
+  // Owner screens stream (loading.tsx), so the response may already be 200
+  // when "not found" is known. Then the not-found page is shown inside the app.
+  if (res.status() === 404) return;
+  await page.waitForLoadState("networkidle");
+  if (!/could not be found/i.test(await page.locator("body").innerText())) throw new Error(`expected not-found page, got ${res.status()}`);
 });
 
 await step("customers-list-and-search", async () => {
