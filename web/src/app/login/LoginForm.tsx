@@ -1,19 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { Dict } from "@/lib/dictionary";
+import { fill, type Dict } from "@/lib/dictionary";
 import type { LoginMethod } from "@/lib/env";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 
 type Step = "contact" | "code";
 
-/** Turn a Supabase sign-in error into words the owner understands. */
-function explain(t: Dict, error: { status?: number; code?: string; message?: string }) {
+type AuthError = { status?: number; code?: string; message?: string };
+
+/** Seconds to wait between codes (Supabase refuses a new one sooner). */
+const WAIT_SECONDS = 60;
+/** A code is good for an hour, so a code sent within that time can still be used. */
+const CODE_LIFE_MS = 60 * 60 * 1000;
+const LAST_SENT_KEY = "cuadrix.lastCodeSent";
+
+function isRateLimit(error: AuthError) {
   const msg = (error.message ?? "").toLowerCase();
-  if (error.status === 429 || error.code?.includes("rate_limit") || msg.includes("rate limit"))
-    return t.tooManyTries;
+  return error.status === 429 || !!error.code?.includes("rate_limit") || msg.includes("rate limit");
+}
+
+/** When this phone last got a code sent to this email or number (ms), if it remembers. */
+function lastSentTo(target: string): number | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_SENT_KEY) ?? "null");
+    return saved?.target === target && typeof saved.at === "number" ? saved.at : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberSent(target: string, at: number) {
+  try {
+    localStorage.setItem(LAST_SENT_KEY, JSON.stringify({ target, at }));
+  } catch {
+    // Private mode or storage full: the wait timer on screen still works.
+  }
+}
+
+/** Turn a Supabase sign-in error into words the owner understands. */
+function explain(t: Dict, error: AuthError) {
+  const msg = (error.message ?? "").toLowerCase();
   if (msg.includes("not authorized") || error.code === "email_address_not_authorized")
     return t.emailNotAllowed;
   return error.message ? `${t.loginError} (${error.message})` : t.loginError;
@@ -28,19 +57,69 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // When the next code can be asked for (ms), and a clock to count down to it.
+  const [nextSendAt, setNextSendAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const waitLeft = Math.max(0, Math.ceil((nextSendAt - now) / 1000));
+
+  useEffect(() => {
+    if (nextSendAt <= Date.now()) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [nextSendAt]);
+
+  function startWait(from: number) {
+    setNextSendAt(from + WAIT_SECONDS * 1000);
+    setNow(Date.now());
+  }
+
+  /** Go to the code box, telling the person to use the code already in their inbox. */
+  function openCodeBox(target: string, sentAt: number, message: string | null = t.alreadySent) {
+    setSentTo(target);
+    setCode("");
+    setNotice(message);
+    startWait(sentAt);
+    setStep("code");
+  }
+
+  /** The email or phone as Supabase wants it, or null (and an error shown) if it isn't valid. */
+  function checkedContact(): string | null {
+    const target = contact.trim();
+    if (method === "phone") {
+      const phone = normalizePhone(target);
+      if (!phone) setError(t.loginError);
+      return phone || null;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      setError(t.loginError);
+      return null;
+    }
+    return target;
+  }
+
+  /** Skip sending: the person already has a code in their inbox. */
+  function haveCode() {
+    setError(null);
+    setNotice(null);
+    const target = checkedContact();
+    if (!target) return;
+    setSentTo(target);
+    setCode("");
+    setStep("code");
+  }
 
   async function sendCode(e?: React.FormEvent) {
     e?.preventDefault();
     setError(null);
+    setNotice(null);
+    const target = checkedContact();
+    if (!target) return;
     const supabase = createClient();
-    let target = contact.trim();
-    if (method === "phone") {
-      const phone = normalizePhone(target);
-      if (!phone) return setError(t.loginError);
-      target = phone;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
-      return setError(t.loginError);
-    }
+    // A code went to this same address less than a minute ago: don't ask Supabase
+    // again (it would refuse), just send the person to the code box.
+    const prev = lastSentTo(target);
+    if (prev && Date.now() - prev < WAIT_SECONDS * 1000) return openCodeBox(target, prev);
     setBusy(true);
     const { error } =
       method === "phone"
@@ -51,9 +130,18 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
           });
     setBusy(false);
     if (error) {
+      if (isRateLimit(error)) {
+        console.warn("Sign-in code not sent: rate limit", error.message);
+        // A code they already got still works for an hour, so always open the code box.
+        const recent = prev && Date.now() - prev < CODE_LIFE_MS;
+        return openCodeBox(target, Date.now(), recent ? t.alreadySent : t.tooManyTries);
+      }
       console.error("Sign-in code request failed", error);
       return setError(explain(t, error));
     }
+    const sentAt = Date.now();
+    rememberSent(target, sentAt);
+    startWait(sentAt);
     setSentTo(target);
     setCode("");
     setStep("code");
@@ -87,7 +175,11 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
           <button
             type="button"
             className="font-semibold text-brand underline"
-            onClick={() => setStep("contact")}
+            onClick={() => {
+              setError(null);
+              setNotice(null);
+              setStep("contact");
+            }}
           >
             {t.changeContact}
           </button>
@@ -107,13 +199,15 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
             autoFocus
           />
         </div>
+        {notice && <p className="rounded-xl bg-brand-light p-3 text-sm text-gray-800">{notice}</p>}
         {error && <p className="text-sm font-medium text-red-600">{error}</p>}
         <button className="btn-primary" disabled={busy}>
           {busy ? t.verifying : t.verify}
         </button>
-        <button type="button" className="btn-secondary" disabled={busy} onClick={() => sendCode()}>
-          {t.resend}
+        <button type="button" className="btn-secondary" disabled={busy || waitLeft > 0} onClick={() => sendCode()}>
+          {waitLeft > 0 ? fill(t.resendIn, waitLeft) : t.resend}
         </button>
+        <p className="text-xs text-gray-500">{t.useNewest}</p>
         {method === "email" && <p className="text-xs text-gray-500">{t.orOpenLink}</p>}
       </form>
     );
@@ -160,6 +254,9 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
       {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       <button className="btn-primary" disabled={busy}>
         {busy ? t.sending : t.sendCode}
+      </button>
+      <button type="button" className="w-full text-sm font-semibold text-brand underline" disabled={busy} onClick={haveCode}>
+        {t.haveCode}
       </button>
     </form>
   );
