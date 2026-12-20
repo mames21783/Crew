@@ -18,7 +18,7 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
   const { comp } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const [snap, notesRes, ticketsRes, estimatesRes, subRes, visitsRes, agreementRes] = await Promise.all([
+  const [snap, notesRes, ticketsRes, estimatesRes, subRes, visitsRes, agreementRes, switchRes] = await Promise.all([
     loadSnapshot(db, 1),
     db.from("founder_notes").select("id, body, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(100),
     db.from("support_tickets").select("id, body, status, reply, created_at, replied_at").eq("business_id", id).order("created_at", { ascending: false }).limit(30),
@@ -26,7 +26,9 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
     db.from("subscriptions").select("current_period_end, cancel_at_period_end, started_at, stripe_subscription_id").eq("business_id", id).maybeSingle(),
     db.from("support_access_log").select("id, path, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(15),
     db.from("cuadrix_agreements").select("id, status, owner_signed_at").eq("business_id", id).neq("status", "void").maybeSingle(),
+    db.from("switch_offers").select("from_app, customers_imported, created_at").eq("business_id", id).maybeSingle(),
   ]);
+  const switched = switchRes.data as { from_app: string; customers_imported: number; created_at: string } | null;
   const agreement = agreementRes.data as { id: string; status: string; owner_signed_at: string } | null;
   const o = snap.owners.find((x) => x.id === id);
   if (!o) notFound();
@@ -118,6 +120,11 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
             {o.price_cents > 0 && <span className="text-sm">{usd(o.price_cents)}/mo</span>}
             {o.founding_number && <span className="text-sm font-semibold text-brand-dark">⭐ Founding member #{o.founding_number}</span>}
           </p>
+          {switched && (
+            <p className="text-xs font-semibold text-brand-dark">
+              🎁 Switched from {switched.from_app} ({switched.customers_imported} customers, {shortDate(switched.created_at)}): first 2 months free
+            </p>
+          )}
           {sub?.started_at && <p className="text-xs text-muted">Paying since {shortDate(sub.started_at)}</p>}
           {sub?.current_period_end && payingStripe && (
             <p className="text-xs text-muted">{sub.cancel_at_period_end ? "Cancels" : "Renews"} {shortDate(sub.current_period_end)}</p>

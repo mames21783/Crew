@@ -33,7 +33,10 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
         <div className="card mx-4 mt-4 text-center">
           <p className="text-gray-600">{search ? t.noMatches : t.noCustomers}</p>
           {!search && (
-            <Link href="/customers/new" className="btn-primary mt-4">{t.newCustomer}</Link>
+            <>
+              <Link href="/customers/new" className="btn-primary mt-4">{t.newCustomer}</Link>
+              <Link href="/import" className="btn-secondary mt-2" data-testid="import-link">📥 {t.importLink}</Link>
+            </>
           )}
         </div>
       ) : (
@@ -57,6 +60,9 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             </li>
           ))}
         </ul>
+        <Link href="/import" className="mx-4 mt-3 block text-center text-sm font-semibold text-brand" data-testid="import-link">
+          📥 {t.importLink}
+        </Link>
         </>
       )}
     </main>

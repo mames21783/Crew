@@ -597,6 +597,58 @@ await step("agreement-customer-signs-from-link", async () => {
   if (rows[0]?.status !== "signed" || rows[0].in_person || rows[0].initialed.length !== 9 || !rows[0].signature_png) throw new Error(`not signed right: ${JSON.stringify(rows[0]).slice(0, 200)}`);
 });
 
+await step("import-customers-from-jobber-file", async () => {
+  await go("/customers");
+  await page.getByTestId("import-link").first().click();
+  await page.waitForURL(/\/import/);
+  // A Jobber-style export: Jane is already here (same phone), so she must not be added twice.
+  const csv = [
+    "First Name,Last Name,Company Name,Mobile Phone,E-mail,Service Street 1,Service City,Service State,Service Zip code,Lead Source",
+    "Jane,Testcustomer,,914-555-0111,jane@example.com,12 Main Street,White Plains,NY,10601,Referral",
+    "Pedro,Importado,Casa Verde LLC,(914) 555-0133,pedro@example.com,7 Oak Ave,Rye,NY,10580,Facebook",
+    "Ana,Importada,,914.555.0144,,3 Elm St,Harrison,NY,10528,",
+  ].join("\n");
+  await page.getByTestId("import-file").setInputFiles({ name: "jobber_clients.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await see("de Jobber");
+  await see("Pedro Importado");
+  await see("ganas 2 meses gratis");
+  await shot("import-preview");
+  await page.getByTestId("import-go").click();
+  await page.getByTestId("import-done").waitFor();
+  await see("2 agregados");
+  await see("1 ya estaban");
+  // Switching from another app earns 2 free months on the first plan.
+  await page.getByTestId("import-offer").waitFor();
+  await link(/Ver mis clientes/);
+  await page.waitForURL(/\/customers$/);
+  await see("Pedro Importado");
+  await see("Ana Importada");
+  if ((await page.getByText("Jane Testcustomer", { exact: true }).count()) > 1) throw new Error("Jane was imported twice");
+});
+
+await step("import-prices-from-excel-style-file", async () => {
+  await go("/import?que=precios");
+  const csv = "Name,Description,Unit Price,Unit\nPintura premium TEST,,\"$65.00\",galón\nMano de obra TEST,por hora,45,hora\n";
+  await page.getByTestId("import-file").setInputFiles({ name: "products.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await see("Pintura premium TEST");
+  await page.selectOption("#import-pack", "fencing");
+  await page.getByTestId("import-go").click();
+  await page.getByTestId("import-done").waitFor();
+  await see("2 agregados");
+  await go("/settings/prices");
+  if ((await page.locator('#pack-fencing input[value="Pintura premium TEST"]').count()) !== 1) throw new Error("imported price not on the prices screen");
+});
+
+await step("switch-page-public", async () => {
+  await go("/cambiate?de=jobber");
+  await see("¿Usas Jobber?");
+  await page.getByTestId("switch-offer").waitFor();
+  await see("Cómo sacar tus datos");
+  await shot("switch-page-es");
+  await go("/switch");
+  await see("Switch to Cuadrix");
+});
+
 await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
 await step("settings", async () => { await go("/settings"); await see("Ajustes"); });
 
@@ -712,7 +764,7 @@ if (PHONE_LOGIN) {
   });
 }
 await step("settings-prices", async () => { await go("/settings/prices"); });
-await step("plan", async () => { await go("/plan"); });
+await step("plan", async () => { await go("/plan"); await see("Te cambiaste de Jobber"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
 
 // ---------- Referrals ----------
