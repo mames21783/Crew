@@ -1,6 +1,8 @@
 // Cuadrix's monthly plans (approved Dec 15 2026). One all-inclusive price,
 // no hidden fees. The first 1,000 paying owners ("founding members") keep
-// their price for life; everyone else is guaranteed their price for 2 years.
+// their price for 3 years, then increases are capped at 3% a year with notice.
+// Everyone else keeps their price for 2 years, then increases are capped at 5%
+// a year with notice (Michael, Dec 20 2026: no lifetime price).
 //
 // To raise a list price later: change priceCents here AND bump PRICE_VERSION.
 // Owners who already pay stay on their old Stripe price automatically.

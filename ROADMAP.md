@@ -18,7 +18,7 @@ Michael reviews and merges. The order can change after owner interviews.
 - Optional discount at the bottom of an estimate (% or $, at the owner's discretion), taken off before tax.
 - Invoices and getting paid: an accepted estimate becomes an invoice in one tap. The customer pays from their link by card or bank (ACH) through each owner's own Stripe account, or the owner marks it paid with cash, check, Zelle or Venmo. Stripe's fee is charged to the owner at cost, Cuadrix adds 0.5% on card payments, and the owner sees what they'll receive before the customer pays.
 - **Cuadrix HQ**, the founder's private dashboard (`/founder`): every owner with their plan, activity, money collected and Cuadrix's fees; profit and loss by month (plan revenue, card fees, AI and voice costs logged per request, and Cuadrix's own bills); cost and margin per owner; a support inbox (owners write from Ajustes → Ayuda and see the answer in the app); private notes and to-dos per owner; a home-screen announcement; a CSV export; and a system check of keys and setup files.
-- **Monthly plans through Stripe Billing**: owners pick Solo, Cuadrilla or Empresa in Ajustes → Tu plan, pay on Stripe's page, and change their card or cancel in Stripe's portal. The first 1,000 to pay get a founding-member number (price locked for life). Plans stay closed during the free pilot until the founder opens them. The founder can also give an owner a plan for free.
+- **Monthly plans through Stripe Billing**: owners pick Solo, Cuadrilla or Empresa in Ajustes → Tu plan, pay on Stripe's page, and change their card or cancel in Stripe's portal. The first 1,000 to pay get a founding-member number (price locked for 3 years, then increases capped at 3% a year). Plans stay closed during the free pilot until the founder opens them. The founder can also give an owner a plan for free.
 - Sales tax filled in from the customer's ZIP code: the full county rate in New York (Yonkers and NYC included), the state rate elsewhere with a note when local tax can add more. The owner can change it, with a reminder about NY capital improvements.
 - **Para hoy**: Home lists who to message today (unanswered estimates, with "lo vio" when the customer opened it; estimates about to expire; unpaid invoices), with one tap to nudge on WhatsApp in the customer's language.
 - **Customer history**: each customer shows paid, owed and jobs won, plus one timeline of estimates, invoices, payments and quick notes, and "¿Cómo te encontró?".
@@ -54,7 +54,7 @@ All-inclusive monthly plans (approved Dec 15, 2026):
 
 - Everything is included: WhatsApp and text messages, AI, photos and storage. Cuadrix pays those costs, with no per-message or setup fees and no surprise charges.
 - **Small, transparent card fee.** Cuadrix adds 0.5% on card payments, on top of Stripe's processing fee (passed through at cost). Both are shown upfront before the customer pays.
-- **Price lock.** The first 1,000 paying owners (founding members) keep their price for life. Everyone else keeps their signup price for 2 years; after that, increases are capped at 5% a year and announced ahead of time. List prices for new signups may rise about 3% a year.
+- **Price lock.** The first 1,000 paying owners (founding members) keep their price for 3 years; after that, increases are capped at 3% a year and announced ahead of time. Everyone else keeps their signup price for 2 years; after that, increases are capped at 5% a year and announced ahead of time. List prices for new signups may rise about 3% a year.
 
 ## Before launch
 
