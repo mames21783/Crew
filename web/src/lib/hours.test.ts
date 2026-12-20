@@ -36,7 +36,7 @@ test("payroll file: one row per shift, a total per person, formulas made safe", 
   const lines = csv.trim().split("\r\n");
   assert.equal(lines.length, 3);
   assert.match(lines[1], /^"'=Pedro, Jr\.",2027-01-04,08:00 AM,04:00 PM,8\.00,"Paint ""blue"" room",25\.00/);
-  assert.match(lines[2], /TOTAL.*,8\.00,0\.00,200\.00$/);
+  assert.match(lines[2], /TOTAL.*,8\.00,0\.00,200\.00,Hourly,,1$/);
 });
 
 test("hours read naturally", () => {
@@ -49,4 +49,27 @@ test("New York times to UTC, winter and summer", async () => {
   assert.equal(nyToIso("2027-01-04", "08:00"), "2027-01-04T13:00:00.000Z");
   assert.equal(nyToIso("2027-07-04", "08:00"), "2027-07-04T12:00:00.000Z");
   assert.equal(nyTime("2027-01-04T13:00:00Z"), "08:00");
+});
+
+test("day rate: pay per day worked, split across that day's jobs", async () => {
+  const { summarizeWeek, jobLaborCents, payrollCsv } = await import("./hours.ts");
+  const daily = { pay_type: "daily" as const, hourly_cents: 0, day_cents: 20000 };
+  const shifts = [
+    e("1", "d", "2027-01-04T13:00:00Z", "2027-01-04T17:00:00Z", "j1"), // Monday: two jobs
+    e("2", "d", "2027-01-04T18:00:00Z", "2027-01-04T22:00:00Z", "j2"),
+    e("3", "d", "2027-01-05T13:00:00Z", "2027-01-06T01:00:00Z", "j1"), // Tuesday: 12 hours, one job
+    e("4", "h", "2027-01-04T13:00:00Z", "2027-01-04T21:00:00Z", "j1"),
+  ];
+  const w = summarizeWeek("d", shifts, daily);
+  assert.equal(w.days, 2);
+  assert.equal(w.pay, 40000);
+  assert.equal(w.daily, true);
+  const rates = { d: daily, h: 2500 };
+  // j1: half of Monday ($100) + all of Tuesday ($200) for the day worker, 8 h x $25 for the hourly one.
+  assert.equal(jobLaborCents(shifts.filter((s) => s.job_id === "j1"), rates, new Date(), shifts).cents, 10000 + 20000 + 20000);
+  assert.equal(jobLaborCents(shifts.filter((s) => s.job_id === "j2"), rates, new Date(), shifts).cents, 10000);
+  // Without the other jobs, the job carries the whole day.
+  assert.equal(jobLaborCents(shifts.filter((s) => s.job_id === "j2"), rates).cents, 20000);
+  const csv = payrollCsv(shifts, [{ id: "d", name: "Dia", ...daily }], {});
+  assert.match(csv.trim().split("\r\n").at(-1)!, /^Dia TOTAL,.*,400\.00,Daily,200\.00,2$/);
 });

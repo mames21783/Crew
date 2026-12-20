@@ -30,7 +30,7 @@ export async function yearTotals(year: number) {
   const { business } = await requireBusiness();
   const db = await readDb();
   const [{ data: people, error }, { data: entries }] = await Promise.all([
-    db.from("crew_members").select("id, name, hourly_cents, employee, w9_on_file").eq("business_id", business.id).order("name"),
+    db.from("crew_members").select("id, name, hourly_cents, employee, w9_on_file, pay_type, day_cents").eq("business_id", business.id).order("name"),
     db.from("time_entries").select("id, crew_member_id, job_id, clock_in, clock_out").eq("business_id", business.id)
       .gte("clock_in", nyToIso(`${year}-01-01`, "00:00")).lt("clock_in", nyToIso(`${year + 1}-01-01`, "00:00")).limit(20000),
   ]);

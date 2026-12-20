@@ -197,10 +197,10 @@ export function fitDays(days: number, now = new Date()): number {
 }
 
 /** The demo crew: on the roster without the app (no login), so jobs can be assigned. */
-export type SeedCrew = { key: string; name: string; phone: string; role: "crew_lead" | "worker"; hourlyCents: number };
+export type SeedCrew = { key: string; name: string; phone: string; role: "crew_lead" | "worker"; hourlyCents: number; dayCents?: number };
 export const DEMO_CREW: SeedCrew[] = [
   { key: "miguel", name: "Miguel Torres", phone: "(914) 555-0181", role: "crew_lead", hourlyCents: 3000 },
-  { key: "jose", name: "José Ramírez", phone: "(914) 555-0187", role: "worker", hourlyCents: 2200 },
+  { key: "jose", name: "José Ramírez", phone: "(914) 555-0187", role: "worker", hourlyCents: 0, dayCents: 18000 },
 ];
 
 /** Jobs on the calendar. `day` is days from today (negative = past), so the demo always has today's work. */

@@ -662,6 +662,30 @@ await step("hours-add-shift-and-payroll-file", async () => {
   if (!/Pedro Crew TEST TOTAL,.*,25\.00,/.test(csv)) throw new Error("payroll file has no pay rate");
 });
 
+await step("day-rate-worker-pay", async () => {
+  await go("/team");
+  await page.fill("#crew-name", "Rosa Dia TEST");
+  await page.fill("#crew-hourly", "200");
+  await page.getByTestId("crew-pay-type").selectOption("daily");
+  await page.getByRole("button", { name: "Agregar al equipo" }).click();
+  await see("Rosa Dia TEST");
+  await see("$200.00/día");
+  await see("la ley puede exigir horas extra");
+  const [rosa] = await admin("crew_members?select=id,business_id,pay_type,day_cents&name=eq.Rosa%20Dia%20TEST", { rest: true });
+  if (rosa.pay_type !== "daily" || rosa.day_cents !== 20000) throw new Error(`day rate not saved: ${JSON.stringify(rosa)}`);
+  // Two shifts today, one on the job and one off it: one day of pay, half of it on the job.
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const at = (h) => new Date(Date.parse(`${today}T${h}:00:00-05:00`)).toISOString();
+  await admin("time_entries", { method: "POST", rest: true, body: [
+    { business_id: rosa.business_id, crew_member_id: rosa.id, job_id: jobId, clock_in: at("07"), clock_out: at("09"), source: "manager" },
+    { business_id: rosa.business_id, crew_member_id: rosa.id, job_id: null, clock_in: at("10"), clock_out: at("12"), source: "manager" },
+  ] });
+  await go("/hours");
+  await page.getByTestId("hours-daily").filter({ hasText: "1 día(s) × $200.00 por día" }).waitFor();
+  const csv = await (await page.request.get(`${BASE}/hours/csv`)).text();
+  if (!/Rosa Dia TEST TOTAL,.*,200\.00,Daily,200\.00,1/.test(csv)) throw new Error(`day rate missing from payroll file: ${csv.split("\n").filter((l) => l.includes("Rosa")).join(" | ")}`);
+});
+
 await step("owner-snaps-receipt-and-sees-job-profit", async () => {
   await go(`/schedule/${jobId}`);
   await page.getByTestId("job-profit").waitFor();

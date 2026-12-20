@@ -7,14 +7,14 @@ import { siteOrigin } from "@/lib/origin";
 import { PageHeader } from "@/components/PageHeader";
 import { formatDay, formatDayTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { formatTime, lastDay, mapsLink } from "@/lib/schedule";
+import { addDays, formatTime, lastDay, mapsLink } from "@/lib/schedule";
 import { shareLinks } from "@/lib/share";
 import { fill } from "@/lib/dictionary";
 import { setJobStatus } from "../actions";
 import { statusLabel } from "../JobCard";
 import { DeleteJobButton } from "./DeleteJobButton";
-import { entriesForJob } from "@/lib/timeclock";
-import { formatHours, jobLaborCents } from "@/lib/hours";
+import { entriesForJob, listEntries } from "@/lib/timeclock";
+import { entryDay, formatHours, isDaily, jobLaborCents, nyToIso } from "@/lib/hours";
 import { jobPhotos } from "@/lib/job-photos";
 import { JobPhotos } from "@/components/JobPhotos";
 import { listExpenses } from "@/lib/expenses";
@@ -46,7 +46,16 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
       : Promise.resolve(null),
     jobPhotos(job.id),
   ]);
-  const labor = jobLaborCents(shifts, Object.fromEntries(roster.map((m) => [m.id, m.hourly_cents])));
+  // Day-rate people split their day across that day's jobs: read their other shifts on those days.
+  const dailyIds = new Set(roster.filter((m) => isDaily(m)).map((m) => m.id));
+  const dailyShifts = shifts.filter((e) => dailyIds.has(e.crew_member_id));
+  const sameDays = dailyShifts.length
+    ? await listEntries(
+      nyToIso(dailyShifts.map(entryDay).sort()[0], "00:00"),
+      nyToIso(addDays(dailyShifts.map(entryDay).sort().at(-1)!, 1), "00:00"),
+    ).catch(() => shifts)
+    : shifts;
+  const labor = jobLaborCents(shifts, Object.fromEntries(roster.map((m) => [m.id, m])), new Date(), sameDays);
   const spent = expenses.reduce((n, e) => n + e.amount_cents, 0);
   const profit = jobProfit(job.quoted_cents, spent, labor.cents);
   const healthStyle = { good: "bg-brand-light text-brand-dark", thin: "bg-amber-100 text-amber-800", loss: "bg-red-50 text-red-700", unknown: "bg-page text-muted" }[profit.health];

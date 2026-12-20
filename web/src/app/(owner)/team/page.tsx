@@ -1,4 +1,5 @@
 import { requireBusiness } from "@/lib/data";
+import { isDaily, rateCents } from "@/lib/hours";
 import { listCrew } from "@/lib/jobs";
 import { getSubscription } from "@/lib/billing";
 import { getT } from "@/lib/i18n";
@@ -66,13 +67,18 @@ export default async function TeamPage() {
                       <input readOnly value={link} aria-label={t.crewInviteLink} data-testid="crew-invite-link" className="field-input text-xs" />
                     </div>
                   )}
-                  <form action={updateCrewPay} className="flex items-center gap-2">
+                  <form action={updateCrewPay} className="flex flex-wrap items-center gap-2" data-testid="crew-pay-form">
                     <input type="hidden" name="id" value={c.id} />
-                    <label htmlFor={`pay-${c.id}`} className="text-sm text-muted">{t.crewHourly}</label>
+                    <label htmlFor={`pay-${c.id}`} className="text-sm text-muted">{t.crewPay}</label>
                     <input id={`pay-${c.id}`} name="hourly" inputMode="decimal" className="field-input w-24 py-1.5"
-                      defaultValue={c.hourly_cents ? (c.hourly_cents / 100).toFixed(2) : ""} placeholder="$0" />
+                      defaultValue={rateCents(c) ? (rateCents(c) / 100).toFixed(2) : ""} placeholder="$0" />
+                    <select name="pay_type" aria-label={t.crewPayType} defaultValue={isDaily(c) ? "daily" : "hourly"} className="field-input w-auto px-2 py-1.5">
+                      <option value="hourly">{t.crewPerHour}</option>
+                      <option value="daily">{t.crewPerDay}</option>
+                    </select>
                     <button className="text-sm font-semibold text-brand">{t.save}</button>
-                    {c.hourly_cents > 0 && <span className="ml-auto text-xs text-muted">{formatMoney(c.hourly_cents, lang)}/h</span>}
+                    {rateCents(c) > 0 && <span className="ml-auto text-xs text-muted">{formatMoney(rateCents(c), lang)}{isDaily(c) ? t.crewPerDayShort : "/h"}</span>}
+                    {isDaily(c) && <p className="w-full text-xs text-muted">{t.crewDailyNote}</p>}
                   </form>
                   <form action={removeCrewMember}>
                     <input type="hidden" name="id" value={c.id} />
