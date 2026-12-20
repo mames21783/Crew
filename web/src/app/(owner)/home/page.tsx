@@ -14,6 +14,8 @@ import { adminClient } from "@/lib/supabase/admin";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { HomeSide } from "./HomeSide";
+import { HelpButton } from "@/components/HelpButton";
+import { voiceConfigured } from "@/lib/voice";
 
 /** What the pilot agreement card on Home should say: sign it, Cuadrix just signed, or nothing. */
 async function agreementCard(businessId: string, role: string): Promise<"sign" | "done" | null> {
@@ -146,6 +148,8 @@ export default async function HomePage() {
           </Link>
         </div>
       </div>
+
+      <HelpButton t={t} lang={lang} variant="home" serverVoice={voiceConfigured} />
 
       {followups.length > 0 && (
         <section className="mt-4">
