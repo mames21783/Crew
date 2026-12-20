@@ -17,6 +17,8 @@ import { createInvoice } from "../../money/actions";
 import { formatDay } from "@/lib/dates";
 import { whatsappConfigured } from "@/lib/whatsapp";
 import { isDemoViewer } from "@/lib/demo-server";
+import { listEstimatePhotos, PHOTO_LIMIT } from "@/lib/estimate-photos";
+import { EstimatePhotos, type PhotoWords } from "./EstimatePhotos";
 
 function formatDate(iso: string, lang: "es" | "en") {
   return formatDay(iso, lang);
@@ -44,12 +46,18 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const invoices = estimate.status === "accepted" ? await invoicesForEstimate(estimate.id) : { list: [], locked: false };
   const locked = invoices.locked;
   const db = await readDb();
-  const [docs, signature] = await Promise.all([
+  const [docs, signature, photos] = await Promise.all([
     estimate.status === "accepted" ? listDocs(db, { estimateId: estimate.id }) : Promise.resolve([]),
     // The customer's drawn signature (0018). Missing column = no signature shown.
     db.from("estimates").select("signature_png, signature_consent_at").eq("id", estimate.id).maybeSingle()
       .then(({ data }) => data as { signature_png: string; signature_consent_at: string | null } | null),
+    // Null until 0027_estimate_photos.sql is run: then the photo card stays hidden.
+    listEstimatePhotos(db, [estimate.id]),
   ]);
+  const canEditPhotos = role === "owner" || role === "office";
+  const photoWords = Object.fromEntries(
+    Object.entries(t).filter(([k]) => k.startsWith("photo") || k.startsWith("measure")),
+  ) as PhotoWords;
   const invoiceNumbers = invoices.list.map((i) => `#${i.number}`).join(", ");
   const live = invoices.list.filter((i) => i.status !== "void");
   const full = live.find((i) => i.kind === "full");
@@ -164,6 +172,10 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           <p className="pt-1 text-sm text-gray-500">{t.validUntil}: {formatDate(estimate.valid_until, lang)}</p>
         )}
       </dl>
+
+      {photos && (canEditPhotos || photos.length > 0) && (
+        <EstimatePhotos estimateId={estimate.id} photos={photos} words={photoWords} canEdit={canEditPhotos} limit={PHOTO_LIMIT} />
+      )}
 
       {(estimate.message || estimate.notes) && (
         <dl className="card mx-4 mt-3 space-y-3">

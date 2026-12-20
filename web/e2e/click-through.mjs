@@ -315,6 +315,50 @@ await step("estimate-send-copy-link", async () => {
   if (!estimateToken) throw new Error("no customer link copied");
 });
 
+await step("estimate-photo-add", async () => {
+  await go(`/estimates/${estimateId}`);
+  await see("Fotos y medidas");
+  // A made-up 3000×2000 phone photo; the app shrinks it before it uploads.
+  const dataUrl = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 3000; c.height = 2000;
+    const x = c.getContext("2d");
+    x.fillStyle = "#b45309"; x.fillRect(0, 0, 3000, 2000);
+    x.fillStyle = "#fff"; x.font = "bold 300px sans-serif"; x.fillText("PARED", 600, 1100);
+    return c.toDataURL("image/jpeg", 0.9);
+  });
+  await page.getByTestId("photo-input").setInputFiles({
+    name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: Buffer.from(dataUrl.split(",")[1], "base64"),
+  });
+  await page.locator('[data-testid="estimate-photo"] img[src*="/storage/v1/object/sign/estimate-photos/"]').first().waitFor({ timeout: 15000 });
+});
+
+await step("estimate-photo-note", async () => {
+  await page.getByPlaceholder(/Nota o medida/).first().fill("Pared del fondo 12 ft 4 in");
+  await tap(/Guardar nota/);
+  await page.waitForTimeout(1500);
+  await page.reload({ waitUntil: "networkidle" });
+  if ((await page.getByPlaceholder(/Nota o medida/).first().inputValue()) !== "Pared del fondo 12 ft 4 in") throw new Error("photo note not saved");
+});
+
+await step("measure-button-opens-iphone-steps", async () => {
+  await page.getByTestId("estimate-photos").getByTestId("measure-button").click();
+  await page.getByTestId("measure-sheet").waitFor();
+  await see("Medidas");
+  await see("Atajos");
+  await tap(/^Cerrar$/);
+});
+
+await step("estimate-photo-on-customer-link", async () => {
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+  const p = await customer.newPage();
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await p.getByTestId("customer-photos").waitFor({ timeout: 10000 });
+  await see("Pared del fondo 12 ft 4 in", p);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-photos.png`), fullPage: true });
+  await customer.close();
+});
+
 
 // ---------- Translated WhatsApp inbox (run-local.sh stands in for Twilio) ----------
 const MOCK_TWILIO = process.env.MOCK_TWILIO || "";
@@ -496,6 +540,7 @@ await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");
   await see("Llamó, quiere empezar en enero");
+  await see("Fotos de sus trabajos");
 });
 
 await step("tu-negocio-report", async () => {

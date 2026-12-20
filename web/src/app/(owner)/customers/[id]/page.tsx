@@ -16,6 +16,7 @@ import { ChatIcon, MapIcon, PhoneIcon } from "@/components/Icons";
 import { DeleteCustomerButton } from "./DeleteCustomerButton";
 import { DeleteNoteButton, NoteForm } from "./NoteForm";
 import { formatDay } from "@/lib/dates";
+import { listEstimatePhotos } from "@/lib/estimate-photos";
 
 function shortDate(iso: string, lang: Lang) {
   return formatDay(iso, lang);
@@ -47,6 +48,8 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     listCustomerNotes(customer.id).catch((error) => { console.error("listCustomerNotes failed", error); return []; }),
     readDb().then((db) => listDocs(db, { customerId: customer.id })),
   ]);
+  const photos = await readDb().then((db) => listEstimatePhotos(db, estimates.map((e) => e.id))) ?? [];
+  const estimateNumber = new Map(estimates.map((e) => [e.id, e.number]));
   const history = customerHistory(estimates, invoices, notes);
   const totals = customerTotals(estimates, invoices);
 
@@ -125,6 +128,27 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             </div>
           ))}
         </div>
+      )}
+
+      {photos.length > 0 && (
+        <section className="mx-4 mt-6" data-testid="customer-job-photos">
+          <h2 className="text-lg font-bold">{t.photosOfJobs}</h2>
+          <ul className="mt-2 flex gap-2 overflow-x-auto pb-1">
+            {photos.map((p) => (
+              <li key={p.id} className="w-32 shrink-0">
+                <Link href={`/estimates/${p.estimate_id}`} className="block">
+                  {p.url
+                    // eslint-disable-next-line @next/next/no-img-element -- a signed private link
+                    ? <img src={p.url} alt={p.caption || t.photosTitle} className="aspect-[4/3] w-full rounded-lg border border-line object-cover" />
+                    : <span className="grid aspect-[4/3] place-items-center rounded-lg bg-gray-100" aria-hidden="true">🖼️</span>}
+                  <span className="mt-0.5 block truncate text-xs text-muted">
+                    {t.estimateNo}{estimateNumber.get(p.estimate_id)}{p.caption ? ` · ${p.caption}` : ""}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section className="mx-4 mt-6 space-y-2">
