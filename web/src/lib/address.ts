@@ -37,7 +37,8 @@ export function formatSuggestion(r: GeoapifyResult, typed: string): string | nul
   if (!zip) return null;
   let number = r.housenumber?.trim() ?? "";
   if (!number) number = typed.trim().match(/^(\d+[A-Za-z]?(?:-\d+)?)\s/)?.[1] ?? "";
-  const city = r.city || r.town || r.village || r.hamlet || r.suburb || "";
+  // Geoapify often names New York places "City of Yonkers", "Village of Tuckahoe": keep just the name.
+  const city = (r.city || r.town || r.village || r.hamlet || r.suburb || "").replace(/^(City|Town|Village|Borough|Hamlet) of /i, "");
   const line1 = [number, r.street].filter(Boolean).join(" ");
   const stateZip = [r.state_code?.toUpperCase(), zip].filter(Boolean).join(" ");
   return [line1, city, stateZip].filter(Boolean).join(", ");
