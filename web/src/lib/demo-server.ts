@@ -131,7 +131,7 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
   }
 
   // Automatic reminders switched on, so Ajustes shows what would go out (the morning run skips demos). Extra.
-  const { error: remindError } = await db.from("reminder_settings").insert({ business_id: businessId, estimates: true, invoices: true, appointments: true });
+  const { error: remindError } = await db.from("reminder_settings").insert({ business_id: businessId, estimates: true, invoices: true, appointments: true, reviews: true, review_link: "https://g.page/r/cuadrix-demo/review" });
   if (remindError) console.error("demo reminders failed", remindError.message);
 
   // The crew and the job calendar. Extra: a demo still opens if 0021 isn't run yet.

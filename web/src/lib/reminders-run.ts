@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dueFollowups, type FollowupSource } from "@/lib/followups";
-import { planAppointmentReminders, planFollowupReminders, type PlannedReminder, type ReminderSettings, type TomorrowJob } from "@/lib/auto-reminders";
+import { planAppointmentReminders, planFollowupReminders, planReviewRequests, REVIEW_WINDOW_DAYS, type PlannedReminder, type ReviewMoment, type ReminderSettings, type TomorrowJob } from "@/lib/auto-reminders";
 import { sendFromOwner } from "@/lib/inbox";
 import { isDemoBusiness } from "@/lib/demo-server";
 import { addDays, formatTime, todayIso } from "@/lib/schedule";
@@ -17,6 +17,22 @@ async function followupSources(db: SupabaseClient, businessId: string, table: "e
     total_cents: Number(row.total_cents),
     followup_at: (row.followup_at as string | null) ?? null,
   })) as FollowupSource[];
+}
+
+const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+
+/** Jobs finished and invoices paid in the last two weeks, oldest first. */
+async function reviewMoments(db: SupabaseClient, businessId: string, now: Date): Promise<ReviewMoment[]> {
+  const since = new Date(now.getTime() - REVIEW_WINDOW_DAYS * 86400_000).toISOString();
+  const [{ data: jobs }, { data: invoices }] = await Promise.all([
+    db.from("jobs").select("finished_at, customers (id, name, phone)").eq("business_id", businessId).eq("status", "done").gte("finished_at", since).limit(200),
+    db.from("invoices").select("paid_at, customers (id, name, phone)").eq("business_id", businessId).eq("status", "paid").gte("paid_at", since).limit(200),
+  ]);
+  type Row = { customers: ReviewMoment["customer"] | ReviewMoment["customer"][] };
+  return [
+    ...((jobs ?? []) as unknown as (Row & { finished_at: string })[]).map((j) => ({ at: j.finished_at, customer: one(j.customers) })),
+    ...((invoices ?? []) as unknown as (Row & { paid_at: string })[]).map((i) => ({ at: i.paid_at, customer: one(i.customers) })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** The reminders one business would send this morning (also used to preview them in Ajustes). */
@@ -38,6 +54,10 @@ export async function planForBusiness(db: SupabaseClient, businessId: string, se
     const already = new Set(Object.keys(sent));
     plan.push(...planAppointmentReminders(list, tomorrow, already, settings, lang, (t) => formatTime(t, lang)));
   }
+  if (settings.reviews && settings.review_link) {
+    const asked = new Set((log ?? []).filter((l) => l.kind === "review").map((l) => l.ref_id as string));
+    plan.push(...planReviewRequests(await reviewMoments(db, businessId, now), asked, settings, lang, now));
+  }
   return plan;
 }
 
@@ -47,12 +67,13 @@ export async function planForBusiness(db: SupabaseClient, businessId: string, se
  * runs at once can never send the same one twice. Demo businesses are skipped.
  */
 export async function runReminders(db: SupabaseClient, origin: string, now = new Date()) {
-  const { data: rows, error } = await db.from("reminder_settings").select("business_id, estimates, invoices, appointments")
-    .or("estimates.eq.true,invoices.eq.true,appointments.eq.true");
+  // "*" so this keeps working (without reviews) before 0025 has run.
+  const { data: all, error } = await db.from("reminder_settings").select("*");
+  const rows = (all ?? []).filter((r) => r.estimates || r.invoices || r.appointments || r.reviews);
   if (error) return { ok: false as const, problem: "run 0024_auto_reminders.sql" };
   let sent = 0;
   let failed = 0;
-  for (const row of rows ?? []) {
+  for (const row of rows) {
     const businessId = row.business_id as string;
     if (await isDemoBusiness(businessId)) continue;
     const [{ data: business }, { data: owner }] = await Promise.all([
@@ -82,7 +103,7 @@ export async function runReminders(db: SupabaseClient, origin: string, now = new
         .eq("kind", r.kind).eq("ref_id", r.refId).eq("step", r.step);
       if (outcome.ok) {
         sent += 1;
-        if (r.kind !== "appointment") await db.from(r.kind === "estimate" ? "estimates" : "invoices").update({ followup_at: now.toISOString() }).eq("id", r.refId);
+        if (r.kind === "estimate" || r.kind === "invoice") await db.from(r.kind === "estimate" ? "estimates" : "invoices").update({ followup_at: now.toISOString() }).eq("id", r.refId);
       } else failed += 1;
     }
   }

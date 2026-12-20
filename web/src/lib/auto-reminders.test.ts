@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planAppointmentReminders, planFollowupReminders, reminderText } from "./auto-reminders.ts";
+import { cleanReviewLink, planAppointmentReminders, planFollowupReminders, planReviewRequests, reminderText } from "./auto-reminders.ts";
 import type { Followup } from "./followups.ts";
 
 const on = { estimates: true, invoices: true, appointments: true };
@@ -36,4 +36,33 @@ test("appointment reminders: tomorrow's scheduled jobs, once", () => {
 
 test("reminder words", () => {
   assert.match(reminderText("invoice", "en", { name: "Sarah M", number: 3, link: "L" }), /^Hi Sarah, a friendly reminder about invoice #3/);
+});
+
+test("review requests: once per customer, after 12 hours, within 14 days, needs the link", () => {
+  const now = new Date("2027-01-10T15:00:00Z");
+  const c = (id: string, phone = "1") => ({ id, name: "Ana López", phone });
+  const settings = { ...on, reviews: true, review_link: "https://g.page/r/abc/review" };
+  const moments = [
+    { at: "2027-01-09T20:00:00Z", customer: c("a") }, // yesterday: ask
+    { at: "2027-01-09T21:00:00Z", customer: c("a") }, // same customer, second job: once
+    { at: "2027-01-10T10:00:00Z", customer: c("b") }, // 5 hours ago: wait
+    { at: "2026-12-20T10:00:00Z", customer: c("d") }, // 3 weeks ago: too late
+    { at: "2027-01-08T10:00:00Z", customer: c("e", "") }, // no phone
+    { at: "2027-01-08T10:00:00Z", customer: c("f") }, // already asked
+  ];
+  const r = planReviewRequests(moments, new Set(["f"]), settings, "es", now);
+  assert.deepEqual(r.map((x) => x.refId), ["a"]);
+  assert.equal(r[0].kind, "review");
+  assert.match(r[0].text, /^Hola Ana, .*reseña en Google.*https:\/\/g\.page\/r\/abc\/review$/);
+  assert.equal(planReviewRequests(moments, new Set(), { ...settings, review_link: "" }, "es", now).length, 0);
+  assert.equal(planReviewRequests(moments, new Set(), { ...settings, reviews: false }, "es", now).length, 0);
+  assert.match(reminderText("review", "en", { name: "Ana", link: "L" }), /Google review/);
+});
+
+test("review link must be a plain https link", () => {
+  assert.equal(cleanReviewLink("  https://g.page/r/abc/review "), "https://g.page/r/abc/review");
+  assert.equal(cleanReviewLink(""), "");
+  assert.equal(cleanReviewLink("http://g.page/x"), null);
+  assert.equal(cleanReviewLink("javascript:alert(1)"), null);
+  assert.equal(cleanReviewLink("https://a b"), null);
 });

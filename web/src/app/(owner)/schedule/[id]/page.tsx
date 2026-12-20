@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireBusiness } from "@/lib/data";
+import { readDb, requireBusiness } from "@/lib/data";
 import { getJob, listCrew } from "@/lib/jobs";
 import { getT } from "@/lib/i18n";
 import { siteOrigin } from "@/lib/origin";
@@ -17,18 +17,31 @@ import { entriesForJob } from "@/lib/timeclock";
 import { formatHours, jobLaborCents } from "@/lib/hours";
 import { listExpenses } from "@/lib/expenses";
 import { jobProfit } from "@/lib/profit";
+import { sendReviewRequest } from "../../messages/actions";
+import type { Dict } from "@/lib/dictionary";
+
+const reviewErrors: Record<string, keyof Dict> = {
+  nophone: "chatErrNophone", translate: "chatErrTranslate", window: "chatErrTemplate", template: "chatErrTemplate",
+  number: "chatErrNumber", config: "chatErrConfig", other: "chatErrOther", demoLimit: "chatErrDemoLimit", already: "reviewAlready",
+};
 
 export default async function JobPage({ params, searchParams }: PageProps<"/schedule/[id]">) {
   const { role } = await requireBusiness();
   const { id } = await params;
-  const created = (await searchParams).nuevo === "1";
+  const query = await searchParams;
+  const created = query.nuevo === "1";
+  const reviewProblem = String(query.review ?? "");
   const { t, lang } = await getT();
   const [job, roster, origin] = await Promise.all([getJob(id), listCrew(true), siteOrigin()]);
   if (!job) notFound();
   const canEdit = role === "owner" || role === "office";
-  const [shifts, expenses] = await Promise.all([
+  const askReview = canEdit && job.status === "done" && Boolean(job.customer?.phone);
+  const [shifts, expenses, reviewAsked] = await Promise.all([
     entriesForJob(job.id).catch(() => []),
     canEdit ? listExpenses({ jobId: job.id }).catch(() => []) : Promise.resolve([]),
+    askReview
+      ? readDb().then((db) => db.from("reminder_log").select("sent_at, ok").eq("kind", "review").eq("ref_id", job.customer!.id).maybeSingle()).then((r) => r.data)
+      : Promise.resolve(null),
   ]);
   const labor = jobLaborCents(shifts, Object.fromEntries(roster.map((m) => [m.id, m.hourly_cents])));
   const spent = expenses.reduce((n, e) => n + e.amount_cents, 0);
@@ -131,6 +144,24 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
               </ul>
             )}
             <Link href={`/expenses/new?job=${job.id}`} data-testid="job-add-receipt" className="btn-secondary mt-3">📸 {t.receiptAddToJob}</Link>
+          </section>
+        )}
+
+        {askReview && (
+          <section className="card" data-testid="job-review">
+            <h2 className="font-bold">⭐ {t.reviewAskTitle}</h2>
+            {reviewAsked ? (
+              <p className="mt-1 text-sm text-muted" data-testid="job-review-asked">✓ {fill(t.reviewAskedOn, formatDayTime(reviewAsked.sent_at as string, lang))}</p>
+            ) : (
+              <form action={sendReviewRequest} className="mt-2">
+                <p className="mb-2 text-sm text-muted">{t.reviewAskSub}</p>
+                <input type="hidden" name="$job" value={job.id} />
+                <button className="btn-primary w-full" data-testid="job-review-ask">⭐ {t.reviewAskButton}</button>
+              </form>
+            )}
+            {reviewProblem && reviewErrors[reviewProblem] && (
+              <p role="alert" className="mt-2 text-sm font-medium text-red-600">{String(t[reviewErrors[reviewProblem]])}</p>
+            )}
           </section>
         )}
 

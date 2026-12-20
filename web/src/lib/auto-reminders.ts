@@ -4,11 +4,11 @@
 
 import type { Followup } from "./followups.ts";
 
-export type ReminderKind = "estimate" | "invoice" | "appointment";
-export type ReminderSettings = { estimates: boolean; invoices: boolean; appointments: boolean };
+export type ReminderKind = "estimate" | "invoice" | "appointment" | "review";
+export type ReminderSettings = { estimates: boolean; invoices: boolean; appointments: boolean; reviews?: boolean; review_link?: string };
 
 /** Most automatic reminders per estimate and per invoice. */
-export const MAX_REMINDERS = { estimate: 2, invoice: 3, appointment: 1 } as const;
+export const MAX_REMINDERS = { estimate: 2, invoice: 3, appointment: 1, review: 1 } as const;
 
 export type PlannedReminder = {
   kind: ReminderKind;
@@ -29,12 +29,14 @@ export function reminderText(kind: ReminderKind, lang: Lang, v: { name: string; 
       ? `Hola ${n}, le escribo otra vez por el presupuesto #${v.number}. Si tiene alguna pregunta o quiere cambiar algo, con gusto lo ajusto. Puede verlo y aprobarlo aquí: ${v.link}`
       : `Hola ${n}, ¿pudo ver el presupuesto #${v.number}? Si tiene preguntas, aquí estoy. Puede verlo y aprobarlo aquí: ${v.link}`;
     if (kind === "invoice") return `Hola ${n}, un recordatorio amable de la factura #${v.number}. Puede pagarla aquí con tarjeta o banco: ${v.link} ¡Gracias!`;
+    if (kind === "review") return `Hola ${n}, ¡gracias por confiar en nosotros! Si quedó contento con el trabajo, nos ayudaría mucho una reseña en Google. Solo toma un minuto: ${v.link}`;
     return `Hola ${n}, le recordamos que vamos mañana ${v.when} para ${v.job}. Si necesita cambiar algo, contésteme aquí.`;
   }
   if (kind === "estimate") return v.step && v.step > 1
     ? `Hi ${n}, following up again on estimate #${v.number}. If you have questions or want to change anything, I'm happy to adjust it. You can see and approve it here: ${v.link}`
     : `Hi ${n}, did you get a chance to look at estimate #${v.number}? Happy to answer any questions. You can see and approve it here: ${v.link}`;
   if (kind === "invoice") return `Hi ${n}, a friendly reminder about invoice #${v.number}. You can pay it here by card or bank: ${v.link} Thank you!`;
+  if (kind === "review") return `Hi ${n}, thank you for trusting us! If you're happy with the work, a Google review would help us a lot. It only takes a minute: ${v.link}`;
   return `Hi ${n}, a reminder that we're coming tomorrow ${v.when} for ${v.job}. If you need to change anything, just reply here.`;
 }
 
@@ -77,4 +79,45 @@ export function planAppointmentReminders(jobs: TomorrowJob[], tomorrow: string, 
         when: j.start_time ? (lang === "es" ? `a las ${formatTime(j.start_time)}` : `at ${formatTime(j.start_time)}`) : "",
       }).replace(/\s+para/, " para").replace(/ {2,}/g, " "),
     }));
+}
+
+/** A Google review link the owner can paste: https only, no spaces. */
+export function cleanReviewLink(raw: string): string | null {
+  const link = raw.trim();
+  if (!link) return "";
+  if (link.length > 300 || !/^https:\/\/\S+$/.test(link)) return null;
+  try {
+    new URL(link);
+    return link;
+  } catch {
+    return null;
+  }
+}
+
+/** A finished job or a paid invoice: a happy moment to ask for a review. */
+export type ReviewMoment = { at: string; customer: { id: string; name: string; phone: string } | null };
+
+/** Ask after the work has settled for half a day, and not if it was more than two weeks ago. */
+export const REVIEW_WAIT_HOURS = 12;
+export const REVIEW_WINDOW_DAYS = 14;
+
+/**
+ * One review request per customer, ever (Google lets each person review a business once):
+ * the morning after a job is finished or an invoice is paid. `asked` holds customer ids
+ * already asked. Needs the switch on and the owner's review link.
+ */
+export function planReviewRequests(moments: ReviewMoment[], asked: Set<string>, settings: ReminderSettings, lang: Lang, now = new Date()): PlannedReminder[] {
+  if (!settings.reviews || !settings.review_link) return [];
+  const newest = now.getTime() - REVIEW_WAIT_HOURS * 3600_000;
+  const oldest = now.getTime() - REVIEW_WINDOW_DAYS * 86400_000;
+  const out: PlannedReminder[] = [];
+  const seen = new Set(asked);
+  for (const m of moments) {
+    const c = m.customer;
+    const at = new Date(m.at).getTime();
+    if (!c?.phone || seen.has(c.id) || !(at <= newest && at >= oldest)) continue;
+    seen.add(c.id);
+    out.push({ kind: "review", refId: c.id, step: 1, customerId: c.id, text: reminderText("review", lang, { name: c.name, link: settings.review_link }) });
+  }
+  return out;
 }

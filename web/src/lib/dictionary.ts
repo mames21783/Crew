@@ -920,6 +920,19 @@ const es = {
   remindKindInvoice: "Factura",
   remindKindAppointment: "Cita de mañana",
   remindKindReview: "Reseña",
+  // Google review requests (0025)
+  remindReviews: "Pedir reseña en Google",
+  remindReviewsSub: "La mañana después de terminar un trabajo o cobrar una factura. Una sola vez por cliente.",
+  reviewLinkLabel: "Tu enlace de reseñas de Google",
+  reviewLinkHelp: "En Google, busca tu negocio y toca \"Pedir reseñas\" (o en tu Perfil de Negocio: Leer reseñas → Pedir reseñas). Copia el enlace y pégalo aquí.",
+  reviewLinkTry: "Probar el enlace",
+  reviewLinkBad: "Ese enlace no se ve bien. Debe empezar con https:// y no tener espacios.",
+  reviewLinkNeeded: "Para pedir reseñas, primero pega tu enlace de reseñas de Google.",
+  reviewAskTitle: "Reseña en Google",
+  reviewAskSub: "Le escribimos por WhatsApp, en su idioma, con tu enlace de reseñas.",
+  reviewAskButton: "Pedir reseña",
+  reviewAskedOn: "Ya le pedimos la reseña ({n}).",
+  reviewAlready: "A este cliente ya le pedimos una reseña.",
 };
 
 const en: typeof es = {
@@ -1827,6 +1840,19 @@ const en: typeof es = {
   remindKindInvoice: "Invoice",
   remindKindAppointment: "Tomorrow's visit",
   remindKindReview: "Review",
+  // Google review requests (0025)
+  remindReviews: "Ask for a Google review",
+  remindReviewsSub: "The morning after a job is finished or an invoice is paid. Once per customer.",
+  reviewLinkLabel: "Your Google review link",
+  reviewLinkHelp: "On Google, search your business and tap \"Ask for reviews\" (or in your Business Profile: Read reviews → Ask for reviews). Copy the link and paste it here.",
+  reviewLinkTry: "Try the link",
+  reviewLinkBad: "That link doesn't look right. It must start with https:// and have no spaces.",
+  reviewLinkNeeded: "To ask for reviews, first paste your Google review link.",
+  reviewAskTitle: "Google review",
+  reviewAskSub: "We message them on WhatsApp, in their language, with your review link.",
+  reviewAskButton: "Ask for a review",
+  reviewAskedOn: "Review already requested ({n}).",
+  reviewAlready: "This customer was already asked for a review.",
 };
 
 export const dict = { es, en };

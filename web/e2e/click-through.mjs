@@ -760,6 +760,56 @@ await step("auto-reminders-morning-run-sends-once", async () => {
   await see("José Prueba");
 });
 
+await step("review-link-required-then-saved", async () => {
+  await go("/settings/reminders");
+  const form = page.getByTestId("reminder-settings");
+  await form.locator('input[name="reviews"]').check();
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("primero pega tu enlace de reseñas");
+  await page.getByTestId("review-link").fill("http://not-https.example");
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Ese enlace no se ve bien");
+  await page.getByTestId("review-link").fill("https://g.page/r/rivera-test/review");
+  await form.locator('input[name="reviews"]').check();
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Los recordatorios salen cada mañana");
+  if (await form.locator('input[name="estimates"]').isChecked() !== true) throw new Error("other switches were lost");
+});
+
+await step("review-request-morning-after-job", async () => {
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const yesterday = new Date(Date.now() - 20 * 3600 * 1000);
+  await admin("jobs", { method: "POST", rest: true, body: {
+    business_id: biz[0].id, customer_id: customerB, title: "Pintar el garaje TEST", status: "done",
+    day: yesterday.toLocaleDateString("en-CA", { timeZone: "America/New_York" }), finished_at: yesterday.toISOString(),
+  } });
+  await go("/settings/reminders");
+  await see("reseña en Google");
+  await see("https://g.page/r/rivera-test/review");
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.ok || first.sent !== 1) throw new Error(`review not sent once: ${JSON.stringify(first)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.sent !== 0) throw new Error(`asked twice: ${JSON.stringify(second)}`);
+  const log = await admin(`reminder_log?select=ok&kind=eq.review&ref_id=eq.${customerB}`, { rest: true });
+  if (log.length !== 1 || !log[0].ok) throw new Error(`review log wrong: ${JSON.stringify(log)}`);
+});
+
+await step("review-ask-button-on-finished-job", async () => {
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const rows = await admin("jobs", { method: "POST", rest: true, body: {
+    business_id: biz[0].id, customer_id: customerA, title: "Pintar la puerta TEST", status: "done",
+    day: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), finished_at: new Date().toISOString(),
+  } });
+  await go(`/schedule/${rows[0].id}`);
+  await page.getByTestId("job-review-ask").click();
+  await page.waitForURL(new RegExp(`/messages/${customerA}`));
+  await go(`/schedule/${rows[0].id}`);
+  await page.getByTestId("job-review-asked").waitFor();
+  const log = await admin(`reminder_log?select=ok&kind=eq.review&ref_id=eq.${customerA}`, { rest: true });
+  if (log.length !== 1 || !log[0].ok) throw new Error(`manual review log wrong: ${JSON.stringify(log)}`);
+});
+
 await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");
