@@ -25,3 +25,5 @@ It ends with "35 of 35 steps passed". Look at the screenshots of the screens you
 ## Adding a step
 
 Add a `await step("name", async () => { ... })` block in `click-through.mjs`. Helpers: `go(path)`, `see(text)` (waits for visible text, any case), `tap(/button name/)`, `link(/link name/)`.
+
+**"Port 3000 is already in use"**: a server from an earlier run is still up (before Dec 20 2026 the script left `next-server` running, so the next run quietly tested old code and settings). Run `pkill -f 'next dev'; pkill -f next-server; pkill -f e2e/mock-ai.mjs` and run again.
