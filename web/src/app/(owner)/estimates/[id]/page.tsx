@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getEstimate, invoicesForEstimate, requireBusiness } from "@/lib/data";
+import { getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
+import { listDocs } from "@/lib/customer-docs";
+import { DocList } from "../../documents/DocList";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
 import { getT } from "@/lib/i18n";
@@ -41,6 +43,13 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   // Unpaid (or voided) invoices are removed when the estimate is changed; a paid one locks it.
   const invoices = estimate.status === "accepted" ? await invoicesForEstimate(estimate.id) : { list: [], locked: false };
   const locked = invoices.locked;
+  const db = await readDb();
+  const [docs, signature] = await Promise.all([
+    estimate.status === "accepted" ? listDocs(db, { estimateId: estimate.id }) : Promise.resolve([]),
+    // The customer's drawn signature (0017). Missing column = no signature shown.
+    db.from("estimates").select("signature_png, signature_consent_at").eq("id", estimate.id).maybeSingle()
+      .then(({ data }) => data as { signature_png: string; signature_consent_at: string | null } | null),
+  ]);
   const invoiceNumbers = invoices.list.map((i) => `#${i.number}`).join(", ");
   const live = invoices.list.filter((i) => i.status !== "void");
   const full = live.find((i) => i.kind === "full");
@@ -86,6 +95,15 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
             {estimate.status === "accepted" ? t.acceptedBy : t.declinedBy} {estimate.responder_name} ·{" "}
             {formatDate(estimate.responded_at, lang)}
           </p>
+        )}
+        {estimate.status === "accepted" && signature?.signature_consent_at && (
+          <div className="mt-2 border-t border-line pt-2">
+            <p className="text-xs font-semibold text-muted">✍️ {t.estimateSignature}</p>
+            {signature.signature_png
+              // eslint-disable-next-line @next/next/no-img-element -- a small data URL
+              ? <img src={signature.signature_png} alt={t.estimateSignature} className="h-16" />
+              : <p className="font-serif text-xl italic">{estimate.responder_name}</p>}
+          </div>
         )}
         {!estimate.responded_at && estimate.viewed_at && (
           <p className="mt-2 text-sm text-gray-600">
@@ -167,6 +185,17 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
       <div className="mx-4 mt-4">
         {estimate.status === "accepted" && (
           <div className="mb-4 space-y-2">
+            <DocList docs={docs} t={t} />
+            {role !== "support" && (
+              <Link href={`/documents/new?kind=change_order&estimate=${estimate.id}`}
+                className="flex items-center gap-3 rounded-[14px] border border-dashed border-brand bg-white p-3 active:bg-[#f8faf9]">
+                <span className="text-lg" aria-hidden="true">🔁</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-brand">{t.docChangeOrderNew}</span>
+                  <span className="block text-xs text-muted">{t.docChangeOrderSub}</span>
+                </span>
+              </Link>
+            )}
             {full ? (
               <Link href={`/invoices/${full.id}`} className="btn-primary">💵 {t.seeInvoice}{full.number}</Link>
             ) : deposit ? (
