@@ -13,6 +13,8 @@ import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/li
 import { Calculator, lineName } from "./Calculator";
 import { customLabel, findCustom, type CustomItem } from "@/lib/custom-items";
 import { AiDraft } from "./AiDraft";
+import { Conversation } from "./Conversation";
+import type { ConversationSummary } from "@/lib/conversation";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
 import { builtInLine, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
@@ -128,6 +130,19 @@ export function EstimateForm({
     if (!taxTouched && hint) setTax(String(hint.rate));
   };
   const [title, setTitle] = useState(v.title ?? "");
+  const [notes, setNotes] = useState(v.notes ?? "");
+  const [seed, setSeed] = useState<{ text: string; n: number } | undefined>();
+  // The translator's list goes in the private notes (only the owner sees them),
+  // and the job description goes to the voice box to build the estimate.
+  const takeConversation = (s: ConversationSummary) => {
+    setSeed((old) => ({ text: s.job, n: (old?.n ?? 0) + 1 }));
+    const list = [...s.asked.map((a) => `• ${a}`), ...s.questions.map((q) => `? ${q}`)].join("\n");
+    if (list) {
+      const block = `${t.convAsked}:\n${list}`;
+      setNotes((n) => (n.includes(block) ? n : (n.trim() ? `${n.trimEnd()}\n\n${block}` : block)).slice(0, 2000));
+    }
+    requestAnimationFrame(() => document.getElementById("ai-draft")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const [message, setMessage] = useState(v.message ?? "");
   const [translatingNow, startTranslate] = useTransition();
   const [translateNote, setTranslateNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -254,7 +269,10 @@ export function EstimateForm({
       </div>
 
       {!estimate && (
-        <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} />
+        <>
+          <Conversation t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} onUse={takeConversation} />
+          <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} seed={seed} />
+        </>
       )}
 
       <div>
@@ -476,8 +494,8 @@ export function EstimateForm({
       </div>
       <div>
         <label htmlFor="notes" className="field-label">{t.privateNotes}</label>
-        <textarea id="notes" name="notes" rows={2} className="field-input" defaultValue={v.notes}
-          maxLength={2000} />
+        <textarea id="notes" name="notes" rows={notes.includes("\n") ? 6 : 2} className="field-input" value={notes}
+          onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
       </div>
 
       {state.error && (

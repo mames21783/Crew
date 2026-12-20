@@ -195,3 +195,25 @@ export function fitDays(days: number, now = new Date()): number {
   const dayOfMonth = now.getDate();
   return days <= 16 ? Math.min(days, Math.max(0, dayOfMonth - 1)) : days;
 }
+
+/** The demo crew: on the roster without the app (no login), so jobs can be assigned. */
+export type SeedCrew = { key: string; name: string; phone: string; role: "crew_lead" | "worker"; hourlyCents: number };
+export const DEMO_CREW: SeedCrew[] = [
+  { key: "miguel", name: "Miguel Torres", phone: "(914) 555-0181", role: "crew_lead", hourlyCents: 3000 },
+  { key: "jose", name: "José Ramírez", phone: "(914) 555-0187", role: "worker", hourlyCents: 2200 },
+];
+
+/** Jobs on the calendar. `day` is days from today (negative = past), so the demo always has today's work. */
+export type SeedJob = {
+  key: string; customer: string; estimate?: string; title: string; day: number; days: number;
+  start: string | null; crew: string[]; status: "scheduled" | "started" | "done"; notes?: string;
+};
+export const DEMO_JOBS: SeedJob[] = [
+  { key: "sarah", customer: "sarah", estimate: "sarah_rooms", title: "3 cuartos con techos", day: -1, days: 3, start: "08:00", crew: ["miguel", "jose"], status: "started",
+    notes: "Color: Agreeable Gray (SW 7029). Cubrir los pisos de madera. La señora trabaja desde casa: no música alta." },
+  { key: "rosa", customer: "rosa", title: "Visita para medir el baño", day: 0, days: 1, start: "16:00", crew: [], status: "scheduled" },
+  { key: "linda", customer: "linda", estimate: "linda_cab", title: "Gabinetes de cocina", day: 2, days: 2, start: "08:30", crew: ["miguel"], status: "scheduled",
+    notes: "Quitar las puertas el primer día. Pintura: Benjamin Moore Advance, blanco." },
+  { key: "james", customer: "james", estimate: "james_ext", title: "Pintura exterior y molduras", day: -18, days: 4, start: "08:00", crew: ["miguel", "jose"], status: "done" },
+  { key: "karen", customer: "karen", estimate: "karen_rooms", title: "2 cuartos y molduras", day: -22, days: 2, start: "08:00", crew: ["jose"], status: "done" },
+];

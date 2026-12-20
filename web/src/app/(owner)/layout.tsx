@@ -13,6 +13,7 @@ import { isDemoViewer } from "@/lib/demo-server";
 import { ownerIsStashed } from "@/lib/owner-stash-server";
 import { logoUrl } from "@/lib/branding";
 import type { Lang } from "@/lib/dictionary";
+import { voiceConfigured } from "@/lib/voice";
 
 // The green top bar and the bottom tabs only need the language cookie, so
 // they show the moment the app opens. Anything that needs the database waits
@@ -48,13 +49,13 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
 /** The top bar with the owner's own logo and business name. */
 async function BusinessTopBar({ t, lang }: { t: Dict; lang: Lang }) {
   const { business } = await requireBusiness();
-  return <AppTopBar t={t} lang={lang} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
+  return <AppTopBar t={t} lang={lang} serverVoice={voiceConfigured} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
 }
 
 /** The laptop side menu, with the owner's logo and business name. */
 async function BusinessSideNav({ t, lang }: { t: Dict; lang: Lang }) {
   const { business } = await requireBusiness();
-  return <SideNav t={t} lang={lang} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
+  return <SideNav t={t} lang={lang} serverVoice={voiceConfigured} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
 }
 
 async function SupportBannerSlot() {

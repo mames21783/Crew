@@ -48,6 +48,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Cuando firma su acuerdo con Cuadrix en la app: el texto que firmó, su nombre, sus iniciales, su firma dibujada si la hace, la fecha y hora, su correo o teléfono de entrada, su dirección IP y el tipo de teléfono o navegador. Lo guardamos como prueba de la firma, para usted y para nosotros.",
           "Los mensajes de WhatsApp entre usted y sus clientes que pasan por el número de Cuadrix: lo que se escribió, su traducción, la hora y si se entregó. No guardamos fotos ni archivos.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
+          "Si usa \"Reportar un problema\": su nota, una foto de la pantalla en ese momento, la página de la app y el tipo de teléfono o computadora. Solo el equipo de Cuadrix la ve, para arreglar el problema.",
           "Cuando recomienda a un amigo: el nombre, teléfono, correo, negocio y oficio que escriba. Solo lo usamos para contactarlo sobre Cuadrix y para darle crédito a usted si se une.",
           "Cuántas veces usa la IA y la voz, para saber lo que nos cuesta. No guardamos sus grabaciones.",
         ],
@@ -73,13 +74,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Anthropic (Claude)",
-        does: "IA que prepara borradores de presupuestos y traduce los mensajes con sus clientes",
-        gets: "Lo que usted escribe o dice para ese presupuesto, y cada mensaje que hay que traducir. No se usa para entrenar su IA.",
+        does: "IA que prepara borradores de presupuestos y traduce los mensajes y las conversaciones con sus clientes",
+        gets: "Lo que usted escribe o dice para ese presupuesto, cada mensaje que hay que traducir y, si usa el traductor en la visita, el texto de lo que dicen usted y su cliente. No se usa para entrenar su IA.",
       },
       {
         name: "Deepgram",
         does: "Convierte su voz en texto",
-        gets: "Su grabación de voz para esa sola solicitud. No se guarda para entrenamiento.",
+        gets: "Su grabación de voz para esa sola solicitud y, si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas. No se guarda para entrenamiento.",
       },
       {
         name: "Geoapify",
@@ -150,6 +151,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "When you sign your agreement with Cuadrix in the app: the text you signed, your name, your initials, your drawn signature if you draw one, the date and time, your sign-in email or phone, your IP address and the kind of phone or browser. We keep it as proof of the signature, for you and for us.",
           "WhatsApp messages between you and your customers that go through the Cuadrix number: what was written, its translation, the time and whether it was delivered. We don't keep photos or files.",
           "The messages you send us in Help, and our answers.",
+          "If you use \"Report a problem\": your note, a picture of the screen at that moment, the app page and the kind of phone or computer. Only the Cuadrix team sees it, to fix the problem.",
           "When you refer a friend: the name, phone, email, business and trade you type in. We use it only to contact them about Cuadrix, and to give you credit if they join.",
           "How often you use the AI and voice features, so we know what they cost us. We don't keep your recordings.",
         ],
@@ -175,13 +177,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Anthropic (Claude)",
-        does: "AI that drafts estimates and translates messages with your customers",
-        gets: "What you type or say for that estimate, and each message that needs translating. It is not used to train their AI.",
+        does: "AI that drafts estimates and translates messages and conversations with your customers",
+        gets: "What you type or say for that estimate, each message that needs translating and, if you use the translator at a visit, the text of what you and your customer say. It is not used to train their AI.",
       },
       {
         name: "Deepgram",
         does: "Turns your voice into text",
-        gets: "Your voice recording for that one request. It is not kept for training.",
+        gets: "Your voice recording for that one request and, if you use the translator at a visit, your voice and your customer's, in short pieces. It is not kept for training.",
       },
       {
         name: "Geoapify",

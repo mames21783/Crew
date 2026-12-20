@@ -17,8 +17,8 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("🌎", "Tú en español, tu cliente en inglés", "You in Spanish, your customer in English", "Cuadrix escribe el inglés por ti.", "Cuadrix writes the English for you.", true),
       f("💬", "WhatsApp traducido en los dos sentidos", "Two-way translated WhatsApp", "Tu cliente te contesta en inglés y tú lo lees en español. Cuadrix traduce los dos lados.", "Your customer replies in English and you read it in Spanish. Cuadrix translates both ways.", true),
       f("🎙️", "Estimados por voz", "Voice estimates", "Di el trabajo y Cuadrix llena el estimado.", "Say the job and Cuadrix fills in the estimate.", true),
-      f("📼", "Grabar la visita al cliente", "Record the site walkthrough", "Para no olvidar nada de lo que pidió.", "So you never miss what they asked for."),
-      f("✍️", "Órdenes de cambio con firma", "Signed change orders", "Trabajo extra aprobado por escrito.", "Extra work approved in writing."),
+      f("🗣️", "Traductor en la visita al cliente", "Translator at the customer visit", "Entiendes todo lo que pide tu cliente en inglés, y Cuadrix te hace la lista para que no se te olvide nada en el estimado.", "Understand everything your customer asks for, and Cuadrix makes the list so nothing is left out of the estimate.", true),
+      f("✍️", "Órdenes de cambio con firma", "Signed change orders", "Trabajo extra aprobado por escrito.", "Extra work approved in writing.", true),
       f("📊", "Revisión de precios de tu zona", "Local price check", "Te avisa si estás cobrando muy poco.", "Warns you if you're charging too little."),
     ],
   },
@@ -33,7 +33,7 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
   {
     es: "Trabajos y cuadrilla", en: "Jobs and crew",
     items: [
-      f("📅", "Agenda de trabajos", "Job schedule", "Tu cuadrilla sabe adónde ir cada día.", "Your crew knows where to go each day."),
+      f("📅", "Agenda de trabajos", "Job schedule", "Tu cuadrilla sabe adónde ir cada día.", "Your crew knows where to go each day.", true),
       f("📸", "Fotos de antes y después", "Before and after photos", "Guardadas en cada cliente.", "Filed on each customer."),
       f("🛒", "Lista de materiales para la tienda", "Shopping list for the store", "Directo de la calculadora.", "Straight from the calculator."),
       f("⏱️", "Reloj de la cuadrilla", "Crew time clock", "Horas listas para la nómina.", "Hours ready for payroll."),
