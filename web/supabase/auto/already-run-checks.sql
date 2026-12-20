@@ -27,6 +27,10 @@ from (values
   ('0017_estimate_texts.sql',      to_regclass('public.estimate_texts') is not null),
   ('0018_customer_signatures.sql', to_regclass('public.customer_documents') is not null),
   ('0019_referrals.sql',           to_regclass('public.referral_credits') is not null),
-  ('0020_switch_offer.sql',        to_regclass('public.switch_offers') is not null)
+  ('0020_switch_offer.sql',        to_regclass('public.switch_offers') is not null),
+  ('0021_jobs_crew.sql',           to_regclass('public.job_crew') is not null),
+  ('0027_estimate_photos.sql',     to_regclass('public.estimate_photos') is not null),
+  ('0035_problem_reports.sql',     to_regclass('public.problem_reports') is not null),
+  ('0036_app_health.sql',          to_regclass('public.weekly_summaries') is not null)
 ) as checks(file, ok)
 order by file;
