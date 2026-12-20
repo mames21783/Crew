@@ -36,7 +36,7 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("📅", "Agenda de trabajos", "Job schedule", "Tu cuadrilla sabe adónde ir cada día.", "Your crew knows where to go each day.", true),
       f("📸", "Fotos de antes y después", "Before and after photos", "Guardadas en cada cliente.", "Filed on each customer."),
       f("🛒", "Lista de materiales para la tienda", "Shopping list for the store", "Directo de la calculadora.", "Straight from the calculator."),
-      f("⏱️", "Reloj de la cuadrilla", "Crew time clock", "Horas listas para la nómina.", "Hours ready for payroll."),
+      f("⏱️", "Reloj de la cuadrilla", "Crew time clock", "Entrada y salida con ubicación. Horas listas para la nómina.", "Clock in and out with location. Hours ready for payroll.", true),
       f("📎", "Gastos y recibos", "Expenses and receipts", "Toma foto del recibo y queda en el trabajo.", "Snap the receipt and it goes on the job."),
       f("💰", "Ganancia por trabajo", "Profit per job", "Sabe qué trabajos te dejan dinero.", "Learn which jobs make you money."),
     ],

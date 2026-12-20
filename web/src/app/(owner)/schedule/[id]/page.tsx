@@ -13,6 +13,8 @@ import { fill } from "@/lib/dictionary";
 import { setJobStatus } from "../actions";
 import { statusLabel } from "../JobCard";
 import { DeleteJobButton } from "./DeleteJobButton";
+import { entriesForJob } from "@/lib/timeclock";
+import { formatHours, jobLaborCents } from "@/lib/hours";
 
 export default async function JobPage({ params, searchParams }: PageProps<"/schedule/[id]">) {
   const { role } = await requireBusiness();
@@ -21,6 +23,8 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
   const { t, lang } = await getT();
   const [job, roster, origin] = await Promise.all([getJob(id), listCrew(true), siteOrigin()]);
   if (!job) notFound();
+  const shifts = await entriesForJob(job.id).catch(() => []);
+  const labor = jobLaborCents(shifts, Object.fromEntries(roster.map((m) => [m.id, m.hourly_cents])));
   const canEdit = role === "owner" || role === "office";
   const address = job.address || job.customer?.address || "";
   const when = [
@@ -90,6 +94,16 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
             </ul>
           )}
         </section>
+
+        {shifts.length > 0 && (
+          <section className="card" data-testid="job-labor">
+            <h2 className="font-bold">⏱️ {t.jobLabor}</h2>
+            <p className="mt-1 text-[15px]"><span className="font-bold">{formatHours(labor.hours, lang)}</span>
+              {labor.cents > 0 && <> · <span className="font-bold text-brand">{formatMoney(labor.cents, lang)}</span> {t.jobLaborPay}</>}
+            </p>
+            <Link href="/hours" className="mt-1 block text-sm font-semibold text-brand">{t.hoursTitle} →</Link>
+          </section>
+        )}
 
         {canEdit && (
           <div className="grid grid-cols-2 gap-3">

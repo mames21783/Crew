@@ -9,6 +9,7 @@ import { DEMO_CHATS, DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, D
 import { waPhone } from "@/lib/whatsapp-rules";
 import { spendCeilingReached } from "@/lib/safety";
 import { addDays, todayIso } from "@/lib/schedule";
+import { nyToIso } from "@/lib/hours";
 
 const DAY = 24 * 3600 * 1000;
 
@@ -181,6 +182,27 @@ async function seedDemoJobs(
     if (j.crew.length) {
       const { error: crewError } = await db.from("job_crew").insert(j.crew.map((k) => ({ job_id: data.id, crew_member_id: crewIds.get(k)!, business_id: businessId })));
       if (crewError) throw crewError;
+    }
+    // Time clock (0022): full days on past job days, and today's crew clocked in since the morning.
+    if (j.status === "scheduled" || !j.crew.length) continue;
+    const shifts: Record<string, unknown>[] = [];
+    for (let d = 0; d < j.days; d++) {
+      const date = addDays(day, d);
+      if (date > today) break;
+      for (const [i, k] of j.crew.entries()) {
+        const clockIn = nyToIso(date, i ? "08:05" : "07:55");
+        const isToday = date === today;
+        if (isToday && new Date(clockIn) > now) continue;
+        shifts.push({
+          business_id: businessId, crew_member_id: crewIds.get(k)!, job_id: data.id, clock_in: clockIn,
+          clock_out: isToday ? null : nyToIso(date, i ? "16:30" : "16:40"),
+          in_lat: 40.989 + i * 0.0001, in_lng: -73.808, in_accuracy: 12, source: "self",
+        });
+      }
+    }
+    if (shifts.length) {
+      const { error: clockError } = await db.from("time_entries").insert(shifts);
+      if (clockError) console.error("demo time clock failed", clockError.message);
     }
   }
 }
