@@ -60,6 +60,18 @@ const MAX_PIECE_MS = 10_000;
 const MIN_SEND_MS = 300;
 
 const STORE = "cuadrix-visit-conversation";
+/** After the phone stops talking, wait this long before listening again (room echo). */
+const AFTER_SPEAK_MS = 400;
+
+/** The best voice the device has for a language: a US or Mexican one first. */
+function voiceFor(target: Lang): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !window.speechSynthesis) return null;
+  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(target));
+  const prefer = target === "es" ? ["es-us", "es-mx", "es-419"] : ["en-us"];
+  return voices.find((v) => prefer.includes(v.lang.toLowerCase()) && v.localService)
+    ?? voices.find((v) => prefer.includes(v.lang.toLowerCase()))
+    ?? voices[0] ?? null;
+}
 
 export function Conversation({
   t,
@@ -67,13 +79,23 @@ export function Conversation({
   serverVoice,
   customerLang,
   onUse,
+  call = false,
+  store = STORE,
 }: {
   t: Dict;
   lang: Lang;
   serverVoice: boolean;
   customerLang: "en" | "es";
   /** Hands the job description and the checklist to the estimate. */
-  onUse: (s: ConversationSummary) => void;
+  onUse?: (s: ConversationSummary) => void;
+  /**
+   * Phone or video call: the other person is heard from a speaker, so the mic
+   * keeps everything (no echo cancelling), and what the owner says is spoken
+   * out loud in the customer's language, for the call to carry.
+   */
+  call?: boolean;
+  /** Where the conversation is kept until cleared (so a reload doesn't lose it). */
+  store?: string;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [listening, setListening] = useState(false);
@@ -87,13 +109,45 @@ export function Conversation({
   const stopAll = useRef<(() => void) | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const otherLang: Lang = lang === "es" ? "en" : "es";
+  // While the phone is talking, the mic would hear it: listening pauses until then.
+  const speaking = useRef(0);
+  const quietUntil = useRef(0);
+  const [talking, setTalking] = useState(false);
+
+  const say = (text: string) => {
+    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+    if (!synth || !text) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = otherLang === "es" ? "es-US" : "en-US";
+    const v = voiceFor(otherLang);
+    if (v) u.voice = v;
+    u.rate = 0.95;
+    speaking.current += 1;
+    setTalking(true);
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(guard);
+      speaking.current = Math.max(0, speaking.current - 1);
+      if (speaking.current === 0) {
+        quietUntil.current = performance.now() + AFTER_SPEAK_MS;
+        setTalking(false);
+      }
+    };
+    // Some browsers never say they finished; don't stay deaf if that happens.
+    const guard = setTimeout(done, 4000 + text.length * 120);
+    u.onend = done;
+    u.onerror = done;
+    synth.speak(u);
+  };
 
   // Only known in the browser. Keep the conversation if the page reloads.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMode(serverVoice && canRecord() ? "server" : recognitionCtor() ? "browser" : null);
     try {
-      const saved = JSON.parse(sessionStorage.getItem(STORE) ?? "null") as { lines?: Line[]; summary?: ConversationSummary } | null;
+      const saved = JSON.parse(sessionStorage.getItem(store) ?? "null") as { lines?: Line[]; summary?: ConversationSummary } | null;
       if (saved?.lines?.length) {
         const kept = saved.lines.filter((l) => l.state === "done" || l.text);
         setLines(kept.map((l) => (l.state === "working" ? { ...l, state: "failed" } : l)));
@@ -101,14 +155,21 @@ export function Conversation({
       }
       if (saved?.summary) setSummary(saved.summary);
     } catch {}
-  }, [serverVoice]);
+  }, [serverVoice, store]);
   useEffect(() => {
     try {
-      if (lines.length || summary) sessionStorage.setItem(STORE, JSON.stringify({ lines, summary }));
-      else sessionStorage.removeItem(STORE);
+      if (lines.length || summary) sessionStorage.setItem(store, JSON.stringify({ lines, summary }));
+      else sessionStorage.removeItem(store);
     } catch {}
-  }, [lines, summary]);
-  useEffect(() => () => stopAll.current?.(), []);
+  }, [lines, summary, store]);
+  useEffect(() => () => {
+    stopAll.current?.();
+    if (call) window.speechSynthesis?.cancel();
+  }, [call]);
+  useEffect(() => {
+    // Some browsers load their voices late; asking once makes them ready for the first line.
+    if (call) window.speechSynthesis?.getVoices();
+  }, [call]);
   useEffect(() => {
     if (listening) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [lines.length, listening]);
@@ -131,6 +192,7 @@ export function Conversation({
         return;
       }
       update(id, { text: data.text, translation: data.translation ?? "", who: data.who ?? "customer", state: data.translation ? "done" : "failed" });
+      if (call && data.who === "owner" && data.translation) say(data.translation);
     } catch {
       update(id, { state: "failed" });
     }
@@ -139,7 +201,10 @@ export function Conversation({
   const startServer = async () => {
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      stream = await navigator.mediaDevices.getUserMedia({
+        // On a call the customer's voice comes out of a speaker; echo cancelling would erase it.
+        audio: { echoCancellation: !call, noiseSuppression: true, autoGainControl: true },
+      });
     } catch {
       setNote({ kind: "error", text: t.aiMicBlocked });
       return;
@@ -159,14 +224,16 @@ export function Conversation({
     let lastVoice = 0;
     let noise = 0.01;
     let stopped = false;
+    let wasMuted = false;
 
     const begin = () => {
       const r = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
       const chunks: Blob[] = [];
-      const talked = { ms: 0 };
+      const talked = { ms: 0, heardPhone: false };
       r.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
       r.onstop = () => {
-        if (talked.ms < MIN_SEND_MS) return;
+        // A piece that caught the phone's own voice would be translated back: drop it.
+        if (talked.heardPhone || talked.ms < MIN_SEND_MS) return;
         const blob = new Blob(chunks, { type: (r.mimeType || type || "audio/webm").split(";")[0] });
         if (blob.size > 0) void sendPiece(blob);
       };
@@ -194,6 +261,22 @@ export function Conversation({
       // Follow the background noise slowly, so a loud yard or a quiet kitchen both work.
       noise = level < noise ? level : noise * 0.995 + level * 0.005;
       const now = performance.now();
+      const muted = speaking.current > 0 || now < quietUntil.current;
+      if (muted) {
+        // Send what came before the phone started talking, then throw away what it hears.
+        if (!wasMuted) cut();
+        wasMuted = true;
+        talked.heardPhone = true;
+        speech = 0;
+        lastVoice = now;
+        pieceStart = now;
+        return;
+      }
+      if (wasMuted) {
+        wasMuted = false;
+        cut();
+        return;
+      }
       if (level > Math.max(0.012, noise * 2.5)) {
         speech += 100;
         lastVoice = now;
@@ -327,6 +410,8 @@ export function Conversation({
   };
 
   if (!mode) return null;
+  // The phone's own dictation can't tell the phone's voice from the customer's.
+  if (call && mode !== "server") return <p className="card text-sm text-gray-700" role="note">{t.callNeedsServer}</p>;
   const heard = lines.filter((l) => l.text || l.state === "working");
   const working = lines.some((l) => l.state === "working");
   const lastId = heard.at(-1)?.id;
@@ -335,8 +420,8 @@ export function Conversation({
   return (
     <section className="card space-y-3 border-brand/40 bg-brand-light/40" data-testid="conversation">
       <div>
-        <h2 className="text-[17px] font-bold">🗣️ {t.convTitle}</h2>
-        <p className="text-sm text-gray-600">{t.convHelp}</p>
+        <h2 className="text-[17px] font-bold">{call ? `📞 ${t.callTitle}` : `🗣️ ${t.convTitle}`}</h2>
+        <p className="text-sm text-gray-600">{call ? t.callHelp : t.convHelp}</p>
       </div>
 
       {mode === "browser" && (
@@ -361,7 +446,7 @@ export function Conversation({
               ) : (
                 <>
                   {l.translation && (
-                    <p className={`font-semibold text-gray-900 ${l.id === lastId ? "text-xl" : "text-base"}`}>{l.translation}</p>
+                    <p className={`font-semibold text-gray-900 ${l.id === lastId ? (call ? "text-2xl" : "text-xl") : "text-base"}`}>{l.translation}</p>
                   )}
                   <p className="text-sm text-gray-600">{l.text}</p>
                   {l.state === "working" && <p className="text-xs text-gray-500">{t.convWorking}</p>}
@@ -376,7 +461,9 @@ export function Conversation({
           <div ref={endRef} />
         </div>
       )}
-      {listening && <p className="text-sm font-semibold text-brand-dark">● {t.convListening}</p>}
+      {listening && (talking
+        ? <p className="text-sm font-semibold text-brand-dark">🔊 {t.callSpeaking}</p>
+        : <p className="text-sm font-semibold text-brand-dark">● {t.convListening}</p>)}
       {!listening && heard.length === 0 && <p className="text-xs text-gray-500">{t.convTell}</p>}
 
       <div className="grid grid-cols-2 gap-2.5">
@@ -414,7 +501,7 @@ export function Conversation({
               </ul>
             </div>
           )}
-          {summary.job ? (
+          {!onUse ? null : summary.job ? (
             <button type="button" className="btn-primary w-full" onClick={() => {
               onUse(summary);
               setNote({ kind: "ok", text: t.convUsed });
@@ -425,6 +512,10 @@ export function Conversation({
             <p className="text-sm text-gray-600">{t.convNoJob}</p>
           )}
         </div>
+      )}
+
+      {!call && (
+        <a href="/call" className="block text-sm font-semibold text-brand underline">📞 {t.callOpen}: {t.callOpenHelp}</a>
       )}
 
       {(heard.length > 0 || summary) && !listening && (

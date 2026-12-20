@@ -100,6 +100,15 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         )}
       </div>
 
+      <Link href={`/call?customer=${customer.id}`} data-testid="translated-call"
+        className="card mx-4 mt-2 flex items-center gap-3 py-3 text-brand active:bg-gray-50">
+        <PhoneIcon className="h-6 w-6 shrink-0" />
+        <span>
+          <span className="block font-semibold">{t.callOpen}</span>
+          <span className="block text-sm text-gray-600">{t.callOpenHelp}</span>
+        </span>
+      </Link>
+
       <dl className="card mx-4 mt-4 space-y-3">
         {[
           [t.phone, customer.phone ? formatPhone(customer.phone) : ""],
