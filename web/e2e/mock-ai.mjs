@@ -20,6 +20,15 @@ function reply(body) {
     const input = JSON.parse(body.messages[0].content);
     return { lines: input.lines.map((l) => (l ? `[EN] ${l}` : "")), message: input.message ? `[EN] ${input.message}` : "" };
   }
+  if (system.includes("You keep a trade business's estimate in both Spanish and English")) {
+    const input = JSON.parse(body.messages[0].content);
+    const side = (tag) => ({
+      title: input.title ? `${tag}${input.title}` : "",
+      message: input.message ? `${tag}${input.message}` : "",
+      lines: input.lines.map((l) => (l.text || l.customer ? `${tag}${l.customer || l.text}` : "")),
+    });
+    return { es: side("[ES] "), en: side("[EN] ") };
+  }
   if (Array.isArray(body.messages) && body.max_tokens === 200) return null; // AI check
   return {
     title: "Interior painting, 2 bedrooms",

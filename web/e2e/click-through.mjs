@@ -573,6 +573,10 @@ await step("english-switch", async () => {
   await page.getByRole("button", { name: "EN" }).first().click();
   await page.waitForLoadState("networkidle");
   await see("Customers");
+  // The owner reads a saved estimate in the app's language (the mock AI tags its English).
+  await go(`/estimates/${estimateId}`);
+  await see("[EN] Pintura interior TEST");
+  await go("/home");
   await page.getByRole("button", { name: "ES" }).first().click();
   await page.waitForLoadState("networkidle");
 });

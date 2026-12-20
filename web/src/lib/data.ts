@@ -9,6 +9,10 @@ import type { CustomerSource } from "@/config/sources";
 import { dueFollowups, type Followup, type FollowupSource } from "@/lib/followups";
 import { readCustomItems, type CustomItem } from "@/lib/custom-items";
 import type { ReportCustomer, ReportEstimate, ReportInvoice } from "@/lib/report";
+import { fillMissingTexts, loadTexts } from "@/lib/bilingual";
+import { isDemoEmail } from "@/lib/demo";
+import { customerLine, ownerLine, ownerWords, type EstimateTexts, type Lang } from "@/lib/texts";
+import { getLang } from "@/lib/i18n";
 
 /**
  * The database client for reading the business's data: the person's own
@@ -248,6 +252,43 @@ function toEstimate<T extends Estimate>(row: Record<string, unknown>): T {
   } as T;
 }
 
+// ---------------------------------------------------------------
+// The owner reads estimates and invoices in the app's language (the customer's copy is
+// unchanged). Each row's title, message and lines are swapped for that language's version.
+// ---------------------------------------------------------------
+type Words = { title: string; message?: string; customers: { language: "en" | "es" } | null };
+type Line = { position: number; description: string; description_customer: string };
+
+function inLang<T extends Words>(row: T, texts: EstimateTexts | undefined, lang: Lang): T {
+  const words = ownerWords(row, texts, lang);
+  return { ...row, title: words.title, ...(row.message === undefined ? {} : { message: words.message }) };
+}
+
+/** Rows in the app's language. `estimateOf` gives the estimate whose texts a row uses. */
+async function localize<T extends Words>(rows: T[], estimateOf: (r: T) => string | null | undefined): Promise<T[]> {
+  if (!rows.length) return rows;
+  const [lang, db] = await Promise.all([getLang(), readDb()]);
+  const texts = await loadTexts(db, rows.map((r) => estimateOf(r) ?? ""));
+  return rows.map((r) => inLang(r, texts.get(estimateOf(r) ?? ""), lang));
+}
+
+/** One estimate or invoice and its lines in the app's language. */
+async function localizeOne<T extends Words, I extends Line>(row: T, estimateId: string | null, items: I[]): Promise<{ row: T; items: I[] }> {
+  // An estimate saved before both languages were kept gets them the first time the owner opens it.
+  const { business, role } = await requireBusiness();
+  if ((role === "owner" || role === "office") && !isDemoEmail((await getViewer()).email)) {
+    await fillMissingTexts(await createClient(), business.id, estimateId).catch((e) => console.error("fillMissingTexts failed", e));
+  }
+  const [lang, db] = await Promise.all([getLang(), readDb()]);
+  const texts = estimateId ? (await loadTexts(db, [estimateId])).get(estimateId) : undefined;
+  const customerLang = row.customers?.language ?? "en";
+  return {
+    row: inLang(row, texts, lang),
+    // The customer's copy is filled in with what they read, so it can be shown beside the owner's.
+    items: items.map((i) => ({ ...i, description: ownerLine(i, texts, lang, customerLang), description_customer: customerLine(i) })),
+  };
+}
+
 export async function listEstimates(customerId?: string, limit = 200): Promise<Estimate[]> {
   const { business } = await requireBusiness();
   const supabase = await readDb();
@@ -260,7 +301,7 @@ export async function listEstimates(customerId?: string, limit = 200): Promise<E
   if (customerId) query = query.eq("customer_id", customerId);
   const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []).map((row) => toEstimate<Estimate>(row as Record<string, unknown>));
+  return localize((data ?? []).map((row) => toEstimate<Estimate>(row as Record<string, unknown>)), (e) => e.id);
 }
 
 export async function getEstimate(id: string): Promise<EstimateWithItems | null> {
@@ -285,7 +326,8 @@ export async function getEstimate(id: string): Promise<EstimateWithItems | null>
     quantity: Number(i.quantity),
     unit_price_cents: Number(i.unit_price_cents),
   })) as EstimateItem[];
-  return { ...toEstimate<Estimate>(row), estimate_items: items };
+  const local = await localizeOne(toEstimate<Estimate>(row), String(row.id), items);
+  return { ...local.row, estimate_items: local.items };
 }
 
 /** Numbers for the home screen tiles. */
@@ -391,7 +433,7 @@ export async function listInvoices(customerId?: string): Promise<Invoice[]> {
   const { data, error } = await query;
   if (missingTable(error)) return [];
   if (error) throw error;
-  return (data ?? []).map((row) => toInvoice<Invoice>(row as Record<string, unknown>));
+  return localize((data ?? []).map((row) => toInvoice<Invoice>(row as Record<string, unknown>)), (i) => i.estimate_id);
 }
 
 export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
@@ -415,7 +457,9 @@ export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
     quantity: Number(i.quantity),
     unit_price_cents: Number(i.unit_price_cents),
   })) as InvoiceItem[];
-  return { ...toInvoice<Invoice>(row), invoice_items: items };
+  const invoice = toInvoice<Invoice>(row);
+  const local = await localizeOne(invoice, invoice.estimate_id, items);
+  return { ...local.row, invoice_items: local.items };
 }
 
 export type EstimateInvoice = { id: string; number: number; status: InvoiceStatus; kind: InvoiceKind; total_cents: number };
@@ -517,9 +561,11 @@ export async function listFollowups(): Promise<Followup[]> {
   const [estimates, invoices] = await Promise.all([
     load("estimates", "sent", ", valid_until"),
     // Unpaid invoices are money, which admin mode never sees.
-    role === "support" ? Promise.resolve([] as FollowupSource[]) : load("invoices", "open", ""),
+    role === "support" ? Promise.resolve([] as FollowupSource[]) : load("invoices", "open", ", estimate_id"),
   ]);
-  return dueFollowups(estimates, invoices);
+  const estimateOf = (r: FollowupSource) => (r as FollowupSource & { estimate_id?: string | null }).estimate_id ?? null;
+  const [e, i] = await Promise.all([localize(estimates, (r) => r.id), localize(invoices, estimateOf)]);
+  return dueFollowups(e, i);
 }
 
 // ---------------------------------------------------------------
