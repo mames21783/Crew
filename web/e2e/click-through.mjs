@@ -824,6 +824,8 @@ await step("auto-reminders-switch-on-and-preview", async () => {
   await page.waitForURL(/\/settings\/reminders/);
   const form = page.getByTestId("reminder-settings");
   for (const name of ["estimates", "invoices", "appointments"]) await form.locator(`input[name="${name}"]`).check();
+  // How to send: WhatsApp, text and email all start on (0052).
+  for (const name of ["by_whatsapp", "by_sms", "by_email"]) if (!(await form.locator(`input[name="${name}"]`).isChecked())) throw new Error(`${name} not on by default`);
   await form.getByRole("button", { name: /Guardar/ }).click();
   await see("Los recordatorios salen cada mañana");
   await page.getByTestId("reminder-next").waitFor();
@@ -841,6 +843,10 @@ await step("auto-reminders-morning-run-sends-once", async () => {
   if (MOCK_TWILIO) {
     const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
     if (!sent.some((m) => m.To === "whatsapp:+19145550122")) throw new Error("José got no WhatsApp reminder");
+    // Jane has an email: she also gets one, from the business via Cuadrix, with the link as a button.
+    const mail = sent.find((m) => m.email && m.to?.[0] === "jane@example.com");
+    if (!mail) throw new Error("Jane got no reminder email");
+    if (!/via Cuadrix" <no-reply@cuadrix\.app>$/.test(mail.from) || !/cuadrix|localhost|127\.0\.0\.1/.test(mail.html)) throw new Error(`email looks wrong: ${mail.from}`);
   }
   await go("/settings/reminders");
   await see("Enviados");

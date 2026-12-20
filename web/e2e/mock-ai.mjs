@@ -117,6 +117,12 @@ http.createServer((req, res) => {
         meta: { next_page_url: null },
       });
     }
+    // Resend (customer emails) shares this stand-in: POST /emails.
+    if (req.method === "POST" && req.url === "/emails") {
+      const id = `em_${Date.now().toString(16)}${sent.length}`;
+      sent.push({ id, email: true, ...JSON.parse(raw || "{}") });
+      return json(200, { id });
+    }
     if (req.method === "POST" && /\/Messages\.json$/.test(req.url)) {
       const form = Object.fromEntries(new URLSearchParams(raw));
       const sid = `SM${Date.now().toString(16)}${sent.length}`;
