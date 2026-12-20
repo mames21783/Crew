@@ -5,7 +5,9 @@ import { requireFounder } from "@/lib/founder";
 import { billingWebhookSecret, paymentsConfigured, stripeTestMode, webhookSecret } from "@/lib/stripe";
 import { hasAdminKey } from "@/lib/supabase/admin";
 import { voiceConfigured } from "@/lib/voice";
-import { saveSettings, submitWhatsAppTemplates } from "../actions";
+import { saveGoogleReviewsSwitch, saveSettings, submitWhatsAppTemplates } from "../actions";
+import { googleConfigured } from "@/lib/google";
+import { googleReviewsOpen } from "@/lib/google-reviews";
 import { siteOrigin } from "@/lib/origin";
 import { templateStates, WHATSAPP_NUMBER, whatsappConfigured } from "@/lib/whatsapp";
 import { TEMPLATES } from "@/lib/whatsapp-rules";
@@ -32,6 +34,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/founder
     db.from("conversations").select("id", { head: true, count: "exact" }),
   ]);
   const settings = await getPlatformSettings();
+  const reviewsOpen = await googleReviewsOpen();
   const [invoicesTable, founderTable] = await Promise.all([
     db.from("invoices").select("id", { head: true, count: "exact" }),
     db.from("subscriptions").select("business_id", { head: true, count: "exact" }),
@@ -75,6 +78,21 @@ export default async function SettingsPage({ searchParams }: PageProps<"/founder
       </form>
 
       <div className="space-y-4">
+        <form action={saveGoogleReviewsSwitch} className="card space-y-3" data-testid="founder-google-switch">
+          <h2 className="font-bold">Google reviews</h2>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="google_reviews_open" defaultChecked={reviewsOpen} className="mt-1 h-5 w-5 accent-[var(--color-brand)]" />
+            <span>
+              <span className="block font-semibold">Owners can read and answer Google reviews</span>
+              <span className="block text-xs text-muted">
+                Turn on only after Google approves Cuadrix&apos;s API access (Google Cloud shows 300 requests a minute, not 0).
+                While off, only you see Settings → Google reviews, to test with your own profile.
+              </span>
+            </span>
+          </label>
+          {!googleConfigured && <Notice>Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel first.</Notice>}
+          <button className="f-btn">Save</button>
+        </form>
         <section className="card">
           <h2 className="mb-1 font-bold">System check</h2>
           <ul className="divide-y divide-line">
