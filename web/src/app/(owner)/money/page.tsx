@@ -122,6 +122,11 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
           <span className="flex-1">{t.expensesLink}</span>
           <ChevronRightIcon className="h-4 w-4 text-gray-400" />
         </Link>
+        <Link href="/settings/export" data-testid="money-export" className="mt-2 flex items-center gap-2 rounded-[14px] border border-line bg-white px-3 py-2.5 text-sm font-semibold active:bg-gray-50">
+          <span aria-hidden="true">📤</span>
+          <span className="flex-1">{t.qbTitle}</span>
+          <ChevronRightIcon className="h-4 w-4 text-gray-400" />
+        </Link>
         </div>
         <div>
 

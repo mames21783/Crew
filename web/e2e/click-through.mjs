@@ -903,6 +903,30 @@ await step("t1099-totals-w9-and-file", async () => {
   if (!res.ok() || !csv.startsWith("Name,Year,Type") || !new RegExp(`Pedro Crew TEST,${year},Contractor,.*,Yes,Yes`).test(csv)) throw new Error(`bad 1099 file: ${csv.slice(0, 300)}`);
 });
 
+await step("quickbooks-export-files", async () => {
+  await go("/money");
+  await page.getByTestId("money-export").click();
+  await page.waitForURL(/\/settings\/export/);
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  const get = async (file) => {
+    const href = await page.getByTestId(`qb-${file}`).getAttribute("href");
+    const res = await page.request.get(BASE + href);
+    if (!res.ok() || !/attachment; filename="cuadrix-/.test(res.headers()["content-disposition"] ?? "")) throw new Error(`${file} file not downloadable`);
+    return res.text();
+  };
+  const customers = await get("customers");
+  if (!customers.startsWith("Name,Email,Phone") || !customers.includes("Jane Testcustomer")) throw new Error(`customers file: ${customers.slice(0, 200)}`);
+  const invoices = await get("invoices");
+  if (!invoices.startsWith("Invoice no,Customer,Invoice date") || !/\n\d+,Jane Testcustomer,\d\d\/\d\d\/\d{4},/.test(invoices)) throw new Error(`invoices file: ${invoices.slice(0, 300)}`);
+  const payments = await get("payments");
+  if (!/Jane Testcustomer,\d+,[\d.]+,Zelle,/.test(payments)) throw new Error(`payments file: ${payments.slice(0, 300)}`);
+  const expenses = await get("expenses");
+  if (!/,Home Depot TEST,-187\.43,Supplies & Materials,/.test(expenses)) throw new Error(`expenses file: ${expenses.slice(0, 300)}`);
+  if (!(await page.getByTestId("qb-invoices").innerText()).includes(year)) throw new Error("year missing");
+  const other = await page.request.get(`${BASE}/settings/export/secrets`);
+  if (other.status() !== 404) throw new Error("unknown export file not refused");
+});
+
 await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");

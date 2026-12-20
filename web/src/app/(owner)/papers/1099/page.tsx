@@ -34,7 +34,7 @@ export default async function Page1099({ searchParams }: PageProps<"/papers/1099
               className={y === year ? "btn-primary flex-1" : "btn-secondary flex-1"}>{y}</Link>
           ))}
         </div>
-        <p className="text-sm text-gray-700">{fill(t.t1099Intro, formatMoney(threshold1099Cents(year), lang)).replace("{year}", String(year)).replace("{due}", String(year + 1))}</p>
+        <p className="text-sm text-gray-700">{fill(t.t1099Intro, formatMoney(threshold1099Cents(year), lang).replace(/\.00$/, "")).replace("{year}", String(year)).replace("{due}", String(year + 1))}</p>
 
         {need.length > 0 && (
           <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="t1099-need">

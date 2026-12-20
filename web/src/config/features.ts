@@ -51,7 +51,7 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("⭐", "Pedir reseñas en Google", "Google review requests", "Cuadrix se las pide a tu cliente por WhatsApp al terminar el trabajo.", "Cuadrix asks your customer on WhatsApp when the job is done.", true),
       f("💬", "Contestar reseñas desde la app", "Answer reviews from the app", "Lee tus reseñas en español y contesta en inglés.", "Read your reviews in Spanish and reply in English."),
       f("📋", "Recordatorios de papeles", "Paperwork reminders", "Licencias, seguros y permisos: te avisa por WhatsApp antes de que se venzan. Y los totales para los 1099.", "Licenses, insurance and permits: a WhatsApp warning before they expire. Plus your 1099 totals.", true),
-      f("📤", "Exportar a QuickBooks", "QuickBooks export", "Todo listo para tu contador.", "Everything ready for your accountant."),
+      f("📤", "Exportar a QuickBooks", "QuickBooks export", "Clientes, facturas, pagos y gastos listos para QuickBooks o tu contador.", "Customers, invoices, payments and expenses ready for QuickBooks or your accountant.", true),
     ],
   },
 ];

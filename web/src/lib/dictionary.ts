@@ -989,6 +989,19 @@ const es = {
   t1099Empty: "Todavía no hay gente en Tu equipo.",
   t1099Download: "Bajar archivo para el contador",
   t1099Fine: "Solo cuenta lo marcado en el reloj de horas. Si le pagaste por fuera (por trabajo, en efectivo), súmalo con tu contador. Cuadrix no presenta los 1099 por ti.",
+  // QuickBooks export
+  qbTitle: "Exportar a QuickBooks",
+  qbLink: "Exportar a QuickBooks o a tu contador",
+  qbIntro: "Baja tus clientes, facturas, pagos y gastos en archivos que QuickBooks y cualquier contador pueden abrir (CSV, también abren en Excel).",
+  qbCustomers: "Clientes",
+  qbCustomersHow: "En QuickBooks: ⚙ Configuración → Importar datos → Clientes.",
+  qbInvoices: "Facturas",
+  qbInvoicesHow: "En QuickBooks: ⚙ Configuración → Importar datos → Facturas. Importa primero los clientes.",
+  qbPayments: "Pagos recibidos",
+  qbPaymentsHow: "Para tu contador: fecha, cliente, factura, forma de pago y comisiones de tarjeta.",
+  qbExpenses: "Gastos",
+  qbExpensesHow: "En QuickBooks: Transacciones → Transacciones bancarias → Subir desde archivo. Lleva la categoría y el trabajo.",
+  qbNote: "Las horas de tu gente están en Horas (archivo de nómina) y los 1099 en Papeles.",
 };
 
 const en: typeof es = {
@@ -1965,6 +1978,19 @@ const en: typeof es = {
   t1099Empty: "No one on your team yet.",
   t1099Download: "Download file for the accountant",
   t1099Fine: "Only counts what's on the time clock. If you paid someone outside it (per job, cash), add it with your accountant. Cuadrix doesn't file 1099s for you.",
+  // QuickBooks export
+  qbTitle: "Export to QuickBooks",
+  qbLink: "Export to QuickBooks or your accountant",
+  qbIntro: "Download your customers, invoices, payments and expenses as files QuickBooks and any accountant can open (CSV, they open in Excel too).",
+  qbCustomers: "Customers",
+  qbCustomersHow: "In QuickBooks: ⚙ Settings → Import data → Customers.",
+  qbInvoices: "Invoices",
+  qbInvoicesHow: "In QuickBooks: ⚙ Settings → Import data → Invoices. Import customers first.",
+  qbPayments: "Payments received",
+  qbPaymentsHow: "For your accountant: date, customer, invoice, payment method and card fees.",
+  qbExpenses: "Expenses",
+  qbExpensesHow: "In QuickBooks: Transactions → Bank transactions → Upload from file. Includes the category and job.",
+  qbNote: "Crew hours are in Hours (payroll file) and 1099s are in Paperwork.",
 };
 
 export const dict = { es, en };
