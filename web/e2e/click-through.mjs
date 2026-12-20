@@ -718,8 +718,9 @@ await step("help", async () => { await go("/help"); await see("Ayuda"); });
 // ---------- Referrals ----------
 let referralCode = "", betoBusinessId = "";
 await step("refer-a-friend-form", async () => {
-  await go("/settings");
-  await link(/Invita a un amigo y gana/);
+  // The home screen card opens the form (Michael couldn't find it in Ajustes).
+  await go("/home");
+  await page.getByTestId("home-refer").click();
   await page.waitForURL(/\/referrals/);
   await see("1 amigo = 3 meses gratis");
   for (const [name, phone] of [["Ana Amiga TEST", "(914) 555-0177"], ["Beto Link TEST", "(914) 555-0188"]]) {
