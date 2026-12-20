@@ -980,6 +980,27 @@ await step("refer-a-friend-form", async () => {
   if (!/\/r\/[A-Z2-9]{8}$/.test(shared)) throw new Error(`share link looks wrong: ${shared}`);
   referralCode = shared.split("/r/")[1];
 });
+await step("refer-same-friend-twice-saves-one", async () => {
+  // Sent but not counting yet shows as pending, so it doesn't look lost.
+  await page.getByTestId("referral-pending").waitFor();
+  await see("2 en espera");
+  // Michael's report: one friend showed up twice. Sending again, or a double tap, keeps one.
+  await page.fill('input[name="friend_name"]', "Ana Amiga TEST");
+  await page.fill('input[name="friend_phone"]', "914-555-0177");
+  await tap(/Enviar a Cuadrix/);
+  await see("Ya nos enviaste a este amigo");
+  await page.fill('input[name="friend_name"]', "Carla Doble TEST");
+  await page.fill('input[name="friend_phone"]', "(914) 555-0199");
+  await page.getByTestId("refer-send").dblclick();
+  await see("Carla Doble TEST");
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1500);
+  for (const [name, n] of [["Ana%20Amiga%20TEST", 1], ["Carla%20Doble%20TEST", 1]]) {
+    const rows = await admin(`referrals?select=id&friend_name=eq.${name}`, { rest: true });
+    if (rows.length !== n) throw new Error(`${decodeURIComponent(name)} saved ${rows.length} times`);
+  }
+  await see("3 en espera");
+});
 await step("refer-a-friend-needs-a-phone-or-email", async () => {
   await page.fill('input[name="friend_name"]', "Sin Contacto TEST");
   await tap(/Enviar a Cuadrix/);
