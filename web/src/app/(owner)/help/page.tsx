@@ -25,7 +25,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
     .order("created_at", { ascending: false })
     .limit(30);
   const tickets = (data ?? []) as Ticket[];
-  // "Report a problem" (the ❓ button). Nothing shows before 0028 is run.
+  // "Report a problem" (the ❓ button). Nothing shows before 0035 is run.
   const { data: problemRows } = await supabase
     .from("problem_reports")
     .select("id, note, status, reply, page_path, created_at")

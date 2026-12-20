@@ -18,7 +18,7 @@ export default async function FounderLayout({ children }: LayoutProps<"/founder"
       db.from("cuadrix_agreements").select("id", { count: "exact", head: true }).eq("status", "owner_signed"),
       // Errors (0019 not run yet) just show no badge.
       db.from("referrals").select("id", { count: "exact", head: true }).eq("status", "new"),
-      // Errors (0028 not run yet) just show no badge.
+      // Errors (0035 not run yet) just show no badge.
       db.from("problem_reports").select("id", { count: "exact", head: true }).eq("status", "new"),
     ]);
     newProblems = problems.count ?? 0;

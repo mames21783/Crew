@@ -83,7 +83,7 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
           </Link>
         ))}
       </div>
-      {error && <Notice>Problem reports appear after you run 0028_problem_reports.sql in Supabase.</Notice>}
+      {error && <Notice>Problem reports appear after you run 0035_problem_reports.sql in Supabase.</Notice>}
       <p className="text-xs text-muted">
         From the ? Help button in the app (top bar, Home, laptop menu). Your answer shows to them in Help, with the status. Times are New York time.
       </p>
