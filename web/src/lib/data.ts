@@ -246,7 +246,7 @@ function toEstimate<T extends Estimate>(row: Record<string, unknown>): T {
   } as T;
 }
 
-export async function listEstimates(customerId?: string): Promise<Estimate[]> {
+export async function listEstimates(customerId?: string, limit = 200): Promise<Estimate[]> {
   const { business } = await requireBusiness();
   const supabase = await readDb();
   let query = supabase
@@ -254,7 +254,7 @@ export async function listEstimates(customerId?: string): Promise<Estimate[]> {
     .select(ESTIMATE_FIELDS)
     .eq("business_id", business.id)
     .order("created_at", { ascending: false })
-    .limit(200);
+    .limit(limit);
   if (customerId) query = query.eq("customer_id", customerId);
   const { data, error } = await query;
   if (error) throw error;
@@ -458,7 +458,22 @@ export async function getPaymentSetup(): Promise<PaymentSetup | null | undefined
   return (data as PaymentSetup) ?? null;
 }
 
-/** Money owed and money collected this month, for the Cobros screen and home. */
+/** Money owed on open invoices, for the home screen. Reads only the totals, so Home opens fast. */
+export async function owedTotal(): Promise<number> {
+  const { business } = await requireBusiness();
+  const supabase = await readDb();
+  const { data, error } = await supabase
+    .from("invoices")
+    .select("total_cents")
+    .eq("business_id", business.id)
+    .in("status", ["open", "processing"])
+    .limit(1000);
+  if (missingTable(error)) return 0;
+  if (error) throw error;
+  return (data ?? []).reduce((sum, row) => sum + Number(row.total_cents), 0);
+}
+
+/** Money owed and money collected this month, for the Cobros screen. */
 export function invoiceStats(invoices: Invoice[]) {
   const monthStart = new Date();
   monthStart.setDate(1);
