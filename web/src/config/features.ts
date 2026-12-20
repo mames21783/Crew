@@ -19,7 +19,8 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("🎙️", "Estimados por voz", "Voice estimates", "Di el trabajo y Cuadrix llena el estimado.", "Say the job and Cuadrix fills in the estimate.", true),
       f("🗣️", "Traductor en la visita al cliente", "Translator at the customer visit", "Entiendes todo lo que pide tu cliente en inglés, y Cuadrix te hace la lista para que no se te olvide nada en el estimado.", "Understand everything your customer asks for, and Cuadrix makes the list so nothing is left out of the estimate.", true),
       f("✍️", "Órdenes de cambio con firma", "Signed change orders", "Trabajo extra aprobado por escrito.", "Extra work approved in writing.", true),
-      f("📊", "Revisión de precios de tu zona", "Local price check", "Te avisa si estás cobrando muy poco.", "Warns you if you're charging too little."),
+      f("📊", "Revisión de precios", "Price check", "Te avisa antes de enviar si cobras menos que el precio típico o que lo que sueles cobrar.", "Warns you before sending if you charge less than the typical price or what you usually charge.", true),
+      f("📍", "Precios de tu zona por código postal", "Local prices by ZIP code", "Compara con lo que se cobra en tu zona.", "Compare with what's charged in your area."),
     ],
   },
   {
@@ -27,7 +28,7 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
     items: [
       f("🧾", "Facturas", "Invoices", "Del estimado a la factura en un toque.", "From estimate to invoice in one tap.", true),
       f("💳", "Pagos con tarjeta y banco", "Card and bank payments", "El dinero va directo a tu banco. Solo 0.5% de Cuadrix con tarjeta.", "Money goes straight to your bank. Just 0.5% from Cuadrix on cards.", true),
-      f("⏰", "Recordatorios automáticos", "Automatic reminders", "Para estimados sin respuesta y facturas sin pagar.", "For unanswered estimates and unpaid invoices."),
+      f("⏰", "Recordatorios automáticos", "Automatic reminders", "Por WhatsApp, en el idioma del cliente: estimados sin respuesta, facturas sin pagar y la cita de mañana.", "On WhatsApp, in the customer's language: unanswered estimates, unpaid invoices and tomorrow's visit.", true),
     ],
   },
   {
@@ -35,10 +36,10 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
     items: [
       f("📅", "Agenda de trabajos", "Job schedule", "Tu cuadrilla sabe adónde ir cada día.", "Your crew knows where to go each day.", true),
       f("📸", "Fotos de antes y después", "Before and after photos", "Guardadas en cada cliente.", "Filed on each customer."),
-      f("🛒", "Lista de materiales para la tienda", "Shopping list for the store", "Directo de la calculadora.", "Straight from the calculator."),
+      f("🛒", "Lista de materiales para la tienda", "Shopping list for the store", "Directo de la calculadora: márcala en el pasillo o mándala a la tienda en inglés.", "Straight from the calculator: check it off in the aisle or send it to the store in English.", true),
       f("⏱️", "Reloj de la cuadrilla", "Crew time clock", "Entrada y salida con ubicación. Horas listas para la nómina.", "Clock in and out with location. Hours ready for payroll.", true),
-      f("📎", "Gastos y recibos", "Expenses and receipts", "Toma foto del recibo y queda en el trabajo.", "Snap the receipt and it goes on the job."),
-      f("💰", "Ganancia por trabajo", "Profit per job", "Sabe qué trabajos te dejan dinero.", "Learn which jobs make you money."),
+      f("📎", "Gastos y recibos", "Expenses and receipts", "Toma foto del recibo: Cuadrix lee la tienda y el total, y lo pone en el trabajo.", "Snap the receipt: Cuadrix reads the store and total and files it on the job.", true),
+      f("💰", "Ganancia por trabajo", "Profit per job", "Precio menos materiales y horas de tu gente: sabes qué trabajos te dejan dinero.", "Price minus materials and crew hours: see which jobs make you money.", true),
     ],
   },
   {
@@ -48,9 +49,10 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("📌", "Para hoy", "Today's follow-ups", "Te dice a quién escribir hoy para ganar más trabajos y cobrar.", "Tells you who to message today to win jobs and get paid.", true),
       f("📥", "Trae tus clientes de otra app", "Bring your customers from another app", "De Jobber, Housecall Pro, QuickBooks, Square, tus contactos o Excel.", "From Jobber, Housecall Pro, QuickBooks, Square, your contacts or Excel.", true),
       f("📊", "Reporte de tu negocio", "Business report", "Cuánto cobraste, cuánto te deben y de dónde vienen tus clientes.", "What you collected, what's owed and where customers come from.", true),
-      f("⭐", "Reseñas de Google", "Google reviews", "Pídelas y contéstalas desde la app.", "Ask for them and answer from the app."),
-      f("📋", "Recordatorios de papeles", "Paperwork reminders", "Licencias, seguros, permisos y 1099.", "Licenses, insurance, permits and 1099s."),
-      f("📤", "Exportar a QuickBooks", "QuickBooks export", "Todo listo para tu contador.", "Everything ready for your accountant."),
+      f("⭐", "Pedir reseñas en Google", "Google review requests", "Cuadrix se las pide a tu cliente por WhatsApp al terminar el trabajo.", "Cuadrix asks your customer on WhatsApp when the job is done.", true),
+      f("💬", "Contestar reseñas desde la app", "Answer reviews from the app", "Lee tus reseñas en español y contesta en inglés.", "Read your reviews in Spanish and reply in English."),
+      f("📋", "Recordatorios de papeles", "Paperwork reminders", "Licencias, seguros y permisos: te avisa por WhatsApp antes de que se venzan. Y los totales para los 1099.", "Licenses, insurance and permits: a WhatsApp warning before they expire. Plus your 1099 totals.", true),
+      f("📤", "Exportar a QuickBooks", "QuickBooks export", "Clientes, facturas, pagos y gastos listos para QuickBooks o tu contador.", "Customers, invoices, payments and expenses ready for QuickBooks or your accountant.", true),
     ],
   },
 ];

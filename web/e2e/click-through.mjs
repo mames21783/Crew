@@ -514,6 +514,27 @@ await step("schedule-job-from-accepted-estimate", async () => {
   await page.getByTestId("job-notify-crew").waitFor();
 });
 
+await step("shopping-list-from-estimate", async () => {
+  await go(`/estimates/${estimateId}`);
+  await page.getByTestId("estimate-shopping").click();
+  await page.waitForURL(/\/shopping$/);
+  const list = page.getByTestId("shopping-list");
+  await see("Masilla TEST (tubo)");
+  await list.locator('input[type="checkbox"]').first().check();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.querySelector('[data-testid="shopping-list"] input[type="checkbox"]')?.checked === true, null, { timeout: 5000 })
+    .catch(() => { throw new Error("checked line not remembered"); });
+  const text = page.getByTestId("shopping-text");
+  if (!(await text.innerText()).startsWith("Materials list from Rivera Painting TEST")) throw new Error("store list isn't in English");
+  await page.getByRole("button", { name: /Para mi gente/ }).click();
+  if (!(await text.innerText()).includes("Lista de materiales de Rivera Painting TEST")) throw new Error("crew list isn't in Spanish");
+  if (!(await text.innerText()).includes("× Masilla TEST (tubo)")) throw new Error("own item missing from the list");
+  const wa = await page.getByRole("link", { name: /WhatsApp/ }).getAttribute("href");
+  if (!wa?.startsWith("https://wa.me/?text=Lista")) throw new Error(`WhatsApp link wrong: ${wa}`);
+  await go(`/schedule/${jobId}`);
+  await page.getByTestId("job-shopping").waitFor();
+});
+
 await step("schedule-week-and-home", async () => {
   await go("/schedule");
   await page.getByTestId("week-strip").waitFor();
@@ -542,6 +563,12 @@ await step("crew-member-joins-from-invite", async () => {
   await p.getByTestId("job-card").first().click();
   await p.waitForURL(/\/dia\/[0-9a-f-]{36}/);
   await see("Llave debajo del tapete TEST", p);
+  // The store list for the job, with no prices.
+  await p.getByTestId("crew-shopping").click();
+  await p.waitForURL(/\/compras$/);
+  await see("Masilla TEST (tubo)", p);
+  if ((await p.getByTestId("shopping-list").innerText()).includes("$")) throw new Error("crew sees material prices");
+  await p.goBack({ waitUntil: "networkidle" });
   // Time clock (0022): no location permission in the test browser, so it clocks in without one.
   await p.getByTestId("clock-in").click();
   await p.getByTestId("clock-out").waitFor();
@@ -566,6 +593,13 @@ await step("crew-member-joins-from-invite", async () => {
       if (Array.isArray(rows) && rows.length && !own) throw new Error(`crew can read ${table}`);
     }
   }
+  // A receipt from the store, read by Cuadrix (mock AI) and filed on the job (0023).
+  await p.getByTestId("crew-add-receipt").click();
+  await p.waitForURL(/\/recibo$/);
+  await p.getByTestId("receipt-photo").setInputFiles({ name: "receipt.jpg", mimeType: "image/jpeg", buffer: await p.screenshot({ type: "jpeg" }) });
+  await see("Cuadrix leyó el recibo", p);
+  await p.getByRole("button", { name: /^Guardar$/ }).click();
+  await see("Gasto guardado", p);
   await p.goto(`${BASE}/dia`, { waitUntil: "networkidle" });
   await see("Trabajando desde", p);
   // The crew never reaches the owner's screens: money, estimates, customers.
@@ -580,7 +614,7 @@ await step("crew-member-joins-from-invite", async () => {
 await step("owner-sees-crew-started", async () => {
   await go(`/schedule/${jobId}`);
   await see("En curso");
-  await page.getByTestId("job-labor").waitFor();
+  await page.getByTestId("job-profit").waitFor();
   await go("/team");
   await see("Tiene la app");
 });
@@ -606,6 +640,38 @@ await step("hours-add-shift-and-payroll-file", async () => {
   if (!res.ok() || !csv.startsWith("Employee,Date,Clock in") || !csv.includes("Pedro Crew TEST TOTAL")) throw new Error(`bad payroll file: ${csv.slice(0, 200)}`);
   // $25/h on the roster: the total row has the pay.
   if (!/Pedro Crew TEST TOTAL,.*,25\.00,/.test(csv)) throw new Error("payroll file has no pay rate");
+});
+
+await step("owner-snaps-receipt-and-sees-job-profit", async () => {
+  await go(`/schedule/${jobId}`);
+  await page.getByTestId("job-profit").waitFor();
+  await see("Home Depot TEST"); // the crew member's receipt
+  await page.getByTestId("job-add-receipt").click();
+  await page.waitForURL(/\/expenses\/new\?job=/);
+  await page.getByTestId("receipt-photo").setInputFiles({ name: "receipt.jpg", mimeType: "image/jpeg", buffer: await page.screenshot({ type: "jpeg" }) });
+  await see("Cuadrix leyó el recibo");
+  if ((await page.inputValue("#amount")) !== "187.43") throw new Error("receipt total not filled in");
+  await page.fill("#vendor", "Sherwin-Williams TEST");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/schedule\/[0-9a-f-]{36}$/);
+  await see("Sherwin-Williams TEST");
+  await see("Te queda");
+});
+
+await step("expenses-page", async () => {
+  await go("/expenses");
+  await page.getByTestId("expenses-month").waitFor();
+  await see("$374.86");
+  if ((await page.getByTestId("expense-row").count()) < 2) throw new Error("receipts missing");
+});
+
+await step("finished-job-in-profit-report", async () => {
+  await go(`/schedule/${jobId}`);
+  await page.getByRole("button", { name: /✅ Terminado/ }).click();
+  await see("Terminado");
+  await go("/report");
+  await page.getByTestId("report-job-profit").waitFor();
+  await see("Ganancia por trabajo");
 });
 
 await step("deposit-invoice", async () => {
@@ -681,6 +747,203 @@ await step("para-hoy-listo-on-unpaid-invoice", async () => {
   await page.waitForTimeout(1500);
   await page.reload({ waitUntil: "networkidle" });
   if ((await page.innerText("body")).includes(`Factura sin pagar #${number}`)) throw new Error(`Listo did not hide invoice #${number}`);
+});
+
+await step("auto-reminders-switch-on-and-preview", async () => {
+  // "Listo" above marked them followed up today; make them due again.
+  const old = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const ids = biz.map((b) => b.id).join(",");
+  await admin(`invoices?business_id=in.(${ids})&status=eq.open`, { method: "PATCH", rest: true, body: { followup_at: old } });
+  await admin(`estimates?business_id=in.(${ids})&status=eq.sent`, { method: "PATCH", rest: true, body: { followup_at: old } });
+  const tomorrow = new Date(Date.now() + 36 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  await admin("jobs", { method: "POST", rest: true, body: { business_id: biz[0].id, customer_id: customerB, title: "Pintar la cerca TEST", day: tomorrow, start_time: "09:00" } });
+  await go("/settings");
+  await page.getByTestId("settings-reminders").click();
+  await page.waitForURL(/\/settings\/reminders/);
+  const form = page.getByTestId("reminder-settings");
+  for (const name of ["estimates", "invoices", "appointments"]) await form.locator(`input[name="${name}"]`).check();
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Los recordatorios salen cada mañana");
+  await page.getByTestId("reminder-next").waitFor();
+  await see("¿pudo ver el presupuesto");
+  await see("vamos mañana a las 9:00");
+});
+
+await step("auto-reminders-morning-run-sends-once", async () => {
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  if ((await page.request.get(`${BASE}/api/cron/reminders`)).status() !== 401) throw new Error("runs without the secret");
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.ok || first.sent < 2) throw new Error(`reminders not sent: ${JSON.stringify(first)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.sent !== 0) throw new Error(`sent twice: ${JSON.stringify(second)}`);
+  if (MOCK_TWILIO) {
+    const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
+    if (!sent.some((m) => m.To === "whatsapp:+19145550122")) throw new Error("José got no WhatsApp reminder");
+  }
+  await go("/settings/reminders");
+  await see("Enviados");
+  await go("/messages");
+  await see("José Prueba");
+});
+
+await step("review-link-required-then-saved", async () => {
+  await go("/settings/reminders");
+  const form = page.getByTestId("reminder-settings");
+  await form.locator('input[name="reviews"]').check();
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("primero pega tu enlace de reseñas");
+  await page.getByTestId("review-link").fill("http://not-https.example");
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Ese enlace no se ve bien");
+  await page.getByTestId("review-link").fill("https://g.page/r/rivera-test/review");
+  await form.locator('input[name="reviews"]').check();
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Los recordatorios salen cada mañana");
+  if (await form.locator('input[name="estimates"]').isChecked() !== true) throw new Error("other switches were lost");
+});
+
+await step("review-request-morning-after-job", async () => {
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const yesterday = new Date(Date.now() - 20 * 3600 * 1000);
+  await admin("jobs", { method: "POST", rest: true, body: {
+    business_id: biz[0].id, customer_id: customerB, title: "Pintar el garaje TEST", status: "done",
+    day: yesterday.toLocaleDateString("en-CA", { timeZone: "America/New_York" }), finished_at: yesterday.toISOString(),
+  } });
+  await go("/settings/reminders");
+  await see("reseña en Google");
+  await see("https://g.page/r/rivera-test/review");
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.ok || first.sent !== 1) throw new Error(`review not sent once: ${JSON.stringify(first)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.sent !== 0) throw new Error(`asked twice: ${JSON.stringify(second)}`);
+  const log = await admin(`reminder_log?select=ok&kind=eq.review&ref_id=eq.${customerB}`, { rest: true });
+  if (log.length !== 1 || !log[0].ok) throw new Error(`review log wrong: ${JSON.stringify(log)}`);
+});
+
+await step("review-ask-button-on-finished-job", async () => {
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const rows = await admin("jobs", { method: "POST", rest: true, body: {
+    business_id: biz[0].id, customer_id: customerA, title: "Pintar la puerta TEST", status: "done",
+    day: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), finished_at: new Date().toISOString(),
+  } });
+  await go(`/schedule/${rows[0].id}`);
+  await page.getByTestId("job-review-ask").click();
+  await page.waitForURL(new RegExp(`/messages/${customerA}`));
+  await go(`/schedule/${rows[0].id}`);
+  await page.getByTestId("job-review-asked").waitFor();
+  const log = await admin(`reminder_log?select=ok&kind=eq.review&ref_id=eq.${customerA}`, { rest: true });
+  if (log.length !== 1 || !log[0].ok) throw new Error(`manual review log wrong: ${JSON.stringify(log)}`);
+});
+
+await step("papers-add-and-home-warning", async () => {
+  await go("/settings");
+  await page.getByTestId("settings-papers").click();
+  await page.waitForURL(/\/papers$/);
+  await page.getByRole("link", { name: /Seguro de responsabilidad general/ }).click();
+  await page.waitForURL(/\/papers\/new/);
+  if ((await page.inputValue("#name")) !== "Seguro de responsabilidad general") throw new Error("suggestion didn't fill the name");
+  const soon = new Date(Date.now() + 20 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  await page.fill("#number", "GL-TEST-1");
+  await page.fill("#expires_on", soon);
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/papers\?saved=1/);
+  await see("Vence en 20 días");
+  await go("/home");
+  await page.getByTestId("home-papers").waitFor();
+  await see("Papeles por vencer · 1");
+});
+
+await step("papers-whatsapp-warning-once-and-reset-on-new-date", async () => {
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.papers?.ok || first.papers.sent !== 1) throw new Error(`paperwork warning not sent once: ${JSON.stringify(first.papers)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.papers?.sent !== 0) throw new Error(`warned twice: ${JSON.stringify(second.papers)}`);
+  if (MOCK_TWILIO) {
+    const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
+    if (!sent.some((m) => m.To === "whatsapp:+19145550100")) throw new Error("owner got no paperwork WhatsApp");
+  }
+  // Renewed: a new date clears the old warnings, and Home stops warning.
+  const [paper] = await admin("business_papers?select=id&number=eq.GL-TEST-1", { rest: true });
+  await go(`/papers/${paper.id}`);
+  await page.fill("#expires_on", new Date(Date.now() + 365 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/papers\?saved=1/);
+  await see("Al día");
+  const log = await admin(`reminder_log?select=id&kind=eq.paperwork&ref_id=eq.${paper.id}`, { rest: true });
+  if (log.length) throw new Error("old warnings kept after renewing");
+  await go("/home");
+  if (await page.getByTestId("home-papers").count()) throw new Error("home still warns after renewing");
+});
+
+await step("t1099-totals-w9-and-file", async () => {
+  const [pedro] = await admin("crew_members?select=id,business_id&name=eq.Pedro%20Crew%20TEST", { rest: true });
+  // 90 hours at $25 = $2,250: over the $2,000 line for 2026.
+  const end = Date.now() - 3600_000;
+  await admin("time_entries", { method: "POST", rest: true, body: {
+    business_id: pedro.business_id, crew_member_id: pedro.id, clock_in: new Date(end - 90 * 3600_000).toISOString(), clock_out: new Date(end).toISOString(), source: "manager",
+  } });
+  await go("/papers");
+  await page.getByTestId("papers-1099").click();
+  await page.waitForURL(/\/papers\/1099/);
+  const list = page.getByTestId("t1099-list");
+  await list.getByText("Pedro Crew TEST").waitFor();
+  await see("Necesita 1099");
+  await see("Pídele el W-9");
+  const card = list.locator("li", { hasText: "Pedro Crew TEST" });
+  await card.getByLabel("Tengo su W-9").check();
+  await card.getByRole("button", { name: /Guardar/ }).click();
+  await page.waitForFunction(() => !document.body.innerText.includes("Pídele el W-9"), null, { timeout: 8000 })
+    .catch(() => { throw new Error("W-9 not saved"); });
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  const res = await page.request.get(`${BASE}/papers/1099/csv?year=${year}`);
+  const csv = await res.text();
+  if (!res.ok() || !csv.startsWith("Name,Year,Type") || !new RegExp(`Pedro Crew TEST,${year},Contractor,.*,Yes,Yes`).test(csv)) throw new Error(`bad 1099 file: ${csv.slice(0, 300)}`);
+});
+
+await step("quickbooks-export-files", async () => {
+  await go("/money");
+  await page.getByTestId("money-export").click();
+  await page.waitForURL(/\/settings\/export/);
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  const get = async (file) => {
+    const href = await page.getByTestId(`qb-${file}`).getAttribute("href");
+    const res = await page.request.get(BASE + href);
+    if (!res.ok() || !/attachment; filename="cuadrix-/.test(res.headers()["content-disposition"] ?? "")) throw new Error(`${file} file not downloadable`);
+    return res.text();
+  };
+  const customers = await get("customers");
+  if (!customers.startsWith("Name,Email,Phone") || !customers.includes("Jane Testcustomer")) throw new Error(`customers file: ${customers.slice(0, 200)}`);
+  const invoices = await get("invoices");
+  if (!invoices.startsWith("Invoice no,Customer,Invoice date") || !/\n\d+,Jane Testcustomer,\d\d\/\d\d\/\d{4},/.test(invoices)) throw new Error(`invoices file: ${invoices.slice(0, 300)}`);
+  const payments = await get("payments");
+  if (!/Jane Testcustomer,\d+,[\d.]+,Zelle,/.test(payments)) throw new Error(`payments file: ${payments.slice(0, 300)}`);
+  const expenses = await get("expenses");
+  if (!/,Home Depot TEST,-187\.43,Supplies & Materials,/.test(expenses)) throw new Error(`expenses file: ${expenses.slice(0, 300)}`);
+  if (!(await page.getByTestId("qb-invoices").innerText()).includes(year)) throw new Error("year missing");
+  const other = await page.request.get(`${BASE}/settings/export/secrets`);
+  if (other.status() !== 404) throw new Error("unknown export file not refused");
+});
+
+await step("price-check-warns-before-sending", async () => {
+  await go(`/estimates/new?customer=${customerB}`);
+  await page.fill("#title", "Precio bajo TEST");
+  await page.locator('[id^="d-"]').first().fill("Pintura (galón)");
+  await page.locator('input[id^="q-"]').first().fill("4");
+  await page.locator('input[id^="p-"]').first().fill("30");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await page.getByTestId("price-check").waitFor();
+  await see("el precio típico es $50.00 (40% menos)");
+  await see("Solo tú lo ves");
+  // The customer's page never shows it.
+  const href = await page.locator('a[href*="/e/"]').first().getAttribute("href").catch(() => null);
+  if (href) {
+    await go(new URL(href, BASE).pathname);
+    if ((await page.innerText("body")).includes("precio típico")) throw new Error("customer sees the price check");
+  }
 });
 
 await step("customer-history", async () => {
