@@ -11,7 +11,7 @@ import { readCustomItems, type CustomItem } from "@/lib/custom-items";
 import type { ReportCustomer, ReportEstimate, ReportInvoice } from "@/lib/report";
 import { fillMissingTexts, loadTexts } from "@/lib/bilingual";
 import { isDemoEmail } from "@/lib/demo";
-import { customerLine, ownerLine, ownerWords, type EstimateTexts, type Lang } from "@/lib/texts";
+import { customerLine, ownerLine, ownerWords, readTexts, type EstimateTexts, type Lang } from "@/lib/texts";
 import { getLang } from "@/lib/i18n";
 
 /**
@@ -280,11 +280,45 @@ function inLang<T extends Words>(row: T, texts: EstimateTexts | undefined, lang:
   return { ...row, title: words.title, ...(row.message === undefined ? {} : { message: words.message }) };
 }
 
-/** Rows in the app's language. `estimateOf` gives the estimate whose texts a row uses. */
-async function localize<T extends Words>(rows: T[], estimateOf: (r: T) => string | null | undefined): Promise<T[]> {
+/**
+ * Asked for together with an estimate (or, from an invoice, its estimate), so its two
+ * languages come back in the same trip to the database instead of a second one after it.
+ */
+const ESTIMATE_TEXTS = "estimate_texts (texts)";
+const INVOICE_TEXTS = "estimates (estimate_texts (texts))";
+
+/** True when the database can't join the texts (setup file 0017 not run): ask without them. */
+function textsJoinFailed(error: { code?: string } | null) {
+  return Boolean(error?.code && (error.code.startsWith("PGRST2") || error.code === "42P01"));
+}
+
+/**
+ * Takes the joined texts off each row (they never go to the phone with the list) and keeps
+ * them by estimate. Null when the rows were read without them.
+ */
+function takeTexts(rows: Record<string, unknown>[], estimateOf: (r: Record<string, unknown>) => unknown): Map<string, EstimateTexts> | null {
+  const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Record<string, unknown> | null | undefined;
+  if (!rows.length || !rows.every((r) => "estimate_texts" in r || "estimates" in r)) return null;
+  const out = new Map<string, EstimateTexts>();
+  for (const row of rows) {
+    const holder = "estimate_texts" in row ? row : one(row.estimates);
+    const texts = one(holder?.estimate_texts)?.texts;
+    const id = estimateOf(row);
+    if (texts && typeof id === "string") out.set(id, readTexts(texts));
+    delete row.estimate_texts;
+    delete row.estimates;
+  }
+  return out;
+}
+
+/**
+ * Rows in the app's language. `estimateOf` gives the estimate whose texts a row uses.
+ * `known` is the texts already read with the rows; without it they are read now.
+ */
+async function localize<T extends Words>(rows: T[], estimateOf: (r: T) => string | null | undefined, known?: Map<string, EstimateTexts> | null): Promise<T[]> {
   if (!rows.length) return rows;
   const [lang, db] = await Promise.all([getLang(), readDb()]);
-  const texts = await loadTexts(db, rows.map((r) => estimateOf(r) ?? ""));
+  const texts = known ?? (await loadTexts(db, rows.map((r) => estimateOf(r) ?? "")));
   return rows.map((r) => inLang(r, texts.get(estimateOf(r) ?? ""), lang));
 }
 
@@ -308,16 +342,22 @@ async function localizeOne<T extends Words, I extends Line>(row: T, estimateId: 
 export async function listEstimates(customerId?: string, limit = 200): Promise<Estimate[]> {
   const { business } = await requireBusiness();
   const supabase = await readDb();
-  let query = supabase
-    .from("estimates")
-    .select(ESTIMATE_FIELDS)
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (customerId) query = query.eq("customer_id", customerId);
-  const { data, error } = await query;
+  const run = (fields: string) => {
+    let query = supabase
+      .from("estimates")
+      .select(fields)
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (customerId) query = query.eq("customer_id", customerId);
+    return query;
+  };
+  let { data, error } = await run(`${ESTIMATE_FIELDS}, ${ESTIMATE_TEXTS}`);
+  if (textsJoinFailed(error)) ({ data, error } = await run(ESTIMATE_FIELDS));
   if (error) throw error;
-  return localize((data ?? []).map((row) => toEstimate<Estimate>(row as Record<string, unknown>)), (e) => e.id);
+  const rows = (data ?? []) as unknown as Record<string, unknown>[];
+  const known = takeTexts(rows, (r) => r.id);
+  return localize(rows.map((row) => toEstimate<Estimate>(row)), (e) => e.id, known);
 }
 
 export async function getEstimate(id: string): Promise<EstimateWithItems | null> {
@@ -439,17 +479,23 @@ function missingTable(error: { code?: string } | null) {
 export async function listInvoices(customerId?: string): Promise<Invoice[]> {
   const { business } = await requireBusiness();
   const supabase = await readDb();
-  let query = supabase
-    .from("invoices")
-    .select(INVOICE_FIELDS)
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (customerId) query = query.eq("customer_id", customerId);
-  const { data, error } = await query;
+  const run = (fields: string) => {
+    let query = supabase
+      .from("invoices")
+      .select(fields)
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (customerId) query = query.eq("customer_id", customerId);
+    return query;
+  };
+  let { data, error } = await run(`${INVOICE_FIELDS}, ${INVOICE_TEXTS}`);
+  if (textsJoinFailed(error) && !missingTable(error)) ({ data, error } = await run(INVOICE_FIELDS));
   if (missingTable(error)) return [];
   if (error) throw error;
-  return localize((data ?? []).map((row) => toInvoice<Invoice>(row as Record<string, unknown>)), (i) => i.estimate_id);
+  const rows = (data ?? []) as unknown as Record<string, unknown>[];
+  const known = takeTexts(rows, (r) => r.estimate_id);
+  return localize(rows.map((row) => toInvoice<Invoice>(row)), (i) => i.estimate_id, known);
 }
 
 export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
@@ -562,25 +608,33 @@ export async function listFollowups(): Promise<Followup[]> {
     const run = (fields: string) =>
       supabase.from(table).select(fields).eq("business_id", business.id).eq("status", status)
         .order("created_at", { ascending: false }).limit(300);
-    let { data, error } = await run(`${FOLLOWUP_BASE}${extra}, followup_at`);
+    const join = table === "estimates" ? ESTIMATE_TEXTS : INVOICE_TEXTS;
+    let { data, error } = await run(`${FOLLOWUP_BASE}${extra}, followup_at, ${join}`);
+    if (textsJoinFailed(error)) ({ data, error } = await run(`${FOLLOWUP_BASE}${extra}, followup_at`));
     // 42703: the follow-up setup file (0010) isn't run yet, so nothing has been nudged.
     if (error?.code === "42703") ({ data, error } = await run(`${FOLLOWUP_BASE}${extra}`));
-    if (missingTable(error)) return [];
+    if (missingTable(error)) return { rows: [] as FollowupSource[], known: null };
     if (error) throw error;
-    return ((data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
+    const raw = (data ?? []) as unknown as Record<string, unknown>[];
+    const known = takeTexts(raw, (r) => (table === "estimates" ? r.id : r.estimate_id));
+    const rows = raw.map((row) => ({
       ...row,
       customers: (Array.isArray(row.customers) ? row.customers[0] : row.customers) ?? null,
       total_cents: Number(row.total_cents),
       followup_at: (row.followup_at as string | null | undefined) ?? null,
     })) as FollowupSource[];
+    return { rows, known };
   };
   const [estimates, invoices] = await Promise.all([
     load("estimates", "sent", ", valid_until"),
     // Unpaid invoices are money, which admin mode never sees.
-    role === "support" ? Promise.resolve([] as FollowupSource[]) : load("invoices", "open", ", estimate_id"),
+    role === "support" ? Promise.resolve({ rows: [] as FollowupSource[], known: null }) : load("invoices", "open", ", estimate_id"),
   ]);
   const estimateOf = (r: FollowupSource) => (r as FollowupSource & { estimate_id?: string | null }).estimate_id ?? null;
-  const [e, i] = await Promise.all([localize(estimates, (r) => r.id), localize(invoices, estimateOf)]);
+  const [e, i] = await Promise.all([
+    localize(estimates.rows, (r) => r.id, estimates.known),
+    localize(invoices.rows, estimateOf, invoices.known),
+  ]);
   return dueFollowups(e, i);
 }
 
