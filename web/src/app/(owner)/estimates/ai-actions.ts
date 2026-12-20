@@ -9,6 +9,7 @@ import { customCatalog, draftToRows, packCatalog, type DraftResult } from "@/lib
 import { PACKS } from "@/lib/packs";
 import { logAiUsage } from "@/lib/usage";
 import { demoAiLimitReached } from "@/lib/demo-server";
+import { getLang } from "@/lib/i18n";
 
 const DraftSchema = z.object({
   title: z.string(),
@@ -47,7 +48,7 @@ Rules:
 2. Convert units to what the field asks for (yards to feet, etc.). If a key measurement is missing, leave it out and ask about it in to_confirm.
 3. extra_lines are only for work or items that no chosen calculator already covers. Never repeat something a calculator adds. "es" is a short, clean Spanish description for the owner; "en" is a clear, professional English description for a US homeowner. quantity defaults to 1.
 4. Never invent prices. Set unit_price_dollars only when the owner said a price for that line; otherwise null, and the owner fills it in.
-5. to_confirm: up to 4 short questions in Spanish (tú form) about missing details that would change the price. Empty if nothing important is missing.
+5. to_confirm: up to 4 short questions for the owner about missing details that would change the price, written in the owner's app language given with the job (Spanish in tú form, or English). Empty if nothing important is missing.
 6. title: a short job title (max 8 words) in the customer's language.
 7. message: one or two friendly, professional sentences from the business to the customer, in the customer's language. No prices, no dates and no promises the owner didn't make.
 8. If the text isn't about a job at all, return no calculators, no lines, and ask in to_confirm what the job is.
@@ -67,6 +68,7 @@ export async function draftEstimate(text: string, customerLang: "en" | "es"): Pr
   if (job.length < 5) return { ok: false, problem: "tooShort" };
   if (!aiConfigured) return { ok: false, problem: "missing" };
   const lang = customerLang === "es" ? "es" : "en";
+  const appLang = await getLang();
   const ownPacks = PACKS.filter((p) => (business.trades ?? []).includes(p.trade as never)).map((p) => p.id);
 
   try {
@@ -82,6 +84,7 @@ export async function draftEstimate(text: string, customerLang: "en" | "es"): Pr
           role: "user",
           content: `Business trades: ${(business.trades ?? []).join(", ") || "not set"}${ownPacks.length ? ` (prefer these calculators: ${ownPacks.join(", ")})` : ""}.
 Customer's language: ${lang === "en" ? "English" : "Spanish"}.
+Owner's app language (write to_confirm in it): ${appLang === "en" ? "English" : "Spanish"}.
 ${business.custom_items.length ? `\nThe owner's own items:\n${customCatalog(business.custom_items)}\n` : ""}
 The owner's description of the job:
 <job>
@@ -92,7 +95,7 @@ ${job}
     });
     await logAiUsage(business.id, "ai_draft", res.usage);
     if (res.stop_reason === "refusal" || !res.parsed_output) return { ok: false, problem: "other" };
-    return { ok: true, ...draftToRows(res.parsed_output, lang, business.price_book, business.calc_settings, job, business.custom_items) };
+    return { ok: true, ...draftToRows(res.parsed_output, lang, business.price_book, business.calc_settings, job, business.custom_items, appLang) };
   } catch (error) {
     console.error("draftEstimate failed", error instanceof Anthropic.APIError ? `${error.status} ${error.type}` : error);
     return { ok: false, problem: aiProblem(error) };

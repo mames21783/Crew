@@ -9,10 +9,11 @@ const LINKS = [
   { href: "/founder/money", label: "Money" },
   { href: "/founder/usage", label: "Costs" },
   { href: "/founder/support", label: "Support" },
+  { href: "/founder/agreements", label: "Agreements" },
   { href: "/founder/settings", label: "Settings" },
 ];
 
-export function FounderNav({ openTickets }: { openTickets: number }) {
+export function FounderNav({ openTickets, toSign = 0 }: { openTickets: number; toSign?: number }) {
   const path = usePathname();
   return (
     <nav className="-mx-4 overflow-x-auto px-4">
@@ -28,6 +29,9 @@ export function FounderNav({ openTickets }: { openTickets: number }) {
                 {label}
                 {href === "/founder/support" && openTickets > 0 && (
                   <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{openTickets}</span>
+                )}
+                {href === "/founder/agreements" && toSign > 0 && (
+                  <span className="rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white">{toSign}</span>
                 )}
               </Link>
             </li>

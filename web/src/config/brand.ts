@@ -15,4 +15,7 @@ export const brand = {
   // Where owners write for privacy questions, data copies and deletion.
   // Shown on the privacy page. Leave empty until the address is ready.
   contactEmail: "mames@cuadrix.app",
+  // Cuadrix's phone for owners' questions, shown in the pilot agreement.
+  // Leave empty to show only the email. Example: "(914) 555-0100"
+  contactPhone: "",
 } as const;

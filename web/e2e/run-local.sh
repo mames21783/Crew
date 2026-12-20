@@ -12,6 +12,7 @@ MODE="${1:-local}"
 if [ "$MODE" = "test" ]; then
   : "${TEST_SUPABASE_URL:?set TEST_SUPABASE_URL}" "${TEST_SUPABASE_PUBLISHABLE_KEY:?}" "${TEST_SUPABASE_SECRET_KEY:?}"
   SB_URL="$TEST_SUPABASE_URL"; SB_PUB="$TEST_SUPABASE_PUBLISHABLE_KEY"; SB_SECRET="$TEST_SUPABASE_SECRET_KEY"
+  LOGIN_METHODS=email; PHONE_LOGIN=0
 else
   docker info >/dev/null 2>&1 || (dockerd >/tmp/dockerd.log 2>&1 &) ; sleep 3
   # Local Supabase: applies supabase/migrations. Only the services the app uses.
@@ -28,16 +29,18 @@ else
   SB_URL=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).API_URL')
   SB_PUB=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).PUBLISHABLE_KEY')
   SB_SECRET=$(echo "$STATUS" | node -pe 'JSON.parse(require("fs").readFileSync(0)).SECRET_KEY')
+  # Codes by text/WhatsApp: local Supabase answers fixed test numbers (config.jsonc), nothing is sent.
+  LOGIN_METHODS=email,phone,whatsapp; PHONE_LOGIN=1
 fi
 
 # Stand-in for the Claude API, so voice estimates can be tested for free.
 node e2e/mock-ai.mjs >/tmp/mock-ai.log 2>&1 & MOCK=$!
 # Explicit env wins over .env.local and over any ANTHROPIC_BASE_URL already set.
 NEXT_PUBLIC_SUPABASE_URL="$SB_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" \
-NEXT_PUBLIC_LOGIN_METHODS=email ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://127.0.0.1:4010 \
+NEXT_PUBLIC_LOGIN_METHODS="$LOGIN_METHODS" ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://127.0.0.1:4010 \
 STRIPE_SECRET_KEY= FOUNDER_EMAILS=founder@cuadrix-test.local \
   npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
 trap 'kill $MOCK $APP 2>/dev/null || true' EXIT
 for _ in $(seq 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
 
-FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs
+PHONE_LOGIN="$PHONE_LOGIN" FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs

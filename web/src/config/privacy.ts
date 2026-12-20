@@ -1,8 +1,8 @@
 // ============================================================
 //  PRIVACY NOTE: the words on the /privacy page, in both languages.
 //  Keep this in step with the pilot privacy note doc. If the app
-//  starts using a new service (for example texting through
-//  Twilio), add it to `services` and change `updated`.
+//  starts using a new service, add it to `services` and change
+//  `updated`.
 // ============================================================
 import type { Lang } from "@/lib/dictionary";
 
@@ -25,7 +25,7 @@ export type PrivacyNote = {
 };
 
 /** Date of the last change, shown on the page (YYYY-MM-DD). */
-export const privacyUpdated = "2026-12-16";
+export const privacyUpdated = "2026-12-20";
 
 export const privacy: Record<Lang, PrivacyNote> = {
   es: {
@@ -43,6 +43,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Cuando su cliente responde un presupuesto: el nombre que escribe y si lo aceptó o rechazó.",
           "Sus facturas: partidas, totales y si están pagadas, cuándo y cómo. Nunca guardamos números de tarjeta ni de cuenta de banco.",
           "Su plan de Cuadrix y sus pagos del plan. La tarjeta la guarda Stripe, no nosotros.",
+          "Cuando firma su acuerdo con Cuadrix en la app: el texto que firmó, su nombre, sus iniciales, su firma dibujada si la hace, la fecha y hora, su correo o teléfono de entrada, su dirección IP y el tipo de teléfono o navegador. Lo guardamos como prueba de la firma, para usted y para nosotros.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Cuántas veces usa la IA y la voz, para saber lo que nos cuesta. No guardamos sus grabaciones.",
         ],
@@ -61,6 +62,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
     services: [
       { name: "Supabase", does: "Base de datos y códigos para entrar", gets: "Todo lo anterior, guardado de forma segura" },
       { name: "Vercel", does: "Aloja la app", gets: "Las páginas que usted abre" },
+      {
+        name: "Twilio",
+        does: "Envía su código para entrar por mensaje de texto o WhatsApp, si usted elige recibirlo así",
+        gets: "Su número de celular y el código. Si elige WhatsApp, el mensaje también pasa por WhatsApp (Meta).",
+      },
       {
         name: "Anthropic (Claude)",
         does: "IA que prepara borradores de presupuestos",
@@ -125,6 +131,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "When your customer answers an estimate: the name they type and whether they accepted or declined.",
           "Your invoices: line items, totals, and whether, when and how they were paid. We never keep card or bank account numbers.",
           "Your Cuadrix plan and plan payments. Stripe keeps your card, not us.",
+          "When you sign your agreement with Cuadrix in the app: the text you signed, your name, your initials, your drawn signature if you draw one, the date and time, your sign-in email or phone, your IP address and the kind of phone or browser. We keep it as proof of the signature, for you and for us.",
           "The messages you send us in Help, and our answers.",
           "How often you use the AI and voice features, so we know what they cost us. We don't keep your recordings.",
         ],
@@ -143,6 +150,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
     services: [
       { name: "Supabase", does: "Database and sign-in codes", gets: "Everything above, stored securely" },
       { name: "Vercel", does: "Hosts the app", gets: "Pages you open" },
+      {
+        name: "Twilio",
+        does: "Sends your sign-in code by text message or WhatsApp, if you choose to get it that way",
+        gets: "Your cell number and the code. If you choose WhatsApp, the message also goes through WhatsApp (Meta).",
+      },
       {
         name: "Anthropic (Claude)",
         does: "AI that drafts estimates",
