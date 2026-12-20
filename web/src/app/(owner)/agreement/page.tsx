@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { adminClient } from "@/lib/supabase/admin";
 import { loadPilotAgreement, parseStored } from "@/lib/pilot-agreement";
 import { SignForm } from "./SignForm";
+import { PrivacyBody } from "@/components/PrivacyBody";
 
 /** Writes "opened" to the signing record, at most every 30 minutes. */
 async function noteOpened(businessId: string) {
@@ -97,6 +98,7 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
           closing={filled.closing}
           consent={esignConsent(docLang)}
           defaultName={business.owner_name}
+          privacyNote={<PrivacyBody lang={docLang} />}
           words={{
             agreementInitialHere: t.agreementInitialHere, agreementInitialed: t.agreementInitialed,
             agreementYourName: t.agreementYourName, agreementInitials: t.agreementInitials, agreementSignTitle: t.agreementSignTitle,
@@ -105,6 +107,8 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
             agreementSign: t.agreementSign, agreementSigning: t.agreementSigning, agreementNeedInitials: t.agreementNeedInitials,
             agreementNeedConsent: t.agreementNeedConsent, agreementNeedName: t.agreementNeedName, agreementError: t.agreementError,
             agreementNotReady: t.agreementNotReady, agreementOwnerOnly: t.agreementOwnerOnly,
+            agreementReadPrivacy: docLang === "es" ? "Leer el aviso de privacidad" : "Read the privacy note",
+            agreementBackToSign: docLang === "es" ? "Volver al acuerdo" : "Back to the agreement",
           }}
         />
       )}

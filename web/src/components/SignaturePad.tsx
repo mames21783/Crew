@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from "react";
 /**
  * A box to sign with a finger (or mouse). Puts the drawing, as a PNG data URL,
  * in a hidden input called `name`. Empty when nothing is drawn.
+ * With `storageKey`, the drawing is kept in this tab (sessionStorage) and comes
+ * back if the person leaves the page and returns.
  */
-export function SignaturePad({ name, label, clearLabel, hint }: { name: string; label: string; clearLabel: string; hint?: string }) {
+export function SignaturePad({ name, label, clearLabel, hint, storageKey }: { name: string; label: string; clearLabel: string; hint?: string; storageKey?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -24,7 +26,27 @@ export function SignaturePad({ name, label, clearLabel, hint }: { name: string; 
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#13201b";
-  }, []);
+    const saved = storageKey ? sessionStorage.getItem(storageKey) : null;
+    if (saved?.startsWith("data:image/png;base64,")) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, c.offsetWidth, c.offsetHeight);
+        setValue(saved);
+      };
+      img.src = saved;
+    }
+  }, [storageKey]);
+
+  const keep = (v: string) => {
+    setValue(v);
+    if (!storageKey) return;
+    try {
+      if (v) sessionStorage.setItem(storageKey, v);
+      else sessionStorage.removeItem(storageKey);
+    } catch {
+      // Storage full or blocked: the drawing still works, it just isn't kept.
+    }
+  };
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -59,13 +81,13 @@ export function SignaturePad({ name, label, clearLabel, hint }: { name: string; 
     if (!drawing.current) return;
     drawing.current = false;
     last.current = null;
-    setValue(canvas.current?.toDataURL("image/png") ?? "");
+    keep(canvas.current?.toDataURL("image/png") ?? "");
   };
   const clear = () => {
     const c = canvas.current;
     if (!c) return;
     c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
-    setValue("");
+    keep("");
   };
 
   return (
