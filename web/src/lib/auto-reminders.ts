@@ -3,9 +3,10 @@
 // the owner typed; the inbox translates it into the customer's language.
 
 import type { Followup } from "./followups.ts";
+import { plannedChannels, type Channel, type ChannelSettings } from "./reminder-channels.ts";
 
 export type ReminderKind = "estimate" | "invoice" | "appointment" | "review";
-export type ReminderSettings = { estimates: boolean; invoices: boolean; appointments: boolean; reviews?: boolean; review_link?: string };
+export type ReminderSettings = { estimates: boolean; invoices: boolean; appointments: boolean; reviews?: boolean; review_link?: string } & ChannelSettings;
 
 /** Most automatic reminders per estimate and per invoice. */
 export const MAX_REMINDERS = { estimate: 2, invoice: 3, appointment: 1, review: 1 } as const;
@@ -17,6 +18,11 @@ export type PlannedReminder = {
   customerId: string;
   /** The owner's own words, in the owner's language. */
   text: string;
+  /** How it will go out (WhatsApp first, then email), as the owner chose. */
+  via: Channel[];
+  /** The estimate, invoice or review link inside the text, for the email's button. */
+  link?: string;
+  number?: number;
 };
 
 type Lang = "es" | "en";
@@ -54,26 +60,27 @@ export function planFollowupReminders(
 ): PlannedReminder[] {
   const out: PlannedReminder[] = [];
   for (const f of due) {
-    if (!f.customer?.phone) continue;
+    const via = plannedChannels(settings, f.customer);
+    if (!via.length) continue;
     if (f.kind === "estimate" && !settings.estimates) continue;
     if (f.kind === "invoice" && !settings.invoices) continue;
     const step = (sent[f.id] ?? 0) + 1;
     if (step > MAX_REMINDERS[f.kind]) continue;
     const link = `${origin}/${f.kind === "estimate" ? "e" : "i"}/${f.public_token}`;
-    out.push({ kind: f.kind, refId: f.id, step, customerId: f.customer.id, text: reminderText(f.kind, lang, { name: f.customer.name, number: f.number, link, step }) });
+    out.push({ kind: f.kind, refId: f.id, step, customerId: f.customer!.id, via, link, number: f.number, text: reminderText(f.kind, lang, { name: f.customer!.name, number: f.number, link, step }) });
   }
   return out;
 }
 
-export type TomorrowJob = { id: string; title: string; start_time: string | null; day: string; customer: { id: string; name: string; phone: string } | null; status: string };
+export type TomorrowJob = { id: string; title: string; start_time: string | null; day: string; customer: { id: string; name: string; phone: string; email?: string } | null; status: string };
 
-/** Jobs starting tomorrow with a customer who has a phone: one reminder each. */
+/** Jobs starting tomorrow with a customer we can reach (phone or email): one reminder each. */
 export function planAppointmentReminders(jobs: TomorrowJob[], tomorrow: string, already: Set<string>, settings: ReminderSettings, lang: Lang, formatTime: (t: string) => string): PlannedReminder[] {
   if (!settings.appointments) return [];
   return jobs
-    .filter((j) => j.day === tomorrow && j.status === "scheduled" && j.customer?.phone && !already.has(j.id))
+    .filter((j) => j.day === tomorrow && j.status === "scheduled" && plannedChannels(settings, j.customer).length > 0 && !already.has(j.id))
     .map((j) => ({
-      kind: "appointment" as const, refId: j.id, step: 1, customerId: j.customer!.id,
+      kind: "appointment" as const, refId: j.id, step: 1, customerId: j.customer!.id, via: plannedChannels(settings, j.customer),
       text: reminderText("appointment", lang, {
         name: j.customer!.name, job: j.title.charAt(0).toLowerCase() + j.title.slice(1),
         when: j.start_time ? (lang === "es" ? `a las ${formatTime(j.start_time)}` : `at ${formatTime(j.start_time)}`) : "",
@@ -95,7 +102,7 @@ export function cleanReviewLink(raw: string): string | null {
 }
 
 /** A finished job or a paid invoice: a happy moment to ask for a review. */
-export type ReviewMoment = { at: string; customer: { id: string; name: string; phone: string } | null };
+export type ReviewMoment = { at: string; customer: { id: string; name: string; phone: string; email?: string } | null };
 
 /** Ask after the work has settled for half a day, and not if it was more than two weeks ago. */
 export const REVIEW_WAIT_HOURS = 12;
@@ -115,9 +122,10 @@ export function planReviewRequests(moments: ReviewMoment[], asked: Set<string>, 
   for (const m of moments) {
     const c = m.customer;
     const at = new Date(m.at).getTime();
-    if (!c?.phone || seen.has(c.id) || !(at <= newest && at >= oldest)) continue;
+    const via = plannedChannels(settings, c);
+    if (!c || !via.length || seen.has(c.id) || !(at <= newest && at >= oldest)) continue;
     seen.add(c.id);
-    out.push({ kind: "review", refId: c.id, step: 1, customerId: c.id, text: reminderText("review", lang, { name: c.name, link: settings.review_link }) });
+    out.push({ kind: "review", refId: c.id, step: 1, customerId: c.id, via, link: settings.review_link, text: reminderText("review", lang, { name: c.name, link: settings.review_link }) });
   }
   return out;
 }

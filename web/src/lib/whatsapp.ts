@@ -72,6 +72,32 @@ export async function sendWhatsApp(
   }
 }
 
+/**
+ * Texts (SMS) to US phones need A2P 10DLC approval for the Cuadrix number first, or
+ * carriers block them and can flag the number. Until then texts are skipped.
+ * Vercel: TWILIO_SMS_READY=1 once Twilio shows the 10DLC campaign as approved.
+ */
+export const smsReady = whatsappConfigured && clean(process.env.TWILIO_SMS_READY, "TWILIO_SMS_READY") === "1";
+
+/** One text message (SMS) from the Cuadrix number. */
+export async function sendSms(to: string, body: string, statusCallback?: string): Promise<SendResult> {
+  if (!smsReady) return { ok: false, problem: "config", error: "Texting is not approved yet (10DLC)" };
+  const form: Record<string, string> = { From: WHATSAPP_NUMBER, To: to, Body: body.slice(0, 640) };
+  if (statusCallback) form.StatusCallback = statusCallback;
+  try {
+    const res = await twilio(`${apiBase}/2010-04-01/Accounts/${accountSid}/Messages.json`, { form });
+    if (!res.ok) {
+      const code = Number(res.data.code) || null;
+      console.error("SMS send failed", res.status, code, res.data.message);
+      return { ok: false, problem: code === 21211 || code === 21614 ? "number" : "other", error: `${code ?? res.status}: ${String(res.data.message ?? "")}`.slice(0, 300) };
+    }
+    return { ok: true, sid: String(res.data.sid ?? ""), status: String(res.data.status ?? "queued") };
+  } catch (error) {
+    console.error("SMS send failed", error);
+    return { ok: false, problem: "other", error: "Could not reach Twilio" };
+  }
+}
+
 // ----------------------------------------------------------------------------
 // Templates in Twilio, and their approval by Meta.
 // ----------------------------------------------------------------------------
