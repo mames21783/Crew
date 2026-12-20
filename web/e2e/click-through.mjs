@@ -817,7 +817,9 @@ await step("auto-reminders-switch-on-and-preview", async () => {
   const ids = biz.map((b) => b.id).join(",");
   await admin(`invoices?business_id=in.(${ids})&status=eq.open`, { method: "PATCH", rest: true, body: { followup_at: old } });
   await admin(`estimates?business_id=in.(${ids})&status=eq.sent`, { method: "PATCH", rest: true, body: { followup_at: old } });
-  const tomorrow = new Date(Date.now() + 36 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  // Tomorrow in New York (now + 36 h was the day after tomorrow when run after noon ET).
+  const nyToday = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const tomorrow = new Date(Date.parse(`${nyToday}T12:00:00Z`) + 24 * 3600 * 1000).toISOString().slice(0, 10);
   await admin("jobs", { method: "POST", rest: true, body: { business_id: biz[0].id, customer_id: customerB, title: "Pintar la cerca TEST", day: tomorrow, start_time: "09:00" } });
   await go("/settings");
   await page.getByTestId("settings-reminders").click();
@@ -897,6 +899,75 @@ await step("review-ask-button-on-finished-job", async () => {
   const log = await admin(`reminder_log?select=ok&kind=eq.review&ref_id=eq.${customerA}`, { rest: true });
   if (log.length !== 1 || !log[0].ok) throw new Error(`manual review log wrong: ${JSON.stringify(log)}`);
 });
+
+// ---------- Google reviews (mock Google on port 4030, e2e/mock-google.mjs) ----------
+const MOCK_GOOGLE = process.env.MOCK_GOOGLE || "";
+const setGoogleSwitch = (on) => admin("platform_settings?id=eq.true", { method: "PATCH", rest: true, body: { google_reviews_open: on } });
+if (MOCK_GOOGLE) {
+  await step("google-reviews-hidden-until-switch", async () => {
+    await setGoogleSwitch(false);
+    await go("/settings");
+    if (await page.getByTestId("settings-google-reviews").count()) throw new Error("owner sees Google reviews before the switch is on");
+    expectNotFound = true;
+    await go("/reviews");
+    await see("404");
+  });
+
+  await step("google-connect-and-read-reviews-in-spanish", async () => {
+    await setGoogleSwitch(true);
+    await go("/settings");
+    await page.getByTestId("settings-google-reviews").click();
+    await page.waitForURL(/\/reviews$/);
+    await page.getByTestId("google-connect").click();
+    await page.waitForURL(/\/reviews\?ok=connected/);
+    await see("Rivera Painting TEST");
+    // The English review is shown translated (mock tags "[ES] "); the answered one is listed apart.
+    await see("[ES] Great painters");
+    await see("¡Gracias Pedro!");
+    const row = await admin(`google_connections?select=refresh_token_enc,location_name`, { rest: true });
+    const mine = row.find((r) => r.location_name === "locations/222");
+    if (!mine) throw new Error("connection not saved");
+    if (mine.refresh_token_enc.includes("rt-mock")) throw new Error("Google token stored in plain text");
+  });
+
+  await step("google-reply-in-spanish-posted-in-english", async () => {
+    const card = page.getByTestId("review").filter({ hasText: "Linda Test" });
+    await card.getByTestId("reply-text").fill("Muchas gracias Linda, fue un gusto TEST");
+    await card.getByTestId("reply-preview").click();
+    await card.getByTestId("reply-translated").filter({ hasText: "[EN] Muchas gracias Linda" }).waitFor();
+    await card.getByTestId("reply-post").click();
+    await card.getByTestId("review-posted").waitFor();
+    const last = await (await fetch(`${MOCK_GOOGLE}/last`)).json();
+    const reply = last.replies.at(-1);
+    if (reply?.name !== "locations/222/reviews/r1" || !reply.comment.startsWith("[EN] Muchas gracias Linda")) throw new Error(`wrong reply posted: ${JSON.stringify(reply)}`);
+    const log = await admin(`review_replies?select=written,posted,lang&review_name=eq.locations/222/reviews/r1`, { rest: true });
+    if (!log.length || log.at(-1).lang !== "en" || !log.at(-1).written.startsWith("Muchas gracias")) throw new Error(`reply log wrong: ${JSON.stringify(log)}`);
+  });
+
+  await step("google-change-existing-reply", async () => {
+    const before = (await (await fetch(`${MOCK_GOOGLE}/last`)).json()).replies.length;
+    await go("/reviews");
+    const card = page.getByTestId("review").filter({ hasText: "Pedro Test" });
+    await card.getByRole("button", { name: /Cambiar respuesta|Change reply/ }).click();
+    await card.getByTestId("reply-text").fill("Gracias de nuevo TEST");
+    await card.getByTestId("reply-preview").click();
+    await card.getByTestId("reply-post").waitFor();
+    await card.getByTestId("reply-post").click();
+    await card.getByTestId("review-posted").waitFor();
+    const after = (await (await fetch(`${MOCK_GOOGLE}/last`)).json()).replies.length;
+    if (after !== before + 1) throw new Error("second reply not posted");
+  });
+
+  await step("google-disconnect", async () => {
+    await go("/reviews");
+    await page.getByTestId("google-disconnect").click();
+    await page.waitForURL(/ok=disconnected/);
+    await page.getByTestId("google-connect-card").waitFor();
+    const last = await (await fetch(`${MOCK_GOOGLE}/last`)).json();
+    if (!last.revoked.includes("rt-mock")) throw new Error("token not revoked at Google");
+    await setGoogleSwitch(false);
+  });
+}
 
 await step("papers-add-and-home-warning", async () => {
   await go("/settings");

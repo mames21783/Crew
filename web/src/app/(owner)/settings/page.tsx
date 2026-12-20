@@ -14,6 +14,8 @@ import { setWeeklySummary, updateBusiness, updateTrades } from "./actions";
 import { LogoForm } from "./LogoForm";
 import { logoUrl } from "@/lib/branding";
 import { SignInWays } from "./SignInWays";
+import { reviewsVisible } from "@/lib/google-reviews";
+import { reviewWords } from "@/lib/reviews-words";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const { saved, error } = await searchParams;
@@ -26,6 +28,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   // On unless they turned it off. No row (or 0036 not run yet) means on.
   const { data: prefs } = await (await readDb()).from("business_prefs").select("weekly_summary").eq("business_id", business.id).maybeSingle();
   const weeklyOn = prefs?.weekly_summary !== false;
+  const showReviews = (await reviewsVisible()).visible;
 
   return (
     <main>
@@ -94,6 +97,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <span className="flex-1 font-semibold">{t.remindTitle}</span>
         <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
       </Link>
+
+      {showReviews && (
+        <Link href="/reviews" data-testid="settings-google-reviews" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+          <span className="text-xl" aria-hidden="true">⭐</span>
+          <span className="flex-1 font-semibold">{reviewWords[lang].settingsLink}</span>
+          <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+        </Link>
+      )}
 
       <Link href="/settings/export" data-testid="settings-export" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
         <span className="text-xl" aria-hidden="true">📤</span>

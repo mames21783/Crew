@@ -44,16 +44,18 @@ fi
 
 # A server left over from an earlier run would be tested instead of this code, with its old
 # settings (for example no Twilio stand-in). Stop instead of silently reusing it.
-for port in 3000 4010 4020; do
+for port in 3000 4010 4020 4030; do
   if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then
     echo "Port $port is already in use, probably by an earlier run. Stop it first:"
-    echo "  pkill -f 'next dev'; pkill -f e2e/mock-ai.mjs"
+    echo "  pkill -f 'next dev'; pkill -f e2e/mock-ai.mjs; pkill -f e2e/mock-google.mjs"
     exit 1
   fi
 done
 
 # Stand-in for the Claude API (and Twilio, port 4020), so voice estimates and WhatsApp can be tested for free.
 node e2e/mock-ai.mjs >/tmp/mock-ai.log 2>&1 & MOCK=$!
+# Stand-in for Google sign-in and Business Profile reviews (port 4030).
+node e2e/mock-google.mjs >/tmp/mock-google.log 2>&1 & MOCK_G=$!
 # Explicit env wins over .env.local and over any ANTHROPIC_BASE_URL already set.
 NEXT_PUBLIC_SUPABASE_URL="$SB_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" \
 NEXT_PUBLIC_LOGIN_METHODS="$LOGIN_METHODS" ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://127.0.0.1:4010 \
@@ -61,10 +63,12 @@ GEOAPIFY_API_KEY=mock-key GEOAPIFY_BASE_URL=http://127.0.0.1:4010/v1/geocode/aut
 DEEPGRAM_API_KEY=mock-key DEEPGRAM_BASE_URL=http://127.0.0.1:4010/v1/listen \
 STRIPE_SECRET_KEY= FOUNDER_EMAILS=founder@cuadrix-test.local CRON_SECRET=e2e-cron-secret \
 TWILIO_ACCOUNT_SID=ACtest TWILIO_AUTH_TOKEN=test-token TWILIO_API_BASE=http://127.0.0.1:4020 TWILIO_CONTENT_BASE=http://127.0.0.1:4020 \
+GOOGLE_CLIENT_ID=mock-client GOOGLE_CLIENT_SECRET=mock-secret GOOGLE_AUTH_URL=http://127.0.0.1:4030/auth GOOGLE_TOKEN_URL=http://127.0.0.1:4030/token \
+GOOGLE_REVOKE_URL=http://127.0.0.1:4030/revoke GOOGLE_API_BASE=http://127.0.0.1:4030 \
   setsid npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
 # "npx" starts next-server as a child; stop the whole group, or it keeps serving
 # this run's code and settings to the next run.
-trap 'kill $MOCK 2>/dev/null; kill -- -$APP 2>/dev/null || kill $APP 2>/dev/null || true' EXIT
+trap 'kill $MOCK $MOCK_G 2>/dev/null; kill -- -$APP 2>/dev/null || kill $APP 2>/dev/null || true' EXIT
 for _ in $(seq 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
 
-CRON_SECRET=e2e-cron-secret TWILIO_AUTH_TOKEN=test-token MOCK_TWILIO=http://127.0.0.1:4020 PHONE_LOGIN="$PHONE_LOGIN" FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs
+CRON_SECRET=e2e-cron-secret TWILIO_AUTH_TOKEN=test-token MOCK_TWILIO=http://127.0.0.1:4020 MOCK_GOOGLE=http://127.0.0.1:4030 PHONE_LOGIN="$PHONE_LOGIN" FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs

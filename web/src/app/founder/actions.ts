@@ -230,6 +230,16 @@ export async function saveSettings(form: FormData) {
 }
 
 
+/** The Google reviews switch: on once Google approves Cuadrix's Business Profile API access. */
+export async function saveGoogleReviewsSwitch(form: FormData) {
+  const client = await db();
+  const { error } = await client.from("platform_settings")
+    .update({ google_reviews_open: form.get("google_reviews_open") === "on" }).eq("id", true);
+  if (error) console.error("saveGoogleReviewsSwitch failed", error.message);
+  revalidatePath("/", "layout");
+  redirect(`/founder/settings?saved=${error ? "error" : "1"}`);
+}
+
 // ---------------- WhatsApp ----------------
 
 /** Sends Cuadrix's WhatsApp message templates to Meta for approval (through Twilio). Safe to press again. */

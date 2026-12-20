@@ -22,7 +22,8 @@ async function refreshAndGuard(request: NextRequest) {
   // If Supabase sends a sign-in link to the wrong page (for example the
   // home page, when the callback address isn't allow-listed), pass it on.
   const params = request.nextUrl.searchParams;
-  if (path !== "/auth/callback" && (params.has("code") || params.has("token_hash") || params.has("error_code"))) {
+  // Google's own sign-in (Google reviews) also comes back with ?code=: leave that one alone.
+  if (path !== "/auth/callback" && path !== "/api/google/callback" && (params.has("code") || params.has("token_hash") || params.has("error_code"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
     return NextResponse.redirect(url);

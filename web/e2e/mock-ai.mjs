@@ -26,6 +26,16 @@ function reply(body) {
   if (system.includes("You summarize WhatsApp conversations")) {
     return { summary: "• Resumen TEST: el cliente quiere empezar el lunes." };
   }
+  if (system.includes("You translate Google reviews")) {
+    const content = String(body.messages[0].content);
+    const list = JSON.parse((content.match(/<reviews>\n([\s\S]*)\n<\/reviews>/) ?? [, "[]"])[1]);
+    return { reviews: list.map((r) => ({ id: r.id, language: /\b(the|and|was)\b/i.test(r.text) ? "en" : "es", translation: `[ES] ${r.text}` })) };
+  }
+  if (system.includes("You translate a business owner's public reply")) {
+    const content = String(body.messages[0].content);
+    const msg = (content.match(/<reply>\n([\s\S]*)\n<\/reply>/) ?? [, ""])[1];
+    return { translation: `[EN] ${msg}` };
+  }
   if (system.includes("You translate WhatsApp messages")) {
     const content = String(body.messages[0].content);
     const toSpanish = content.includes("Target language: Spanish");
