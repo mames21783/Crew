@@ -27,6 +27,7 @@ export function SideNav({ t, lang, business, serverVoice = false }: {
     { href: "/customers", label: t.tabCustomers, icon: "👥" },
     { href: "/messages", label: t.tabMessages, icon: "💬" },
     { href: "/money", label: t.tabMoney, icon: "💵" },
+    { href: "/expenses", label: t.expensesTitle, icon: "🧾" },
     { href: "/report", label: t.reportTitle, icon: "📊" },
   ];
   const more = [

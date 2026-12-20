@@ -5,7 +5,7 @@ import { getViewer } from "@/lib/data";
 import { adminClient } from "@/lib/supabase/admin";
 import { cuadrixFee, stripeFee } from "@/lib/fees";
 import { DEMO_AI_LIMIT, DEMO_DAYS, isDemoEmail } from "@/lib/demo";
-import { DEMO_CHATS, DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, DEMO_JOBS, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
+import { DEMO_CHATS, DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_INVOICES, DEMO_JOBS, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
 import { waPhone } from "@/lib/whatsapp-rules";
 import { addDays, todayIso } from "@/lib/schedule";
 import { nyToIso } from "@/lib/hours";
@@ -178,6 +178,15 @@ async function seedDemoJobs(
     if (j.crew.length) {
       const { error: crewError } = await db.from("job_crew").insert(j.crew.map((k) => ({ job_id: data.id, crew_member_id: crewIds.get(k)!, business_id: businessId })));
       if (crewError) throw crewError;
+    }
+    // Receipts on the job (0023). Extra.
+    const receipts = DEMO_EXPENSES.filter((x) => x.job === j.key).map((x) => ({
+      business_id: businessId, job_id: data.id, vendor: x.vendor, category: x.category,
+      amount_cents: Math.round(x.dollars * 100), spent_on: addDays(day, x.dayOffset),
+    }));
+    if (receipts.length) {
+      const { error: expenseError } = await db.from("expenses").insert(receipts);
+      if (expenseError) console.error("demo expenses failed", expenseError.message);
     }
     // Time clock (0022): full days on past job days, and today's crew clocked in since the morning.
     if (j.status === "scheduled" || !j.crew.length) continue;

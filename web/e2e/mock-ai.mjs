@@ -20,6 +20,9 @@ function reply(body) {
       job: "pintar la sala gris claro y las molduras blancas TEST",
     };
   }
+  if (system.includes("You read photos of purchase receipts")) {
+    return { is_receipt: true, vendor: "Home Depot TEST", total_dollars: 187.43, date: "", category: "materials" };
+  }
   if (system.includes("You summarize WhatsApp conversations")) {
     return { summary: "• Resumen TEST: el cliente quiere empezar el lunes." };
   }

@@ -530,6 +530,13 @@ await step("crew-member-joins-from-invite", async () => {
       if (Array.isArray(rows) && rows.length && !own) throw new Error(`crew can read ${table}`);
     }
   }
+  // A receipt from the store, read by Cuadrix (mock AI) and filed on the job (0023).
+  await p.getByTestId("crew-add-receipt").click();
+  await p.waitForURL(/\/recibo$/);
+  await p.getByTestId("receipt-photo").setInputFiles({ name: "receipt.jpg", mimeType: "image/jpeg", buffer: await p.screenshot({ type: "jpeg" }) });
+  await see("Cuadrix leyó el recibo", p);
+  await p.getByRole("button", { name: /^Guardar$/ }).click();
+  await see("Gasto guardado", p);
   await p.goto(`${BASE}/dia`, { waitUntil: "networkidle" });
   await see("Trabajando desde", p);
   // The crew never reaches the owner's screens: money, estimates, customers.
@@ -570,6 +577,38 @@ await step("hours-add-shift-and-payroll-file", async () => {
   if (!res.ok() || !csv.startsWith("Employee,Date,Clock in") || !csv.includes("Pedro Crew TEST TOTAL")) throw new Error(`bad payroll file: ${csv.slice(0, 200)}`);
   // $25/h on the roster: the total row has the pay.
   if (!/Pedro Crew TEST TOTAL,.*,25\.00,/.test(csv)) throw new Error("payroll file has no pay rate");
+});
+
+await step("owner-snaps-receipt-and-sees-job-profit", async () => {
+  await go(`/schedule/${jobId}`);
+  await page.getByTestId("job-profit").waitFor();
+  await see("Home Depot TEST"); // the crew member's receipt
+  await page.getByTestId("job-add-receipt").click();
+  await page.waitForURL(/\/expenses\/new\?job=/);
+  await page.getByTestId("receipt-photo").setInputFiles({ name: "receipt.jpg", mimeType: "image/jpeg", buffer: await page.screenshot({ type: "jpeg" }) });
+  await see("Cuadrix leyó el recibo");
+  if ((await page.inputValue("#amount")) !== "187.43") throw new Error("receipt total not filled in");
+  await page.fill("#vendor", "Sherwin-Williams TEST");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/schedule\/[0-9a-f-]{36}$/);
+  await see("Sherwin-Williams TEST");
+  await see("Te queda");
+});
+
+await step("expenses-page", async () => {
+  await go("/expenses");
+  await page.getByTestId("expenses-month").waitFor();
+  await see("$374.86");
+  if ((await page.getByTestId("expense-row").count()) < 2) throw new Error("receipts missing");
+});
+
+await step("finished-job-in-profit-report", async () => {
+  await go(`/schedule/${jobId}`);
+  await page.getByRole("button", { name: /✅ Terminado/ }).click();
+  await see("Terminado");
+  await go("/report");
+  await page.getByTestId("report-job-profit").waitFor();
+  await see("Ganancia por trabajo");
 });
 
 await step("deposit-invoice", async () => {

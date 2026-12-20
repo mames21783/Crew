@@ -37,8 +37,8 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("📸", "Fotos de antes y después", "Before and after photos", "Guardadas en cada cliente.", "Filed on each customer."),
       f("🛒", "Lista de materiales para la tienda", "Shopping list for the store", "Directo de la calculadora.", "Straight from the calculator."),
       f("⏱️", "Reloj de la cuadrilla", "Crew time clock", "Entrada y salida con ubicación. Horas listas para la nómina.", "Clock in and out with location. Hours ready for payroll.", true),
-      f("📎", "Gastos y recibos", "Expenses and receipts", "Toma foto del recibo y queda en el trabajo.", "Snap the receipt and it goes on the job."),
-      f("💰", "Ganancia por trabajo", "Profit per job", "Sabe qué trabajos te dejan dinero.", "Learn which jobs make you money."),
+      f("📎", "Gastos y recibos", "Expenses and receipts", "Toma foto del recibo: Cuadrix lee la tienda y el total, y lo pone en el trabajo.", "Snap the receipt: Cuadrix reads the store and total and files it on the job.", true),
+      f("💰", "Ganancia por trabajo", "Profit per job", "Precio menos materiales y horas de tu gente: sabes qué trabajos te dejan dinero.", "Price minus materials and crew hours: see which jobs make you money.", true),
     ],
   },
   {
