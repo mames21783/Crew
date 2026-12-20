@@ -57,7 +57,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/founder
         </label>
 
         <label className="block">
-          <span className="field-label">Founding member spots (price locked for life)</span>
+          <span className="field-label">Founding member spots (price locked 3 years, then max 3% a year)</span>
           <input name="founding_limit" type="number" min={0} max={1000000} defaultValue={settings.founding_limit} className="f-input w-32" />
         </label>
 
