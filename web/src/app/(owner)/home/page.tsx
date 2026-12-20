@@ -23,7 +23,7 @@ async function hasNewReply(businessId: string) {
   return !error && (count ?? 0) > 0;
 }
 
-/** Customer replies the owner hasn't opened yet. 0 before 0014 is run. */
+/** Customer replies the owner hasn't opened yet. 0 before 0016 is run. */
 async function unreadMessages(businessId: string) {
   const supabase = await readDb();
   const { data, error } = await supabase.from("conversations").select("unread").eq("business_id", businessId).gt("unread", 0);

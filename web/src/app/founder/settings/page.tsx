@@ -95,7 +95,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/founder
           {wa === "error" && <Notice tone="bad">Some templates failed. See the list below and the Vercel logs.</Notice>}
           <ul className="divide-y divide-line">
             <Check ok={whatsappConfigured} label={`Twilio keys (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN) · number ${WHATSAPP_NUMBER}`} fix="Twilio Console → Account Info, then add both in Vercel (web/README.md step 9)." />
-            <Check ok={!inboxTable.error} label="Inbox setup file (0014_whatsapp_inbox.sql)" fix="Run it in Supabase → SQL Editor." />
+            <Check ok={!inboxTable.error} label="Inbox setup file (0016_whatsapp_inbox.sql)" fix="Run it in Supabase → SQL Editor." />
           </ul>
           <p className="mt-2 text-xs text-muted">
             In Twilio → Messaging → Senders → WhatsApp senders → {WHATSAPP_NUMBER}, set the webhook for incoming messages to:

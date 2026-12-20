@@ -123,7 +123,7 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
     if (error) console.error("demo notes failed", error.message);
   }
 
-  // Translated WhatsApp chats. Extra: a demo still opens if 0014 isn't run yet.
+  // Translated WhatsApp chats. Extra: a demo still opens if 0016 isn't run yet.
   for (const chat of DEMO_CHATS) {
     const customer = DEMO_CUSTOMERS.find((c) => c.key === chat.customer)!;
     const ago = (m: number) => new Date(now.getTime() - m * 60 * 1000).toISOString();
