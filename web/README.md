@@ -83,7 +83,15 @@ Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadri
 
 **About email limits:** Supabase's built-in email sender only allows a few sign-in emails an hour. That's fine for testing. Before pilot owners join, we'll connect a proper email sender (milestone 6).
 
-**About phone sign-in:** signing in with a text-message code works too, but Supabase needs an SMS provider (Twilio Verify, about 5¢ per code). When that's set up, change `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone`.
+**Codes by text or WhatsApp:** owners pick on the sign-in screen how they get their code: **Correo**, **Texto** or **WhatsApp**. Texts and WhatsApp go through **Twilio Verify** (about 5¢ per successful sign-in plus about 1¢ for the message). Verify sends from Twilio's own registered numbers, so it does not need A2P 10DLC.
+
+1. Twilio → **Verify** → **Services** → **Create new**. Name it `Cuadrix`, turn on **SMS** (and **WhatsApp** if you want it), save. Copy the **Service SID** (starts with `VA`).
+2. For WhatsApp only: Twilio → **Messaging** → **Services** → create one named `Cuadrix codes`, add the WhatsApp sender to it, copy its SID (starts with `MG`). Then in the Verify service → **Verification channels** → **WhatsApp** → **Edit**, pick that Messaging Service, save.
+3. Supabase → **Authentication** → **Sign In / Providers** → **Phone**: turn it on, provider **Twilio Verify**, paste the Account SID, Auth Token and the `VA…` Service SID. Keep **Enable phone confirmations** ON (if it's off, a number added in Settings is saved without checking its code). Save.
+4. Supabase → **Authentication** → **Emails** → **Change email address**: paste `web/supabase/templates/email-change-code.html` (subject: `Confirma tu correo / Confirm your email`). This lets an owner who started with their cell number add an email in Ajustes.
+5. Vercel → **Environment Variables**: set `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone` (or `email,phone,whatsapp` after step 2), then redeploy.
+
+A cell number and an email are two different accounts unless the owner links them: in **Ajustes → Cómo entras**, an owner who signs in by email can add their cell number (and the other way around). The sign-in screen tells them this.
 
 ### 6. "Para hoy" follow-ups
 

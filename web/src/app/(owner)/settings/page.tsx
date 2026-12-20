@@ -8,7 +8,9 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PageHeader } from "@/components/PageHeader";
 import { TradePicker } from "@/components/TradePicker";
 import { viewerIsFounder } from "@/lib/founder";
+import { phoneLoginOn } from "@/lib/env";
 import { updateBusiness, updateTrades } from "./actions";
+import { SignInWays } from "./SignInWays";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const { saved, error } = await searchParams;
@@ -93,6 +95,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <span className="flex-1 font-semibold">{t.privacyLink}</span>
         <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
       </Link>
+
+      {!support && <SignInWays t={t} email={viewer.email} phone={viewer.phone} phoneOn={phoneLoginOn} />}
 
       {!support && (
         <section className="card mx-4 mt-4">
