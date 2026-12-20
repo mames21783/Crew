@@ -185,6 +185,17 @@ export default async function HomePage() {
         </>
       )}
 
+      {role !== "support" && (
+        <Link href="/referrals" data-testid="home-refer" className="mt-4 flex items-center gap-3 rounded-2xl border border-amber-300 bg-accent-light px-3.5 py-3 text-amber-900 active:bg-amber-100">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-white text-xl" aria-hidden="true">🎁</span>
+          <span className="flex-1">
+            <span className="block text-[15px] font-bold">{t.referLink}</span>
+            <span className="block text-[13px]">{t.referHomeSub}</span>
+          </span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+
       <Link href="/plan" className="card mt-4 mb-4 flex items-center gap-3 active:bg-gray-50">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">🧰</span>
         <div className="flex-1">
