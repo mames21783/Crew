@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { listPapers } from "@/lib/papers-data";
+import { paperStatus } from "@/lib/papers";
 import { countCustomers, estimateStats, listEstimates, listFollowups, owedTotal, readDb, requireBusiness } from "@/lib/data";
 import { siteOrigin } from "@/lib/origin";
 import { FollowupList } from "../today/FollowupList";
@@ -66,6 +68,8 @@ export default async function HomePage() {
   const today = todayIso();
   // Extra: Home still loads if the jobs setup file (0021) isn't run or the query fails.
   const todayJobs = jobsForDay(await listJobs(today, today).catch(() => []), today);
+  // Extra: papers expiring within 30 days or expired (0026).
+  const duePapers = (await listPapers().catch(() => [])).filter((p) => ["soon", "expired"].includes(paperStatus(p.expires_on, today).state));
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const firstName = business.owner_name.split(" ")[0] ?? "";
   // The laptop column is never shown on a phone, so phones skip its queries.
@@ -169,6 +173,12 @@ export default async function HomePage() {
         <Link href="/schedule" data-testid="home-schedule" className="mt-3 flex items-center gap-2 rounded-2xl border border-line bg-white px-3.5 py-3 text-sm font-semibold active:bg-gray-50">
           📅 <span className="flex-1">{t.scheduleTitle}<span className="block text-xs font-medium text-muted">{t.homeNoJobsToday}</span></span>
           <ChevronRightIcon className="h-4 w-4 text-gray-400" />
+        </Link>
+      )}
+      {duePapers.length > 0 && (
+        <Link href="/papers" data-testid="home-papers" className="mt-3 flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm font-semibold text-amber-900 active:bg-amber-100">
+          📋 <span className="flex-1">{t.paperAlertHome} · {duePapers.length}<span className="block truncate text-xs font-medium">{duePapers.map((p) => p.name).join(", ")}</span></span>
+          <ChevronRightIcon className="h-4 w-4" />
         </Link>
       )}
       <HelpButton t={t} lang={lang} variant="home" serverVoice={voiceConfigured} />

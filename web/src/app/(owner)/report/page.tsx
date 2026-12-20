@@ -7,6 +7,7 @@ import { buildReport, periodRange, type ReportPeriod } from "@/lib/report";
 import { fill, type Dict } from "@/lib/dictionary";
 import type { CustomerSource } from "@/config/sources";
 import { PageHeader } from "@/components/PageHeader";
+import { JobProfit } from "./JobProfit";
 
 const PERIODS: ReportPeriod[] = ["month", "last_month", "year"];
 
@@ -127,6 +128,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
             </ul>
           </section>
         )}
+        <JobProfit t={t} lang={lang} from={periodRange(period).from} to={periodRange(period).to} />
         </div>
       </div>
     </main>

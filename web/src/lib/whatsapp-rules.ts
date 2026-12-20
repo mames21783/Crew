@@ -102,7 +102,7 @@ export function validTwilioSignature(authToken: string, signature: string | null
 // Templates: the messages Meta must approve before Cuadrix can start a chat.
 // ----------------------------------------------------------------------------
 
-export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report" | "owner_weekly" | "founder_alert";
+export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report" | "owner_weekly" | "founder_alert" | "owner_paperwork";
 export type TemplateLang = "en" | "es";
 
 export type TemplateDef = {
@@ -184,6 +184,17 @@ export const TEMPLATES: TemplateDef[] = [
     key: "owner_weekly", lang: "en", name: `cuadrix_owner_weekly_en_${V}`,
     body: "Good morning {{1}}, here is how your business is doing in Cuadrix:\n\nCollected last week: {{2}}\nOwed to you: {{3}}\nEstimates waiting for an answer: {{4}}\n\nSee the details here: {{5}}\n\nYou can turn this summary off in Settings.",
     sample: { "1": "Luis", "2": "$2,450", "3": "$1,200", "4": "2 ($4,800)", "5": "https://cuadrix.app/report" },
+  },
+  // To the owner: a license, insurance or permit is about to expire (0026).
+  {
+    key: "owner_paperwork", lang: "es", name: `cuadrix_owner_paperwork_es_${V}`,
+    body: "Hola {{1}}, un aviso de Cuadrix: {{2}}, {{3}}.\n\nRenuévalo a tiempo para seguir trabajando sin problemas. Míralo aquí: {{4}}\n\nCuando lo renueves, cambia la fecha en Cuadrix.",
+    sample: { "1": "Luis", "2": "Seguro de responsabilidad (Progressive)", "3": "vence el 15 de enero", "4": "https://cuadrix.app/papers" },
+  },
+  {
+    key: "owner_paperwork", lang: "en", name: `cuadrix_owner_paperwork_en_${V}`,
+    body: "Hi {{1}}, a notice from Cuadrix: {{2}}, {{3}}.\n\nRenew it in time to keep working without problems. See it here: {{4}}\n\nWhen you renew it, update the date in Cuadrix.",
+    sample: { "1": "Luis", "2": "Liability insurance (Progressive)", "3": "expires on January 15", "4": "https://cuadrix.app/papers" },
   },
   // To Michael only: app crashes and the daily check (quiet owners, new reports). English only.
   {

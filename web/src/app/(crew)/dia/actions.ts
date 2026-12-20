@@ -1,6 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { formValues, type FormState } from "@/lib/forms";
+import { dollarsToCents, isExpenseCategory } from "@/lib/profit";
+import { isIsoDay, todayIso } from "@/lib/schedule";
+import { ownReceiptPath, readReceipt, storeReceipt } from "@/lib/receipts";
+import type { ScanResult } from "../../(owner)/expenses/actions";
 import { crewJob, getCrewSelf } from "@/lib/jobs";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -53,4 +59,37 @@ export async function crewClock(formData: FormData): Promise<{ ok: boolean }> {
   if (error) console.error("crewClock in failed", error);
   revalidatePath("/dia");
   return { ok: !error };
+}
+
+/** A crew member snaps a receipt for a job they're on. */
+export async function crewScanReceipt(formData: FormData): Promise<ScanResult> {
+  const self = await getCrewSelf();
+  const file = formData.get("photo");
+  if (!self?.member || !(file instanceof File)) return { ok: false };
+  const path = await storeReceipt(self.business.id, file);
+  if (!path) return { ok: false };
+  return { ok: true, path, ...(await readReceipt(self.business.id, file)) };
+}
+
+export async function crewSaveExpense(_prev: FormState, formData: FormData): Promise<FormState> {
+  const self = await getCrewSelf();
+  const db = adminClient();
+  const values = formValues(formData);
+  const job = await crewJob(String(formData.get("job_id") ?? ""));
+  const cents = dollarsToCents(values.amount);
+  if (!self?.member || !db || !job) return { error: "errorGeneric", values };
+  if (!cents) return { error: "required", fieldErrors: { amount: true }, values };
+  const path = String(formData.get("receipt_path") ?? "");
+  const { error } = await db.from("expenses").insert({
+    business_id: self.business.id, job_id: job.id, crew_member_id: self.member.id, created_by: null,
+    vendor: String(values.vendor ?? "").trim().slice(0, 120), category: isExpenseCategory(values.category) ? values.category : "materials",
+    amount_cents: cents, spent_on: isIsoDay(values.spent_on ?? "") ? values.spent_on : todayIso(),
+    note: String(values.note ?? "").trim().slice(0, 300),
+    receipt_path: ownReceiptPath(path, self.business.id) ? path : null,
+  });
+  if (error) {
+    console.error("crewSaveExpense failed", error);
+    return { error: "errorGeneric", values };
+  }
+  redirect(`/dia/${job.id}?recibo=1`);
 }
