@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { FileButton } from "@/components/FileButton";
+import { fileLabels } from "@/lib/shopping-labels";
 import { requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
@@ -31,11 +33,12 @@ export default async function ExportPage({ searchParams }: PageProps<"/settings/
         <ul className="space-y-3" data-testid="qb-files">
           {files.map(([file, emoji, label, how]) => (
             <li key={file} className="card">
-              <a href={`/settings/export/${file}?year=${year}`} data-testid={`qb-${file}`} className="flex items-center gap-3 font-semibold text-brand">
+              <FileButton href={`/settings/export/${file}?year=${year}`} fallbackName={`cuadrix-${file}.csv`} labels={fileLabels(t)} testId={`qb-${file}`}
+                className="flex w-full items-center gap-3 text-left font-semibold text-brand">
                 <span className="text-xl" aria-hidden="true">{emoji}</span>
                 <span className="flex-1">{label}{file === "customers" ? "" : ` ${year}`}</span>
                 <span aria-hidden="true">⬇️</span>
-              </a>
+              </FileButton>
               <p className="mt-1 text-sm text-muted">{how}</p>
             </li>
           ))}

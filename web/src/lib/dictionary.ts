@@ -1029,6 +1029,18 @@ const es = {
   priceCheckWins: "Ganaste {won} de tus últimos {decided} estimados. Cuando ganas casi todos, puede que estés cobrando poco.",
   priceCheckFix: "Cambiar precios",
   priceCheckOnlyYou: "Solo tú lo ves. Tu cliente no.",
+  // File downloads that keep the app open
+  fileWorking: "Preparando el archivo…",
+  fileFailed: "No se pudo bajar el archivo. Intenta otra vez.",
+  fileShareAgain: "Guardar o compartir el archivo",
+  // Pay by the day (0042)
+  crewPay: "Pago",
+  crewPayType: "Por hora o por día",
+  crewPerHour: "por hora",
+  crewPerDay: "por día",
+  crewPerDayShort: "/día",
+  crewDailyNote: "Aunque pagues por día, la ley puede exigir horas extra si trabaja más de 40 horas en la semana. Consulta con tu contador.",
+  hoursDays: "{d} día(s) × {rate} por día",
 };
 
 const en: typeof es = {
@@ -2045,6 +2057,18 @@ const en: typeof es = {
   priceCheckWins: "You won {won} of your last {decided} estimates. Winning almost every one can mean you're charging too little.",
   priceCheckFix: "Change prices",
   priceCheckOnlyYou: "Only you see this, not your customer.",
+  // File downloads that keep the app open
+  fileWorking: "Preparing the file…",
+  fileFailed: "Couldn't get the file. Please try again.",
+  fileShareAgain: "Save or share the file",
+  // Pay by the day (0042)
+  crewPay: "Pay",
+  crewPayType: "Per hour or per day",
+  crewPerHour: "per hour",
+  crewPerDay: "per day",
+  crewPerDayShort: "/day",
+  crewDailyNote: "Even with a day rate, the law may require overtime if they work more than 40 hours in a week. Check with your accountant.",
+  hoursDays: "{d} day(s) × {rate} per day",
 };
 
 export const dict = { es, en };

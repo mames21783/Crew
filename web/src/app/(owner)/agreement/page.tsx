@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { FileButton } from "@/components/FileButton";
+import { fileLabels } from "@/lib/shopping-labels";
 import { pilotAgreement } from "@/config/pilot-agreement";
 import { fill } from "@/lib/dictionary";
 import { getViewer, readDb, requireBusiness } from "@/lib/data";
@@ -51,7 +53,7 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
             ✍️ Counter-sign as Cuadrix (HQ)
           </Link>
         )}
-        <a href="/agreement/pdf" target="_blank" className="btn-primary flex items-center justify-center gap-2">📄 {t.agreementDownload}</a>
+        <div><FileButton href="/agreement/pdf" fallbackName="cuadrix-pilot-agreement.pdf" labels={fileLabels(t)} testId="agreement-pdf" className="btn-primary flex w-full items-center justify-center gap-2">📄 {t.agreementDownload}</FileButton></div>
         <article className="card space-y-3 text-[15px] leading-relaxed">
           <h2 className="text-lg font-bold">{doc.title}</h2>
           <p>{doc.parties}</p>

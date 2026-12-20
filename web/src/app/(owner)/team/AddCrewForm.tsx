@@ -23,8 +23,14 @@ export function AddCrewForm({ t, canAddOffice }: { t: Dict; canAddOffice: boolea
           <input id="crew-phone" name="phone" type="tel" inputMode="tel" className="field-input" maxLength={40} placeholder="(914) 555-0123" />
         </div>
         <div>
-          <label htmlFor="crew-hourly" className="field-label">{t.crewHourly}</label>
-          <input id="crew-hourly" name="hourly" inputMode="decimal" className="field-input" maxLength={10} placeholder="$25" />
+          <label htmlFor="crew-hourly" className="field-label">{t.crewPay}</label>
+          <div className="flex gap-1.5">
+            <input id="crew-hourly" name="hourly" inputMode="decimal" className="field-input min-w-0 flex-1" maxLength={10} placeholder="$25" />
+            <select name="pay_type" aria-label={t.crewPayType} data-testid="crew-pay-type" className="field-input w-auto px-2" defaultValue="hourly">
+              <option value="hourly">{t.crewPerHour}</option>
+              <option value="daily">{t.crewPerDay}</option>
+            </select>
+          </div>
         </div>
       </div>
       <fieldset>

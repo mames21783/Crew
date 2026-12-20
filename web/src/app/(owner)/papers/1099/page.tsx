@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { FileButton } from "@/components/FileButton";
+import { fileLabels } from "@/lib/shopping-labels";
 import { requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
 import { formatMoney } from "@/lib/money";
 import { fill } from "@/lib/dictionary";
-import { formatHours } from "@/lib/hours";
+import { formatHours, isDaily, rateCents } from "@/lib/hours";
 import { threshold1099Cents } from "@/lib/papers";
 import { yearTotals } from "@/lib/papers-data";
 import { todayIso } from "@/lib/schedule";
@@ -49,7 +51,7 @@ export default async function Page1099({ searchParams }: PageProps<"/papers/1099
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold">{r.name}</p>
-                    <p className="text-xs text-muted">{formatHours(r.hours, lang)} · {formatMoney(r.hourly_cents, lang)}/h</p>
+                    <p className="text-xs text-muted">{isDaily(r) ? `${r.days} × ${formatMoney(rateCents(r), lang)}${t.crewPerDayShort}` : `${formatHours(r.hours, lang)} · ${formatMoney(r.hourly_cents, lang)}/h`}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-bold tabular-nums">{formatMoney(r.cents, lang)}</p>
@@ -76,7 +78,7 @@ export default async function Page1099({ searchParams }: PageProps<"/papers/1099
         )}
 
         {rows.length > 0 && (
-          <a href={`/papers/1099/csv?year=${year}`} data-testid="t1099-csv" className="btn-secondary w-full">⬇️ {t.t1099Download}</a>
+          <div><FileButton href={`/papers/1099/csv?year=${year}`} fallbackName={`1099-${year}.csv`} labels={fileLabels(t)} testId="t1099-csv" className="btn-secondary w-full">⬇️ {t.t1099Download}</FileButton></div>
         )}
         <p className="text-xs text-muted">{t.t1099Fine}</p>
       </div>

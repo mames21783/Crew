@@ -20,10 +20,10 @@ export async function JobProfit({ t, lang, from, to }: { t: Dict; lang: Lang; fr
     listEntries(new Date(`${earliest}T00:00:00Z`).toISOString(), to.toISOString()).catch(() => []),
     listCrew(true).catch(() => []),
   ]);
-  const rates = Object.fromEntries(crew.map((c) => [c.id, c.hourly_cents]));
+  const rates = Object.fromEntries(crew.map((c) => [c.id, c]));
   const rows = jobs.map((j) => {
     const spent = expenses.filter((e) => e.job_id === j.id).reduce((n, e) => n + e.amount_cents, 0);
-    const labor = jobLaborCents(entries.filter((e) => e.job_id === j.id), rates).cents;
+    const labor = jobLaborCents(entries.filter((e) => e.job_id === j.id), rates, new Date(), entries).cents;
     return { job: j, p: jobProfit(j.quoted_cents, spent, labor) };
   }).sort((a, b) => a.p.profitCents - b.p.profitCents);
   const total = rows.reduce((n, r) => n + r.p.profitCents, 0);

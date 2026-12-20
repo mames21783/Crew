@@ -13,6 +13,9 @@ export type CrewMember = {
   phone: string;
   role: CrewRole;
   hourly_cents: number;
+  /** "daily" = paid day_cents for each day they clock in (0042). Missing before 0042. */
+  pay_type?: "hourly" | "daily";
+  day_cents?: number;
   user_id: string | null;
   invite_token: string | null;
   invited_at: string | null;

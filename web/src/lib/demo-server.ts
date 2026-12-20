@@ -177,6 +177,7 @@ async function seedDemoJobs(
   for (const c of DEMO_CREW) {
     const { data, error } = await db.from("crew_members").insert({
       business_id: businessId, name: c.name, phone: c.phone, role: c.role, hourly_cents: c.hourlyCents,
+      ...(c.dayCents ? { pay_type: "daily", day_cents: c.dayCents } : {}),
     }).select("id").single();
     if (error) throw error;
     crewIds.set(c.key, data.id);

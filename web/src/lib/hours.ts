@@ -43,37 +43,72 @@ export function formatHours(hours: number, lang: "es" | "en"): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
+/**
+ * How someone is paid: by the hour, or a fixed amount per day worked (common for
+ * crews in the trades). A day counts when they clock in at least once that day.
+ */
+export type PayRate = { pay_type?: "hourly" | "daily" | null; hourly_cents: number; day_cents?: number | null };
+export const isDaily = (r: PayRate) => r.pay_type === "daily";
+/** The person's rate in cents (per hour or per day), 0 when not set. */
+export const rateCents = (r: PayRate) => (isDaily(r) ? Number(r.day_cents ?? 0) : Number(r.hourly_cents ?? 0));
+const asRate = (r: number | PayRate): PayRate => (typeof r === "number" ? { pay_type: "hourly", hourly_cents: r } : r);
+
 export type WeekSummary = {
   crewMemberId: string;
   byDay: Record<string, number>;
   hours: number;
+  /** Days with at least one shift. */
+  days: number;
   regular: number;
   overtime: number;
-  /** Cents: regular x rate + overtime x 1.5 x rate. 0 when no rate is set. */
+  /**
+   * Cents. Hourly: regular x rate + overtime x 1.5 x rate. Daily: days x day rate
+   * (overtime hours are still counted and shown). 0 when no rate is set.
+   */
   pay: number;
+  daily: boolean;
   open: TimeEntry | null;
 };
 
 /** One person's week from their shifts (already filtered to that week). */
-export function summarizeWeek(crewMemberId: string, entries: TimeEntry[], hourlyCents: number, now = new Date()): WeekSummary {
+export function summarizeWeek(crewMemberId: string, entries: TimeEntry[], rate: number | PayRate, now = new Date()): WeekSummary {
+  const r = asRate(rate);
   const mine = entries.filter((e) => e.crew_member_id === crewMemberId);
   const byDay: Record<string, number> = {};
   for (const e of mine) byDay[entryDay(e)] = (byDay[entryDay(e)] ?? 0) + entryHours(e, now);
   const hours = Object.values(byDay).reduce((a, b) => a + b, 0);
+  const days = Object.keys(byDay).length;
   const regular = Math.min(hours, OVERTIME_AFTER_HOURS);
   const overtime = Math.max(0, hours - OVERTIME_AFTER_HOURS);
-  const pay = Math.round(round2(regular) * hourlyCents + round2(overtime) * hourlyCents * 1.5);
-  return { crewMemberId, byDay, hours, regular, overtime, pay, open: mine.find((e) => !e.clock_out) ?? null };
+  const daily = isDaily(r);
+  const pay = daily
+    ? days * Number(r.day_cents ?? 0)
+    : Math.round(round2(regular) * r.hourly_cents + round2(overtime) * r.hourly_cents * 1.5);
+  return { crewMemberId, byDay, hours, days, regular, overtime, pay, daily, open: mine.find((e) => !e.clock_out) ?? null };
 }
 
-/** Labor cost of a job in cents: each shift on the job times that person's rate. */
-export function jobLaborCents(entries: TimeEntry[], rates: Record<string, number>, now = new Date()): { hours: number; cents: number } {
+/**
+ * Labor cost of a job in cents. Hourly people: each shift on the job x their rate.
+ * Daily people: their day rate for each day they worked on the job, split evenly
+ * across the jobs they worked that day. `sameDays` holds everyone's shifts on those
+ * days (all jobs), so the split is right; without it the job gets the whole day.
+ */
+export function jobLaborCents(entries: TimeEntry[], rates: Record<string, number | PayRate>, now = new Date(), sameDays: TimeEntry[] = entries): { hours: number; cents: number } {
   let hours = 0;
   let cents = 0;
+  const dailyDays = new Set<string>();
   for (const e of entries) {
     const h = entryHours(e, now);
     hours += h;
-    cents += Math.round(h * (rates[e.crew_member_id] ?? 0));
+    const r = asRate(rates[e.crew_member_id] ?? 0);
+    if (isDaily(r)) dailyDays.add(`${e.crew_member_id}|${entryDay(e)}`);
+    else cents += Math.round(h * r.hourly_cents);
+  }
+  for (const key of dailyDays) {
+    const [who, day] = key.split("|");
+    const jobsThatDay = new Set(sameDays.filter((e) => e.crew_member_id === who && entryDay(e) === day).map((e) => e.job_id ?? "none"));
+    const r = asRate(rates[who]);
+    cents += Math.round(Number(r.day_cents ?? 0) / Math.max(1, jobsThatDay.size));
   }
   return { hours, cents };
 }
@@ -91,22 +126,25 @@ const csvCell = (v: string | number) => {
  */
 export function payrollCsv(
   entries: TimeEntry[],
-  people: { id: string; name: string; hourly_cents: number }[],
+  people: ({ id: string; name: string } & PayRate)[],
   jobs: Record<string, string>,
   now = new Date(),
 ): string {
   const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: BUSINESS_TIME_ZONE });
-  const rows: (string | number)[][] = [["Employee", "Date", "Clock in", "Clock out", "Hours", "Job", "Hourly rate", "Regular hours (week)", "Overtime hours (week)", "Gross pay (week)"]];
+  const rows: (string | number)[][] = [["Employee", "Date", "Clock in", "Clock out", "Hours", "Job", "Hourly rate", "Regular hours (week)", "Overtime hours (week)", "Gross pay (week)", "Pay type", "Day rate", "Days worked (week)"]];
   for (const p of people) {
     const mine = entries.filter((e) => e.crew_member_id === p.id).sort((a, b) => a.clock_in.localeCompare(b.clock_in));
     if (!mine.length) continue;
+    const daily = isDaily(p);
+    const hourly = daily ? "" : (p.hourly_cents / 100).toFixed(2);
+    const dayRate = daily ? (Number(p.day_cents ?? 0) / 100).toFixed(2) : "";
     for (const e of mine) {
       rows.push([p.name, entryDay(e), time(e.clock_in), e.clock_out ? time(e.clock_out) : "(open)", round2(entryHours(e, now)).toFixed(2),
-        e.job_id ? jobs[e.job_id] ?? "" : "", (p.hourly_cents / 100).toFixed(2), "", "", ""]);
+        e.job_id ? jobs[e.job_id] ?? "" : "", hourly, "", "", "", daily ? "Daily" : "Hourly", dayRate, ""]);
     }
-    const s = summarizeWeek(p.id, mine, p.hourly_cents, now);
-    rows.push([`${p.name} TOTAL`, "", "", "", round2(s.hours).toFixed(2), "", (p.hourly_cents / 100).toFixed(2),
-      round2(s.regular).toFixed(2), round2(s.overtime).toFixed(2), (s.pay / 100).toFixed(2)]);
+    const s = summarizeWeek(p.id, mine, p, now);
+    rows.push([`${p.name} TOTAL`, "", "", "", round2(s.hours).toFixed(2), "", hourly,
+      round2(s.regular).toFixed(2), round2(s.overtime).toFixed(2), (s.pay / 100).toFixed(2), daily ? "Daily" : "Hourly", dayRate, s.days]);
   }
   return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
