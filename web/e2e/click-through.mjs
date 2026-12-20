@@ -40,8 +40,9 @@ async function admin(pathname, { method = "GET", body, rest = false } = {}) {
   return text ? JSON.parse(text) : null;
 }
 
-const browser = await chromium.launch();
-const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write"] });
+// A fake microphone (it beeps), for the customer translator.
+const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
 // `page` is the phone. The laptop steps swap in a laptop-size page for a while.
 let page = await ctx.newPage();
 let problems = [];
@@ -86,8 +87,8 @@ async function step(name, fn) {
 
 const go = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
 /** Wait until the page's visible text contains this. */
-async function see(text, on = page) {
-  const until = Date.now() + 10000;
+async function see(text, on = page, ms = 10000) {
+  const until = Date.now() + ms;
   while (Date.now() < until) {
     // innerText follows CSS uppercase, so compare without case.
     if ((await on.innerText("body").catch(() => "")).toLowerCase().includes(text.toLowerCase())) return;
@@ -273,6 +274,30 @@ await step("own-item-in-calculator", async () => {
   await tap(/Agregar al estimado/);
   const lines = await page.locator('[id^="d-"]').evaluateAll((els) => els.map((e) => e.value));
   if (!lines.includes("Masilla TEST (tubo)")) throw new Error("own item not on the estimate");
+});
+
+await step("customer-translator-at-visit", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  const box = page.getByTestId("conversation");
+  await box.getByRole("button", { name: /Empezar/ }).click();
+  // The fake microphone beeps; each piece comes back heard and translated.
+  // Its short, regular beeps never pause long enough, so each piece runs the full 10 seconds.
+  await see("[ES] I want the living room", page, 30000);
+  await see("[EN] Sí, también", page, 30000);
+  await box.getByRole("button", { name: /Pausar/ }).click();
+  await box.getByRole("button", { name: /Hacer la lista/ }).click();
+  await see("Sala en gris claro TEST");
+  await see("¿Cuántos pies mide la sala?");
+  await box.getByRole("button", { name: /Usar para armar/ }).click();
+  await page.waitForFunction(() => document.querySelector("#ai-text")?.value.includes("molduras blancas TEST"), null, { timeout: 5000 })
+    .catch(() => { throw new Error("job didn't reach the voice box"); });
+  if (!(await page.inputValue("#notes")).includes("Lo que pidió el cliente:\n• Sala en gris claro TEST")) throw new Error("checklist didn't reach the private notes");
+  // It survives a reload, until the owner clears it.
+  await page.reload({ waitUntil: "networkidle" });
+  await see("Sala en gris claro TEST");
+  await box.getByRole("button", { name: /Borrar conversación/ }).click();
+  await page.reload({ waitUntil: "networkidle" });
+  if ((await page.innerText("body")).includes("Sala en gris claro TEST")) throw new Error("cleared conversation came back");
 });
 
 await step("voice-estimate-ai-draft", async () => {
