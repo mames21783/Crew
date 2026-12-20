@@ -15,7 +15,7 @@ import { customLabel, findCustom, type CustomItem } from "@/lib/custom-items";
 import { AiDraft } from "./AiDraft";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
-import { fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
+import { builtInLine, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type Row = ItemInput & { key: number; pack?: string; fromDraft?: boolean };
@@ -170,7 +170,7 @@ export function EstimateForm({
 
   // Rows already on the estimate from this calculator, so it can offer to replace them.
   const calcMatch = (packId: string, lines: TakeoffLine[]) =>
-    fromSameCalculator(new Set([packId]), new Set(lines.map((l) => lineName(l.key, "es", customItems))));
+    fromSameCalculator(new Set([packId]), new Set(lines.flatMap((l) => [lineName(l.key, "es", customItems), lineName(l.key, "en", customItems)])));
   const calcAlreadyOn = (packId: string, lines: TakeoffLine[]) => rows.some(calcMatch(packId, lines));
 
   const addCalculated = (lines: TakeoffLine[], packId: string, replace: boolean) =>
@@ -180,9 +180,10 @@ export function EstimateForm({
         return {
         key: nextKey++,
         kind: own ? own.kind : MATERIALS[l.key].kind,
-        description: own ? customLabel(own) : MATERIALS[l.key].es,
         // The owner's own items are in their words only; "Translate" fills the English.
-        description_customer: customerLang === "en" && !own ? MATERIALS[l.key].en : "",
+        ...(own
+          ? { description: customLabel(own), description_customer: "" }
+          : builtInLine(MATERIALS[l.key].es, MATERIALS[l.key].en, lang, customerLang)),
         quantity: String(l.quantity),
         price: (l.unit_price_cents / 100).toFixed(2),
         pack: packId,
@@ -197,9 +198,9 @@ export function EstimateForm({
       const row: Row = {
         key: nextKey++,
         kind: tpl.kind,
-        description: own ? customLabel(tpl) : tpl.es,
-        // Spanish-speaking customers read the Spanish line as it is.
-        description_customer: customerLang === "en" && !own ? tpl.en : "",
+        ...(own
+          ? { description: customLabel(tpl), description_customer: "" }
+          : builtInLine(tpl.es, tpl.en, lang, customerLang)),
         quantity: "1",
         price: own ? (tpl.cents / 100).toFixed(2) : "",
       };
@@ -362,7 +363,7 @@ export function EstimateForm({
                   {LINE_TEMPLATES[trade].map((tpl) => (
                     <button key={tpl.es} type="button" onClick={() => quickAdd(tpl)}
                       className="rounded-full border border-brand/30 bg-white px-3 py-1.5 text-sm text-brand-dark active:bg-brand-light">
-                      + {tpl.es}
+                      + {tpl[lang]}
                     </button>
                   ))}
                 </div>
