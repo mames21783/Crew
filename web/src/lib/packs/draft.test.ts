@@ -83,3 +83,20 @@ test("a price is kept only when the owner said that number", () => {
   const r = draftToRows(d, "en", {}, {}, "limpieza final por $150, y el permiso cuesta 1,200 dólares");
   assert.deepEqual(r.rows.map((x) => x.price), ["", "150.00", "1200.00"]);
 });
+
+test("in English mode, built-in names show in English and a Spanish customer still gets Spanish", () => {
+  const d: Draft = {
+    ...base,
+    calculators: [{ pack: "fencing", values: [{ field: "linear_feet", value: "200" }] }],
+    extra_lines: [{ kind: "labor", es: "Preparación de superficies", en: "Surface prep", quantity: 1, unit_price_dollars: null }],
+  };
+  const es = draftToRows(d, "es", {}, {}, undefined, [], "en");
+  const panel = es.rows.find((x) => x.description === "Wood fence panel")!;
+  assert.equal(panel.description_customer, "Panel de cerca de madera");
+  const prep = es.rows.find((x) => x.description === "Surface prep")!;
+  assert.equal(prep.description_customer, "Preparación de superficies");
+  assert.match(es.summaries[0], /^Fence: /);
+
+  const en = draftToRows(d, "en", {}, {}, undefined, [], "en");
+  assert.equal(en.rows.find((x) => x.description === "Surface prep")!.description_customer, "Surface prep");
+});
