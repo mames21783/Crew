@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Database migrations
+
+New files in `supabase/migrations/` run by themselves on merge to main (cuadrix-test first, then live). Follow the rules in `supabase/auto/README.md`: next free number, safe to run twice, never edit a merged one. Don't ask Michael to paste SQL.
