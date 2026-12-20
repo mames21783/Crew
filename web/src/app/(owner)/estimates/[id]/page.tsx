@@ -56,7 +56,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   ]);
   const canEditPhotos = role === "owner" || role === "office";
   const photoWords = Object.fromEntries(
-    Object.entries(t).filter(([k]) => k.startsWith("photo") || k.startsWith("measure")),
+    Object.entries(t).filter(([k]) => k.startsWith("photo")),
   ) as PhotoWords;
   const invoiceNumbers = invoices.list.map((i) => `#${i.number}`).join(", ");
   const live = invoices.list.filter((i) => i.status !== "void");

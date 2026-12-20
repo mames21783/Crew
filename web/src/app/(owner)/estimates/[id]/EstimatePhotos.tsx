@@ -2,10 +2,9 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MeasureButton, type MeasureWords } from "@/components/MeasureButton";
 import { addEstimatePhoto, deleteEstimatePhoto, updateEstimatePhoto, type PhotoResult } from "./photo-actions";
 
-export type PhotoWords = MeasureWords & {
+export type PhotoWords = {
   photosTitle: string; photosHelp: string; photoTake: string; photoPick: string; photoSaving: string;
   photoCaptionPh: string; photoCustomerSees: string; photoDelete: string; photoConfirmDelete: string;
   photoError: string; photoFull: string; photoNotReady: string; photoSaveNote: string;
@@ -94,7 +93,7 @@ function PhotoCard({ photo, words, canEdit }: { photo: Photo; words: PhotoWords;
   );
 }
 
-/** "Photos & measurements" on an estimate: take a picture, pick from the phone, or open the tape measure. */
+/** "Photos & measurements" on an estimate: take a picture or pick from the phone. */
 export function EstimatePhotos({ estimateId, photos, words, canEdit, limit }: {
   estimateId: string; photos: Photo[]; words: PhotoWords; canEdit: boolean; limit: number;
 }) {
@@ -142,14 +141,13 @@ export function EstimatePhotos({ estimateId, photos, words, canEdit, limit }: {
             onChange={onPick} data-testid="photo-camera-input" />
           <input ref={library} type="file" accept="image/*" multiple className="hidden"
             onChange={onPick} data-testid="photo-input" />
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" className="btn-secondary px-1 text-sm" disabled={pending} onClick={() => camera.current?.click()}>
               {words.photoTake}
             </button>
             <button type="button" className="btn-secondary px-1 text-sm" disabled={pending} onClick={() => library.current?.click()}>
               {words.photoPick}
             </button>
-            <MeasureButton words={words} className="btn-secondary px-1 text-sm" />
           </div>
           {pending && <p role="status" className="mt-2 text-sm font-semibold text-brand-dark">{words.photoSaving}</p>}
           {error && (

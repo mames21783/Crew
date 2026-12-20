@@ -13,7 +13,6 @@ import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/li
 import { Calculator, lineName } from "./Calculator";
 import { customLabel, findCustom, type CustomItem } from "@/lib/custom-items";
 import { AiDraft } from "./AiDraft";
-import { MeasureButton } from "@/components/MeasureButton";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
 import { builtInLine, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
@@ -354,10 +353,6 @@ export function EstimateForm({
           + {t.addLine}
         </button>
         <Calculator t={t} lang={lang} prices={prices} settings={settings} trades={trades} customItems={customItems} onAdd={addCalculated} alreadyOn={calcAlreadyOn} />
-        <div>
-          <MeasureButton words={t} />
-          <p className="mt-1 text-xs text-muted">{t.measureFormHint}</p>
-        </div>
         {trades.length > 0 && (
           <div className="pt-1">
             <p className="text-xs font-semibold text-gray-500">{t.quickAdd}</p>

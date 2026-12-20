@@ -341,14 +341,6 @@ await step("estimate-photo-note", async () => {
   if ((await page.getByPlaceholder(/Nota o medida/).first().inputValue()) !== "Pared del fondo 12 ft 4 in") throw new Error("photo note not saved");
 });
 
-await step("measure-button-opens-iphone-steps", async () => {
-  await page.getByTestId("estimate-photos").getByTestId("measure-button").click();
-  await page.getByTestId("measure-sheet").waitFor();
-  await see("Medidas");
-  await see("Atajos");
-  await tap(/^Cerrar$/);
-});
-
 await step("estimate-photo-on-customer-link", async () => {
   const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
   const p = await customer.newPage();
