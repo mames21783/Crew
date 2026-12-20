@@ -313,6 +313,35 @@ await step("customer-translator-at-visit", async () => {
   if ((await page.innerText("body")).includes("Sala en gris claro TEST")) throw new Error("cleared conversation came back");
 });
 
+await step("translated-call", async () => {
+  // Stand-in for the device's voice: keeps what it was asked to say and "finishes" after 1.5 s.
+  await page.addInitScript(() => {
+    window.__said = [];
+    const fake = {
+      speak(u) { window.__said.push(u.text); setTimeout(() => u.onend?.(), 1500); },
+      cancel() {}, getVoices: () => [], speaking: false, pending: false,
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+  });
+  await go(`/customers/${customerA}`);
+  await page.getByTestId("translated-call").click();
+  await see("Cómo se prepara");
+  await see("Llamar");
+  const box = page.getByTestId("conversation");
+  await box.getByRole("button", { name: /Empezar/ }).click();
+  await see("[ES] I want the living room", page, 30000);
+  await see("[EN] Sí, también", page, 30000);
+  // The owner's words are said out loud in the customer's language…
+  await page.waitForFunction(() => window.__said?.some((t) => t.includes("[EN] Sí, también")), null, { timeout: 10000 })
+    .catch(() => { throw new Error("owner's line wasn't spoken"); });
+  // …the customer's aren't (the call would carry them back), and listening goes on afterwards.
+  if (await page.evaluate(() => window.__said.some((t) => t.includes("[ES]")))) throw new Error("customer's line was spoken");
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="conversation-lines"] > div').length >= 4, null, { timeout: 40000 })
+    .catch(() => { throw new Error("stopped listening after speaking"); });
+  await box.getByRole("button", { name: /Pausar/ }).click();
+  await box.getByRole("button", { name: /Borrar conversación/ }).click();
+});
+
 await step("voice-estimate-ai-draft", async () => {
   await go(`/estimates/new?customer=${customerA}`);
   await page.fill("#ai-text", "pintar dos cuartos de 12 por 14, mover muebles 150");
