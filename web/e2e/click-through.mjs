@@ -1261,7 +1261,13 @@ if (FOUNDER_EMAIL) {
     if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
     await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
     await item.getByRole("button", { name: /Fixed/ }).click();
-    await page.waitForLoadState("networkidle");
+    // Wait for the save itself, not just the page: the button posts in the background.
+    let rows = [];
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(300)) {
+      rows = await admin(`problem_reports?select=status,reply&note=like.PRUEBA*`, { rest: true });
+      if (rows[0]?.status === "fixed") break;
+    }
+    if (rows[0]?.status !== "fixed" || rows[0]?.reply !== "¡Ya quedó, gracias!") throw new Error(`not marked fixed: ${JSON.stringify(rows)}`);
     await go("/founder/problems?status=fixed");
     await see("el total no cambió");
   });
@@ -1388,7 +1394,10 @@ if (FOUNDER_EMAIL) {
     const item = page.getByTestId("error-item").filter({ hasText: "PRUEBA crash" }).first();
     await item.getByText("2×").waitFor();
     await item.getByRole("button", { name: /Fixed/ }).click();
-    await page.waitForLoadState("networkidle");
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(300)) {
+      const rows = await admin(`app_errors?select=status&message=like.*PRUEBA%20crash*`, { rest: true });
+      if (rows[0]?.status === "fixed") break;
+    }
     await go("/founder/errors?status=fixed");
     await see("PRUEBA crash");
   });
