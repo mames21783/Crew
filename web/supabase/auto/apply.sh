@@ -46,7 +46,7 @@ already=$(psql_q -tA -c "select count(*) from cuadrix_ops.applied_migrations")
 if [ "$already" = "0" ]; then
   echo "First automatic run on $LABEL: checking which migrations are already in it."
   while IFS='|' read -r file ok; do
-    [ -n "$file" ] || continue
+    [ -n "$file" ] && [ -f "$MIGRATIONS/$file" ] || continue
     if [ "$ok" = "t" ] && [ -f "$MIGRATIONS/$file" ]; then
       sum=$(sha256sum "$MIGRATIONS/$file" | cut -d' ' -f1)
       if [ "$DRY_RUN" != "--dry-run" ]; then
