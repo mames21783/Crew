@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { fill } from "@/lib/dictionary";
 import { initialsOf } from "@/lib/esign/common";
 import { SignaturePad } from "@/components/SignaturePad";
@@ -12,29 +11,50 @@ type Words = Record<
   | "agreementInitialHere" | "agreementInitialed" | "agreementYourName" | "agreementInitials" | "agreementSignTitle"
   | "agreementConsentCheck" | "agreementPrivacyCheck" | "agreementDraw" | "agreementDrawHint" | "agreementClear"
   | "agreementSign" | "agreementSigning" | "agreementNeedInitials" | "agreementNeedConsent" | "agreementNeedName"
-  | "agreementError" | "agreementNotReady" | "agreementOwnerOnly",
+  | "agreementError" | "agreementNotReady" | "agreementOwnerOnly" | "agreementReadPrivacy" | "agreementBackToSign",
   string
 >;
 
+/** Where the half-filled form waits (this tab only) if the owner leaves the page and comes back. */
+const DRAFT = "cuadrix:pilot-agreement-draft";
+const DRAWN = "cuadrix:pilot-agreement-signature";
+type Draft = { name: string; initials: string; touched: boolean; tapped: Record<number, string>; consent: boolean; privacy: boolean };
+
 const NAME = "{{name}}";
 
-export function SignForm({ docLang, title, parties, clauses, closing, consent, defaultName, words }: {
+export function SignForm({ docLang, title, parties, clauses, closing, consent, defaultName, privacyNote, words }: {
   docLang: "es" | "en"; title: string; parties: string; clauses: Clause[]; closing: string; consent: string;
-  defaultName: string; words: Words;
+  defaultName: string; privacyNote: ReactNode; words: Words;
 }) {
   const [state, action, pending] = useActionState<SignState, FormData>(signPilotAgreement, {});
-  const [name, setName] = useState(defaultName);
-  const [initials, setInitials] = useState(initialsOf(defaultName));
-  const [initialsTouched, setInitialsTouched] = useState(false);
-  const [tapped, setTapped] = useState<Record<number, string>>({});
+  const [draft, setDraft] = useState<Draft>({
+    name: defaultName, initials: initialsOf(defaultName), touched: false, tapped: {}, consent: false, privacy: false,
+  });
+  const [ready, setReady] = useState(false);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const { name, initials, touched: initialsTouched, tapped } = draft;
+  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const setTapped = (f: (t: Record<number, string>) => Record<number, string>) => setDraft((d) => ({ ...d, tapped: f(d.tapped) }));
+
+  // Bring back what they already filled in (if they left to read something and came back).
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null") as Draft | null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage only exists in the browser, after the first paint
+      if (saved && typeof saved.name === "string") setDraft({ ...saved, tapped: saved.tapped ?? {} });
+    } catch { /* nothing saved */ }
+    setReady(true);
+  }, []);
+  // Saves only after the saved draft is back, so the empty form never overwrites it.
+  useEffect(() => {
+    if (!ready) return;
+    try { sessionStorage.setItem(DRAFT, JSON.stringify(draft)); } catch { /* not kept */ }
+  }, [draft, ready]);
   const needed = clauses.filter((c) => c.initial).map((c) => c.n);
   const missing = needed.filter((n) => !tapped[n]).length;
   const shownName = name.trim() || "______";
 
-  const onName = (v: string) => {
-    setName(v);
-    if (!initialsTouched) setInitials(initialsOf(v));
-  };
+  const onName = (v: string) => set(initialsTouched ? { name: v } : { name: v, initials: initialsOf(v) });
   const toggle = (n: number) => {
     if (!initials.trim()) return;
     setTapped((t) => {
@@ -46,7 +66,10 @@ export function SignForm({ docLang, title, parties, clauses, closing, consent, d
   };
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} className="space-y-4" onSubmit={() => {
+      // Signed (or trying): the draft isn't needed once the server has it. Kept in memory if it fails.
+      try { sessionStorage.removeItem(DRAFT); sessionStorage.removeItem(DRAWN); } catch { /* fine */ }
+    }}>
       <input type="hidden" name="doc_lang" value={docLang} />
       <input type="hidden" name="initialed" value={JSON.stringify(Object.entries(tapped).map(([clause, at]) => ({ clause: Number(clause), at })))} />
 
@@ -84,22 +107,35 @@ export function SignForm({ docLang, title, parties, clauses, closing, consent, d
           <div>
             <label htmlFor="initials" className="field-label">{words.agreementInitials}</label>
             <input id="initials" name="initials" className="field-input text-center uppercase" required maxLength={6}
-              value={initials} onChange={(e) => { setInitialsTouched(true); setInitials(e.target.value.toUpperCase()); }} />
+              value={initials} onChange={(e) => set({ touched: true, initials: e.target.value.toUpperCase() })} />
           </div>
         </div>
         <p className="rounded-xl bg-white px-3 py-2 font-serif text-2xl italic text-ink" aria-hidden="true">{name.trim() || " "}</p>
-        <SignaturePad name="signature" label={words.agreementDraw} clearLabel={words.agreementClear} hint={words.agreementDrawHint} />
+        <SignaturePad name="signature" label={words.agreementDraw} clearLabel={words.agreementClear} hint={words.agreementDrawHint} storageKey={DRAWN} />
         <p className="text-xs leading-relaxed text-muted">{consent}</p>
         <label className="flex items-start gap-3 text-[15px] font-medium">
-          <input type="checkbox" name="consent" required className="mt-1 h-5 w-5 accent-[var(--color-brand)]" />
+          <input type="checkbox" name="consent" required className="mt-1 h-5 w-5 accent-[var(--color-brand)]"
+            checked={draft.consent} onChange={(e) => set({ consent: e.target.checked })} />
           <span>{words.agreementConsentCheck}</span>
         </label>
         <label className="flex items-start gap-3 text-[15px] font-medium">
-          <input type="checkbox" name="privacy" required className="mt-1 h-5 w-5 accent-[var(--color-brand)]" />
-          <span>
-            {words.agreementPrivacyCheck} (<Link href="/privacy" target="_blank" className="text-brand underline">/privacy</Link>)
-          </span>
+          <input type="checkbox" name="privacy" required className="mt-1 h-5 w-5 accent-[var(--color-brand)]"
+            checked={draft.privacy} onChange={(e) => set({ privacy: e.target.checked })} />
+          <span>{words.agreementPrivacyCheck}</span>
         </label>
+        {/* The privacy note opens on top of the agreement, so nothing typed here is lost. */}
+        <button type="button" onClick={() => sheet.current?.showModal()} className="text-sm font-semibold text-brand underline">
+          🔒 {words.agreementReadPrivacy}
+        </button>
+        <dialog ref={sheet} aria-label={words.agreementReadPrivacy}
+          className="m-0 mt-auto h-[88dvh] max-h-none w-full max-w-none rounded-t-3xl bg-page p-0 backdrop:bg-black/40 sm:mx-auto sm:max-w-md">
+          <div className="sticky top-0 z-10 flex justify-end bg-page/95 px-4 pt-3 pb-2">
+            <button type="button" onClick={() => sheet.current?.close()} className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-white">
+              ✓ {words.agreementBackToSign}
+            </button>
+          </div>
+          <div className="pb-8">{privacyNote}</div>
+        </dialog>
         {missing > 0 && <p className="text-sm font-medium text-amber-800">{fill(words.agreementNeedInitials, missing)}</p>}
         {state.error && (
           <p role="alert" className="text-sm font-medium text-red-600">

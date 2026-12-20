@@ -554,6 +554,19 @@ await step("pilot-agreement-sign-on-phone", async () => {
   });
   await page.getByRole("button", { name: "Borrar" }).waitFor();
   await page.getByLabel("Acepto firmar de forma electrónica").check();
+  // Reading the privacy note opens on top and loses nothing.
+  await tap(/Leer el aviso de privacidad/);
+  await see("Qué guardamos");
+  await tap(/Volver al acuerdo/);
+  // Even leaving the page and coming back keeps the initials, name, boxes and drawing.
+  await go("/privacy");
+  await go("/agreement");
+  await page.waitForTimeout(500);
+  for (const n of [3, 8, 9]) {
+    if ((await page.getByTestId(`initial-${n}`).getAttribute("aria-pressed")) !== "true") throw new Error(`initials on part ${n} were lost`);
+  }
+  if (!(await page.getByLabel("Acepto firmar de forma electrónica").isChecked())) throw new Error("consent box was cleared");
+  await page.getByRole("button", { name: "Borrar" }).waitFor();
   await page.getByLabel(/Leí el aviso de privacidad/).check();
   await tap(/Firmar acuerdo/);
   await see("Falta la firma de Cuadrix");
