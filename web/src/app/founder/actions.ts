@@ -6,6 +6,7 @@ import { isPaidPlan } from "@/config/plans";
 import { requireFounder } from "@/lib/founder";
 import { parseMoney } from "@/lib/money";
 import { liftCeiling } from "@/lib/safety";
+import { deleteAccountNow } from "@/lib/account-deletion";
 
 // Every action checks again that the founder is signed in: a server action
 // can be called directly, without opening the page first.
@@ -287,4 +288,16 @@ export async function linkReferral(form: FormData) {
   await trackReferralPayment(businessId);
   revalidatePath("/founder/referrals");
   revalidatePath("/founder", "layout");
+}
+
+// ---------------- Account deletion (store requirement) ----------------
+
+/** Deletes the account (and an owner's whole business) for a "Delete my account" request. Can't be undone. */
+export async function deleteAccountForRequest(form: FormData) {
+  const client = await db();
+  const id = text(form, "id", 40);
+  if (!isUuid(id) || form.get("sure") !== "on") return;
+  const result = await deleteAccountNow(client, id);
+  if (!result.ok) console.error("account deletion failed", result.problem);
+  revalidatePath("/founder");
 }

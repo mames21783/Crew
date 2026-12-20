@@ -181,6 +181,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </section>
       )}
 
+      {!support && (
+        <Link href="/delete-account" data-testid="settings-delete-account" className="mx-4 mt-6 block text-center text-sm font-semibold text-red-600">
+          {t.deleteAccount}
+        </Link>
+      )}
+
       <p className="mt-8 text-center text-xs text-gray-400">
         {brand.name} · {brand.company}
       </p>

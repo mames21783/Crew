@@ -3,15 +3,18 @@ import { requireFounder } from "@/lib/founder";
 import { isPaying, loadSnapshot, monthNet, mrr } from "@/lib/founder-data";
 import { getPlatformSettings } from "@/lib/billing";
 import { Tasks } from "./Tasks";
+import { deleteAccountForRequest } from "./actions";
 import { Bars, Notice, PlanBadge, Stat, ago, daysAgoIso, monthLabel, usd } from "./ui";
 
 export default async function FounderOverview() {
   const { db } = await requireFounder();
   if (!db) return null;
-  const [snap, settings, activity] = await Promise.all([
+  const [snap, settings, activity, deletions] = await Promise.all([
     loadSnapshot(db, 6), getPlatformSettings(),
     // When each business last opened the app (0036). Empty before it's run.
     db.from("business_activity").select("business_id, last_seen_at").limit(5000),
+    // "Delete my account" requests (0051). Empty before it's run.
+    db.from("account_deletion_requests").select("id, business_name, role, email, phone, reason, requested_at").is("done_at", null).order("requested_at").limit(50),
   ]);
   const { owners, months } = snap;
   const thisMonth = months[months.length - 1];
@@ -64,6 +67,18 @@ export default async function FounderOverview() {
         <div className="card space-y-2">
           <h2 className="font-bold">Needs you</h2>
           <ul className="space-y-1.5 text-sm">
+            {(deletions.data ?? []).map((d) => (
+              <li key={d.id as string} className="rounded-lg bg-red-50 px-2.5 py-2" data-testid="founder-deletion">
+                🗑️ <strong>{(d.business_name as string) || (d.email as string) || (d.phone as string)}</strong> ({d.role as string || "no business"}) asked to delete their account {ago(d.requested_at as string)}.
+                Delete within 30 days (by {new Date(new Date(d.requested_at as string).getTime() + 30 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}).
+                {d.reason ? <span className="block text-xs text-gray-600">&ldquo;{d.reason as string}&rdquo;</span> : null}
+                <form action={deleteAccountForRequest} className="mt-1 flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="id" value={d.id as string} />
+                  <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="sure" required /> I&apos;m sure (can&apos;t be undone)</label>
+                  <button className="rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">Delete now</button>
+                </form>
+              </li>
+            ))}
             {snap.openTickets > 0 && (
               <li>💬 <Link href="/founder/support" className="font-semibold text-brand">{snap.openTickets} support message{snap.openTickets === 1 ? "" : "s"} waiting</Link></li>
             )}
