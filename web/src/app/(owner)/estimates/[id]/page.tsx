@@ -102,7 +102,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           <li key={item.id} className="flex gap-3 py-2.5">
             <div className="min-w-0 flex-1">
               <p className="whitespace-pre-wrap">{item.description}</p>
-              {item.description_customer && (
+              {item.description_customer && item.description_customer !== item.description && (
                 <p className="text-sm text-gray-500">{item.description_customer}</p>
               )}
               {item.quantity !== 1 && (

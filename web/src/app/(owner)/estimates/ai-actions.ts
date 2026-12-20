@@ -49,8 +49,8 @@ Rules:
 3. extra_lines are only for work or items that no chosen calculator already covers. Never repeat something a calculator adds. "es" is a short, clean Spanish description for the owner; "en" is a clear, professional English description for a US homeowner. quantity defaults to 1.
 4. Never invent prices. Set unit_price_dollars only when the owner said a price for that line; otherwise null, and the owner fills it in.
 5. to_confirm: up to 4 short questions for the owner about missing details that would change the price, written in the owner's app language given with the job (Spanish in tú form, or English). Empty if nothing important is missing.
-6. title: a short job title (max 8 words) in the customer's language.
-7. message: one or two friendly, professional sentences from the business to the customer, in the customer's language. No prices, no dates and no promises the owner didn't make.
+6. title: a short job title (max 8 words) in the owner's app language. Cuadrix puts it in the customer's language when the estimate is saved.
+7. message: one or two friendly, professional sentences from the business to the customer, in the owner's app language (Cuadrix puts it in the customer's language when saved). No prices, no dates and no promises the owner didn't make.
 8. If the text isn't about a job at all, return no calculators, no lines, and ask in to_confirm what the job is.
 
 Calculators:
@@ -84,7 +84,7 @@ export async function draftEstimate(text: string, customerLang: "en" | "es"): Pr
           role: "user",
           content: `Business trades: ${(business.trades ?? []).join(", ") || "not set"}${ownPacks.length ? ` (prefer these calculators: ${ownPacks.join(", ")})` : ""}.
 Customer's language: ${lang === "en" ? "English" : "Spanish"}.
-Owner's app language (write to_confirm in it): ${appLang === "en" ? "English" : "Spanish"}.
+Owner's app language (write to_confirm, title and message in it): ${appLang === "en" ? "English" : "Spanish"}.
 ${business.custom_items.length ? `\nThe owner's own items:\n${customCatalog(business.custom_items)}\n` : ""}
 The owner's description of the job:
 <job>

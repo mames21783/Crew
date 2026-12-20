@@ -46,7 +46,7 @@ function startingRows(state: FormState, estimate?: EstimateWithItems): Row[] {
       key: -(n + 1),
       kind: i.kind,
       description: i.description,
-      description_customer: i.description_customer,
+      description_customer: i.description_customer === i.description ? "" : i.description_customer,
       quantity: String(i.quantity),
       price: (i.unit_price_cents / 100).toFixed(2),
     }));
