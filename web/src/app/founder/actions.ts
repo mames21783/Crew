@@ -63,6 +63,18 @@ export async function updateProblem(form: FormData) {
   revalidatePath("/founder", "layout");
 }
 
+/** An app error: fixed (comes back as new if it happens again) or ignored (noise). */
+export async function setErrorStatus(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const status = text(form, "status", 20);
+  if (!isUuid(id) || !["new", "fixed", "ignored"].includes(status)) return;
+  const { error } = await client.from("app_errors").update({ status }).eq("id", id);
+  if (error) console.error("setErrorStatus failed", error.message);
+  revalidatePath("/founder/errors");
+  revalidatePath("/founder", "layout");
+}
+
 // ---------------- Owners ----------------
 
 export async function addOwnerNote(form: FormData) {

@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { TradePicker } from "@/components/TradePicker";
 import { viewerIsFounder } from "@/lib/founder";
 import { phoneLoginOn } from "@/lib/env";
-import { updateBusiness, updateTrades } from "./actions";
+import { setWeeklySummary, updateBusiness, updateTrades } from "./actions";
 import { LogoForm } from "./LogoForm";
 import { logoUrl } from "@/lib/branding";
 import { SignInWays } from "./SignInWays";
@@ -23,6 +23,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const { lang, t } = await getT();
   const founder = await viewerIsFounder();
   const agreement = await loadPilotAgreement(await readDb(), business.id);
+  // On unless they turned it off. No row (or 0036 not run yet) means on.
+  const { data: prefs } = await (await readDb()).from("business_prefs").select("weekly_summary").eq("business_id", business.id).maybeSingle();
+  const weeklyOn = prefs?.weekly_summary !== false;
 
   return (
     <main>
@@ -62,6 +65,21 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           logoRemove: t.logoRemove, logoSaving: t.logoSaving, logoSaved: t.logoSaved, logoError: t.logoError,
           logoNotReady: t.logoNotReady,
         }} />
+      )}
+
+      {!support && (
+        <form action={setWeeklySummary} className="card mx-4 mt-4" data-testid="weekly-summary">
+          <div className="flex items-center gap-2">
+            <h2 className="flex-1 font-semibold">📊 {t.weeklyTitle}</h2>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${weeklyOn ? "bg-brand-light text-brand-dark" : "bg-gray-100 text-muted"}`}>
+              {weeklyOn ? t.weeklyIsOn : t.weeklyIsOff}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-gray-600">{t.weeklyHelp}</p>
+          {!business.phone && <p className="mt-1 text-sm font-medium text-amber-800">{t.weeklyNoPhone}</p>}
+          <input type="hidden" name="on" value={weeklyOn ? "0" : "1"} />
+          <button className="btn-secondary mt-3">{weeklyOn ? t.weeklyTurnOff : t.weeklyTurnOn}</button>
+        </form>
       )}
 
       <form action={updateTrades} className="card mx-4 mt-4">

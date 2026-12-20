@@ -11,8 +11,9 @@ export default async function FounderLayout({ children }: LayoutProps<"/founder"
   let toSign = 0;
   let newReferrals = 0;
   let newProblems = 0;
+  let newErrors = 0;
   if (db) {
-    const [tickets, agreements, referrals, problems] = await Promise.all([
+    const [tickets, agreements, referrals, problems, errors] = await Promise.all([
       db.from("support_tickets").select("id", { count: "exact", head: true }).eq("status", "open"),
       // Errors (0014 not run yet) just show no badge.
       db.from("cuadrix_agreements").select("id", { count: "exact", head: true }).eq("status", "owner_signed"),
@@ -20,7 +21,10 @@ export default async function FounderLayout({ children }: LayoutProps<"/founder"
       db.from("referrals").select("id", { count: "exact", head: true }).eq("status", "new"),
       // Errors (0035 not run yet) just show no badge.
       db.from("problem_reports").select("id", { count: "exact", head: true }).eq("status", "new"),
+      // Errors (0036 not run yet) just show no badge.
+      db.from("app_errors").select("id", { count: "exact", head: true }).eq("status", "new"),
     ]);
+    newErrors = errors.count ?? 0;
     newProblems = problems.count ?? 0;
     newReferrals = referrals.count ?? 0;
     openTickets = tickets.count ?? 0;
@@ -34,7 +38,7 @@ export default async function FounderLayout({ children }: LayoutProps<"/founder"
       </header>
       {/* Laptop: the menu runs down the left and pages get the rest of the width. */}
       <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <FounderNav openTickets={openTickets} toSign={toSign} newReferrals={newReferrals} newProblems={newProblems} />
+      <FounderNav openTickets={openTickets} toSign={toSign} newReferrals={newReferrals} newProblems={newProblems} newErrors={newErrors} />
       <div className="mt-4 lg:mt-0">
         {db ? (
           children
