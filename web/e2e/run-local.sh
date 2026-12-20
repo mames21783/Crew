@@ -17,9 +17,18 @@ else
   docker info >/dev/null 2>&1 || (dockerd >/tmp/dockerd.log 2>&1 &) ; sleep 3
   # Local Supabase: applies supabase/migrations. Only the services the app uses.
   # Retried: right after a previous run the database can still be starting.
+  SKIP=studio,imgproxy,vector,logflare,edge-runtime,realtime,postgres-meta,supavisor
+  # "supabase start" keeps an already-running stack as it is: a change to config.jsonc
+  # (text sign-in, test numbers) or to the services list would be silently ignored and
+  # those steps fail. So restart the stack whenever either changed since it started.
+  STAMP=/tmp/cuadrix-supabase-stamp
+  WANT=$( { cat supabase/config.jsonc; echo "$SKIP"; } | sha256sum | cut -d' ' -f1)
+  if [ "$(cat "$STAMP" 2>/dev/null)" != "$WANT" ]; then
+    npx -y supabase@latest stop >/tmp/supabase-stop.log 2>&1 || true
+  fi
   started=""
   for _ in 1 2 3; do
-    npx -y supabase@latest start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,postgres-meta,supavisor >/tmp/supabase-start.log 2>&1 && { started=1; break; }
+    npx -y supabase@latest start -x "$SKIP" >/tmp/supabase-start.log 2>&1 && { started=1; echo "$WANT" > "$STAMP"; break; }
     sleep 10
   done
   [ -n "$started" ] || { tail -20 /tmp/supabase-start.log; exit 1; }
