@@ -4,13 +4,13 @@ import type { NextConfig } from "next";
 // - no other site can show Cuadrix inside a frame (stops "clickjacking" on sign and pay buttons)
 // - links to other sites never carry a customer's private /e, /i or /s address
 // - the browser never guesses a file type (an uploaded "image" can't run as a page)
-// - microphone and camera only for Cuadrix itself; location never
+// - microphone, camera and location (crew time clock) only for Cuadrix itself
 const securityHeaders = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "same-origin" },
-  { key: "Permissions-Policy", value: "microphone=(self), camera=(self), geolocation=(), payment=(), usb=()" },
+  { key: "Permissions-Policy", value: "microphone=(self), camera=(self), geolocation=(self), payment=(), usb=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 

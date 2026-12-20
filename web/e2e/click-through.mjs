@@ -1326,7 +1326,8 @@ if (FOUNDER_EMAIL) {
     const img = await page.request.get(src);
     if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
     await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
-    await item.getByRole("button", { name: /Fixed/ }).click();
+    // Wait for the server action itself, not just a quiet network: leaving too early cancels it.
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), item.getByRole("button", { name: /Fixed/ }).click()]);
     await page.waitForLoadState("networkidle");
     await go("/founder/problems?status=fixed");
     await see("el total no cambió");
@@ -1453,7 +1454,8 @@ if (FOUNDER_EMAIL) {
     await go("/founder/errors");
     const item = page.getByTestId("error-item").filter({ hasText: "PRUEBA crash" }).first();
     await item.getByText("2×").waitFor();
-    await item.getByRole("button", { name: /Fixed/ }).click();
+    // Wait for the server action itself, not just a quiet network: leaving too early cancels it.
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), item.getByRole("button", { name: /Fixed/ }).click()]);
     await page.waitForLoadState("networkidle");
     await go("/founder/errors?status=fixed");
     await see("PRUEBA crash");
