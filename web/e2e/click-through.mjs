@@ -551,7 +551,7 @@ await step("crew-member-joins-from-invite", async () => {
 await step("owner-sees-crew-started", async () => {
   await go(`/schedule/${jobId}`);
   await see("En curso");
-  await page.getByTestId("job-labor").waitFor();
+  await page.getByTestId("job-profit").waitFor();
   await go("/team");
   await see("Tiene la app");
 });
