@@ -8,9 +8,15 @@ export const metadata: Metadata = { title: "Cuadrix HQ", robots: { index: false,
 export default async function FounderLayout({ children }: LayoutProps<"/founder">) {
   const { db } = await requireFounder();
   let openTickets = 0;
+  let toSign = 0;
   if (db) {
-    const { count } = await db.from("support_tickets").select("id", { count: "exact", head: true }).eq("status", "open");
-    openTickets = count ?? 0;
+    const [tickets, agreements] = await Promise.all([
+      db.from("support_tickets").select("id", { count: "exact", head: true }).eq("status", "open"),
+      // Errors (0014 not run yet) just show no badge.
+      db.from("cuadrix_agreements").select("id", { count: "exact", head: true }).eq("status", "owner_signed"),
+    ]);
+    openTickets = tickets.count ?? 0;
+    toSign = agreements.count ?? 0;
   }
   return (
     <div className="mx-auto min-h-dvh max-w-6xl bg-page px-4 pt-4 pb-16">
@@ -18,7 +24,7 @@ export default async function FounderLayout({ children }: LayoutProps<"/founder"
         <h1 className="flex-1 text-xl font-extrabold tracking-tight">🛠️ Cuadrix HQ</h1>
         <Link href="/home" className="text-sm font-semibold text-brand">Owner app →</Link>
       </header>
-      <FounderNav openTickets={openTickets} />
+      <FounderNav openTickets={openTickets} toSign={toSign} />
       <div className="mt-4">
         {db ? (
           children
