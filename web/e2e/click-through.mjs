@@ -165,6 +165,26 @@ await step("onboarding", async () => {
   await see("Miguel");
 });
 
+await step("logo-upload", async () => {
+  await go("/settings");
+  await see("Tu logo");
+  // A made-up 900×300 logo, like a picture from the phone's photos.
+  const dataUrl = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 900; c.height = 300;
+    const x = c.getContext("2d");
+    x.fillStyle = "#1d4ed8"; x.fillRect(0, 0, 900, 300);
+    x.fillStyle = "#fff"; x.font = "bold 120px sans-serif"; x.fillText("RIVERA", 120, 200);
+    return c.toDataURL("image/png");
+  });
+  await page.locator('[data-testid="logo-input"]').setInputFiles({
+    name: "logo.png", mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1], "base64"),
+  });
+  await see("Logo guardado");
+  await page.locator("header img").first().waitFor({ timeout: 10000 });
+  await see("Rivera Painting TEST");
+});
+
 await step("add-customer-1", async () => {
   await go("/customers/new");
   await page.fill("#name", "Jane Testcustomer");
@@ -292,6 +312,14 @@ await step("estimate-customer-view-bar", async () => {
   await link(/Vista del cliente/);
   await page.waitForURL(/\/e\//);
   await see("Estimate");
+  await see("Vista del cliente");
+});
+
+await step("owner-opening-customer-link-sees-no-owner-bar", async () => {
+  // Like the owner opening the link from WhatsApp on their own phone: it looks like the customer's page.
+  await go(`/e/${estimateToken}`);
+  await see("Estimate");
+  if ((await page.innerText("body")).includes("Vista del cliente")) throw new Error("owner bar shown outside the app");
 });
 
 await step("customer-accepts-from-link", async () => {
@@ -302,6 +330,9 @@ await step("customer-accepts-from-link", async () => {
   await p.fill("#name", "Jane Testcustomer");
   await p.getByRole("button", { name: /Accept|Aceptar/ }).first().click();
   await see("We'll be in touch to schedule the work", p);
+  // The owner's logo is on the customer's estimate, with the small Cuadrix mark below.
+  if (!(await p.locator('article img[src*="/storage/v1/object/public/logos/"]').count())) throw new Error("no logo on the customer's estimate");
+  await see("via Cuadrix", p);
   await p.reload({ waitUntil: "networkidle" });
   await see("Accepted by Jane Testcustomer", p);
   await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-accepted.png`), fullPage: true });
@@ -324,6 +355,7 @@ await step("invoice-customer-view", async () => {
   await go(`/invoices/${invoiceId}`);
   await link(/Vista del cliente/);
   await page.waitForURL(/\/i\//);
+  await page.locator('article img[src*="/logos/"]').first().waitFor({ timeout: 10000 });
 });
 
 await step("mark-deposit-paid-zelle", async () => {

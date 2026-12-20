@@ -69,6 +69,8 @@ export type Business = {
   /** False when the custom_items column doesn't exist yet (0013 not run). */
   custom_items_ready: boolean;
   owner_language: "es" | "en";
+  /** The owner's logo in the "logos" storage bucket. Null when none (or before 0015 is run). */
+  logo_path?: string | null;
 };
 
 export type Customer = {

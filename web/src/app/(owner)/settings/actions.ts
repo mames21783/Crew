@@ -6,6 +6,8 @@ import { z } from "zod";
 import { requireBusiness, writeDb } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { TRADES } from "@/config/trades";
+import { randomBytes } from "node:crypto";
+import { LOGO_BUCKET, LOGO_MAX_BYTES, LOGO_TYPES, sniffImage } from "@/lib/branding";
 
 export async function updateTrades(formData: FormData) {
   const { business, role } = await requireBusiness();
@@ -47,4 +49,54 @@ export async function updateBusiness(formData: FormData) {
   }
   revalidatePath("/", "layout");
   redirect("/settings?saved=business");
+}
+
+export type LogoResult = { ok: true } | { ok: false; error: "invalid" | "not-ready" | "failed" };
+
+/**
+ * Saves the owner's logo. The phone has already shrunk it to about 600 px.
+ * Only owners and office helpers; never Cuadrix support (it's the owner's own detail).
+ */
+export async function uploadLogo(formData: FormData): Promise<LogoResult> {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return { ok: false, error: "failed" };
+  const file = formData.get("logo");
+  if (!(file instanceof File) || file.size === 0 || file.size > LOGO_MAX_BYTES) return { ok: false, error: "invalid" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniffImage(bytes);
+  if (!type) return { ok: false, error: "invalid" };
+
+  const supabase = await createClient();
+  const path = `${business.id}/${randomBytes(16).toString("hex")}.${LOGO_TYPES[type]}`;
+  const { error: uploadError } = await supabase.storage.from(LOGO_BUCKET).upload(path, bytes, {
+    contentType: type, cacheControl: "31536000", upsert: false,
+  });
+  if (uploadError) {
+    console.error("uploadLogo failed", uploadError);
+    return { ok: false, error: /bucket not found/i.test(uploadError.message) ? "not-ready" : "failed" };
+  }
+  const { error } = await supabase.from("businesses").update({ logo_path: path }).eq("id", business.id);
+  if (error) {
+    console.error("uploadLogo save failed", error);
+    await supabase.storage.from(LOGO_BUCKET).remove([path]);
+    return { ok: false, error: error.code === "PGRST204" || error.code === "42703" ? "not-ready" : "failed" };
+  }
+  if (business.logo_path) await supabase.storage.from(LOGO_BUCKET).remove([business.logo_path]);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function removeLogo(): Promise<LogoResult> {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return { ok: false, error: "failed" };
+  if (!business.logo_path) return { ok: true };
+  const supabase = await createClient();
+  const { error } = await supabase.from("businesses").update({ logo_path: null }).eq("id", business.id);
+  if (error) {
+    console.error("removeLogo failed", error);
+    return { ok: false, error: "failed" };
+  }
+  await supabase.storage.from(LOGO_BUCKET).remove([business.logo_path]);
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
