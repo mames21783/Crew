@@ -506,8 +506,13 @@ await step("crew-member-joins-from-invite", async () => {
   await p.getByTestId("job-card").first().click();
   await p.waitForURL(/\/dia\/[0-9a-f-]{36}/);
   await see("Llave debajo del tapete TEST", p);
+  // Time clock (0022): no location permission in the test browser, so it clocks in without one.
+  await p.getByTestId("clock-in").click();
+  await p.getByTestId("clock-out").waitFor();
   await p.getByRole("button", { name: /Empecé/ }).click();
   await see("Terminé", p);
+  await p.goto(`${BASE}/dia`, { waitUntil: "networkidle" });
+  await see("Trabajando desde", p);
   // The crew never reaches the owner's screens: money, estimates, customers.
   for (const path of ["/money", "/estimates", "/customers", "/home", "/team"]) {
     await p.goto(BASE + path, { waitUntil: "networkidle" });
@@ -520,8 +525,32 @@ await step("crew-member-joins-from-invite", async () => {
 await step("owner-sees-crew-started", async () => {
   await go(`/schedule/${jobId}`);
   await see("En curso");
+  await page.getByTestId("job-labor").waitFor();
   await go("/team");
   await see("Tiene la app");
+});
+
+await step("hours-who-is-working-and-clock-out", async () => {
+  await go("/hours");
+  await page.getByTestId("hours-now").waitFor();
+  await see("desde");
+  await page.getByTestId("hours-now").getByRole("button", { name: /Marcar salida/ }).click();
+  await page.getByTestId("hours-now").getByRole("button", { name: /Marcar entrada/ }).waitFor();
+});
+
+await step("hours-add-shift-and-payroll-file", async () => {
+  await go("/hours");
+  const form = page.getByTestId("add-shift");
+  await form.locator('input[name="in"]').fill("07:00");
+  await form.locator('input[name="out"]').fill("15:30");
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("8 h 30 min");
+  await see("puesto por ti");
+  const res = await page.request.get(`${BASE}/hours/csv`);
+  const csv = await res.text();
+  if (!res.ok() || !csv.startsWith("Employee,Date,Clock in") || !csv.includes("Pedro Crew TEST TOTAL")) throw new Error(`bad payroll file: ${csv.slice(0, 200)}`);
+  // $25/h on the roster: the total row has the pay.
+  if (!/Pedro Crew TEST TOTAL,.*,25\.00,/.test(csv)) throw new Error("payroll file has no pay rate");
 });
 
 await step("deposit-invoice", async () => {
