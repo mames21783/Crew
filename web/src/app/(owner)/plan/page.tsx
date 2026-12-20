@@ -10,6 +10,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { formatDay } from "@/lib/dates";
 import { referredFirstMonthFree } from "@/lib/referrals";
 import { switchOfferFor } from "@/lib/switch-offer";
+import { headers } from "next/headers";
+import { isStoreAppAgent } from "@/lib/store-app";
 
 export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const { business, role } = await requireBusiness();
@@ -22,6 +24,9 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
 
   const [sub, settings, freeMonth, switchedFrom] = await Promise.all([getSubscription(business.id), getPlatformSettings(), referredFirstMonthFree(business.id), switchOfferFor(business.id)]);
   const isOwner = role === "owner";
+  // Apple and Google take no cut because the store app sells nothing: no prices,
+  // no buy or manage buttons there. Owners handle their plan at cuadrix.app.
+  const storeApp = isStoreAppAgent((await headers()).get("user-agent"));
   const status = sub?.status ?? "pilot";
   const paying = ["active", "trialing", "past_due"].includes(status);
   const comped = status === "comped";
@@ -54,7 +59,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
           <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t.planCurrent}</p>
           <p className="mt-1 text-xl font-extrabold">
             {planName(currentPlan, lang)}
-            {paying && sub && sub.price_cents > 0 && <span className="text-base font-semibold text-muted"> · {money(sub.price_cents)}{t.planPerMonth}</span>}
+            {!storeApp && paying && sub && sub.price_cents > 0 && <span className="text-base font-semibold text-muted"> · {money(sub.price_cents)}{t.planPerMonth}</span>}
           </p>
           {currentPlan === "pilot" && <p className="mt-1 text-sm text-gray-700">{t.planPilot}</p>}
           {comped && <p className="mt-1 text-sm text-gray-700">{t.planComped}</p>}
@@ -65,14 +70,15 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
               {(sub.cancel_at_period_end ? t.planEnds : t.planRenews).replace("{date}", date(sub.current_period_end))}
             </p>
           )}
-          {isOwner && billingConfigured && sub?.stripe_customer_id && (
+          {storeApp && <p className="mt-2 text-sm text-muted" data-testid="plan-store-app">{t.planInStoreApp}</p>}
+          {!storeApp && isOwner && billingConfigured && sub?.stripe_customer_id && (
             <form action="/plan/portal" method="post" className="mt-3">
               <button className="btn-secondary">{t.planManage}</button>
             </form>
           )}
         </section>
 
-        {!comped && (
+        {!comped && !storeApp && (
           <>
             {!(billingConfigured && settings.billing_open) && currentPlan === "pilot" && (
               <p className="rounded-2xl bg-brand-light p-3.5 text-sm font-medium text-brand-dark">{t.planClosed}</p>

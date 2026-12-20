@@ -4,6 +4,7 @@ import { translateChat } from "./chat-translate";
 import { whatsappCostMicros } from "./costs";
 import { logUsage } from "./usage";
 import { sendWhatsApp } from "./whatsapp";
+import { notifyBusiness } from "./push";
 import { newChatCeilingReached, spendCeilingReached } from "./safety";
 import {
   DEMO_DOC_REPLY, DEMO_REPLIES, findTemplate, fromWaAddress, pickConversation, renderTemplate, templateValue,
@@ -228,6 +229,11 @@ export async function finishIncoming(db: SupabaseClient, messageId: string, conv
   if (!ctx) return;
   const ownerLang: Lang = ctx.business.owner_language === "en" ? "en" : "es";
   await translateIncoming(db, messageId, ctx.business.id, ownerLang, conversationId);
+  // A push to the store app on every message (free), before the WhatsApp alert (which waits 15 minutes between alerts).
+  const { data: pushed } = await db.from("messages").select("body, translation").eq("id", messageId).single();
+  await notifyBusiness(ctx.business.id, {
+    kind: "customerMessage", customer: ctx.customer.name, text: pushed?.translation || pushed?.body || "", url: `/messages/${ctx.customer.id}`,
+  }, db);
 
   const ownerPhone = waPhone(ctx.business.phone);
   const last = ctx.conv.last_alert_at ? new Date(ctx.conv.last_alert_at).getTime() : 0;
