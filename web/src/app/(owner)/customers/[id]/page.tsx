@@ -15,6 +15,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { ChatIcon, MapIcon, PhoneIcon } from "@/components/Icons";
 import { DeleteCustomerButton } from "./DeleteCustomerButton";
 import { DeleteNoteButton, NoteForm } from "./NoteForm";
+import { jobsFor } from "@/lib/jobs";
+import { JobCard } from "../../schedule/JobCard";
 import { formatDay } from "@/lib/dates";
 
 function shortDate(iso: string, lang: Lang) {
@@ -42,10 +44,11 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const admin = adminClient();
   // A quiet WhatsApp chat gets its summary saved in this customer's notes (shown next visit).
   if (admin && role !== "support") after(() => summarizeQuietConversations(admin, business.id, customer.id).catch((e) => console.error("summary failed", e)));
-  const [estimates, invoices, notes, docs] = await Promise.all([
+  const [estimates, invoices, notes, docs, jobs] = await Promise.all([
     listEstimates(customer.id), listInvoices(customer.id),
     listCustomerNotes(customer.id).catch((error) => { console.error("listCustomerNotes failed", error); return []; }),
     readDb().then((db) => listDocs(db, { customerId: customer.id })),
+    jobsFor({ customerId: customer.id }).catch(() => []),
   ]);
   const history = customerHistory(estimates, invoices, notes);
   const totals = customerTotals(estimates, invoices);
@@ -126,6 +129,17 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           ))}
         </div>
       )}
+
+      <section className="mx-4 mt-6 space-y-2" data-testid="customer-jobs">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">{t.jobsTitle}</h2>
+          {role !== "support" && (
+            <Link href={`/schedule/new?customer=${customer.id}`} className="rounded-full px-3 py-1.5 text-sm font-semibold text-brand active:bg-black/5">+ {t.jobNew}</Link>
+          )}
+        </div>
+        {jobs.length === 0 ? <p className="text-sm text-muted">{t.jobsNone}</p>
+          : jobs.slice(0, 5).map((job) => <JobCard key={job.id} job={job} day={job.day} t={t} lang={lang} href={`/schedule/${job.id}`} />)}
+      </section>
 
       <section className="mx-4 mt-6 space-y-2">
         <h2 className="text-lg font-bold">{t.docList}</h2>

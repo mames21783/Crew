@@ -1,0 +1,29 @@
+import { notFound } from "next/navigation";
+import { listCustomers, requireBusiness } from "@/lib/data";
+import { getJob, listCrew } from "@/lib/jobs";
+import { getT } from "@/lib/i18n";
+import { PageHeader } from "@/components/PageHeader";
+import { JobForm } from "../../JobForm";
+import { updateJob } from "../../actions";
+
+export default async function EditJobPage({ params }: PageProps<"/schedule/[id]/edit">) {
+  await requireBusiness();
+  const { id } = await params;
+  const { t } = await getT();
+  const [job, customers, crew] = await Promise.all([getJob(id), listCustomers(), listCrew()]);
+  if (!job) notFound();
+  return (
+    <main className="pb-6">
+      <PageHeader title={t.jobEdit} backHref={`/schedule/${id}`} backLabel={t.back} />
+      <JobForm t={t} action={updateJob} cancelHref={`/schedule/${id}`}
+        customers={customers.map((c) => ({ id: c.id, name: c.name, address: c.address }))}
+        crew={crew.map((c) => ({ id: c.id, name: c.name, role: c.role }))}
+        job={{
+          id: job.id, title: job.title, customer_id: job.customer_id ?? "", estimate_id: job.estimate_id ?? "",
+          address: job.address, day: job.day, start_time: (job.start_time ?? "").slice(0, 5), days: job.days,
+          notes: job.notes, quoted: job.quoted_cents ? (job.quoted_cents / 100).toFixed(2) : "",
+          crew: job.crew.map((c) => c.id),
+        }} />
+    </main>
+  );
+}
