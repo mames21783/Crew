@@ -73,6 +73,9 @@ All-inclusive monthly plans (approved Dec 15, 2026):
 10. **Profit per job** (quoted against actual spend), then the **local price check**: a warning in Spanish when an estimate is far below typical prices for that job in the customer's ZIP code. At first this uses published regional cost data. Later it uses anonymized Cuadrix averages, shown only once enough businesses in the area contribute.
 11. **Reviews.** An automatic review request after payment, plus Google reviews in the app with Spanish translations and Claude-drafted English replies. *Needs: Google Business Profile API access. The applying company needs its own Business Profile, verified for at least 60 days and with a website, so start early.*
 12. **Paperwork reminders** for license, insurance and permit expirations, and 1099 totals for subcontractors.
+13. **Job schedule**: jobs on a calendar so each crew knows where to go (Phase 2, "Mi día").
+14. **Expenses and receipts**: snap a supply receipt and it goes on the job. Feeds profit per job (step 10).
+15. **QuickBooks export** of invoices, payments and expenses for the owner's accountant.
 
 The coordinator suggested launching once estimates, all trades, recording, invoices and payments are done, and adding the rest month by month. That is still open to decide.
 
