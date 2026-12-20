@@ -100,6 +100,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
       </Link>
 
+      <Link href="/referrals" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">🎁</span>
+        <span className="flex-1 font-semibold">{t.referLink}</span>
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
+
       <Link href="/help" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
         <span className="text-xl" aria-hidden="true">💬</span>
         <span className="flex-1 font-semibold">{t.helpLink}</span>

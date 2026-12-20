@@ -5,6 +5,7 @@ import { isDemoViewer } from "@/lib/demo-server";
 import { siteOrigin } from "@/lib/origin";
 import { stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
+import { applyReferralCredits, referredFirstMonthFree } from "@/lib/referrals";
 
 /**
  * The owner picked a plan. First time: Stripe's secure checkout page.
@@ -54,12 +55,19 @@ export async function POST(request: Request) {
 
     const viewer = await getViewer();
     const customer = await ensureCustomer(business, viewer.email);
+    // Referral credit earned before this owner paid anything goes on their bill now.
+    await applyReferralCredits(business.id);
+    // A friend referred them: the first month is free.
+    const freeMonth = !current?.stripe_subscription_id && (await referredFirstMonthFree(business.id));
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
       customer,
       client_reference_id: business.id,
       line_items: [{ price: price.id, quantity: 1 }],
-      subscription_data: { metadata: { cuadrix_business_id: business.id, cuadrix_plan: plan } },
+      subscription_data: {
+        metadata: { cuadrix_business_id: business.id, cuadrix_plan: plan },
+        ...(freeMonth ? { trial_period_days: 30 } : {}),
+      },
       locale: business.owner_language === "en" ? "en" : "es",
       allow_promotion_codes: true,
       success_url: `${origin}/plan?billing=done&session={CHECKOUT_SESSION_ID}`,

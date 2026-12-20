@@ -201,3 +201,50 @@ export async function submitWhatsAppTemplates() {
   revalidatePath("/founder/settings");
   redirect(`/founder/settings?wa=${errors.length ? "error" : "ok"}&n=${submitted}`);
 }
+
+// ---------------- Referrals ----------------
+
+export async function setReferralStatus(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const status = text(form, "status", 20);
+  if (!isUuid(id) || !["new", "contacted", "closed"].includes(status)) return;
+  // A counted referral already earned credit: closing it keeps the credit (talk to the owner first).
+  const { error } = await client.from("referrals").update({ status }).eq("id", id).neq("status", "counted");
+  if (error) console.error("setReferralStatus failed", error.message);
+  revalidatePath("/founder/referrals");
+  revalidatePath("/founder", "layout");
+}
+
+export async function saveReferralNote(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  if (!isUuid(id)) return;
+  const { error } = await client.from("referrals").update({ founder_note: text(form, "founder_note", 2000) }).eq("id", id);
+  if (error) console.error("saveReferralNote failed", error.message);
+  revalidatePath("/founder/referrals");
+}
+
+/** The friend signed up with a different phone or email: link them by hand. */
+export async function linkReferral(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const businessId = text(form, "business_id", 40);
+  if (!isUuid(id) || !isUuid(businessId)) return;
+  const { data: ref } = await client.from("referrals").select("referrer_business_id").eq("id", id).maybeSingle();
+  if (!ref || ref.referrer_business_id === businessId) return;
+  const { error } = await client
+    .from("referrals")
+    .update({ referred_business_id: businessId, status: "joined", joined_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("referred_business_id", null);
+  if (error) {
+    console.error("linkReferral failed", error.message);
+    return;
+  }
+  // They may already have paid: count those months now.
+  const { trackReferralPayment } = await import("@/lib/referrals");
+  await trackReferralPayment(businessId);
+  revalidatePath("/founder/referrals");
+  revalidatePath("/founder", "layout");
+}
