@@ -4,14 +4,17 @@
 //     starting prices, set to real market prices),
 //  2. a line well under what this owner usually charges for the same thing,
 //  3. an owner who wins almost every estimate (a classic sign of pricing low).
-// ZIP-level prices (published regional data, then anonymized Cuadrix averages)
-// come later; see ROADMAP.md.
+// Typical prices are US averages. With the job's ZIP code, labor lines are
+// adjusted to local pay (BLS wage data by metro area, see area-prices.ts);
+// materials stay at the national price, since big stores price them about
+// the same everywhere. Anonymized Cuadrix averages come later; see ROADMAP.md.
 
-import { MATERIALS } from "./packs/index.ts";
+import { PACKS } from "./packs/index.ts";
+import { AREAS, STATE_FACTOR, ZIP3_AREA } from "./area-prices.ts";
 
 export type CheckLine = { description: string; kind: string; quantity: number; unit_price_cents: number };
 export type PriceFlag =
-  | { kind: "below_typical"; line: string; yours: number; typical: number; pct: number }
+  | { kind: "below_typical"; line: string; yours: number; typical: number; pct: number; local: boolean }
   | { kind: "below_usual"; line: string; yours: number; usual: number; pct: number }
   | { kind: "zero"; line: string }
   | { kind: "wins_too_often"; won: number; decided: number };
@@ -28,19 +31,48 @@ export const MIN_DECIDED = 8;
 
 export const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
-let typical: Map<string, number> | null = null;
-/** Cuadrix's typical price for a line Cuadrix itself names (Spanish or English), in cents. */
-export function typicalCents(description: string): number | null {
+/** Trades whose labor follows cleaning and landscaping pay rather than building-trades pay. */
+const SERVICE_TRADES = new Set(["cleaning", "landscaping", "irrigation", "tree_service", "pressure_washing"]);
+
+type Typical = { cents: number; labor: boolean; service: boolean };
+let typical: Map<string, Typical> | null = null;
+function typicalItem(description: string): Typical | null {
   if (!typical) {
     typical = new Map();
-    for (const m of Object.values(MATERIALS)) {
-      if (m.cents > 0) {
-        typical.set(normName(m.es), m.cents);
-        typical.set(normName(m.en), m.cents);
+    for (const p of PACKS) {
+      for (const m of Object.values(p.materials)) {
+        if (m.cents <= 0) continue;
+        const t = { cents: m.cents, labor: m.kind === "labor", service: SERVICE_TRADES.has(p.id) };
+        typical.set(normName(m.es), t);
+        typical.set(normName(m.en), t);
       }
     }
   }
   return typical.get(normName(description)) ?? null;
+}
+
+/** Local pay compared with the US median: building trades and cleaning/landscaping. */
+export type Area = { name: string; build: number; service: number };
+
+/** The pay area for a 5-digit ZIP: its metro or rural area, else its state. Null when unknown. */
+export function areaForZip(zip: string | null | undefined, state?: string | null): Area | null {
+  const code = zip && /^\d{5}$/.test(zip) ? ZIP3_AREA[zip.slice(0, 3)] : undefined;
+  if (code && AREAS[code]) {
+    const [name, build, service] = AREAS[code];
+    return { name, build, service };
+  }
+  const s = state ? STATE_FACTOR[state] : undefined;
+  return s ? { name: state!, build: s[0], service: s[1] } : null;
+}
+
+/** Cuadrix's typical price for a line Cuadrix itself names (Spanish or English), in cents.
+ *  With an area, labor is scaled to local pay (rounded to the dollar). */
+export function typicalCents(description: string, area?: Area | null): number | null {
+  const t = typicalItem(description);
+  if (!t) return null;
+  if (!area || !t.labor) return t.cents;
+  const f = t.service ? area.service : area.build;
+  return Math.round((t.cents * f) / 100) * 100;
 }
 
 /** The middle value. */
@@ -65,15 +97,16 @@ export function usualPrices(past: { description: string; unit_price_cents: numbe
 
 const pctUnder = (yours: number, ref: number) => Math.round((1 - yours / ref) * 100);
 
-export function checkPrices(lines: CheckLine[], usual: Map<string, number>, record: { won: number; decided: number }): PriceFlag[] {
+export function checkPrices(lines: CheckLine[], usual: Map<string, number>, record: { won: number; decided: number }, area?: Area | null): PriceFlag[] {
   const flags: PriceFlag[] = [];
   for (const l of lines) {
     const name = l.description.trim();
     if (!name || l.kind === "other" && /^(descuento|discount|depósito|deposit)/i.test(name)) continue;
     if (l.unit_price_cents === 0) { flags.push({ kind: "zero", line: name }); continue; }
-    const t = typicalCents(name);
+    const t = typicalCents(name, area);
     if (t && l.unit_price_cents < t * TYPICAL_FLOOR) {
-      flags.push({ kind: "below_typical", line: name, yours: l.unit_price_cents, typical: t, pct: pctUnder(l.unit_price_cents, t) });
+      const local = !!area && typicalItem(name)!.labor;
+      flags.push({ kind: "below_typical", line: name, yours: l.unit_price_cents, typical: t, pct: pctUnder(l.unit_price_cents, t), local });
       continue;
     }
     const u = usual.get(normName(name));
