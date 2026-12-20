@@ -933,6 +933,22 @@ const es = {
   reviewAskButton: "Pedir reseña",
   reviewAskedOn: "Ya le pedimos la reseña ({n}).",
   reviewAlready: "A este cliente ya le pedimos una reseña.",
+  // Shopping list from the calculator
+  shopTitle: "Lista de compras",
+  shopButton: "Lista de compras para la tienda",
+  shopForStore: "Para la tienda (inglés)",
+  shopForCrew: "Para mi gente (español)",
+  shopAddAddress: "Agregar la dirección del trabajo (para entrega)",
+  shopSend: "Mandar la lista",
+  shopText: "Texto",
+  shopEmail: "Correo",
+  shopCopy: "Copiar",
+  shopCopied: "Copiado",
+  shopGot: "en el carrito",
+  shopTotal: "Costo estimado",
+  shopEmpty: "Este estimado no tiene materiales. Usa la calculadora o agrega líneas de material.",
+  shopSubject: "Lista de materiales",
+  shopNote: "Home Depot y Lowe's no dejan que otras apps llenen su carrito. Manda la lista al mostrador Pro o a tu tienda, o úsala en el pasillo.",
 };
 
 const en: typeof es = {
@@ -1853,6 +1869,22 @@ const en: typeof es = {
   reviewAskButton: "Ask for a review",
   reviewAskedOn: "Review already requested ({n}).",
   reviewAlready: "This customer was already asked for a review.",
+  // Shopping list from the calculator
+  shopTitle: "Shopping list",
+  shopButton: "Shopping list for the store",
+  shopForStore: "For the store (English)",
+  shopForCrew: "For my crew (Spanish)",
+  shopAddAddress: "Add the job address (for delivery)",
+  shopSend: "Send the list",
+  shopText: "Text",
+  shopEmail: "Email",
+  shopCopy: "Copy",
+  shopCopied: "Copied",
+  shopGot: "in the cart",
+  shopTotal: "Estimated cost",
+  shopEmpty: "This estimate has no materials. Use the calculator or add material lines.",
+  shopSubject: "Materials list",
+  shopNote: "Home Depot and Lowe's don't let other apps fill their cart. Send the list to the Pro desk or your supplier, or use it in the aisle.",
 };
 
 export const dict = { es, en };

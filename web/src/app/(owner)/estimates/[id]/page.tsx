@@ -197,6 +197,13 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
       )}
 
       <div className="mx-4 mt-4">
+        {estimate.estimate_items.some((i) => i.kind === "material") && (
+          <Link href={`/estimates/${estimate.id}/shopping`} data-testid="estimate-shopping"
+            className="mb-2 flex items-center gap-3 rounded-[14px] border border-line bg-white p-3 active:bg-[#f8faf9]">
+            <span className="text-lg" aria-hidden="true">🛒</span>
+            <span className="min-w-0 flex-1 font-semibold">{t.shopButton}</span>
+          </Link>
+        )}
         {estimate.status === "accepted" && (
           <div className="mb-4 space-y-2">
             <DocList docs={docs} t={t} />

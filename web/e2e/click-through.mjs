@@ -514,6 +514,27 @@ await step("schedule-job-from-accepted-estimate", async () => {
   await page.getByTestId("job-notify-crew").waitFor();
 });
 
+await step("shopping-list-from-estimate", async () => {
+  await go(`/estimates/${estimateId}`);
+  await page.getByTestId("estimate-shopping").click();
+  await page.waitForURL(/\/shopping$/);
+  const list = page.getByTestId("shopping-list");
+  await see("Masilla TEST (tubo)");
+  await list.locator('input[type="checkbox"]').first().check();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.querySelector('[data-testid="shopping-list"] input[type="checkbox"]')?.checked === true, null, { timeout: 5000 })
+    .catch(() => { throw new Error("checked line not remembered"); });
+  const text = page.getByTestId("shopping-text");
+  if (!(await text.innerText()).startsWith("Materials list from Rivera Painting TEST")) throw new Error("store list isn't in English");
+  await page.getByRole("button", { name: /Para mi gente/ }).click();
+  if (!(await text.innerText()).includes("Lista de materiales de Rivera Painting TEST")) throw new Error("crew list isn't in Spanish");
+  if (!(await text.innerText()).includes("× Masilla TEST (tubo)")) throw new Error("own item missing from the list");
+  const wa = await page.getByRole("link", { name: /WhatsApp/ }).getAttribute("href");
+  if (!wa?.startsWith("https://wa.me/?text=Lista")) throw new Error(`WhatsApp link wrong: ${wa}`);
+  await go(`/schedule/${jobId}`);
+  await page.getByTestId("job-shopping").waitFor();
+});
+
 await step("schedule-week-and-home", async () => {
   await go("/schedule");
   await page.getByTestId("week-strip").waitFor();
@@ -542,6 +563,12 @@ await step("crew-member-joins-from-invite", async () => {
   await p.getByTestId("job-card").first().click();
   await p.waitForURL(/\/dia\/[0-9a-f-]{36}/);
   await see("Llave debajo del tapete TEST", p);
+  // The store list for the job, with no prices.
+  await p.getByTestId("crew-shopping").click();
+  await p.waitForURL(/\/compras$/);
+  await see("Masilla TEST (tubo)", p);
+  if ((await p.getByTestId("shopping-list").innerText()).includes("$")) throw new Error("crew sees material prices");
+  await p.goBack({ waitUntil: "networkidle" });
   // Time clock (0022): no location permission in the test browser, so it clocks in without one.
   await p.getByTestId("clock-in").click();
   await p.getByTestId("clock-out").waitFor();

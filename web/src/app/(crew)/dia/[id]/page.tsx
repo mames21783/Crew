@@ -49,6 +49,9 @@ export default async function CrewJobPage({ params, searchParams }: PageProps<"/
           </p>
         )}
       </section>
+      {job.estimate_id && job.status !== "done" && (
+        <Link href={`/dia/${job.id}/compras`} data-testid="crew-shopping" className="btn-secondary">🛒 {t.shopTitle}</Link>
+      )}
       {job.notes && (
         <section className="card">
           <h2 className="text-sm font-semibold text-muted">{t.jobNotes}</h2>

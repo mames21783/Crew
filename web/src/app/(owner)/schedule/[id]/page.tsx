@@ -87,6 +87,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
           )}
           {job.quoted_cents > 0 && <p className="text-sm text-muted">💵 {t.jobQuoted}: {formatMoney(job.quoted_cents, lang)}</p>}
           {job.estimate_id && <Link href={`/estimates/${job.estimate_id}`} className="block text-sm font-semibold text-brand">📝 {t.jobSeeEstimate}</Link>}
+          {job.estimate_id && canEdit && <Link href={`/estimates/${job.estimate_id}/shopping`} data-testid="job-shopping" className="block text-sm font-semibold text-brand">🛒 {t.shopTitle}</Link>}
         </section>
 
         {job.notes && (
