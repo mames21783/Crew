@@ -4,6 +4,7 @@ import { translateChat } from "./chat-translate";
 import { whatsappCostMicros } from "./costs";
 import { logUsage } from "./usage";
 import { sendWhatsApp } from "./whatsapp";
+import { newChatCeilingReached, spendCeilingReached } from "./safety";
 import {
   DEMO_DOC_REPLY, DEMO_REPLIES, findTemplate, fromWaAddress, pickConversation, renderTemplate, templateValue,
   waPhone, windowOpen, withBusinessName, type MessageStatus,
@@ -78,6 +79,11 @@ export async function sendFromOwner(db: SupabaseClient, opts: {
   if (!phone) return { ok: false, problem: "nophone" };
   const ownerLang = business.owner_language === "en" ? "en" : "es";
   const custLang = customer.language === "es" ? "es" : "en";
+  // Hidden safety ceiling (lib/safety-rules.ts): stops a bot or stolen login from spamming
+  // people or running up the bill. Far above any real owner; no limit message is shown.
+  if (!opts.demo && (await newChatCeilingReached(db, business.id, customer.id) || await spendCeilingReached(business.id))) {
+    return { ok: false, problem: "other" };
+  }
   const conv = await ensureConversation(db, business.id, customer, phone);
 
   if (opts.demo) {

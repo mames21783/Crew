@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { isPaidPlan } from "@/config/plans";
 import { requireFounder } from "@/lib/founder";
 import { parseMoney } from "@/lib/money";
+import { liftCeiling } from "@/lib/safety";
 
 // Every action checks again that the founder is signed in: a server action
 // can be called directly, without opening the page first.
@@ -76,6 +77,15 @@ export async function setErrorStatus(form: FormData) {
 }
 
 // ---------------- Owners ----------------
+
+/** "Unpause" on an owner paused by the hidden safety ceiling: back to normal for 24 hours. */
+export async function unpauseOwner(form: FormData) {
+  const client = await db();
+  const businessId = text(form, "$business", 40);
+  if (!isUuid(businessId)) return;
+  await liftCeiling(client, businessId);
+  revalidatePath(`/founder/owners/${businessId}`);
+}
 
 export async function addOwnerNote(form: FormData) {
   const client = await db();

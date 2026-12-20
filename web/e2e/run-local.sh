@@ -67,4 +67,4 @@ TWILIO_ACCOUNT_SID=ACtest TWILIO_AUTH_TOKEN=test-token TWILIO_API_BASE=http://12
 trap 'kill $MOCK 2>/dev/null; kill -- -$APP 2>/dev/null || kill $APP 2>/dev/null || true' EXIT
 for _ in $(seq 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
 
-CRON_SECRET=e2e-cron-secret TWILIO_AUTH_TOKEN=test-token MOCK_TWILIO=http://127.0.0.1:4020 PHONE_LOGIN="$PHONE_LOGIN" FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs
+CRON_SECRET=e2e-cron-secret TWILIO_AUTH_TOKEN=test-token MOCK_TWILIO=http://127.0.0.1:4020 PHONE_LOGIN="$PHONE_LOGIN" FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs

@@ -17,6 +17,7 @@ import { createInvoice } from "../../money/actions";
 import { formatDay } from "@/lib/dates";
 import { whatsappConfigured } from "@/lib/whatsapp";
 import { isDemoViewer } from "@/lib/demo-server";
+import { jobsFor } from "@/lib/jobs";
 
 function formatDate(iso: string, lang: "es" | "en") {
   return formatDay(iso, lang);
@@ -42,6 +43,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   // Unpaid (or voided) invoices are removed when the estimate is changed; a paid one locks it.
   const invoices = estimate.status === "accepted" ? await invoicesForEstimate(estimate.id) : { list: [], locked: false };
+  const jobs = estimate.status === "accepted" ? await jobsFor({ estimateId: estimate.id }).catch(() => []) : [];
   const locked = invoices.locked;
   const db = await readDb();
   const [docs, signature] = await Promise.all([
@@ -186,6 +188,25 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
         {estimate.status === "accepted" && (
           <div className="mb-4 space-y-2">
             <DocList docs={docs} t={t} />
+            {jobs.map((job) => (
+              <Link key={job.id} href={`/schedule/${job.id}`} className="flex items-center gap-3 rounded-[14px] border border-line bg-white p-3 active:bg-[#f8faf9]">
+                <span className="text-lg" aria-hidden="true">📅</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{t.jobOnSchedule}</span>
+                  <span className="block text-xs text-muted">{formatDay(job.day, lang, "long")}{job.crew.length ? ` · 👷 ${job.crew.map((c) => c.name.split(" ")[0]).join(", ")}` : ""}</span>
+                </span>
+              </Link>
+            ))}
+            {role !== "support" && jobs.length === 0 && (
+              <Link href={`/schedule/new?estimate=${estimate.id}`} data-testid="schedule-job"
+                className="flex items-center gap-3 rounded-[14px] border border-dashed border-brand bg-white p-3 active:bg-[#f8faf9]">
+                <span className="text-lg" aria-hidden="true">📅</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-brand">{t.jobScheduleIt}</span>
+                  <span className="block text-xs text-muted">{t.jobScheduleItSub}</span>
+                </span>
+              </Link>
+            )}
             {role !== "support" && (
               <Link href={`/documents/new?kind=change_order&estimate=${estimate.id}`}
                 className="flex items-center gap-3 rounded-[14px] border border-dashed border-brand bg-white p-3 active:bg-[#f8faf9]">

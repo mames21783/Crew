@@ -5,8 +5,10 @@ import { getViewer } from "@/lib/data";
 import { adminClient } from "@/lib/supabase/admin";
 import { cuadrixFee, stripeFee } from "@/lib/fees";
 import { DEMO_AI_LIMIT, DEMO_DAYS, isDemoEmail } from "@/lib/demo";
-import { DEMO_CHATS, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
+import { DEMO_CHATS, DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, DEMO_JOBS, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
 import { waPhone } from "@/lib/whatsapp-rules";
+import { spendCeilingReached } from "@/lib/safety";
+import { addDays, todayIso } from "@/lib/schedule";
 
 const DAY = 24 * 3600 * 1000;
 
@@ -31,9 +33,12 @@ export async function isDemoBusiness(businessId: string): Promise<boolean> {
   return demo;
 }
 
-/** True when a demo business has used up its AI and voice allowance. Never true for real owners. */
-export async function demoAiLimitReached(businessId: string): Promise<boolean> {
-  if (!(await isDemoViewer())) return false;
+/**
+ * True when AI and voice should pause for this business: a demo that used up its
+ * allowance, or any business past the hidden safety ceiling (lib/safety-rules.ts).
+ */
+export async function aiLimitReached(businessId: string): Promise<boolean> {
+  if (!(await isDemoViewer())) return spendCeilingReached(businessId);
   const db = adminClient();
   if (!db) return true;
   const { count } = await db.from("usage_events").select("id", { count: "exact", head: true })
@@ -124,6 +129,9 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
     if (error) console.error("demo notes failed", error.message);
   }
 
+  // The crew and the job calendar. Extra: a demo still opens if 0021 isn't run yet.
+  await seedDemoJobs(db, businessId, customerIds, estimates, now).catch((e) => console.error("demo jobs failed", e?.message ?? e));
+
   // Translated WhatsApp chats. Extra: a demo still opens if 0016 isn't run yet.
   for (const chat of DEMO_CHATS) {
     const customer = DEMO_CUSTOMERS.find((c) => c.key === chat.customer)!;
@@ -143,6 +151,37 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
     await db.from("messages").insert(chat.messages.map((m) => m.dir === "out"
       ? { business_id: businessId, conversation_id: conv.id, direction: "out", body: m.es, body_lang: "es", translation: m.en, translation_lang: "en", status: m.status ?? "read", created_at: ago(m.minutes) }
       : { business_id: businessId, conversation_id: conv.id, direction: "in", body: m.en, body_lang: "en", translation: m.es, translation_lang: "es", status: "received", created_at: ago(m.minutes) }));
+  }
+}
+
+async function seedDemoJobs(
+  db: SupabaseClient, businessId: string, customerIds: Map<string, string>,
+  estimates: Map<string, { id: string; total: number }>, now: Date,
+) {
+  const crewIds = new Map<string, string>();
+  for (const c of DEMO_CREW) {
+    const { data, error } = await db.from("crew_members").insert({
+      business_id: businessId, name: c.name, phone: c.phone, role: c.role, hourly_cents: c.hourlyCents,
+    }).select("id").single();
+    if (error) throw error;
+    crewIds.set(c.key, data.id);
+  }
+  const today = todayIso(now);
+  for (const j of DEMO_JOBS) {
+    const day = addDays(today, j.day);
+    const est = j.estimate ? estimates.get(j.estimate) : undefined;
+    const startedAt = j.status === "scheduled" ? null : new Date(`${day}T13:00:00Z`).toISOString();
+    const { data, error } = await db.from("jobs").insert({
+      business_id: businessId, customer_id: customerIds.get(j.customer) ?? null, estimate_id: est?.id ?? null,
+      title: j.title, address: DEMO_CUSTOMERS.find((c) => c.key === j.customer)?.address ?? "",
+      day, start_time: j.start, days: j.days, notes: j.notes ?? "", status: j.status, quoted_cents: est?.total ?? 0,
+      started_at: startedAt, finished_at: j.status === "done" ? new Date(`${addDays(day, j.days - 1)}T21:00:00Z`).toISOString() : null,
+    }).select("id").single();
+    if (error) throw error;
+    if (j.crew.length) {
+      const { error: crewError } = await db.from("job_crew").insert(j.crew.map((k) => ({ job_id: data.id, crew_member_id: crewIds.get(k)!, business_id: businessId })));
+      if (crewError) throw crewError;
+    }
   }
 }
 
