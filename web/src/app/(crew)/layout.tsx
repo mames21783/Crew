@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { brand } from "@/config/brand";
 import { getMembership } from "@/lib/data";
 import { getT } from "@/lib/i18n";
+import Link from "next/link";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 
 /** The crew's app: just their jobs. Owners and office who land here go to the owner app. */
@@ -23,6 +24,9 @@ export default async function CrewLayout({ children }: LayoutProps<"/">) {
         </form>
       </header>
       {children}
+      <Link href="/delete-account" className="mt-10 block text-center text-xs font-semibold text-gray-400" data-testid="crew-delete-account">
+        {t.deleteAccount}
+      </Link>
     </div>
   );
 }

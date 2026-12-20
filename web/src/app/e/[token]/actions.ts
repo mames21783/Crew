@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { initialsOf, validSignaturePng } from "@/lib/esign/common";
 import { requestMeta } from "@/lib/esign/server";
+import { after } from "next/server";
+import { notifyBusiness } from "@/lib/push";
 
 export type RespondState = { error?: "nameNeeded" | "tryAgain" | "consentNeeded"; done?: "accepted" | "declined" };
 
@@ -39,6 +41,19 @@ export async function respondToEstimate(_prev: RespondState, formData: FormData)
       }).eq("public_token", token).eq("status", "accepted").is("signature_consent_at", null);
       if (signError) console.error("estimate signature not saved", signError.message);
     }
+  }
+  if (data === "accepted" || data === "declined") {
+    // A push to the owner's phone (store app), after the customer already sees "thanks".
+    after(async () => {
+      const db = adminClient();
+      if (!db) return;
+      const { data: est } = await db.from("estimates").select("id, business_id, customers (name)").eq("public_token", token).maybeSingle();
+      if (!est) return;
+      const customer = (Array.isArray(est.customers) ? est.customers[0] : est.customers) as { name: string } | null;
+      await notifyBusiness(est.business_id as string, {
+        kind: data === "accepted" ? "estimateAccepted" : "estimateDeclined", customer: customer?.name || name, url: `/estimates/${est.id}`,
+      }, db);
+    });
   }
   // null means it was already answered; the page will show the answer that stands.
   return data ? { done: data as "accepted" | "declined" } : {};

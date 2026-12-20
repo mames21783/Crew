@@ -111,7 +111,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         heading: "Sus opciones",
         paragraphs: [
-          "Puede ver, cambiar o borrar sus clientes y presupuestos en la app cuando quiera. Para recibir una copia de todos sus datos o borrar su cuenta, escríbanos. Los borramos en un plazo de 30 días. Un cliente que quiera que se borre su información puede pedírselo a usted o a nosotros.",
+          "Puede ver, cambiar o borrar sus clientes y presupuestos en la app cuando quiera. Puede borrar su cuenta en Ajustes → Borrar mi cuenta, o escribirnos. Para recibir una copia de todos sus datos, escríbanos. Los borramos en un plazo de 30 días. Un cliente que quiera que se borre su información puede pedírselo a usted o a nosotros.",
         ],
       },
       {
@@ -215,7 +215,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         heading: "Your choices",
         paragraphs: [
-          "You can see, change or delete your customers and estimates in the app at any time. To get a copy of all your data or to delete your account, write to us. We delete it within 30 days. A customer who wants their information removed can ask you or us.",
+          "You can see, change or delete your customers and estimates in the app at any time. You can delete your account in Settings → Delete my account, or write to us. To get a copy of all your data, write to us. We delete it within 30 days. A customer who wants their information removed can ask you or us.",
         ],
       },
       {

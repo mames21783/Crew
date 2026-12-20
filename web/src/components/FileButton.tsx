@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { shareFileNatively } from "@/lib/store-app";
 
 type Labels = { working: string; failed: string; shareAgain: string };
 
@@ -62,6 +63,11 @@ export function FileButton({ href, fallbackName, labels, className, children, te
       if (!res.ok) throw new Error(String(res.status));
       const blob = await res.blob();
       const file = new File([blob], fileNameFrom(res.headers.get("content-disposition"), fallbackName), { type: blob.type || "application/octet-stream" });
+      // The App Store / Google Play app opens the phone's own share sheet.
+      if (await shareFileNatively(file)) {
+        setState("idle");
+        return;
+      }
       const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
       if (phone && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] }) && (await share(file))) {
         setState("idle");

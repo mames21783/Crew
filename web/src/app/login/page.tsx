@@ -9,7 +9,7 @@ import { LinkError } from "./LinkError";
 import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error } = await searchParams;
+  const { error, deleted } = await searchParams;
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims) redirect("/home");
@@ -22,6 +22,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <LanguageSwitch lang={lang} />
       </div>
       <p className="mt-2 text-gray-600">{brand.tagline[lang]}</p>
+
+      {deleted === "1" && (
+        <p role="status" data-testid="login-deleted" className="mt-6 rounded-xl bg-brand-light px-4 py-3 text-sm font-medium text-brand-dark">{t.deleteDone}</p>
+      )}
 
       <div className="card mt-8">
         <h1 className="text-xl font-bold">{t.loginTitle}</h1>

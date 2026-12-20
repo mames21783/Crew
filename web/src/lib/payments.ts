@@ -2,6 +2,8 @@ import "server-only";
 import type Stripe from "stripe";
 import { adminClient } from "@/lib/supabase/admin";
 import { stripe, stripeTestMode, webhookSecret } from "@/lib/stripe";
+import { notifyBusiness } from "@/lib/push";
+import { formatMoney } from "@/lib/money";
 
 // Keeps our database in step with Stripe. Called from the webhook and when
 // a customer or owner comes back from a Stripe page, so a payment shows up
@@ -154,6 +156,7 @@ export async function applyCheckoutSession(session: Stripe.Checkout.Session, acc
       .eq("id", invoice.id)
       .in("status", ["open", "processing"]);
     if (error) console.error("mark invoice paid failed", error);
+    else await tellOwnerPaid(invoice.id, "invoicePaid");
   } else if (invoice.status === "open") {
     const { error } = await db
       .from("invoices")
@@ -166,7 +169,20 @@ export async function applyCheckoutSession(session: Stripe.Checkout.Session, acc
       .eq("id", invoice.id)
       .eq("status", "open");
     if (error) console.error("mark invoice processing failed", error);
+    else await tellOwnerPaid(invoice.id, "paymentProcessing");
   }
+}
+
+/** A push to the owner's phone (store app): who paid and how much. */
+async function tellOwnerPaid(invoiceId: string, kind: "invoicePaid" | "paymentProcessing") {
+  const db = adminClient();
+  if (!db) return;
+  const { data } = await db.from("invoices").select("id, business_id, total_cents, customers (name)").eq("id", invoiceId).maybeSingle();
+  if (!data) return;
+  const customer = (Array.isArray(data.customers) ? data.customers[0] : data.customers) as { name: string } | null;
+  await notifyBusiness(data.business_id as string, {
+    kind, customer: customer?.name ?? "", amount: formatMoney(Number(data.total_cents), "en"), url: `/invoices/${data.id}`,
+  }, db);
 }
 
 /** A bank payment bounced: the invoice is open again so the customer can retry. */

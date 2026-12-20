@@ -817,7 +817,7 @@ await step("auto-reminders-switch-on-and-preview", async () => {
   const ids = biz.map((b) => b.id).join(",");
   await admin(`invoices?business_id=in.(${ids})&status=eq.open`, { method: "PATCH", rest: true, body: { followup_at: old } });
   await admin(`estimates?business_id=in.(${ids})&status=eq.sent`, { method: "PATCH", rest: true, body: { followup_at: old } });
-  const tomorrow = new Date(Date.now() + 36 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const tomorrow = new Date(Date.now() + 24 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   await admin("jobs", { method: "POST", rest: true, body: { business_id: biz[0].id, customer_id: customerB, title: "Pintar la cerca TEST", day: tomorrow, start_time: "09:00" } });
   await go("/settings");
   await page.getByTestId("settings-reminders").click();
@@ -1874,6 +1874,120 @@ if (FOUNDER_EMAIL) {
     await go("/founder/errors?status=fixed");
     await see("PRUEBA crash");
   });
+}
+
+// ---------- Store app (App Store / Google Play shell) and "Delete my account" ----------
+{
+  const mainPage = page;
+  const STORE_EMAIL = `store-${run}@cuadrix-test.local`;
+  const PUSH_TOKEN = `e2e-push-token-${run}`;
+  const storeCtx = await browser.newContext({
+    ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US", timezoneId: "America/New_York",
+    userAgent: `${devices["iPhone 13"].userAgent} CuadrixApp`,
+  });
+  // A stand-in for the native bridge the store app gives the page (Capacitor).
+  await storeCtx.addInitScript((token) => {
+    const listeners = {};
+    let state = "prompt";
+    window.__pushAsked = 0;
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      getPlatform: () => "ios",
+      Plugins: {
+        PushNotifications: {
+          checkPermissions: async () => ({ receive: state }),
+          requestPermissions: async () => { window.__pushAsked += 1; state = "granted"; return { receive: state }; },
+          register: async () => { setTimeout(() => (listeners.registration || []).forEach((f) => f({ value: token })), 50); },
+          addListener: async (event, fn) => { (listeners[event] ||= []).push(fn); return { remove: async () => {} }; },
+        },
+      },
+    };
+  }, PUSH_TOKEN);
+  page = await storeCtx.newPage();
+  watch(page);
+  let storeUserId = "";
+
+  await step("store-app-owner-signs-up", async () => {
+    const created = await admin("users", { method: "POST", body: { email: STORE_EMAIL, email_confirm: true } });
+    storeUserId = created.id ?? created.user?.id;
+    await go(`/auth/callback?token_hash=${await signInToken(STORE_EMAIL)}&type=magiclink`);
+    await page.waitForURL(/onboarding|home/);
+    await page.fill("#name", "Store App Fences TEST");
+    await page.fill("#owner_name", "Ana Tienda");
+    await page.fill("#phone", "(914) 555-0177");
+    await tap(/Guardar y seguir/);
+    await page.waitForURL(/\/home/);
+  });
+  await step("store-app-asks-for-notices-and-saves-phone", async () => {
+    await page.getByTestId("push-ask").waitFor();
+    await page.getByTestId("push-ask").getByRole("button", { name: "Activar avisos" }).click();
+    let rows = [];
+    for (const until = Date.now() + 10000; Date.now() < until && !rows.length; await page.waitForTimeout(300)) {
+      rows = await admin(`push_devices?select=user_id,platform,lang&token=eq.${PUSH_TOKEN}`, { rest: true });
+    }
+    if (rows[0]?.user_id !== storeUserId || rows[0]?.platform !== "ios") throw new Error(`push device not saved: ${JSON.stringify(rows)}`);
+    if ((await page.evaluate(() => window.__pushAsked)) !== 1) throw new Error("phone permission not asked once");
+    await go("/home");
+    await page.waitForTimeout(800);
+    if (await page.getByTestId("push-ask").count()) throw new Error("asked again after saying yes");
+  });
+  await step("store-app-plan-has-no-prices-or-buy-buttons", async () => {
+    await go("/plan");
+    await page.getByTestId("plan-store-app").waitFor();
+    const body = await page.innerText("body");
+    if (/\$\d/.test(body)) throw new Error("a price shows in the store app");
+    if (await page.locator('form[action="/plan/checkout"], form[action="/plan/portal"]').count()) throw new Error("a buy/manage button shows in the store app");
+  });
+  await step("plan-in-browser-still-shows-prices", async () => {
+    const browserPage = await (await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US" })).newPage();
+    await browserPage.goto(`${BASE}/auth/callback?token_hash=${await signInToken(STORE_EMAIL)}&type=magiclink`, { waitUntil: "networkidle" });
+    await browserPage.goto(`${BASE}/plan`, { waitUntil: "networkidle" });
+    if (!/\$\d/.test(await browserPage.innerText("body"))) throw new Error("prices missing on the website");
+    await browserPage.context().close();
+  });
+  await step("delete-account-asks-to-type-borrar", async () => {
+    await go("/settings");
+    await page.getByTestId("settings-delete-account").click();
+    await page.waitForURL(/\/delete-account/);
+    await see("No se puede deshacer");
+    await page.getByTestId("delete-confirm").fill("borrar no");
+    await page.getByTestId("delete-submit").click();
+    await see("Escribe BORRAR para confirmar.");
+  });
+  await step("delete-account-signs-out-and-records-request", async () => {
+    await page.getByTestId("delete-confirm").fill("borrar");
+    await page.getByLabel(/Por qué te vas/).fill("Prueba de borrado");
+    await page.getByTestId("delete-submit").click();
+    await page.waitForURL(/\/login\?deleted=1/);
+    await page.getByTestId("login-deleted").waitFor();
+    const reqs = await admin(`account_deletion_requests?select=id,business_name,role,done_at&user_id=eq.${storeUserId}`, { rest: true });
+    if (reqs[0]?.business_name !== "Store App Fences TEST" || reqs[0]?.role !== "owner") throw new Error(`request: ${JSON.stringify(reqs)}`);
+    const devicesLeft = await admin(`push_devices?select=id&user_id=eq.${storeUserId}`, { rest: true });
+    if (devicesLeft.length) throw new Error("the phone still gets notices");
+    await go("/home");
+    if (!/\/login/.test(page.url())) throw new Error("still signed in after deleting");
+  });
+  if (process.env.FOUNDER_EMAIL) {
+    await step("hq-deletes-the-account", async () => {
+      await go(`/auth/callback?token_hash=${await signInToken(process.env.FOUNDER_EMAIL)}&type=magiclink`);
+      await go("/founder");
+      const item = page.getByTestId("founder-deletion").filter({ hasText: "Store App Fences TEST" });
+      await item.waitFor();
+      await item.getByRole("checkbox").check();
+      await item.getByRole("button", { name: "Delete now" }).click();
+      let gone = false;
+      for (const until = Date.now() + 15000; Date.now() < until && !gone; await page.waitForTimeout(400)) {
+        gone = !(await admin(`businesses?select=id&name=eq.Store%20App%20Fences%20TEST`, { rest: true })).length;
+      }
+      if (!gone) throw new Error("business not deleted");
+      const user = await fetch(`${SB_URL}/auth/v1/admin/users/${storeUserId}`, { headers: { apikey: SB_SECRET, Authorization: `Bearer ${SB_SECRET}` } });
+      if (user.status !== 404) throw new Error(`sign-in still exists (${user.status})`);
+      const reqs = await admin(`account_deletion_requests?select=done_at&user_id=eq.${storeUserId}`, { rest: true });
+      if (!reqs[0]?.done_at) throw new Error("request not marked done");
+    });
+  }
+  await storeCtx.close();
+  page = mainPage;
 }
 
 await browser.close();
