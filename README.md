@@ -10,7 +10,7 @@ A Spanish-first business app for Latino-owned landscaping and cleaning crews. Th
 
 ## What you can show an owner
 
-0. **Home has three big actions:** Estimar, Clientes and Cobrar, like the real app. The ⭐ plan card at the bottom shows the plans (Solo $29, Cuadrilla $69, Empresa $139, everything included) and the 0.5% card fee.
+0. **Home has three big actions:** Estimar, Clientes and Cobrar, like the real app. The ⭐ plan card at the bottom shows the plans (Solo $29, Cuadrilla $79, Empresa $159, everything included) and the 0.5% card fee.
 1. **Inicio (Home)** — today's jobs, money owed, money collected. Tap a job to text the customer "we're on our way" (they get it in English), mark it done, and create an invoice.
 2. **Estimar (Estimate)** — tap the microphone and describe the job in Spanish (or tap an example). The "AI" builds a price list in Spanish for the owner and a professional English estimate for the customer. Tap any price to change it, then text it to the customer and turn it into an invoice.
 2a. **Any trade by voice:** describe any of the 29 trades ("pintar por fuera una casa de 3,000 pies cuadrados", "cerca de 150 pies con 2 puertas", "cambiar el calentador") and the demo picks the trade, reads the measurements and runs that trade's calculator. If it can't tell the trade, it opens the calculator to pick one.
