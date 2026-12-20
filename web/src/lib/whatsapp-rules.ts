@@ -102,7 +102,7 @@ export function validTwilioSignature(authToken: string, signature: string | null
 // Templates: the messages Meta must approve before Cuadrix can start a chat.
 // ----------------------------------------------------------------------------
 
-export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report";
+export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report" | "owner_weekly" | "founder_alert";
 export type TemplateLang = "en" | "es";
 
 export type TemplateDef = {
@@ -173,6 +173,23 @@ export const TEMPLATES: TemplateDef[] = [
     key: "problem_report", lang: "en", name: `cuadrix_problem_report_en_${V}`,
     body: "New problem report from {{1}} on the {{2}} screen:\n\n{{3}}\n\nSee the screenshot in Cuadrix HQ: {{4}}\n\nThis is an automatic notice from the Cuadrix app.",
     sample: { "1": "Luis (Rivera Painting)", "2": "/estimates/new", "3": "The total did not update after I changed the price.", "4": "https://cuadrix.app/founder/problems" },
+  },
+  // Every Monday morning to each owner (they can turn it off in Ajustes).
+  {
+    key: "owner_weekly", lang: "es", name: `cuadrix_owner_weekly_es_${V}`,
+    body: "Buenos días {{1}}, así va tu negocio en Cuadrix:\n\nCobraste la semana pasada: {{2}}\nTe deben: {{3}}\nEstimados esperando respuesta: {{4}}\n\nMira los detalles aquí: {{5}}\n\nPuedes apagar este resumen en Ajustes.",
+    sample: { "1": "Luis", "2": "$2,450", "3": "$1,200", "4": "2 ($4,800)", "5": "https://cuadrix.app/report" },
+  },
+  {
+    key: "owner_weekly", lang: "en", name: `cuadrix_owner_weekly_en_${V}`,
+    body: "Good morning {{1}}, here is how your business is doing in Cuadrix:\n\nCollected last week: {{2}}\nOwed to you: {{3}}\nEstimates waiting for an answer: {{4}}\n\nSee the details here: {{5}}\n\nYou can turn this summary off in Settings.",
+    sample: { "1": "Luis", "2": "$2,450", "3": "$1,200", "4": "2 ($4,800)", "5": "https://cuadrix.app/report" },
+  },
+  // To Michael only: app crashes and the daily check (quiet owners, new reports). English only.
+  {
+    key: "founder_alert", lang: "en", name: `cuadrix_founder_alert_en_${V}`,
+    body: "Cuadrix app notice: {{1}}\n\nOpen Cuadrix HQ: {{2}}\n\nThis is an automatic notice from the Cuadrix app.",
+    sample: { "1": "1 owner quiet 5+ days: Rivera Painting (6 days) · 2 new problem reports", "2": "https://cuadrix.app/founder" },
   },
 ];
 
