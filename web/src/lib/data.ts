@@ -151,7 +151,7 @@ export async function listCustomers(search?: string): Promise<Customer[]> {
     .eq("business_id", business.id)
     .eq("archived", false)
     .order("name", { ascending: true })
-    .limit(500);
+    .limit(1000);
   const term = search?.trim();
   if (term) {
     // Commas, brackets, quotes and backslashes break the filter string,

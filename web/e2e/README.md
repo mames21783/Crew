@@ -11,7 +11,7 @@ bash e2e/run-local.sh        # private local database in Docker (default)
 bash e2e/run-local.sh test   # the cuadrix-test Supabase project (TEST_SUPABASE_* env vars)
 ```
 
-It ends with "77 of 77 steps passed" in local mode (fewer in test mode, which skips the text/WhatsApp sign-in steps). Midway it also signs in on a laptop-size screen (1440×900) and checks the office view: side menu, the estimates/invoices/customers tables (search, filter, sort), Home's calendar space and month numbers, the two-pane Mensajes, and the Cuadrix HQ side menu. It also checks that the phone still has its bottom tabs and no side menu. Look at the screenshots of the screens you changed.
+It ends with "80 of 80 steps passed" in local mode (fewer in test mode, which skips the text/WhatsApp sign-in steps). Midway it also signs in on a laptop-size screen (1440×900) and checks the office view: side menu, the estimates/invoices/customers tables (search, filter, sort), Home's calendar space and month numbers, the two-pane Mensajes, and the Cuadrix HQ side menu. It also checks that the phone still has its bottom tabs and no side menu. Look at the screenshots of the screens you changed.
 
 ## How it works
 
