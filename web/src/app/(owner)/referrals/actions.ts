@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireBusiness } from "@/lib/data";
 import { isDemoViewer } from "@/lib/demo-server";
 import { createClient } from "@/lib/supabase/server";
+import { phoneDigits } from "@/lib/referral-rules";
 
 const text = (form: FormData, key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max);
 
@@ -32,7 +33,24 @@ export async function referFriend(form: FormData) {
     .gte("created_at", since);
   if ((count ?? 0) >= 25) redirect("/referrals?sent=too-many");
 
+  // Already referred (or "Send" tapped twice): keep the one that's there.
+  const digits = phoneDigits(friend.friend_phone);
+  const email = friend.friend_email.toLowerCase();
+  const matches = [digits.length >= 7 ? `friend_phone_digits.eq.${digits}` : "", email ? `friend_email_lower.eq."${email.replace(/["\\]/g, "")}"` : ""].filter(Boolean);
+  if (matches.length) {
+    const { data: same } = await supabase
+      .from("referrals")
+      .select("id")
+      .eq("referrer_business_id", business.id)
+      .neq("status", "closed")
+      .or(matches.join(","))
+      .limit(1);
+    if (same?.length) redirect("/referrals?sent=already");
+  }
+
   const { error } = await supabase.from("referrals").insert({ referrer_business_id: business.id, ...friend });
+  // The database refuses a second open referral for the same friend (0021).
+  if (error?.code === "23505") redirect("/referrals?sent=already");
   if (error) {
     console.error("referFriend failed", error.message);
     redirect("/referrals?sent=error");
