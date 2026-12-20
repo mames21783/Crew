@@ -10,6 +10,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { loadPilotAgreement, parseStored } from "@/lib/pilot-agreement";
 import { SignForm } from "./SignForm";
 import { PrivacyBody } from "@/components/PrivacyBody";
+import { viewerIsFounder } from "@/lib/founder";
 
 /** Writes "opened" to the signing record, at most every 30 minutes. */
 async function noteOpened(businessId: string) {
@@ -44,6 +45,12 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
         <section className={`rounded-2xl px-4 py-3 text-[15px] font-semibold ${complete ? "bg-brand-light text-brand-dark" : "bg-amber-50 text-amber-900"}`}>
           {complete ? `✅ ${t.agreementComplete}` : `⏳ ${fill(t.agreementWaiting, longDate(new Date(row.owner_signed_at), lang))}`}
         </section>
+        {!complete && row.status === "owner_signed" && (await viewerIsFounder()) && (
+          // Only the founder sees this: a shortcut to counter-sign in HQ.
+          <Link href={`/founder/agreements/${row.id}`} data-testid="founder-countersign" className="flex items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-white px-4 py-3 font-semibold text-ink active:bg-gray-50">
+            ✍️ Counter-sign as Cuadrix (HQ)
+          </Link>
+        )}
         <a href="/agreement/pdf" target="_blank" className="btn-primary flex items-center justify-center gap-2">📄 {t.agreementDownload}</a>
         <article className="card space-y-3 text-[15px] leading-relaxed">
           <h2 className="text-lg font-bold">{doc.title}</h2>

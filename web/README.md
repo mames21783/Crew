@@ -111,6 +111,8 @@ In Supabase → SQL Editor, run `web/supabase/migrations/0014_agreements.sql` on
 
 Owners see **Firma tu acuerdo de prueba** on Inicio (and **Ajustes → Acuerdo con Cuadrix**). They read it, tap three boxes to initial, sign with their finger (or just their typed name) and tap **Firmar acuerdo**. You counter-sign in **Cuadrix HQ → Agreements**. Both of you can then download the signed PDF, which ends with a signing record (times, IPs, devices and a fingerprint of the exact text). To show your phone number in the agreement, set `contactPhone` in `web/src/config/brand.ts`. Plain-language template, not legal advice.
 
+When you counter-sign, the owner automatically gets a WhatsApp from the Cuadrix number with the link to their signed copy (template `cuadrix_agreement_signed_*`, sent to the business phone). It needs the WhatsApp setup in section 11, including **Send templates to Meta** again so Meta approves this new one. If WhatsApp isn't ready, HQ says so and the owner still sees it signed on Inicio. As a founder you also see a **Counter-sign as Cuadrix (HQ)** button on your own /agreement screen while one is waiting.
+
 ### 10. Owner logos
 
 In Supabase → SQL Editor, run `web/supabase/migrations/0015_business_logo.sql` once (in the **cuadrix-test** project too). It adds the logo to each business and a public "logos" storage bucket (PNG, JPG or WebP, 1 MB at most; the phone shrinks pictures to about 600 px first). Until it's run, the app shows the business name with no logo and Ajustes → Tu logo says logos will be ready soon.

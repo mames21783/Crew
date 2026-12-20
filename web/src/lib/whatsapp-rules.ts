@@ -102,7 +102,7 @@ export function validTwilioSignature(authToken: string, signature: string | null
 // Templates: the messages Meta must approve before Cuadrix can start a chat.
 // ----------------------------------------------------------------------------
 
-export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert";
+export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed";
 export type TemplateLang = "en" | "es";
 
 export type TemplateDef = {
@@ -157,6 +157,16 @@ export const TEMPLATES: TemplateDef[] = [
     key: "owner_alert", lang: "en", name: `cuadrix_owner_alert_en_${V}`,
     body: "You have a new message from {{1}}:\n\n{{2}}\n\nOpen it in Cuadrix to answer: {{3}}\n\nIf you reply in this chat, your customer won't get it.",
     sample: { "1": "Sarah Mitchell", "2": "Perfect. Can you start after the 5th?", "3": "https://cuadrix.app/messages/5c1d" },
+  },
+  {
+    key: "agreement_signed", lang: "es", name: `cuadrix_agreement_signed_es_${V}`,
+    body: "Hola {{1}}, Cuadrix ya firmó tu acuerdo de prueba, así que está completo. Tu copia firmada está aquí: {{2}}\n\nGracias por probar Cuadrix.",
+    sample: { "1": "Luis", "2": "https://cuadrix.app/agreement" },
+  },
+  {
+    key: "agreement_signed", lang: "en", name: `cuadrix_agreement_signed_en_${V}`,
+    body: "Hi {{1}}, Cuadrix signed your pilot agreement, so it is now complete. Your signed copy is here: {{2}}\n\nThank you for trying Cuadrix.",
+    sample: { "1": "Luis", "2": "https://cuadrix.app/agreement" },
   },
 ];
 
