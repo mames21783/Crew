@@ -297,6 +297,12 @@
         "recovery": {
           "subject": "Tu código para entrar / Your sign-in code",
           "content_path": "./supabase/templates/login-code.html"
+        },
+        // Adding an email in Settings (owners who started with their cell number).
+        // Paste into Supabase -> Authentication -> Emails -> "Change email address".
+        "email_change": {
+          "subject": "Confirma tu correo / Confirm your email",
+          "content_path": "./supabase/templates/email-change-code.html"
         }
       },
 
@@ -313,9 +319,13 @@
     "sms": {
       // Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.
       // To block new signups only, set enable_signup = false under [auth] instead.
-      "enabled": false,
+      // On locally so the click-through can test text sign-in; no real text is ever sent
+      // because every test number below has a fixed code.
+      "enabled": true,
       // If enabled, users need to confirm their phone number before signing in.
-      "enable_confirmations": false,
+      // Must stay on (also in the live project): when off, a number added in Settings is
+      // saved without its code being checked.
+      "enable_confirmations": true,
       // Template for sending OTP to users
       "template": "Your code is {{ .Code }}",
       // Controls the minimum amount of time that must pass before sending another sms otp.
@@ -323,17 +333,21 @@
 
       // Use pre-defined map of phone number to OTP for testing.
       // Keys are the phone number with country code and without the + prefix.
-      // "test_otp": {
-      //   "14152127777": "123456"
-      // },
+      // Fake 555 numbers used by e2e/click-through.mjs.
+      "test_otp": {
+        "19145550142": "123456",
+        "19145550143": "123456",
+        "19145550144": "123456"
+      },
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
+      // Local only: placeholder values, never real keys. Only the test numbers above work.
+      // The live project uses Twilio Verify, set up in the Supabase dashboard.
       "twilio": {
-        "enabled": false,
-        "account_sid": "",
-        "message_service_sid": "",
-        // DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
-        "auth_token": "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
+        "enabled": true,
+        "account_sid": "AClocal-test-only",
+        "message_service_sid": "MGlocal-test-only",
+        "auth_token": "local-test-only"
       }
     },
 

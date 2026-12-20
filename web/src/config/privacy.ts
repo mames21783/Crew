@@ -1,8 +1,8 @@
 // ============================================================
 //  PRIVACY NOTE: the words on the /privacy page, in both languages.
 //  Keep this in step with the pilot privacy note doc. If the app
-//  starts using a new service (for example texting through
-//  Twilio), add it to `services` and change `updated`.
+//  starts using a new service, add it to `services` and change
+//  `updated`.
 // ============================================================
 import type { Lang } from "@/lib/dictionary";
 
@@ -62,6 +62,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
     services: [
       { name: "Supabase", does: "Base de datos y códigos para entrar", gets: "Todo lo anterior, guardado de forma segura" },
       { name: "Vercel", does: "Aloja la app", gets: "Las páginas que usted abre" },
+      {
+        name: "Twilio",
+        does: "Envía su código para entrar por mensaje de texto o WhatsApp, si usted elige recibirlo así",
+        gets: "Su número de celular y el código. Si elige WhatsApp, el mensaje también pasa por WhatsApp (Meta).",
+      },
       {
         name: "Anthropic (Claude)",
         does: "IA que prepara borradores de presupuestos",
@@ -145,6 +150,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
     services: [
       { name: "Supabase", does: "Database and sign-in codes", gets: "Everything above, stored securely" },
       { name: "Vercel", does: "Hosts the app", gets: "Pages you open" },
+      {
+        name: "Twilio",
+        does: "Sends your sign-in code by text message or WhatsApp, if you choose to get it that way",
+        gets: "Your cell number and the code. If you choose WhatsApp, the message also goes through WhatsApp (Meta).",
+      },
       {
         name: "Anthropic (Claude)",
         does: "AI that drafts estimates",

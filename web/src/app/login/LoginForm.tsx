@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { fill, type Dict } from "@/lib/dictionary";
@@ -13,9 +13,24 @@ type AuthError = { status?: number; code?: string; message?: string };
 
 /** Seconds to wait between codes (Supabase refuses a new one sooner). */
 const WAIT_SECONDS = 60;
-/** A code is good for an hour, so a code sent within that time can still be used. */
-const CODE_LIFE_MS = 60 * 60 * 1000;
+/** How long a code works: an hour by email, 10 minutes by text or WhatsApp (Twilio Verify). */
+const CODE_LIFE_MS: Record<LoginMethod, number> = {
+  email: 60 * 60 * 1000,
+  phone: 10 * 60 * 1000,
+  whatsapp: 10 * 60 * 1000,
+};
 const LAST_SENT_KEY = "cuadrix.lastCodeSent";
+/** The way this phone last chose to get its code, so it's picked next time. */
+const METHOD_KEY = "cuadrix.loginMethod";
+
+function savedMethod(): string | null {
+  try {
+    return localStorage.getItem(METHOD_KEY);
+  } catch {
+    return null;
+  }
+}
+const noSubscribe = () => () => {};
 
 function isRateLimit(error: AuthError) {
   const msg = (error.message ?? "").toLowerCase();
@@ -50,7 +65,11 @@ function explain(t: Dict, error: AuthError) {
 
 export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
   const router = useRouter();
-  const [method, setMethod] = useState<LoginMethod>(methods[0]);
+  // Start on the way this phone used last time (null on the server, so the page matches it).
+  const saved = useSyncExternalStore(noSubscribe, savedMethod, () => null);
+  const [chosen, setMethod] = useState<LoginMethod | null>(null);
+  const method: LoginMethod = chosen ?? (methods.find((m) => m === saved) || methods[0]);
+  const isPhone = method !== "email";
   const [step, setStep] = useState<Step>("contact");
   const [contact, setContact] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -62,6 +81,20 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
   const [nextSendAt, setNextSendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const waitLeft = Math.max(0, Math.ceil((nextSendAt - now) / 1000));
+
+  function pickMethod(m: LoginMethod) {
+    // Text and WhatsApp both use the cell number, so keep it when switching between them.
+    if ((m === "email") !== (method === "email")) setContact("");
+    setMethod(m);
+    setError(null);
+    try {
+      localStorage.setItem(METHOD_KEY, m);
+    } catch {
+      // Private mode: it just won't be remembered.
+    }
+  }
+
+  const sentNotice = method === "email" ? t.alreadySent : method === "whatsapp" ? t.alreadySentWhatsapp : t.alreadySentText;
 
   useEffect(() => {
     if (nextSendAt <= Date.now()) return;
@@ -75,7 +108,7 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
   }
 
   /** Go to the code box, telling the person to use the code already in their inbox. */
-  function openCodeBox(target: string, sentAt: number, message: string | null = t.alreadySent) {
+  function openCodeBox(target: string, sentAt: number, message: string | null = sentNotice) {
     setSentTo(target);
     setCode("");
     setNotice(message);
@@ -86,7 +119,7 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
   /** The email or phone as Supabase wants it, or null (and an error shown) if it isn't valid. */
   function checkedContact(): string | null {
     const target = contact.trim();
-    if (method === "phone") {
+    if (isPhone) {
       const phone = normalizePhone(target);
       if (!phone) setError(t.loginError);
       return phone || null;
@@ -122,8 +155,11 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
     if (prev && Date.now() - prev < WAIT_SECONDS * 1000) return openCodeBox(target, prev);
     setBusy(true);
     const { error } =
-      method === "phone"
-        ? await supabase.auth.signInWithOtp({ phone: target })
+      isPhone
+        ? await supabase.auth.signInWithOtp({
+            phone: target,
+            options: { channel: method === "whatsapp" ? "whatsapp" : "sms" },
+          })
         : await supabase.auth.signInWithOtp({
             email: target,
             options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
@@ -133,8 +169,8 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
       if (isRateLimit(error)) {
         console.warn("Sign-in code not sent: rate limit", error.message);
         // A code they already got still works for an hour, so always open the code box.
-        const recent = prev && Date.now() - prev < CODE_LIFE_MS;
-        return openCodeBox(target, Date.now(), recent ? t.alreadySent : t.tooManyTries);
+        const recent = prev && Date.now() - prev < CODE_LIFE_MS[method];
+        return openCodeBox(target, Date.now(), recent ? sentNotice : isPhone ? t.tooManyTriesPhone : t.tooManyTries);
       }
       console.error("Sign-in code request failed", error);
       return setError(explain(t, error));
@@ -155,7 +191,8 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
     setBusy(true);
     const supabase = createClient();
     const { error } =
-      method === "phone"
+      // A WhatsApp code is checked the same way as a text code.
+      isPhone
         ? await supabase.auth.verifyOtp({ phone: sentTo, token, type: "sms" })
         : await supabase.auth.verifyOtp({ email: sentTo, token, type: "email" });
     if (error) {
@@ -171,7 +208,7 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
       <form onSubmit={verify} className="mt-5 space-y-4">
         <p className="text-sm text-gray-700">
           {t.codeSentTo}{" "}
-          <strong>{method === "phone" ? formatPhone(sentTo) : sentTo}</strong>{" "}
+          <strong>{isPhone ? formatPhone(sentTo) : sentTo}</strong>{" "}
           <button
             type="button"
             className="font-semibold text-brand underline"
@@ -216,40 +253,41 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
   return (
     <form onSubmit={sendCode} className="mt-5 space-y-4">
       {methods.length > 1 && (
-        <div className="grid grid-cols-2 gap-2">
-          {methods.map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => {
-                setMethod(m);
-                setContact("");
-                setError(null);
-              }}
-              className={`rounded-xl px-3 py-2 text-sm font-semibold ${
-                method === m ? "bg-brand-light text-brand" : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              {m === "phone" ? t.usePhone : t.useEmail}
-            </button>
-          ))}
-        </div>
+        <fieldset>
+          <legend className="field-label">{t.howToGetCode}</legend>
+          <div className={`grid gap-2 ${methods.length > 2 ? "grid-cols-3" : "grid-cols-2"}`}>
+            {methods.map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={method === m}
+                onClick={() => pickMethod(m)}
+                className={`rounded-xl px-3 py-2 text-sm font-semibold ${
+                  method === m ? "bg-brand-light text-brand ring-2 ring-brand" : "bg-gray-100 text-gray-600"
+                }`}
+              >
+                {m === "phone" ? t.usePhone : m === "whatsapp" ? t.useWhatsapp : t.useEmail}
+              </button>
+            ))}
+          </div>
+        </fieldset>
       )}
       <div>
         <label htmlFor="contact" className="field-label">
-          {method === "phone" ? t.phoneLabel : t.emailLabel}
+          {isPhone ? t.phoneLabel : t.emailLabel}
         </label>
         <input
           id="contact"
           className="field-input"
-          type={method === "phone" ? "tel" : "email"}
-          inputMode={method === "phone" ? "tel" : "email"}
-          autoComplete={method === "phone" ? "tel" : "email"}
-          placeholder={method === "phone" ? "(914) 555-0187" : "nombre@correo.com"}
+          type={isPhone ? "tel" : "email"}
+          inputMode={isPhone ? "tel" : "email"}
+          autoComplete={isPhone ? "tel" : "email"}
+          placeholder={isPhone ? "(914) 555-0187" : "nombre@correo.com"}
           value={contact}
           onChange={(e) => setContact(e.target.value)}
           required
         />
+        {isPhone && methods.includes("email") && <p className="mt-2 text-xs text-gray-500">{t.phoneSameAccount}</p>}
       </div>
       {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       <button className="btn-primary" disabled={busy}>

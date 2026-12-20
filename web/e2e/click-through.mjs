@@ -401,6 +401,33 @@ await step("tu-negocio-report", async () => {
 
 await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
 await step("settings", async () => { await go("/settings"); await see("Ajustes"); });
+
+// ---------- Codes by text / WhatsApp (local mode only: fixed test numbers, nothing is sent) ----------
+const PHONE_LOGIN = process.env.PHONE_LOGIN === "1";
+const TEST_CODE = "123456";
+/** Type a cell number on the sign-in page, ask for the code, type the fixed test code. */
+async function signInByPhone(way, number) {
+  await go("/login");
+  await page.getByRole("button", { name: way, exact: true }).click();
+  await page.getByLabel(/celular/i).fill(number);
+  await tap(/Enviar código/);
+  await page.getByLabel("Código").fill(TEST_CODE);
+  await tap(/^Entrar$/);
+}
+if (PHONE_LOGIN) {
+  await step("settings-email-owner-adds-cell-number", async () => {
+    await go("/settings");
+    await see("Cómo entras");
+    await tap(/Agregar celular/);
+    await page.getByLabel("Celular nuevo").fill("(914) 555-0142");
+    await tap(/Enviar código/);
+    await see("Escribe el código que enviamos a");
+    await page.getByLabel("Código").fill(TEST_CODE);
+    await tap(/Confirmar/);
+    await see("Ya puedes entrar con tu celular");
+    await see("(914) 555-0142");
+  });
+}
 await step("settings-prices", async () => { await go("/settings/prices"); });
 await step("plan", async () => { await go("/plan"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
@@ -486,6 +513,64 @@ await step("sign-out-leaves-other-phone-signed-in", async () => {
   await see("Ajustes", secondPhone);
   await secondPhone.context().close();
 });
+
+if (PHONE_LOGIN) {
+  await step("sign-in-page-offers-email-text-whatsapp", async () => {
+    await go("/login");
+    await see("¿Cómo quieres recibir tu código?");
+    for (const way of ["Correo", "Texto", "WhatsApp"]) await page.getByRole("button", { name: way, exact: true }).waitFor();
+    await page.getByRole("button", { name: "Texto", exact: true }).click();
+    await see("agrega tu celular en Ajustes");
+  });
+  await step("sign-in-by-text-reaches-same-account", async () => {
+    await signInByPhone("Texto", "914-555-0142");
+    await page.waitForURL(/\/home|\/onboarding/);
+    if (/onboarding/.test(page.url())) throw new Error("text sign-in made a second, empty account");
+    await see("Miguel");
+  });
+  await step("sign-in-remembers-text-choice", async () => {
+    await go("/settings");
+    await tap(/Salir|Cerrar sesión/);
+    await page.waitForURL(/\/login/);
+    await see("Tu número de celular");
+  });
+  await step("new-owner-signs-up-by-whatsapp", async () => {
+    await signInByPhone("WhatsApp", "(914) 555-0143");
+    await page.waitForURL(/\/onboarding/);
+    await page.fill("#name", "WhatsApp Roofing TEST");
+    await tap(/Guardar y seguir/);
+    await page.waitForURL(/\/home/);
+  });
+  await step("phone-owner-adds-email", async () => {
+    const newEmail = `wa-${run}@cuadrix-test.local`;
+    await go("/settings");
+    await see("Sin correo");
+    await tap(/Agregar correo/);
+    await page.getByLabel("Correo nuevo").fill(newEmail);
+    await tap(/Enviar código/);
+    await see("Escribe el código que enviamos a");
+    // Local Supabase keeps sent emails in Mailpit; read the code from there.
+    let token = "";
+    for (let i = 0; i < 20 && !token; i++) {
+      const list = await fetch(`http://127.0.0.1:54324/api/v1/search?query=to:${encodeURIComponent(newEmail)}`).then((r) => r.json()).catch(() => null);
+      const id = list?.messages?.[0]?.ID;
+      if (id) {
+        const msg = await fetch(`http://127.0.0.1:54324/api/v1/message/${id}`).then((r) => r.json());
+        token = (msg.Text || msg.HTML || "").match(/\b(\d{6})\b/)?.[1] ?? "";
+      }
+      if (!token) await page.waitForTimeout(500);
+    }
+    if (!token) throw new Error("no confirmation email arrived");
+    await page.getByLabel("Código").fill(token);
+    await tap(/Confirmar/);
+    await see("Ya puedes entrar con tu correo");
+    await see(newEmail);
+    await go("/settings");
+    await tap(/Salir|Cerrar sesión/);
+    await page.waitForURL(/\/login/);
+    await page.evaluate(() => localStorage.clear());
+  });
+}
 
 // ---------- Cuadrix HQ and admin mode (run-local.sh makes FOUNDER_EMAIL the founder) ----------
 const FOUNDER_EMAIL = process.env.FOUNDER_EMAIL || "";
