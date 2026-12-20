@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { ChevronRightIcon } from "@/components/Icons";
 import { brand } from "@/config/brand";
-import { getViewer, requireBusiness } from "@/lib/data";
+import { getViewer, readDb, requireBusiness } from "@/lib/data";
+import { loadPilotAgreement } from "@/lib/pilot-agreement";
 import { getT } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PageHeader } from "@/components/PageHeader";
 import { TradePicker } from "@/components/TradePicker";
 import { viewerIsFounder } from "@/lib/founder";
+import { phoneLoginOn } from "@/lib/env";
 import { updateBusiness, updateTrades } from "./actions";
+import { SignInWays } from "./SignInWays";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const { saved, error } = await searchParams;
@@ -17,6 +20,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   const viewer = await getViewer();
   const { lang, t } = await getT();
   const founder = await viewerIsFounder();
+  const agreement = await loadPilotAgreement(await readDb(), business.id);
 
   return (
     <main>
@@ -74,6 +78,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
       </Link>
 
+      <Link href="/agreement" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">📝</span>
+        <span className="flex-1 font-semibold">{t.agreementLink}</span>
+        {agreement && agreement !== "missing" && (
+          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${agreement.status === "complete" ? "bg-brand-light text-brand-dark" : "bg-amber-100 text-amber-900"}`}>
+            {agreement.status === "complete" ? t.agreementDoneBadge : t.agreementWaitingBadge}
+          </span>
+        )}
+        {agreement === null && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">{t.agreementToSign}</span>}
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
+
       <Link href="/help" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
         <span className="text-xl" aria-hidden="true">💬</span>
         <span className="flex-1 font-semibold">{t.helpLink}</span>
@@ -93,6 +109,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <span className="flex-1 font-semibold">{t.privacyLink}</span>
         <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
       </Link>
+
+      {!support && <SignInWays t={t} email={viewer.email} phone={viewer.phone} phoneOn={phoneLoginOn} />}
 
       {!support && (
         <section className="card mx-4 mt-4">

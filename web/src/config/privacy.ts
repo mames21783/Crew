@@ -1,8 +1,8 @@
 // ============================================================
 //  PRIVACY NOTE: the words on the /privacy page, in both languages.
 //  Keep this in step with the pilot privacy note doc. If the app
-//  starts using a new service (for example texting through
-//  Twilio), add it to `services` and change `updated`.
+//  starts using a new service, add it to `services` and change
+//  `updated`.
 // ============================================================
 import type { Lang } from "@/lib/dictionary";
 
@@ -43,6 +43,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Cuando su cliente responde un presupuesto: el nombre que escribe y si lo aceptó o rechazó.",
           "Sus facturas: partidas, totales y si están pagadas, cuándo y cómo. Nunca guardamos números de tarjeta ni de cuenta de banco.",
           "Su plan de Cuadrix y sus pagos del plan. La tarjeta la guarda Stripe, no nosotros.",
+          "Cuando firma su acuerdo con Cuadrix en la app: el texto que firmó, su nombre, sus iniciales, su firma dibujada si la hace, la fecha y hora, su correo o teléfono de entrada, su dirección IP y el tipo de teléfono o navegador. Lo guardamos como prueba de la firma, para usted y para nosotros.",
           "Los mensajes de WhatsApp entre usted y sus clientes que pasan por el número de Cuadrix: lo que se escribió, su traducción, la hora y si se entregó. No guardamos fotos ni archivos.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Cuántas veces usa la IA y la voz, para saber lo que nos cuesta. No guardamos sus grabaciones.",
@@ -63,6 +64,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Supabase", does: "Base de datos y códigos para entrar", gets: "Todo lo anterior, guardado de forma segura" },
       { name: "Vercel", does: "Aloja la app", gets: "Las páginas que usted abre" },
       {
+        name: "Twilio",
+        does: "Envía su código para entrar por texto o WhatsApp, si usted lo elige, y envía y recibe los mensajes de WhatsApp con sus clientes desde el número de Cuadrix",
+        gets: "Su número de celular y el código. El número de su cliente y cada mensaje que usted le manda o que su cliente le contesta.",
+      },
+      {
         name: "Anthropic (Claude)",
         does: "IA que prepara borradores de presupuestos y traduce los mensajes con sus clientes",
         gets: "Lo que usted escribe o dice para ese presupuesto, y cada mensaje que hay que traducir. No se usa para entrenar su IA.",
@@ -78,14 +84,9 @@ export const privacy: Record<Lang, PrivacyNote> = {
         gets: "Sus datos para abrir su cuenta de Stripe, el total de cada factura y el correo de su cliente. Su cliente escribe su tarjeta o banco directo en Stripe.",
       },
       {
-        name: "Twilio",
-        does: "Envía y recibe los mensajes de WhatsApp desde el número de Cuadrix",
-        gets: "El número de su cliente y cada mensaje que usted le manda o que su cliente le contesta.",
-      },
-      {
         name: "Meta (WhatsApp)",
         does: "Entrega los mensajes de WhatsApp",
-        gets: "El número de su cliente, el nombre de su negocio y cada mensaje, como en cualquier chat de WhatsApp.",
+        gets: "Su número o el de su cliente, el nombre de su negocio y cada mensaje, como en cualquier chat de WhatsApp.",
       },
     ],
     servicesAfter:
@@ -136,6 +137,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "When your customer answers an estimate: the name they type and whether they accepted or declined.",
           "Your invoices: line items, totals, and whether, when and how they were paid. We never keep card or bank account numbers.",
           "Your Cuadrix plan and plan payments. Stripe keeps your card, not us.",
+          "When you sign your agreement with Cuadrix in the app: the text you signed, your name, your initials, your drawn signature if you draw one, the date and time, your sign-in email or phone, your IP address and the kind of phone or browser. We keep it as proof of the signature, for you and for us.",
           "WhatsApp messages between you and your customers that go through the Cuadrix number: what was written, its translation, the time and whether it was delivered. We don't keep photos or files.",
           "The messages you send us in Help, and our answers.",
           "How often you use the AI and voice features, so we know what they cost us. We don't keep your recordings.",
@@ -156,6 +158,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Supabase", does: "Database and sign-in codes", gets: "Everything above, stored securely" },
       { name: "Vercel", does: "Hosts the app", gets: "Pages you open" },
       {
+        name: "Twilio",
+        does: "Sends your sign-in code by text or WhatsApp, if you choose that, and sends and receives WhatsApp messages with your customers from the Cuadrix number",
+        gets: "Your cell number and the code. Your customer's number and each message you send them or they send back.",
+      },
+      {
         name: "Anthropic (Claude)",
         does: "AI that drafts estimates and translates messages with your customers",
         gets: "What you type or say for that estimate, and each message that needs translating. It is not used to train their AI.",
@@ -171,14 +178,9 @@ export const privacy: Record<Lang, PrivacyNote> = {
         gets: "Your details to open your Stripe account, each invoice total and your customer's email. Your customer types their card or bank details straight into Stripe.",
       },
       {
-        name: "Twilio",
-        does: "Sends and receives WhatsApp messages from the Cuadrix number",
-        gets: "Your customer's number and each message you send them or they send back.",
-      },
-      {
         name: "Meta (WhatsApp)",
         does: "Delivers WhatsApp messages",
-        gets: "Your customer's number, your business name and each message, like any WhatsApp chat.",
+        gets: "Your number or your customer's, your business name and each message, like any WhatsApp chat.",
       },
     ],
     servicesAfter:

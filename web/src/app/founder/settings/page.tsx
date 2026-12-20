@@ -94,7 +94,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/founder
           {wa === "ok" && <Notice tone="good">Sent {String(n ?? 0)} template(s) to Meta. Approval usually takes minutes to a day.</Notice>}
           {wa === "error" && <Notice tone="bad">Some templates failed. See the list below and the Vercel logs.</Notice>}
           <ul className="divide-y divide-line">
-            <Check ok={whatsappConfigured} label={`Twilio keys (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN) · number ${WHATSAPP_NUMBER}`} fix="Twilio Console → Account Info, then add both in Vercel (web/README.md step 9)." />
+            <Check ok={whatsappConfigured} label={`Twilio keys (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN) · number ${WHATSAPP_NUMBER}`} fix="Twilio Console → Account Info, then add both in Vercel (web/README.md step 10)." />
             <Check ok={!inboxTable.error} label="Inbox setup file (0016_whatsapp_inbox.sql)" fix="Run it in Supabase → SQL Editor." />
           </ul>
           <p className="mt-2 text-xs text-muted">

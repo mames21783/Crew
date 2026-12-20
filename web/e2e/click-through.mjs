@@ -468,10 +468,74 @@ await step("tu-negocio-report", async () => {
 
 await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
 await step("settings", async () => { await go("/settings"); await see("Ajustes"); });
+
+// ---------- Codes by text / WhatsApp (local mode only: fixed test numbers, nothing is sent) ----------
+const PHONE_LOGIN = process.env.PHONE_LOGIN === "1";
+const TEST_CODE = "123456";
+/** Type a cell number on the sign-in page, ask for the code, type the fixed test code. */
+async function signInByPhone(way, number) {
+  await go("/login");
+  await page.getByRole("button", { name: way, exact: true }).click();
+  await page.getByLabel(/celular/i).fill(number);
+  await tap(/Enviar código/);
+  await page.getByLabel("Código").fill(TEST_CODE);
+  await tap(/^Entrar$/);
+}
+if (PHONE_LOGIN) {
+  await step("settings-email-owner-adds-cell-number", async () => {
+    await go("/settings");
+    await see("Cómo entras");
+    await tap(/Agregar celular/);
+    await page.getByLabel("Celular nuevo").fill("(914) 555-0142");
+    await tap(/Enviar código/);
+    await see("Escribe el código que enviamos a");
+    await page.getByLabel("Código").fill(TEST_CODE);
+    await tap(/Confirmar/);
+    await see("Ya puedes entrar con tu celular");
+    await see("(914) 555-0142");
+  });
+}
 await step("settings-prices", async () => { await go("/settings/prices"); });
 await step("plan", async () => { await go("/plan"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
 await step("privacy", async () => { await go("/privacy"); });
+await step("pilot-agreement-card-on-home", async () => {
+  await go("/home");
+  await see("Firma tu acuerdo de prueba");
+});
+await step("pilot-agreement-sign-on-phone", async () => {
+  await link(/Firma tu acuerdo de prueba/);
+  await page.waitForURL(/\/agreement/);
+  await see("Acuerdo de Prueba Piloto de Cuadrix");
+  if ((await page.locator("#sign_name").inputValue()) !== "Miguel Prueba") throw new Error("owner's name not filled in");
+  if ((await page.locator("#initials").inputValue()) !== "MP") throw new Error("initials not suggested");
+  // Can't sign until every part that needs initials has them.
+  if (!(await page.getByRole("button", { name: /Firmar acuerdo/ }).isDisabled())) throw new Error("sign button should wait for initials");
+  for (const n of [3, 8, 9]) await page.getByTestId(`initial-${n}`).click();
+  // Draw a signature with a finger (touch pointer events, like a phone).
+  await page.getByTestId("signature-pad").evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const fire = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: r.left + x, clientY: r.top + y }));
+    fire("pointerdown", 20, 80);
+    for (const [x, y] of [[60, 30], [110, 90], [160, 40], [220, 100], [280, 50]]) fire("pointermove", x, y);
+    fire("pointerup", 280, 50);
+  });
+  await page.getByRole("button", { name: "Borrar" }).waitFor();
+  await page.getByLabel("Acepto firmar de forma electrónica").check();
+  await page.getByLabel(/Leí el aviso de privacidad/).check();
+  await tap(/Firmar acuerdo/);
+  await see("Falta la firma de Cuadrix");
+  const rows = await admin(`cuadrix_agreements?select=owner_initials,owner_initialed,owner_signature_png,owner_ip,status&business_id=not.is.null&owner_sign_name=eq.Miguel%20Prueba&order=created_at.desc&limit=1`, { rest: true });
+  const r = rows[0];
+  if (!r || r.status !== "owner_signed" || r.owner_initials !== "MP" || r.owner_initialed.length !== 3) throw new Error(`agreement not saved right: ${JSON.stringify(r).slice(0, 200)}`);
+  if (!r.owner_signature_png.startsWith("data:image/png;base64,")) throw new Error("drawn signature not saved");
+});
+await step("pilot-agreement-pdf", async () => {
+  const res = await page.request.get(`${BASE}/agreement/pdf`);
+  const body = await res.body();
+  if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
+  fs.writeFileSync(path.join(OUT, "agreement-owner-signed.pdf"), body);
+});
 await step("english-switch", async () => {
   await go("/home");
   await page.getByRole("button", { name: "EN" }).first().click();
@@ -537,6 +601,64 @@ await step("sign-out-leaves-other-phone-signed-in", async () => {
   await secondPhone.context().close();
 });
 
+if (PHONE_LOGIN) {
+  await step("sign-in-page-offers-email-text-whatsapp", async () => {
+    await go("/login");
+    await see("¿Cómo quieres recibir tu código?");
+    for (const way of ["Correo", "Texto", "WhatsApp"]) await page.getByRole("button", { name: way, exact: true }).waitFor();
+    await page.getByRole("button", { name: "Texto", exact: true }).click();
+    await see("agrega tu celular en Ajustes");
+  });
+  await step("sign-in-by-text-reaches-same-account", async () => {
+    await signInByPhone("Texto", "914-555-0142");
+    await page.waitForURL(/\/home|\/onboarding/);
+    if (/onboarding/.test(page.url())) throw new Error("text sign-in made a second, empty account");
+    await see("Miguel");
+  });
+  await step("sign-in-remembers-text-choice", async () => {
+    await go("/settings");
+    await tap(/Salir|Cerrar sesión/);
+    await page.waitForURL(/\/login/);
+    await see("Tu número de celular");
+  });
+  await step("new-owner-signs-up-by-whatsapp", async () => {
+    await signInByPhone("WhatsApp", "(914) 555-0143");
+    await page.waitForURL(/\/onboarding/);
+    await page.fill("#name", "WhatsApp Roofing TEST");
+    await tap(/Guardar y seguir/);
+    await page.waitForURL(/\/home/);
+  });
+  await step("phone-owner-adds-email", async () => {
+    const newEmail = `wa-${run}@cuadrix-test.local`;
+    await go("/settings");
+    await see("Sin correo");
+    await tap(/Agregar correo/);
+    await page.getByLabel("Correo nuevo").fill(newEmail);
+    await tap(/Enviar código/);
+    await see("Escribe el código que enviamos a");
+    // Local Supabase keeps sent emails in Mailpit; read the code from there.
+    let token = "";
+    for (let i = 0; i < 20 && !token; i++) {
+      const list = await fetch(`http://127.0.0.1:54324/api/v1/search?query=to:${encodeURIComponent(newEmail)}`).then((r) => r.json()).catch(() => null);
+      const id = list?.messages?.[0]?.ID;
+      if (id) {
+        const msg = await fetch(`http://127.0.0.1:54324/api/v1/message/${id}`).then((r) => r.json());
+        token = (msg.Text || msg.HTML || "").match(/\b(\d{6})\b/)?.[1] ?? "";
+      }
+      if (!token) await page.waitForTimeout(500);
+    }
+    if (!token) throw new Error("no confirmation email arrived");
+    await page.getByLabel("Código").fill(token);
+    await tap(/Confirmar/);
+    await see("Ya puedes entrar con tu correo");
+    await see(newEmail);
+    await go("/settings");
+    await tap(/Salir|Cerrar sesión/);
+    await page.waitForURL(/\/login/);
+    await page.evaluate(() => localStorage.clear());
+  });
+}
+
 // ---------- Cuadrix HQ and admin mode (run-local.sh makes FOUNDER_EMAIL the founder) ----------
 const FOUNDER_EMAIL = process.env.FOUNDER_EMAIL || "";
 if (FOUNDER_EMAIL) {
@@ -573,6 +695,25 @@ if (FOUNDER_EMAIL) {
     await link(/^Exit$/);
     await page.waitForURL(/\/founder\/owners\//);
     await see("opened the app");
+  });
+  await step("hq-countersigns-agreement", async () => {
+    await see("your turn to counter-sign");
+    await link(/your turn to counter-sign/);
+    await page.waitForURL(/\/founder\/agreements\//);
+    await see("Counter-sign for Cuadrix");
+    await page.fill("#sign_name", "Michael Founder TEST");
+    await page.locator('input[name="consent"]').check();
+    await tap(/^Counter-sign$/);
+    await see("Cuadrix signed");
+    const rows = await admin(`cuadrix_agreements?select=status&business_id=eq.${businessId}`, { rest: true });
+    if (rows[0]?.status !== "complete") throw new Error("agreement not complete");
+  });
+  await step("hq-signed-pdf", async () => {
+    const id = page.url().split("/").pop();
+    const res = await page.request.get(`${BASE}/founder/agreements/${id}/pdf`);
+    const body = await res.body();
+    if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
+    fs.writeFileSync(path.join(OUT, "agreement-both-signed.pdf"), body);
   });
 }
 
