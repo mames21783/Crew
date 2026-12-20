@@ -105,6 +105,19 @@ async function signInToken(email) {
   return link.hashed_token ?? link.properties?.hashed_token;
 }
 
+// A made-up job-site photo (a colored square with a word), for before/after photos.
+async function fakePhoto(on, color, word) {
+  const dataUrl = await on.evaluate(([c0, w]) => {
+    const c = document.createElement("canvas");
+    c.width = 800; c.height = 600;
+    const x = c.getContext("2d");
+    x.fillStyle = c0; x.fillRect(0, 0, 800, 600);
+    x.fillStyle = "#fff"; x.font = "bold 120px sans-serif"; x.fillText(w, 120, 340);
+    return c.toDataURL("image/png");
+  }, [color, word]);
+  return { name: `${word}.png`, mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1], "base64") };
+}
+
 // ---------- the click-through ----------
 let customerA, customerB, estimateId, estimateToken, invoiceId, ownerId, secondPhone;
 
@@ -547,6 +560,9 @@ await step("crew-member-joins-from-invite", async () => {
   await p.getByTestId("clock-out").waitFor();
   await p.getByRole("button", { name: /Empecé/ }).click();
   await see("Terminé", p);
+  // A "before" photo from the crew's phone.
+  await p.getByTestId("job-photo-input-before").setInputFiles(await fakePhoto(p, "#92400e", "ANTES"));
+  await p.getByTestId("job-photos-before").getByTestId("job-photo").first().waitFor({ timeout: 15000 });
   // Straight from the database with the crew member's own sign-in: only the customer of their job,
   // no business row (prices), no estimates, no plan.
   if (process.env.SUPABASE_PUBLISHABLE_KEY) {
@@ -581,6 +597,10 @@ await step("owner-sees-crew-started", async () => {
   await go(`/schedule/${jobId}`);
   await see("En curso");
   await page.getByTestId("job-labor").waitFor();
+  // The owner sees the crew's "before" photo and adds an "after" one.
+  await page.getByTestId("job-photos-before").getByTestId("job-photo").first().waitFor();
+  await page.getByTestId("job-photo-input-after").setInputFiles(await fakePhoto(page, "#047857", "DESPUES"));
+  await page.getByTestId("job-photos-after").getByTestId("job-photo").first().waitFor({ timeout: 15000 });
   await go("/team");
   await see("Tiene la app");
 });
@@ -641,6 +661,23 @@ await step("bill-the-rest", async () => {
   await tap(/Cobrar el resto/);
   await page.waitForURL(/\/invoices\//);
   await see("depósito");
+});
+
+await step("final-invoice-shows-before-after", async () => {
+  const invoices = await admin(`invoices?select=public_token,kind&estimate_id=eq.${estimateId}`, { rest: true });
+  // The final invoice shows them; the deposit one (asked for before the work) never does.
+  const final = invoices.find((r) => r.kind === "balance");
+  if (!final) throw new Error("no final invoice");
+  await go(`/i/${final.public_token}`);
+  const box = page.getByTestId("invoice-job-photos");
+  await box.waitFor();
+  await see("Before and after"); // Jane reads English
+  if ((await box.locator("img").count()) !== 2) throw new Error("expected the before and after photos");
+  const deposit = invoices.find((r) => r.kind === "deposit");
+  if (deposit) {
+    await go(`/i/${deposit.public_token}`);
+    if (await page.getByTestId("invoice-job-photos").count()) throw new Error("photos on the deposit invoice");
+  }
 });
 
 await step("cobros", async () => {

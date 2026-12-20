@@ -9,6 +9,8 @@ import { statusLabel } from "../../../(owner)/schedule/JobCard";
 import { crewClock, crewSetStatus } from "../actions";
 import { ClockButton } from "@/components/ClockButton";
 import { myClock } from "@/lib/timeclock";
+import { jobPhotos } from "@/lib/job-photos";
+import { JobPhotos } from "@/components/JobPhotos";
 
 /** One job for the crew: where, when, the customer's phone, notes, and Empecé / Terminé. */
 export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
@@ -16,7 +18,7 @@ export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
   const { t, lang } = await getT();
   const job = await crewJob(id);
   if (!job) notFound();
-  const clock = await myClock(0).catch(() => null);
+  const [clock, photos] = await Promise.all([myClock(0).catch(() => null), jobPhotos(job.id)]);
   const labels = { clockIn: t.clockInHere, clockOut: t.clockOut, locating: t.clockLocating, failed: t.errorGeneric };
   const address = job.address || job.customer?.address || "";
   const button = (status: "started" | "done", label: string) => (
@@ -59,6 +61,11 @@ export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
         : <ClockButton action={crewClock} mode="in" job={job.id} labels={labels} />)}
       {job.status === "scheduled" && button("started", `▶️ ${t.crewStart}`)}
       {job.status === "started" && button("done", `✅ ${t.crewFinish}`)}
+      {photos && job.status !== "canceled" && (
+        <JobPhotos jobId={job.id} photos={photos} manager={false} words={{ title: t.jobPhotosTitle, help: t.jobPhotosHelpCrew, before: t.jobPhotoBefore, after: t.jobPhotoAfter, add: t.jobPhotoAdd,
+          saving: t.jobPhotoSaving, customerSees: t.jobPhotoCustomerSees, del: t.jobPhotoDelete, confirmDelete: t.jobPhotoConfirmDelete,
+          none: t.jobPhotoNone, error: t.jobPhotoError, full: t.jobPhotoFull, notReady: t.jobPhotoNotReady }} />
+      )}
       {job.status === "done" && <p className="rounded-xl bg-brand-light px-4 py-3 text-center font-semibold text-brand-dark">✅ {t.crewJobDone}</p>}
     </main>
   );

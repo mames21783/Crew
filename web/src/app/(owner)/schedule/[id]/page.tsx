@@ -15,6 +15,8 @@ import { statusLabel } from "../JobCard";
 import { DeleteJobButton } from "./DeleteJobButton";
 import { entriesForJob } from "@/lib/timeclock";
 import { formatHours, jobLaborCents } from "@/lib/hours";
+import { jobPhotos } from "@/lib/job-photos";
+import { JobPhotos } from "@/components/JobPhotos";
 
 export default async function JobPage({ params, searchParams }: PageProps<"/schedule/[id]">) {
   const { role } = await requireBusiness();
@@ -23,7 +25,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
   const { t, lang } = await getT();
   const [job, roster, origin] = await Promise.all([getJob(id), listCrew(true), siteOrigin()]);
   if (!job) notFound();
-  const shifts = await entriesForJob(job.id).catch(() => []);
+  const [shifts, photos] = await Promise.all([entriesForJob(job.id).catch(() => []), jobPhotos(job.id)]);
   const labor = jobLaborCents(shifts, Object.fromEntries(roster.map((m) => [m.id, m.hourly_cents])));
   const canEdit = role === "owner" || role === "office";
   const address = job.address || job.customer?.address || "";
@@ -94,6 +96,12 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
             </ul>
           )}
         </section>
+
+        {photos && (canEdit || photos.length > 0) && (
+          <JobPhotos jobId={job.id} photos={photos} manager={canEdit} words={{ title: t.jobPhotosTitle, help: t.jobPhotosHelp, before: t.jobPhotoBefore, after: t.jobPhotoAfter, add: t.jobPhotoAdd,
+          saving: t.jobPhotoSaving, customerSees: t.jobPhotoCustomerSees, del: t.jobPhotoDelete, confirmDelete: t.jobPhotoConfirmDelete,
+          none: t.jobPhotoNone, error: t.jobPhotoError, full: t.jobPhotoFull, notReady: t.jobPhotoNotReady }} />
+        )}
 
         {shifts.length > 0 && (
           <section className="card" data-testid="job-labor">
