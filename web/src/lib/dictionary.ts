@@ -1002,6 +1002,15 @@ const es = {
   qbExpenses: "Gastos",
   qbExpensesHow: "En QuickBooks: Transacciones → Transacciones bancarias → Subir desde archivo. Lleva la categoría y el trabajo.",
   qbNote: "Las horas de tu gente están en Horas (archivo de nómina) y los 1099 en Papeles.",
+  // Price check
+  priceCheckTitle: "Revisión de precios",
+  priceCheckOk: "Tus precios se ven bien comparados con los precios típicos y con lo que sueles cobrar.",
+  priceCheckTypical: "{line}: cobras {yours}, el precio típico es {typical} ({pct}% menos).",
+  priceCheckUsual: "{line}: cobras {yours}, normalmente cobras {usual} ({pct}% menos).",
+  priceCheckZero: "{line} está en $0.",
+  priceCheckWins: "Ganaste {won} de tus últimos {decided} estimados. Cuando ganas casi todos, puede que estés cobrando poco.",
+  priceCheckFix: "Cambiar precios",
+  priceCheckOnlyYou: "Solo tú lo ves. Tu cliente no.",
 };
 
 const en: typeof es = {
@@ -1991,6 +2000,15 @@ const en: typeof es = {
   qbExpenses: "Expenses",
   qbExpensesHow: "In QuickBooks: Transactions → Bank transactions → Upload from file. Includes the category and job.",
   qbNote: "Crew hours are in Hours (payroll file) and 1099s are in Paperwork.",
+  // Price check
+  priceCheckTitle: "Price check",
+  priceCheckOk: "Your prices look right compared with typical prices and what you usually charge.",
+  priceCheckTypical: "{line}: you charge {yours}, the typical price is {typical} ({pct}% less).",
+  priceCheckUsual: "{line}: you charge {yours}, you usually charge {usual} ({pct}% less).",
+  priceCheckZero: "{line} is at $0.",
+  priceCheckWins: "You won {won} of your last {decided} estimates. Winning almost every one can mean you're charging too little.",
+  priceCheckFix: "Change prices",
+  priceCheckOnlyYou: "Only you see this, not your customer.",
 };
 
 export const dict = { es, en };

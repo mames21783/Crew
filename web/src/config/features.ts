@@ -19,7 +19,8 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("🎙️", "Estimados por voz", "Voice estimates", "Di el trabajo y Cuadrix llena el estimado.", "Say the job and Cuadrix fills in the estimate.", true),
       f("🗣️", "Traductor en la visita al cliente", "Translator at the customer visit", "Entiendes todo lo que pide tu cliente en inglés, y Cuadrix te hace la lista para que no se te olvide nada en el estimado.", "Understand everything your customer asks for, and Cuadrix makes the list so nothing is left out of the estimate.", true),
       f("✍️", "Órdenes de cambio con firma", "Signed change orders", "Trabajo extra aprobado por escrito.", "Extra work approved in writing.", true),
-      f("📊", "Revisión de precios de tu zona", "Local price check", "Te avisa si estás cobrando muy poco.", "Warns you if you're charging too little."),
+      f("📊", "Revisión de precios", "Price check", "Te avisa antes de enviar si cobras menos que el precio típico o que lo que sueles cobrar.", "Warns you before sending if you charge less than the typical price or what you usually charge.", true),
+      f("📍", "Precios de tu zona por código postal", "Local prices by ZIP code", "Compara con lo que se cobra en tu zona.", "Compare with what's charged in your area."),
     ],
   },
   {

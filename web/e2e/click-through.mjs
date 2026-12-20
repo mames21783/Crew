@@ -927,6 +927,25 @@ await step("quickbooks-export-files", async () => {
   if (other.status() !== 404) throw new Error("unknown export file not refused");
 });
 
+await step("price-check-warns-before-sending", async () => {
+  await go(`/estimates/new?customer=${customerB}`);
+  await page.fill("#title", "Precio bajo TEST");
+  await page.locator('[id^="d-"]').first().fill("Pintura (galón)");
+  await page.locator('input[id^="q-"]').first().fill("4");
+  await page.locator('input[id^="p-"]').first().fill("30");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await page.getByTestId("price-check").waitFor();
+  await see("el precio típico es $50.00 (40% menos)");
+  await see("Solo tú lo ves");
+  // The customer's page never shows it.
+  const href = await page.locator('a[href*="/e/"]').first().getAttribute("href").catch(() => null);
+  if (href) {
+    await go(new URL(href, BASE).pathname);
+    if ((await page.innerText("body")).includes("precio típico")) throw new Error("customer sees the price check");
+  }
+});
+
 await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { priceCheck } from "@/lib/price-check-server";
 import { notFound } from "next/navigation";
 import { getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
 import { listDocs } from "@/lib/customer-docs";
@@ -57,6 +58,8 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
     listEstimatePhotos(db, [estimate.id]),
   ]);
   const canEditPhotos = role === "owner" || role === "office";
+  // Price check (owner and office only, before the customer answers). Extra: never blocks the page.
+  const flags = canEditPhotos && !answered ? await priceCheck(estimate.id).catch(() => null) : null;
   const photoWords = Object.fromEntries(
     Object.entries(t).filter(([k]) => k.startsWith("photo")),
   ) as PhotoWords;
@@ -174,6 +177,26 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           <p className="pt-1 text-sm text-gray-500">{t.validUntil}: {formatDate(estimate.valid_until, lang)}</p>
         )}
       </dl>
+
+      {flags && (
+        <section className={`card mx-4 mt-3 ${flags.length ? "border-amber-300 bg-amber-50" : ""}`} data-testid="price-check">
+          <h2 className="font-bold">📊 {t.priceCheckTitle}</h2>
+          {flags.length === 0 ? <p className="mt-1 text-sm text-muted" data-testid="price-check-ok">✓ {t.priceCheckOk}</p> : (
+            <ul className="mt-2 space-y-1.5 text-sm text-amber-900">
+              {flags.map((f, i) => (
+                <li key={i}>⚠️ {
+                  f.kind === "below_typical" ? t.priceCheckTypical.replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{typical}", formatMoney(f.typical, lang)).replace("{pct}", String(f.pct))
+                    : f.kind === "below_usual" ? t.priceCheckUsual.replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{usual}", formatMoney(f.usual, lang)).replace("{pct}", String(f.pct))
+                      : f.kind === "zero" ? t.priceCheckZero.replace("{line}", f.line)
+                        : t.priceCheckWins.replace("{won}", String(f.won)).replace("{decided}", String(f.decided))
+                }</li>
+              ))}
+            </ul>
+          )}
+          {flags.length > 0 && !locked && <Link href={`/estimates/${estimate.id}/edit`} className="mt-2 block text-sm font-semibold text-brand">{t.priceCheckFix} →</Link>}
+          <p className="mt-2 text-xs text-muted">{t.priceCheckOnlyYou}</p>
+        </section>
+      )}
 
       {photos && (canEditPhotos || photos.length > 0) && (
         <EstimatePhotos estimateId={estimate.id} photos={photos} words={photoWords} canEdit={canEditPhotos} limit={PHOTO_LIMIT} />
