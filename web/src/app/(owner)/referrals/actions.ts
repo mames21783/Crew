@@ -49,7 +49,7 @@ export async function referFriend(form: FormData) {
   }
 
   const { error } = await supabase.from("referrals").insert({ referrer_business_id: business.id, ...friend });
-  // The database refuses a second open referral for the same friend (0036).
+  // The database refuses a second open referral for the same friend (0040).
   if (error?.code === "23505") redirect("/referrals?sent=already");
   if (error) {
     console.error("referFriend failed", error.message);
