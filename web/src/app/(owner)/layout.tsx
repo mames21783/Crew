@@ -6,6 +6,8 @@ import { getT } from "@/lib/i18n";
 import type { Dict } from "@/lib/dictionary";
 import { AppTopBar } from "@/components/AppTopBar";
 import { TabBar } from "@/components/TabBar";
+import { SideNav } from "@/components/SideNav";
+import { DesktopFrame } from "@/components/DesktopFrame";
 import { DemoSendGuard } from "@/components/DemoMode";
 import { isDemoViewer } from "@/lib/demo-server";
 import { ownerIsStashed } from "@/lib/owner-stash-server";
@@ -15,11 +17,16 @@ import type { Lang } from "@/lib/dictionary";
 // The green top bar and the bottom tabs only need the language cookie, so
 // they show the moment the app opens. Anything that needs the database waits
 // in its own <Suspense>, and the page shows loading.tsx until its data is in.
+// On a laptop (lg and up) a side menu replaces the top bar and bottom tabs,
+// and DesktopFrame lets list screens use the extra width.
 
 export default async function OwnerLayout({ children }: LayoutProps<"/">) {
   const { t, lang } = await getT();
   return (
-    <div className="mx-auto min-h-dvh max-w-md bg-page pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+    <div className="mx-auto min-h-dvh max-w-md bg-page pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:max-w-none lg:pb-0 lg:pl-60">
+      <Suspense fallback={<SideNav t={t} lang={lang} />}>
+        <BusinessSideNav t={t} lang={lang} />
+      </Suspense>
       <Suspense fallback={null}>
         <SupportBannerSlot />
       </Suspense>
@@ -29,7 +36,7 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={null}>
         <DemoBanner t={t} />
       </Suspense>
-      {children}
+      <DesktopFrame>{children}</DesktopFrame>
       <Suspense fallback={null}>
         <DemoGuard t={t} />
       </Suspense>
@@ -42,6 +49,12 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
 async function BusinessTopBar({ t, lang }: { t: Dict; lang: Lang }) {
   const { business } = await requireBusiness();
   return <AppTopBar t={t} lang={lang} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
+}
+
+/** The laptop side menu, with the owner's logo and business name. */
+async function BusinessSideNav({ t, lang }: { t: Dict; lang: Lang }) {
+  const { business } = await requireBusiness();
+  return <SideNav t={t} lang={lang} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
 }
 
 async function SupportBannerSlot() {

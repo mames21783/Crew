@@ -5,11 +5,12 @@ import { formatPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/PageHeader";
 import { ChevronRightIcon, PlusIcon } from "@/components/Icons";
 import { avatarColor, initials } from "@/lib/avatar";
+import { CustomerTable } from "./CustomerTable";
 
 export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
   const { q } = await searchParams;
   const search = typeof q === "string" ? q : "";
-  const { t } = await getT();
+  const { t, lang } = await getT();
   const customers = await listCustomers(search);
 
   return (
@@ -23,7 +24,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
           </Link>
         }
       />
-      <form className="px-4" role="search">
+      <form className="px-4 lg:hidden" role="search">
         <input name="q" type="search" defaultValue={search} placeholder={t.searchCustomers}
           aria-label={t.searchCustomers} className="field-input" />
       </form>
@@ -36,7 +37,9 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
           )}
         </div>
       ) : (
-        <ul className="mx-4 mt-3 space-y-2">
+        <>
+        <div className="mx-4 hidden lg:block"><CustomerTable customers={customers} t={t} lang={lang} /></div>
+        <ul className="mx-4 mt-3 space-y-2 lg:hidden">
           {customers.map((c) => (
             <li key={c.id}>
               <Link href={`/customers/${c.id}`} className="flex items-center gap-3 rounded-[14px] border border-line bg-white p-3 active:bg-[#f8faf9]">
@@ -54,6 +57,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             </li>
           ))}
         </ul>
+        </>
       )}
     </main>
   );

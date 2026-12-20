@@ -16,15 +16,15 @@ const LINKS = [
 export function FounderNav({ openTickets, toSign = 0 }: { openTickets: number; toSign?: number }) {
   const path = usePathname();
   return (
-    <nav className="-mx-4 overflow-x-auto px-4">
-      <ul className="flex gap-1.5">
+    <nav data-testid="founder-nav" className="-mx-4 overflow-x-auto px-4 lg:sticky lg:top-6 lg:mx-0 lg:overflow-visible lg:px-0">
+      <ul className="flex gap-1.5 lg:flex-col lg:gap-1">
         {LINKS.map(({ href, label }) => {
           const active = href === "/founder" ? path === href : path === href || path.startsWith(href + "/");
           return (
             <li key={href}>
               <Link
                 href={href}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${active ? "bg-ink text-white" : "bg-white text-ink"}`}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold whitespace-nowrap lg:flex lg:justify-between lg:rounded-xl lg:px-3.5 lg:py-2.5 lg:text-[15px] ${active ? "bg-ink text-white" : "bg-white text-ink lg:bg-transparent lg:hover:bg-white"}`}
               >
                 {label}
                 {href === "/founder/support" && openTickets > 0 && (

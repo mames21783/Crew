@@ -4,6 +4,7 @@ import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
 import { PlusIcon } from "@/components/Icons";
 import { EstimateList } from "./EstimateList";
+import { EstimateTable } from "./EstimateTable";
 
 export default async function EstimatesPage() {
   const { t, lang } = await getT();
@@ -32,7 +33,10 @@ export default async function EstimatesPage() {
             </Link>
           </div>
         ) : (
-          <EstimateList estimates={estimates} t={t} lang={lang} />
+          <>
+            <div className="lg:hidden"><EstimateList estimates={estimates} t={t} lang={lang} /></div>
+            <div className="hidden lg:block"><EstimateTable estimates={estimates} t={t} lang={lang} /></div>
+          </>
         )}
       </div>
     </main>

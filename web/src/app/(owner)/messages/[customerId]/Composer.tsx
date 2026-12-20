@@ -21,7 +21,7 @@ export function Composer({ customerId, hint, t }: { customerId: string; hint: st
 
   return (
     <form ref={form} action={action}
-      className="fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-md border-t border-line bg-white px-3 pt-2 pb-2">
+      className="fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-md border-t border-line bg-white px-3 pt-2 pb-2 lg:sticky lg:bottom-0 lg:mt-4 lg:max-w-none lg:rounded-t-2xl lg:border-x lg:px-4 lg:pt-3 lg:pb-4">
       <input type="hidden" name="$customer" value={customerId} />
       {state.problem && <p role="alert" className="mb-1.5 text-sm font-medium text-red-600">{String(t[errorKey[state.problem]])}</p>}
       <div className="flex items-end gap-2">

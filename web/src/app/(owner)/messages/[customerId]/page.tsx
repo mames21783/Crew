@@ -66,7 +66,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
   const ready = demo || whatsappConfigured;
 
   return (
-    <main className="pb-36">
+    <main className="pb-36 lg:pb-0">
       <AutoRefresh seconds={4} />
       <PageHeader title={customer.name} backHref="/messages" backLabel={t.back}
         action={<Link href={`/customers/${customer.id}`} className="rounded-full px-3 py-1.5 text-sm font-semibold text-brand active:bg-black/5">{t.customer}</Link>} />

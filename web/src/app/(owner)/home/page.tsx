@@ -11,6 +11,9 @@ import { EstimateList } from "../estimates/EstimateList";
 import { getPlatformSettings } from "@/lib/billing";
 import { loadPilotAgreement } from "@/lib/pilot-agreement";
 import { adminClient } from "@/lib/supabase/admin";
+import { Suspense } from "react";
+import { headers } from "next/headers";
+import { HomeSide } from "./HomeSide";
 
 /** What the pilot agreement card on Home should say: sign it, Cuadrix just signed, or nothing. */
 async function agreementCard(businessId: string, role: string): Promise<"sign" | "done" | null> {
@@ -57,9 +60,12 @@ export default async function HomePage() {
   ]);
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const firstName = business.owner_name.split(" ")[0] ?? "";
+  // The laptop column is never shown on a phone, so phones skip its queries.
+  const phone = /iPhone|Android.+Mobile/.test((await headers()).get("user-agent") ?? "");
 
   return (
-    <main className="px-4 pt-4">
+    <main className="px-4 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+      <div className="min-w-0">
       <p className="truncate text-[13px] text-muted"><TodayDate lang={lang} /> · {business.name}</p>
       <h1 className="mt-0.5 text-2xl font-bold tracking-tight">
         <Greeting t={t} name={firstName} /> 👋
@@ -187,6 +193,14 @@ export default async function HomePage() {
         </div>
         <ChevronRightIcon className="h-5 w-5 text-gray-400" />
       </Link>
+      </div>
+      {!phone && (
+        <aside className="hidden lg:sticky lg:top-4 lg:block">
+          <Suspense fallback={null}>
+            <HomeSide t={t} lang={lang} showMoney={role !== "support"} />
+          </Suspense>
+        </aside>
+      )}
     </main>
   );
 }
