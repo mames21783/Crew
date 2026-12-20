@@ -12,7 +12,7 @@ export default async function AgreementDetail({ params, searchParams }: PageProp
   const { db } = await requireFounder();
   if (!db) return null;
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, wa } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data } = await db.from("cuadrix_agreements").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
@@ -31,6 +31,17 @@ export default async function AgreementDetail({ params, searchParams }: PageProp
         <Link href={`/founder/owners/${row.business_id}`} className="f-btn-light">Owner page</Link>
       </header>
       {row.status === "void" && <Notice tone="bad">Voided. The owner can sign a new one.</Notice>}
+      {row.status === "complete" && wa === "sent" && <Notice tone="good">📲 Signed copy sent to the owner on WhatsApp.</Notice>}
+      {row.status === "complete" && typeof wa === "string" && wa !== "sent" && (
+        <Notice tone="warn">
+          {wa === "nophone"
+            ? "The owner's business has no phone number, so no WhatsApp went out."
+            : wa === "config" || wa === "template"
+              ? "WhatsApp isn't ready yet (Twilio keys or the agreement_signed template in HQ → Settings), so no WhatsApp went out."
+              : "WhatsApp didn't go through."}{" "}
+          They still see it signed on their Home screen and can download the PDF.
+        </Notice>
+      )}
 
       <article className="card space-y-2 text-[15px] leading-relaxed">
         <h3 className="text-lg font-bold">{doc.title}</h3>

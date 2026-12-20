@@ -6,6 +6,11 @@ import { getViewer } from "@/lib/data";
 import { requireFounder } from "@/lib/founder";
 import { validSignaturePng } from "@/lib/esign/common";
 import { requestMeta } from "@/lib/esign/server";
+import { siteOrigin } from "@/lib/origin";
+import { sendWhatsApp } from "@/lib/whatsapp";
+import { templateValue, waPhone } from "@/lib/whatsapp-rules";
+import { whatsappCostMicros } from "@/lib/costs";
+import { logUsage } from "@/lib/usage";
 
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
 
@@ -30,18 +35,34 @@ export async function countersignAgreement(form: FormData) {
     })
     .eq("id", id)
     .eq("status", "owner_signed")
-    .select("business_id")
+    .select("business_id, owner_sign_name, language")
     .maybeSingle();
   if (error) console.error("countersignAgreement failed", error.message);
+  let wa = "";
   if (data) {
+    // The owner gets their signed copy right away, on WhatsApp from the Cuadrix number.
+    const { data: biz } = await db.from("businesses").select("name, phone").eq("id", data.business_id).maybeSingle();
+    const to = waPhone(biz?.phone);
+    wa = "nophone";
+    if (to) {
+      const firstName = templateValue(String(data.owner_sign_name ?? "").split(" ")[0], biz?.name ?? "-");
+      const sent = await sendWhatsApp(to, {
+        template: "agreement_signed", lang: data.language === "en" ? "en" : "es",
+        values: { "1": firstName, "2": `${await siteOrigin()}/agreement` },
+      });
+      wa = sent.ok ? "sent" : sent.problem;
+      if (sent.ok) await logUsage(data.business_id, "whatsapp", 1, whatsappCostMicros(true));
+      else console.error("agreement copy not sent by WhatsApp", sent.error);
+    }
+    const note = wa === "sent" ? (data.language === "en" ? " · copy sent by WhatsApp" : " · copia enviada por WhatsApp") : "";
     await db.from("cuadrix_agreement_events").insert({
       agreement_id: id, business_id: data.business_id, event: "countersigned", actor: "cuadrix",
-      detail: png ? "drawn + typed name" : "typed name", email: viewer.email ?? "", ip: meta.ip, user_agent: meta.userAgent,
+      detail: `${png ? "drawn + typed name" : "typed name"}${note}`, email: viewer.email ?? "", ip: meta.ip, user_agent: meta.userAgent,
     });
   }
   revalidatePath("/founder/agreements");
   revalidatePath("/founder", "layout");
-  redirect(`/founder/agreements/${id}`);
+  redirect(`/founder/agreements/${id}${wa ? `?wa=${wa}` : ""}`);
 }
 
 /** Cancels a signed agreement (a wrong name, say) so the owner can sign again. Kept for the record. */

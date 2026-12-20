@@ -828,6 +828,9 @@ await step("pilot-agreement-pdf", async () => {
   const body = await res.body();
   if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
   fs.writeFileSync(path.join(OUT, "agreement-owner-signed.pdf"), body);
+  // The HQ counter-sign shortcut is for the founder only, never a regular owner.
+  await go("/agreement");
+  if (await page.getByTestId("founder-countersign").count()) throw new Error("owner sees the founder counter-sign button");
 });
 await step("english-switch", async () => {
   await go("/home");
@@ -1024,9 +1027,17 @@ if (FOUNDER_EMAIL) {
     await see("Cuadrix signed");
     const rows = await admin(`cuadrix_agreements?select=status&business_id=eq.${businessId}`, { rest: true });
     if (rows[0]?.status !== "complete") throw new Error("agreement not complete");
+    if (MOCK_TWILIO) {
+      // The owner gets their signed copy on WhatsApp right away.
+      const last = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).at(-1);
+      if (last?.To !== "whatsapp:+19145550100" || !JSON.parse(last.ContentVariables ?? "{}")["2"]?.endsWith("/agreement")) {
+        throw new Error(`owner not sent their signed copy: ${JSON.stringify(last)}`);
+      }
+      await see("Signed copy sent to the owner on WhatsApp");
+    }
   });
   await step("hq-signed-pdf", async () => {
-    const id = page.url().split("/").pop();
+    const id = new URL(page.url()).pathname.split("/").pop();
     const res = await page.request.get(`${BASE}/founder/agreements/${id}/pdf`);
     const body = await res.body();
     if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);

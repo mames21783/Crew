@@ -52,7 +52,7 @@ test("every template is valid for Meta", () => {
     for (const v of vars) assert.ok(t.sample[v], `${t.name}: sample for {{${v}}}`);
     assert.ok(t.body.length < 1024);
   }
-  for (const key of ["estimate", "invoice", "message", "owner_alert"] as const) {
+  for (const key of ["estimate", "invoice", "message", "owner_alert", "agreement_signed"] as const) {
     for (const lang of ["en", "es"] as const) assert.equal(findTemplate(key, lang).lang, lang);
   }
 });
