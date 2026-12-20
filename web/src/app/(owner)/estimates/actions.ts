@@ -10,6 +10,7 @@ import { parseMoney, parseQuantity } from "@/lib/money";
 import { bothLanguages, saveTexts } from "@/lib/bilingual";
 import { getLang } from "@/lib/i18n";
 import type { EstimateTexts } from "@/lib/texts";
+import { PHOTO_BUCKET } from "@/lib/estimate-photos";
 
 const fields = z.object({
   customer_id: z.uuid(),
@@ -245,8 +246,11 @@ export async function deleteEstimate(formData: FormData) {
   if (role !== "owner" && role !== "office") return;
   const id = String(formData.get("$id") ?? "");
   const supabase = await createClient();
+  // The photo rows go with the estimate; their files are removed here (none before 0027).
+  const { data: photos } = await supabase.from("estimate_photos").select("path").eq("estimate_id", id).eq("business_id", business.id);
   const { error } = await supabase.from("estimates").delete().eq("id", id).eq("business_id", business.id);
   if (error) console.error("deleteEstimate failed", error);
+  else if (photos?.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos.map((p) => (p as { path: string }).path));
   revalidatePath("/estimates");
   redirect("/estimates");
 }
