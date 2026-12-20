@@ -27,7 +27,7 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
     items: [
       f("🧾", "Facturas", "Invoices", "Del estimado a la factura en un toque.", "From estimate to invoice in one tap.", true),
       f("💳", "Pagos con tarjeta y banco", "Card and bank payments", "El dinero va directo a tu banco. Solo 0.5% de Cuadrix con tarjeta.", "Money goes straight to your bank. Just 0.5% from Cuadrix on cards.", true),
-      f("⏰", "Recordatorios automáticos", "Automatic reminders", "Para estimados sin respuesta y facturas sin pagar.", "For unanswered estimates and unpaid invoices."),
+      f("⏰", "Recordatorios automáticos", "Automatic reminders", "Por WhatsApp, en el idioma del cliente: estimados sin respuesta, facturas sin pagar y la cita de mañana.", "On WhatsApp, in the customer's language: unanswered estimates, unpaid invoices and tomorrow's visit.", true),
     ],
   },
   {

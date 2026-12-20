@@ -722,6 +722,44 @@ await step("para-hoy-listo-on-unpaid-invoice", async () => {
   if ((await page.innerText("body")).includes(`Factura sin pagar #${number}`)) throw new Error(`Listo did not hide invoice #${number}`);
 });
 
+await step("auto-reminders-switch-on-and-preview", async () => {
+  // "Listo" above marked them followed up today; make them due again.
+  const old = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const ids = biz.map((b) => b.id).join(",");
+  await admin(`invoices?business_id=in.(${ids})&status=eq.open`, { method: "PATCH", rest: true, body: { followup_at: old } });
+  await admin(`estimates?business_id=in.(${ids})&status=eq.sent`, { method: "PATCH", rest: true, body: { followup_at: old } });
+  const tomorrow = new Date(Date.now() + 36 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  await admin("jobs", { method: "POST", rest: true, body: { business_id: biz[0].id, customer_id: customerB, title: "Pintar la cerca TEST", day: tomorrow, start_time: "09:00" } });
+  await go("/settings");
+  await page.getByTestId("settings-reminders").click();
+  await page.waitForURL(/\/settings\/reminders/);
+  const form = page.getByTestId("reminder-settings");
+  for (const name of ["estimates", "invoices", "appointments"]) await form.locator(`input[name="${name}"]`).check();
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Los recordatorios salen cada mañana");
+  await page.getByTestId("reminder-next").waitFor();
+  await see("¿pudo ver el presupuesto");
+  await see("vamos mañana a las 9:00");
+});
+
+await step("auto-reminders-morning-run-sends-once", async () => {
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  if ((await page.request.get(`${BASE}/api/cron/reminders`)).status() !== 401) throw new Error("runs without the secret");
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.ok || first.sent < 2) throw new Error(`reminders not sent: ${JSON.stringify(first)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.sent !== 0) throw new Error(`sent twice: ${JSON.stringify(second)}`);
+  if (MOCK_TWILIO) {
+    const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
+    if (!sent.some((m) => m.To === "whatsapp:+19145550122")) throw new Error("José got no WhatsApp reminder");
+  }
+  await go("/settings/reminders");
+  await see("Enviados");
+  await go("/messages");
+  await see("José Prueba");
+});
+
 await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");

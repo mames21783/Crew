@@ -900,6 +900,26 @@ const es = {
   profitNoRates: "Pon el pago por hora en Tu equipo para contar la mano de obra.",
   profitReportTitle: "Ganancia por trabajo",
   profitReportSub: "Trabajos terminados: precio menos gastos y horas de tu gente.",
+  // Automatic reminders (0024)
+  remindTitle: "Recordatorios automáticos",
+  remindIntro: "Cada mañana Cuadrix le escribe por WhatsApp a tus clientes, en su idioma y con el nombre de tu negocio. Tú no tienes que acordarte. Las respuestas te llegan en Mensajes, traducidas.",
+  remindEstimates: "Estimados sin respuesta",
+  remindEstimatesSub: "A los 3 días sin respuesta, y otra vez unos días después (máximo 2).",
+  remindInvoices: "Facturas sin pagar",
+  remindInvoicesSub: "A los 5 días, con el enlace para pagar (máximo 3).",
+  remindAppointments: "La cita de mañana",
+  remindAppointmentsSub: "Un día antes de cada trabajo en la Agenda, con la hora.",
+  remindSaved: "Guardado. Los recordatorios salen cada mañana.",
+  remindNoWhatsapp: "El WhatsApp de Cuadrix todavía no está conectado. Los recordatorios empiezan cuando lo esté.",
+  remindNext: "Lo que sale la próxima mañana",
+  remindNoneDue: "Nada por ahora. Cuando algo cumpla los días, sale solo.",
+  remindTranslated: "Tu cliente lo recibe traducido a su idioma.",
+  remindSent: "Enviados",
+  remindSeeChats: "Ver en Mensajes",
+  remindKindEstimate: "Estimado",
+  remindKindInvoice: "Factura",
+  remindKindAppointment: "Cita de mañana",
+  remindKindReview: "Reseña",
 };
 
 const en: typeof es = {
@@ -1787,6 +1807,26 @@ const en: typeof es = {
   profitNoRates: "Set hourly pay in Your team to count labor.",
   profitReportTitle: "Profit per job",
   profitReportSub: "Finished jobs: price minus expenses and crew hours.",
+  // Automatic reminders (0024)
+  remindTitle: "Automatic reminders",
+  remindIntro: "Every morning Cuadrix writes to your customers on WhatsApp, in their language and with your business name. You don't have to remember. Replies arrive in Messages, translated.",
+  remindEstimates: "Unanswered estimates",
+  remindEstimatesSub: "After 3 days with no answer, and once more a few days later (2 at most).",
+  remindInvoices: "Unpaid invoices",
+  remindInvoicesSub: "After 5 days, with the link to pay (3 at most).",
+  remindAppointments: "Tomorrow's visit",
+  remindAppointmentsSub: "The day before each job on the Schedule, with the time.",
+  remindSaved: "Saved. Reminders go out every morning.",
+  remindNoWhatsapp: "Cuadrix WhatsApp isn't connected yet. Reminders start once it is.",
+  remindNext: "What goes out next morning",
+  remindNoneDue: "Nothing right now. When something is due, it goes out on its own.",
+  remindTranslated: "Your customer gets it translated into their language.",
+  remindSent: "Sent",
+  remindSeeChats: "See in Messages",
+  remindKindEstimate: "Estimate",
+  remindKindInvoice: "Invoice",
+  remindKindAppointment: "Tomorrow's visit",
+  remindKindReview: "Review",
 };
 
 export const dict = { es, en };

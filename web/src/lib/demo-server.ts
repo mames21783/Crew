@@ -130,6 +130,10 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
     if (error) console.error("demo notes failed", error.message);
   }
 
+  // Automatic reminders switched on, so Ajustes shows what would go out (the morning run skips demos). Extra.
+  const { error: remindError } = await db.from("reminder_settings").insert({ business_id: businessId, estimates: true, invoices: true, appointments: true });
+  if (remindError) console.error("demo reminders failed", remindError.message);
+
   // The crew and the job calendar. Extra: a demo still opens if 0021 isn't run yet.
   await seedDemoJobs(db, businessId, customerIds, estimates, now).catch((e) => console.error("demo jobs failed", e?.message ?? e));
 
