@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/e/[token]">): Pro
   };
 }
 
-/** The customer's e-signature on an accepted estimate (0017), read with the server key. */
+/** The customer's e-signature on an accepted estimate (0018), read with the server key. */
 async function estimateSignature(token: string) {
   const db = adminClient();
   if (!db) return null;

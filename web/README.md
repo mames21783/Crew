@@ -130,7 +130,7 @@ Until a template is approved, sending an estimate by "WhatsApp, traducido" shows
 
 ### 12. Customers sign on the phone
 
-In Supabase → SQL Editor, run `web/supabase/migrations/0017_customer_signatures.sql` once (after 0014), in the real project and in **cuadrix-test**.
+In Supabase → SQL Editor, run `web/supabase/migrations/0018_customer_signatures.sql` once (after 0017), in the real project and in **cuadrix-test**.
 
 - **Estimates:** accepting is now signing. The customer checks "I agree to sign electronically" and can draw a signature. You see it on the estimate.
 - **Change orders:** on an accepted estimate, tap **Orden de cambio para firmar**, write what changes and the price change. Send the link, or tap **Firmar aquí, en mi teléfono** and hand your phone to the customer. They initial the price change and sign, then you tap **Firmar como negocio**.

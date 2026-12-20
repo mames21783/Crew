@@ -5,7 +5,7 @@
 --     and the owner's own agreements. The customer initials and signs from a
 --     private link (or on the owner's phone, in person), then the owner
 --     counter-signs. Both get the signed PDF.
--- Run once in Supabase -> SQL Editor -> New query -> paste -> Run (after 0014).
+-- Run once in Supabase -> SQL Editor -> New query -> paste -> Run (after 0017).
 -- Safe to run more than once.
 
 -- ---------------------------------------------------------------

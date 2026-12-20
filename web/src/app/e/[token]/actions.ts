@@ -29,7 +29,7 @@ export async function respondToEstimate(_prev: RespondState, formData: FormData)
     return { error: "tryAgain" };
   }
   if (data === "accepted") {
-    // The signature record, written by the server (0017). If that isn't set up yet, the acceptance still stands.
+    // The signature record, written by the server (0018). If that isn't set up yet, the acceptance still stands.
     const db = adminClient();
     if (db) {
       const { ip, userAgent } = await requestMeta();

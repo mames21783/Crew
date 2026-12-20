@@ -213,7 +213,7 @@ export async function customerDocPdf(doc: CustomerDoc, events: DocEvent[]): Prom
 
 export type DocSummary = Pick<CustomerDoc, "id" | "kind" | "title" | "status" | "amount_cents" | "signer_name" | "signed_at" | "created_at" | "language">;
 
-/** A customer's or a job's documents, newest first. Empty if 0017 isn't run yet. */
+/** A customer's or a job's documents, newest first. Empty if 0018 isn't run yet. */
 export async function listDocs(db: SupabaseClient, by: { customerId?: string; estimateId?: string }): Promise<DocSummary[]> {
   let q = db.from("customer_documents").select("id, kind, title, status, amount_cents, signer_name, signed_at, created_at, language")
     .order("created_at", { ascending: false }).limit(50);

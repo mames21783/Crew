@@ -46,7 +46,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const db = await readDb();
   const [docs, signature] = await Promise.all([
     estimate.status === "accepted" ? listDocs(db, { estimateId: estimate.id }) : Promise.resolve([]),
-    // The customer's drawn signature (0017). Missing column = no signature shown.
+    // The customer's drawn signature (0018). Missing column = no signature shown.
     db.from("estimates").select("signature_png, signature_consent_at").eq("id", estimate.id).maybeSingle()
       .then(({ data }) => data as { signature_png: string; signature_consent_at: string | null } | null),
   ]);
