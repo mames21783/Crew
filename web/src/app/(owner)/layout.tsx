@@ -9,6 +9,8 @@ import { TabBar } from "@/components/TabBar";
 import { DemoSendGuard } from "@/components/DemoMode";
 import { isDemoViewer } from "@/lib/demo-server";
 import { ownerIsStashed } from "@/lib/owner-stash-server";
+import { logoUrl } from "@/lib/branding";
+import type { Lang } from "@/lib/dictionary";
 
 // The green top bar and the bottom tabs only need the language cookie, so
 // they show the moment the app opens. Anything that needs the database waits
@@ -21,7 +23,9 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={null}>
         <SupportBannerSlot />
       </Suspense>
-      <AppTopBar t={t} lang={lang} />
+      <Suspense fallback={<AppTopBar t={t} lang={lang} />}>
+        <BusinessTopBar t={t} lang={lang} />
+      </Suspense>
       <Suspense fallback={null}>
         <DemoBanner t={t} />
       </Suspense>
@@ -32,6 +36,12 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
       <TabBar t={t} />
     </div>
   );
+}
+
+/** The top bar with the owner's own logo and business name. */
+async function BusinessTopBar({ t, lang }: { t: Dict; lang: Lang }) {
+  const { business } = await requireBusiness();
+  return <AppTopBar t={t} lang={lang} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
 }
 
 async function SupportBannerSlot() {

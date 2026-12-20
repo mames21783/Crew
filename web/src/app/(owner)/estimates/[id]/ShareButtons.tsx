@@ -86,7 +86,7 @@ export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind
       <button type="button" onClick={copy} className={`${button} w-full text-brand`}>
         <LinkIcon className="h-5 w-5" /> {copied ? t.linkCopied : t.copyLink}
       </button>
-      <a href={url} className={`${button} text-brand`}>
+      <a href={`${url}?vista=1`} className={`${button} text-brand`}>
         <EyeIcon className="h-5 w-5" /> {t.seeAsCustomer}
       </a>
     </div>

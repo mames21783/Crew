@@ -9,6 +9,8 @@ import { isDemoToken } from "@/lib/demo-server";
 import { ResponseForm } from "./ResponseForm";
 import { PrintButton } from "./PrintButton";
 import { formatDay } from "@/lib/dates";
+import { getPublicLogo } from "@/lib/branding";
+import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
 
 export async function generateMetadata({ params }: PageProps<"/e/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -23,8 +25,11 @@ function formatDate(iso: string, lang: "es" | "en") {
   return formatDay(iso, lang, "long");
 }
 
-export default async function PublicEstimatePage({ params }: PageProps<"/e/[token]">) {
+export default async function PublicEstimatePage({ params, searchParams }: PageProps<"/e/[token]">) {
   const { token } = await params;
+  // The owner bar shows only when the owner tapped "Vista del cliente" in the app.
+  // Opening the link any other way (like from WhatsApp) looks exactly like the customer's page.
+  const fromApp = (await searchParams).vista === "1";
   const estimate = await getPublicEstimate(token);
 
   if (!estimate) {
@@ -41,28 +46,22 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
   const { t } = await getT();
   const { business, customer } = estimate;
   const answered = estimate.status === "accepted" || estimate.status === "declined";
+  const formLocked = estimate.preview && !(await isDemoToken("estimates", token));
 
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
-      {estimate.preview && (
+      {estimate.preview && fromApp && (
         <CustomerViewBar title={t.customerView} back={t.back} fallback="/estimates" />
       )}
 
       <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">
         {estimate.status === "accepted" && (
-          <div className="absolute top-20 -right-2 rotate-12 rounded-lg border-[3px] border-brand bg-white/85 px-3.5 py-1 font-sans text-xl font-black tracking-[3px] text-brand opacity-85">
+          <div className="absolute top-32 -right-2 rotate-12 rounded-lg border-[3px] border-brand bg-white/85 px-3.5 py-1 font-sans text-xl font-black tracking-[3px] text-brand opacity-85">
             {words.accepted.toUpperCase()}
           </div>
         )}
         <header className="mb-3 flex items-start justify-between gap-4 border-b-2 border-brand pb-2.5">
-          <div>
-            <p className="text-base font-bold text-brand-dark">{business.name}</p>
-            {business.phone && (
-              <a href={`tel:${business.phone.replace(/[^\d+]/g, "")}`} className="text-xs text-muted">
-                {formatPhone(business.phone)}
-              </a>
-            )}
-          </div>
+          <BusinessBrand name={business.name} phone={business.phone} logoUrl={await getPublicLogo(token)} />
           <div className="text-right">
             <p className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{words.estimate}</p>
             <p className="text-xs text-muted">#{estimate.number}</p>
@@ -124,7 +123,7 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
       </article>
 
       {estimate.invoice_token && (
-        <a href={`/i/${estimate.invoice_token}`} className="btn-primary mt-3 print:hidden">💳 {words.payInvoiceLink}</a>
+        <a href={`/i/${estimate.invoice_token}${estimate.preview && fromApp ? "?vista=1" : ""}`} className="btn-primary mt-3 print:hidden">💳 {words.payInvoiceLink}</a>
       )}
 
       <section className="card mt-3">
@@ -134,13 +133,17 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
             {estimate.responded_at && ` · ${formatDate(estimate.responded_at, lang)}`}
           </p>
         ) : (
-          <ResponseForm token={token} disabled={estimate.preview && !(await isDemoToken("estimates", token))} words={{
+          <ResponseForm token={token} disabled={formLocked} words={{
             acceptTitle: words.acceptTitle, yourName: words.yourName, accept: words.accept,
             decline: words.decline, thanksAccepted: words.thanksAccepted,
             thanksDeclined: words.thanksDeclined, nameNeeded: words.nameNeeded, tryAgain: words.tryAgain,
           }} />
         )}
       </section>
+
+      {formLocked && !answered && !fromApp && (
+        <p className="mt-2 text-center font-sans text-xs text-muted print:hidden">{t.ownerSignedInNote}</p>
+      )}
 
       {business.phone && (
         <p className="mt-4 text-center text-sm text-gray-600">
@@ -153,6 +156,7 @@ export default async function PublicEstimatePage({ params }: PageProps<"/e/[toke
       <div className="mt-2">
         <PrintButton label={words.print} />
       </div>
+      <ViaBrand />
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { LOGO_BUCKET } from "@/lib/branding";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getViewer } from "@/lib/data";
 import { adminClient } from "@/lib/supabase/admin";
@@ -182,6 +183,9 @@ export async function deleteDemoUser(db: SupabaseClient, userId: string) {
     // Invoices and estimates first: customers can't be deleted while they still point at them.
     await db.from("invoices").delete().eq("business_id", business_id);
     await db.from("estimates").delete().eq("business_id", business_id);
+    // A logo tried out in the demo goes too.
+    const { data: logos } = await db.storage.from(LOGO_BUCKET).list(business_id);
+    if (logos?.length) await db.storage.from(LOGO_BUCKET).remove(logos.map((f) => `${business_id}/${f.name}`));
     await db.from("businesses").delete().eq("id", business_id);
     demoBusinessCache.delete(business_id);
   }
