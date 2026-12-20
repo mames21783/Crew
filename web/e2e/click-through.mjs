@@ -1386,6 +1386,78 @@ if (FOUNDER_EMAIL) {
     await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
     if ((await transcribe()).status() === 429) throw new Error("still paused after Unpause");
   });
+
+  // ---------- Keeping an eye on the app: crashes, quiet owners, the Monday summary ----------
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const twilioSent = async () => (MOCK_TWILIO ? (await fetch(`${MOCK_TWILIO}/sent`)).json() : []);
+  await step("crash-is-caught-counted-and-alerted", async () => {
+    // A separate tab, so the test's own "no page errors" rule doesn't trip on purpose.
+    const crashTab = await ctx.newPage();
+    await crashTab.goto(`${BASE}/home`, { waitUntil: "networkidle" });
+    await crashTab.evaluate(() => {
+      setTimeout(() => { throw new Error("PRUEBA crash 1"); }, 0);
+      setTimeout(() => { throw new Error("PRUEBA crash 2"); }, 10);
+    });
+    let rows = [];
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(500)) {
+      rows = await admin(`app_errors?select=count,source,path,status,alerted_at&message=like.*PRUEBA%20crash*`, { rest: true });
+      if (rows[0]?.count >= 2) break;
+    }
+    await crashTab.close();
+    if (rows.length !== 1 || rows[0].count !== 2 || rows[0].source !== "phone" || rows[0].path !== "/home") throw new Error(`crash not counted as one: ${JSON.stringify(rows)}`);
+    if (MOCK_TWILIO) {
+      const alert = (await twilioSent()).find((m) => m.To === "whatsapp:+19144691769" && String(m.ContentVariables ?? "").includes("PRUEBA crash"));
+      if (!alert) throw new Error("Michael got no WhatsApp about the new crash");
+    }
+  });
+  await step("app-open-is-recorded", async () => {
+    const rows = await admin(`business_activity?select=last_seen_at&business_id=eq.${businessId}`, { rest: true });
+    if (!rows[0]?.last_seen_at) throw new Error("opening the app was not recorded");
+  });
+  await step("monday-summary-sent-once", async () => {
+    if ((await page.request.get(`${BASE}/api/cron/weekly`)).status() !== 401) throw new Error("cron runs without the secret");
+    const first = await (await page.request.get(`${BASE}/api/cron/weekly`, CRON)).json();
+    if (!first.ok || first.sent < 1) throw new Error(`weekly summary not sent: ${JSON.stringify(first)}`);
+    const mine = (list) => list.filter((m) => m.To === "whatsapp:+19145550100" && String(m.ContentVariables ?? "").includes("/report"));
+    const msgs = mine(await twilioSent());
+    if (MOCK_TWILIO && msgs.length !== 1) throw new Error(`owner should get 1 summary, got ${msgs.length}`);
+    if (MOCK_TWILIO) {
+      const v = JSON.parse(msgs[0].ContentVariables);
+      if (v["1"] !== "Miguel" || !v["3"].startsWith("$")) throw new Error(`summary values look wrong: ${msgs[0].ContentVariables}`);
+    }
+    await page.request.get(`${BASE}/api/cron/weekly`, CRON);
+    if (MOCK_TWILIO && mine(await twilioSent()).length !== 1) throw new Error("summary sent twice in one week");
+  });
+  await step("monday-summary-off-switch", async () => {
+    await go("/settings");
+    const card = page.getByTestId("weekly-summary");
+    await card.getByText("Encendido").waitFor();
+    await card.getByRole("button", { name: "Apagar" }).click();
+    await page.waitForURL(/saved=weekly/);
+    await page.getByTestId("weekly-summary").getByText("Apagado").waitFor();
+    const prefs = await admin(`business_prefs?select=weekly_summary&business_id=eq.${businessId}`, { rest: true });
+    if (prefs[0]?.weekly_summary !== false) throw new Error("summary not turned off");
+  });
+  await step("daily-check-tells-michael-about-quiet-owner", async () => {
+    const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    await admin(`business_activity?business_id=eq.${businessId}`, { method: "PATCH", rest: true, body: { last_seen_at: weekAgo, quiet_alerted_at: null } });
+    const first = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
+    if (!first.sent || !String(first.line).includes("Rivera Painting TEST (7 days)")) throw new Error(`daily check: ${JSON.stringify(first)}`);
+    const second = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
+    if (String(second.line ?? "").includes("Rivera Painting TEST")) throw new Error("quiet owner reported twice");
+  });
+  await step("hq-errors-and-quiet-owner", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+    await go("/founder");
+    await page.getByTestId("quiet-owner").filter({ hasText: "Rivera Painting TEST" }).waitFor();
+    await go("/founder/errors");
+    const item = page.getByTestId("error-item").filter({ hasText: "PRUEBA crash" }).first();
+    await item.getByText("2×").waitFor();
+    await item.getByRole("button", { name: /Fixed/ }).click();
+    await page.waitForLoadState("networkidle");
+    await go("/founder/errors?status=fixed");
+    await see("PRUEBA crash");
+  });
 }
 
 await browser.close();

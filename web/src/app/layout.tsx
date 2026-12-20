@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { brand } from "@/config/brand";
 import { getLang } from "@/lib/i18n";
 import "./globals.css";
+import { ErrorCatcher } from "@/components/ErrorCatcher";
 
 export const metadata: Metadata = {
   title: brand.name,
@@ -22,7 +23,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const lang = await getLang();
   return (
     <html lang={lang} className="h-full antialiased">
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <ErrorCatcher />
+        {children}
+      </body>
     </html>
   );
 }

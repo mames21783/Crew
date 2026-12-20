@@ -14,6 +14,7 @@ import { ownerIsStashed } from "@/lib/owner-stash-server";
 import { logoUrl } from "@/lib/branding";
 import type { Lang } from "@/lib/dictionary";
 import { voiceConfigured } from "@/lib/voice";
+import { SeenPing } from "@/components/SeenPing";
 
 // The green top bar and the bottom tabs only need the language cookie, so
 // they show the moment the app opens. Anything that needs the database waits
@@ -42,6 +43,7 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
         <DemoGuard t={t} />
       </Suspense>
       <TabBar t={t} />
+      <SeenPing />
     </div>
   );
 }
