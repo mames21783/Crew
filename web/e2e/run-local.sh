@@ -42,6 +42,16 @@ else
   LOGIN_METHODS=email,phone,whatsapp; PHONE_LOGIN=1
 fi
 
+# A server left over from an earlier run would be tested instead of this code, with its old
+# settings (for example no Twilio stand-in). Stop instead of silently reusing it.
+for port in 3000 4010 4020; do
+  if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then
+    echo "Port $port is already in use, probably by an earlier run. Stop it first:"
+    echo "  pkill -f 'next dev'; pkill -f e2e/mock-ai.mjs"
+    exit 1
+  fi
+done
+
 # Stand-in for the Claude API (and Twilio, port 4020), so voice estimates and WhatsApp can be tested for free.
 node e2e/mock-ai.mjs >/tmp/mock-ai.log 2>&1 & MOCK=$!
 # Explicit env wins over .env.local and over any ANTHROPIC_BASE_URL already set.
@@ -50,8 +60,10 @@ NEXT_PUBLIC_LOGIN_METHODS="$LOGIN_METHODS" ANTHROPIC_API_KEY=mock-key ANTHROPIC_
 GEOAPIFY_API_KEY=mock-key GEOAPIFY_BASE_URL=http://127.0.0.1:4010/v1/geocode/autocomplete \
 STRIPE_SECRET_KEY= FOUNDER_EMAILS=founder@cuadrix-test.local \
 TWILIO_ACCOUNT_SID=ACtest TWILIO_AUTH_TOKEN=test-token TWILIO_API_BASE=http://127.0.0.1:4020 TWILIO_CONTENT_BASE=http://127.0.0.1:4020 \
-  npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
-trap 'kill $MOCK $APP 2>/dev/null || true' EXIT
+  setsid npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
+# "npx" starts next-server as a child; stop the whole group, or it keeps serving
+# this run's code and settings to the next run.
+trap 'kill $MOCK 2>/dev/null; kill -- -$APP 2>/dev/null || kill $APP 2>/dev/null || true' EXIT
 for _ in $(seq 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
 
 TWILIO_AUTH_TOKEN=test-token MOCK_TWILIO=http://127.0.0.1:4020 PHONE_LOGIN="$PHONE_LOGIN" FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs
