@@ -1,8 +1,13 @@
-<h2>Tu código para entrar / Your sign-in code</h2>
+<div style="font-family:Arial,Helvetica,sans-serif;color:#111;max-width:480px">
+<p style="font-size:20px;font-weight:bold;margin:0 0 12px">Cuadrix</p>
+<p>Tu código para entrar a Cuadrix:<br />
+Your Cuadrix sign-in code:</p>
 <p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:16px 0">{{ .Token }}</p>
 <p>Escribe este código en la aplicación. Vence en una hora.<br />
 Type this code in the app. It expires in one hour.</p>
 <p>O toca aquí para entrar / Or tap here to sign in:
-<a href="{{ .ConfirmationURL }}">Entrar / Sign in</a></p>
-<p style="color:#888;font-size:12px">Si no pediste este código, ignora este correo.<br />
+<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=email">Entrar a Cuadrix / Sign in to Cuadrix</a></p>
+<p style="color:#666;font-size:12px">Si no pediste este código, ignora este correo.<br />
 If you didn't ask for this code, ignore this email.</p>
+<p style="color:#666;font-size:12px">Cuadrix · Ames Capital Group LLC · cuadrix.app</p>
+</div>

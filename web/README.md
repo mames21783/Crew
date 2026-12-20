@@ -28,7 +28,7 @@ The full plan (13 milestones, all three phases) is in the project's build plan d
 1. Go to supabase.com and sign up with your GitHub account.
 2. Click **New project**. Name it `cuadrix`, choose a strong database password (save it in your password manager), pick the region **East US**, and click **Create**.
 3. When it's ready, open **SQL Editor** → **New query**. Open `web/supabase/migrations/0001_foundation.sql` on GitHub, copy all of it, paste it in, and click **Run**. You should see "Success". Then do the same for each later file in that folder, in number order (`0002_estimates.sql`, and so on). Run each file once.
-4. Open **Authentication** → **Emails** → **Templates**. For both **Confirm signup** and **Magic Link**: set the subject to `Tu código para entrar / Your sign-in code`, replace the message with the contents of `web/supabase/templates/login-code.html`, and save.
+4. Open **Authentication** → **Emails** → **Templates**. For both **Confirm signup** and **Magic Link**: set the subject to `Tu código de Cuadrix / Your Cuadrix code`, replace the message with the contents of `web/supabase/templates/login-code.html`, and save.
 5. Open **Project Settings** → **API Keys**. Keep this tab open: you need the **Project URL** and the **Publishable key** in the next step.
 
 ### 2. Vercel (hosting), free while building
@@ -90,7 +90,7 @@ Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadri
 1. Twilio → **Verify** → **Services** → **Create new**. Name it `Cuadrix`, turn on **SMS** (and **WhatsApp** if you want it), save. Copy the **Service SID** (starts with `VA`).
 2. For WhatsApp only: Twilio → **Messaging** → **Services** → create one named `Cuadrix codes`, add the WhatsApp sender to it, copy its SID (starts with `MG`). Then in the Verify service → **Verification channels** → **WhatsApp** → **Edit**, pick that Messaging Service, save.
 3. Supabase → **Authentication** → **Sign In / Providers** → **Phone**: turn it on, provider **Twilio Verify**, paste the Account SID, Auth Token and the `VA…` Service SID. Keep **Enable phone confirmations** ON (if it's off, a number added in Settings is saved without checking its code). Save.
-4. Supabase → **Authentication** → **Emails** → **Change email address**: paste `web/supabase/templates/email-change-code.html` (subject: `Confirma tu correo / Confirm your email`). This lets an owner who started with their cell number add an email in Ajustes.
+4. Supabase → **Authentication** → **Emails** → **Change email address**: paste `web/supabase/templates/email-change-code.html` (subject: `Cuadrix: confirma tu correo / Confirm your email`). This lets an owner who started with their cell number add an email in Ajustes.
 5. Vercel → **Environment Variables**: set `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone` (or `email,phone,whatsapp` after step 2), then redeploy.
 
 A cell number and an email are two different accounts unless the owner links them: in **Ajustes → Cómo entras**, an owner who signs in by email can add their cell number (and the other way around). The sign-in screen tells them this.
