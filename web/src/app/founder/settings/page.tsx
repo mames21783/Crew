@@ -5,7 +5,10 @@ import { requireFounder } from "@/lib/founder";
 import { billingWebhookSecret, paymentsConfigured, stripeTestMode, webhookSecret } from "@/lib/stripe";
 import { hasAdminKey } from "@/lib/supabase/admin";
 import { voiceConfigured } from "@/lib/voice";
-import { saveSettings } from "../actions";
+import { saveSettings, submitWhatsAppTemplates } from "../actions";
+import { siteOrigin } from "@/lib/origin";
+import { templateStates, WHATSAPP_NUMBER, whatsappConfigured } from "@/lib/whatsapp";
+import { TEMPLATES } from "@/lib/whatsapp-rules";
 import { Notice, usd } from "../ui";
 
 function Check({ ok, label, fix }: { ok: boolean; label: string; fix?: string }) {
@@ -23,7 +26,11 @@ function Check({ ok, label, fix }: { ok: boolean; label: string; fix?: string })
 export default async function SettingsPage({ searchParams }: PageProps<"/founder/settings">) {
   const { db } = await requireFounder();
   if (!db) return null;
-  const { saved } = await searchParams;
+  const { saved, wa, n } = await searchParams;
+  const [templates, origin, inboxTable] = await Promise.all([
+    templateStates(true).catch(() => new Map()), siteOrigin(),
+    db.from("conversations").select("id", { head: true, count: "exact" }),
+  ]);
   const settings = await getPlatformSettings();
   const [invoicesTable, founderTable] = await Promise.all([
     db.from("invoices").select("id", { head: true, count: "exact" }),
@@ -80,6 +87,43 @@ export default async function SettingsPage({ searchParams }: PageProps<"/founder
             <Check ok={aiConfigured} label="Claude key (ANTHROPIC_API_KEY)" />
             <Check ok={voiceConfigured} label="Deepgram key (DEEPGRAM_API_KEY)" />
           </ul>
+        </section>
+
+        <section className="card">
+          <h2 className="mb-1 font-bold">WhatsApp inbox (Twilio)</h2>
+          {wa === "ok" && <Notice tone="good">Sent {String(n ?? 0)} template(s) to Meta. Approval usually takes minutes to a day.</Notice>}
+          {wa === "error" && <Notice tone="bad">Some templates failed. See the list below and the Vercel logs.</Notice>}
+          <ul className="divide-y divide-line">
+            <Check ok={whatsappConfigured} label={`Twilio keys (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN) · number ${WHATSAPP_NUMBER}`} fix="Twilio Console → Account Info, then add both in Vercel (web/README.md step 9)." />
+            <Check ok={!inboxTable.error} label="Inbox setup file (0014_whatsapp_inbox.sql)" fix="Run it in Supabase → SQL Editor." />
+          </ul>
+          <p className="mt-2 text-xs text-muted">
+            In Twilio → Messaging → Senders → WhatsApp senders → {WHATSAPP_NUMBER}, set the webhook for incoming messages to:
+          </p>
+          <p className="mt-1 rounded bg-gray-100 px-2 py-1 font-mono text-xs break-all select-all">{origin}/api/twilio/whatsapp</p>
+          <h3 className="mt-3 text-sm font-semibold">Message templates (Meta must approve these)</h3>
+          <ul className="mt-1 text-xs">
+            {TEMPLATES.map((def) => {
+              const st = templates.get(def.name);
+              const status = st?.status ?? "not sent";
+              return (
+                <li key={def.name} className="flex justify-between gap-2 py-0.5">
+                  <span className="font-mono">{def.name}</span>
+                  <span className={status === "approved" ? "text-brand" : status === "rejected" ? "text-red-600" : "text-amber-700"}>
+                    {status}{st?.reason ? ` (${st.reason})` : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {whatsappConfigured && (
+            <form action={submitWhatsAppTemplates} className="mt-2">
+              <button className="f-btn">Send templates to Meta for approval</button>
+            </form>
+          )}
+          <p className="mt-2 text-xs text-muted">
+            Until a template is approved, Cuadrix can only answer customers who wrote in the last 24 hours.
+          </p>
         </section>
 
         <section className="card">

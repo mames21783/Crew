@@ -155,6 +155,36 @@ export const DEMO_NOTES: SeedNote[] = [
   { customer: "rosa", body: "Prefiere WhatsApp. Habla español.", days: 3 },
 ];
 
+/** Sample WhatsApp chats, already translated: the customer writes English, the owner reads Spanish. Minutes ago. */
+export type SeedChatMessage = { dir: "in" | "out"; es: string; en: string; minutes: number; status?: "read" | "delivered" };
+export const DEMO_CHATS: { customer: string; unread: number; messages: SeedChatMessage[] }[] = [
+  {
+    customer: "sarah", unread: 1,
+    messages: [
+      { dir: "out", status: "read", minutes: 2 * 1440 + 90,
+        es: "Hola Sarah, ya terminamos los 3 cuartos. ¿Quiere que pintemos también el pasillo?",
+        en: "Hi Sarah, we finished the 3 bedrooms. Would you like us to paint the hallway too?" },
+      { dir: "in", minutes: 2 * 1440 + 60,
+        en: "They look amazing, thank you! Yes, same color (Agreeable Gray). How much would the hallway be?",
+        es: "¡Quedaron increíbles, gracias! Sí, el mismo color (Agreeable Gray). ¿Cuánto costaría el pasillo?" },
+      { dir: "out", status: "read", minutes: 2 * 1440 + 30,
+        es: "Le mando el precio mañana. Serían 2 días de trabajo.",
+        en: "I'll send you the price tomorrow. It would be 2 days of work." },
+      { dir: "in", minutes: 45,
+        en: "Perfect. Could you start after the 5th? We're away until then.",
+        es: "Perfecto. ¿Podrían empezar después del 5? Estamos fuera hasta entonces." },
+    ],
+  },
+  {
+    customer: "emily", unread: 1,
+    messages: [
+      { dir: "in", minutes: 3 * 60,
+        en: "Hi! I saw the estimate. Does the price include both colors, the siding and the trim?",
+        es: "¡Hola! Vi el presupuesto. ¿El precio incluye los dos colores, las paredes de afuera y las molduras?" },
+    ],
+  },
+];
+
 export const lineTotal = (lines: SeedLine[]) => lines.reduce((s, l) => s + Math.round(l.qty * l.cents), 0);
 
 /**

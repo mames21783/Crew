@@ -4,7 +4,8 @@ import { getViewer } from "@/lib/data";
 import { adminClient } from "@/lib/supabase/admin";
 import { cuadrixFee, stripeFee } from "@/lib/fees";
 import { DEMO_AI_LIMIT, DEMO_DAYS, isDemoEmail } from "@/lib/demo";
-import { DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
+import { DEMO_CHATS, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
+import { waPhone } from "@/lib/whatsapp-rules";
 
 const DAY = 24 * 3600 * 1000;
 
@@ -120,6 +121,27 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
       business_id: businessId, customer_id: customerIds.get(n.customer)!, body: n.body, created_at: at(n.days),
     })));
     if (error) console.error("demo notes failed", error.message);
+  }
+
+  // Translated WhatsApp chats. Extra: a demo still opens if 0014 isn't run yet.
+  for (const chat of DEMO_CHATS) {
+    const customer = DEMO_CUSTOMERS.find((c) => c.key === chat.customer)!;
+    const ago = (m: number) => new Date(now.getTime() - m * 60 * 1000).toISOString();
+    const last = chat.messages[chat.messages.length - 1];
+    const lastIn = [...chat.messages].reverse().find((m) => m.dir === "in");
+    const lastOut = [...chat.messages].reverse().find((m) => m.dir === "out");
+    const { data: conv, error } = await db.from("conversations").insert({
+      business_id: businessId, customer_id: customerIds.get(chat.customer)!, phone: waPhone(customer.phone) ?? "",
+      preview: last.es, unread: chat.unread, last_message_at: ago(last.minutes),
+      last_inbound_at: lastIn ? ago(lastIn.minutes) : null, last_outbound_at: lastOut ? ago(lastOut.minutes) : null,
+    }).select("id").single();
+    if (error) {
+      console.error("demo chats failed", error.message);
+      break;
+    }
+    await db.from("messages").insert(chat.messages.map((m) => m.dir === "out"
+      ? { business_id: businessId, conversation_id: conv.id, direction: "out", body: m.es, body_lang: "es", translation: m.en, translation_lang: "en", status: m.status ?? "read", created_at: ago(m.minutes) }
+      : { business_id: businessId, conversation_id: conv.id, direction: "in", body: m.en, body_lang: "en", translation: m.es, translation_lang: "es", status: "received", created_at: ago(m.minutes) }));
   }
 }
 

@@ -48,3 +48,15 @@ export function voiceCostMicros(seconds: number): number {
 export function microsToCents(micros: number): number {
   return Math.round(micros / 10_000);
 }
+
+/**
+ * One WhatsApp message through Twilio: Twilio's fee on every message in or out,
+ * plus Meta's fee on templates (US Utility rate). Free text inside the 24-hour
+ * window is free from Meta for the first 1,000 a month (Oct 2026 pricing).
+ */
+export const WHATSAPP_TWILIO_FEE = 0.005;
+export const WHATSAPP_META_UTILITY_US = 0.0034;
+
+export function whatsappCostMicros(template: boolean): number {
+  return Math.round((WHATSAPP_TWILIO_FEE + (template ? WHATSAPP_META_UTILITY_US : 0)) * 1_000_000);
+}

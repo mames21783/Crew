@@ -189,3 +189,15 @@ export async function saveSettings(form: FormData) {
   redirect("/founder/settings?saved=1");
 }
 
+
+// ---------------- WhatsApp ----------------
+
+/** Sends Cuadrix's WhatsApp message templates to Meta for approval (through Twilio). Safe to press again. */
+export async function submitWhatsAppTemplates() {
+  await db();
+  const { submitTemplates } = await import("@/lib/whatsapp");
+  const { submitted, errors } = await submitTemplates();
+  if (errors.length) console.error("submitTemplates", errors);
+  revalidatePath("/founder/settings");
+  redirect(`/founder/settings?wa=${errors.length ? "error" : "ok"}&n=${submitted}`);
+}

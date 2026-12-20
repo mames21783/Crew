@@ -4,6 +4,7 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
+import { createHmac } from "node:crypto";
 
 // Plain require so a globally installed Playwright is found too (npm i -g playwright).
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
@@ -68,7 +69,7 @@ async function shot(name) {
 async function step(name, fn) {
   problems = [];
   let error = null;
-  try { await fn(); } catch (e) { error = e.message.split("\n")[0]; }
+  try { await fn(); } catch (e) { error = e.message.split("\n").slice(0, process.env.E2E_VERBOSE ? 12 : 1).join("\n      "); }
   await page.waitForTimeout(300);
   const body = await page.innerText("body").catch(() => "");
   if (expectNotFound) { expectNotFound = false; problems = problems.filter((p) => !p.includes("404")); }
@@ -287,6 +288,72 @@ await step("estimate-send-copy-link", async () => {
   if (!estimateToken) throw new Error("no customer link copied");
 });
 
+
+// ---------- Translated WhatsApp inbox (run-local.sh stands in for Twilio) ----------
+const MOCK_TWILIO = process.env.MOCK_TWILIO || "";
+if (MOCK_TWILIO) {
+  const twilioSent = async () => (await fetch(`${MOCK_TWILIO}/sent`)).json();
+  /** A customer's WhatsApp reply, signed the way Twilio signs it. */
+  async function customerWrites(from, body, sid) {
+    const url = `${BASE}/api/twilio/whatsapp`;
+    const params = { From: `whatsapp:${from}`, To: "whatsapp:+19146476987", Body: body, MessageSid: sid, NumMedia: "0" };
+    const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
+    const signature = createHmac("sha1", process.env.TWILIO_AUTH_TOKEN || "test-token").update(data).digest("base64");
+    return fetch(url, { method: "POST", headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
+  }
+  await step("whatsapp-send-estimate-translated", async () => {
+    await go(`/estimates/${estimateId}`);
+    await tap(/Mandar por WhatsApp, traducido/);
+    await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+    await see("Le mandaste el presupuesto");
+    await see("Le llegó así");
+    const last = (await twilioSent()).at(-1);
+    if (last?.To !== "whatsapp:+19145550111" || !last.ContentSid) throw new Error(`expected a template to Jane, got ${JSON.stringify(last)}`);
+    if (!JSON.parse(last.ContentVariables)["3"].includes(`/e/${estimateToken}`)) throw new Error("estimate link missing from the template");
+  });
+  await step("whatsapp-forged-reply-refused", async () => {
+    const res = await fetch(`${BASE}/api/twilio/whatsapp`, { method: "POST", body: new URLSearchParams({ From: "whatsapp:+19145550111", Body: "fake", MessageSid: "SMfake" }) });
+    if (res.status !== 403) throw new Error(`a reply without Twilio's signature got ${res.status}`);
+  });
+  await step("whatsapp-customer-reply-arrives-translated", async () => {
+    const res = await customerWrites("+19145550111", "Looks great! Can you start Monday?", `SMtest${run}`);
+    if (!res.ok) throw new Error(`webhook answered ${res.status}`);
+    // Twilio may send the same message twice: it must show once.
+    await customerWrites("+19145550111", "Looks great! Can you start Monday?", `SMtest${run}`);
+    await go("/home");
+    await see("mensajes nuevos");
+    await go("/messages");
+    await see("Jane Testcustomer");
+    await link(/Jane Testcustomer/);
+    await see("[ES] Looks great! Can you start Monday?");
+    await see("Lo que escribió");
+    const n = (await page.innerText("main")).split("[ES] Looks great!").length - 1;
+    if (n !== 1) throw new Error(`the reply shows ${n} times`);
+  });
+  await step("whatsapp-owner-answers-translated", async () => {
+    await go(`/messages/${customerA}`);
+    await page.fill('textarea[name="text"]', "Sí, el lunes a las 8 de la mañana");
+    await tap(/^Enviar$/);
+    await see("[EN] Sí, el lunes a las 8 de la mañana");
+    const last = (await twilioSent()).at(-1);
+    // The customer wrote in the last 24 hours, so it goes as free text with the business name on top.
+    if (!last?.Body?.startsWith("*") || !last.Body.includes("[EN] Sí, el lunes")) throw new Error(`expected translated free text, got ${JSON.stringify(last)}`);
+  });
+  await step("whatsapp-summary-to-customer-notes", async () => {
+    await go(`/messages/${customerA}`);
+    await tap(/Guardar resumen en notas/);
+    await see("el resumen quedó en las notas");
+    await go(`/customers/${customerA}`);
+    await see("Resumen TEST: el cliente quiere empezar el lunes");
+  });
+  await step("whatsapp-from-customer-page", async () => {
+    await go(`/customers/${customerB}`);
+    await link(/^WhatsApp$/);
+    await page.waitForURL(new RegExp(`/messages/${customerB}$`));
+    await see("Cuadrix se lo manda a José en español");
+  });
+}
+
 await step("estimate-customer-view-bar", async () => {
   await go(`/estimates/${estimateId}`);
   await link(/Vista del cliente/);
@@ -417,6 +484,26 @@ await step("owner-opens-demo", async () => {
   await go("/demo");
   await page.waitForURL(/\/home/);
   await see("Volver a mi cuenta");
+});
+await step("demo-translated-chat", async () => {
+  await go("/messages");
+  await see("Sarah Mitchell");
+  await link(/Sarah Mitchell/);
+  await see("¿Podrían empezar después del 5?");
+  await see("Could you start after the 5th?");
+  await page.fill('textarea[name="text"]', "Claro, empezamos el 6");
+  await tap(/^Enviar$/);
+  await see("[EN] Claro, empezamos el 6");
+  await see("Demo: no se envió");
+  // The sample customer answers a few seconds later.
+  // innerText follows CSS uppercase, so count without case.
+  const answers = async () => (await page.innerText("main")).toLowerCase().split("lo que escribió").length;
+  const before = await answers();
+  const until = Date.now() + 20000;
+  while ((await answers()) <= before) {
+    if (Date.now() > until) throw new Error("the sample customer never answered");
+    await page.waitForTimeout(500);
+  }
 });
 await step("demo-back-to-owner", async () => {
   await tap(/Volver a mi cuenta/);

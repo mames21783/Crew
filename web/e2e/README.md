@@ -18,7 +18,8 @@ It ends with "35 of 35 steps passed". Look at the screenshots of the screens you
 - **Database.** Local mode starts Supabase in Docker and runs every file in `supabase/migrations`, from empty, each time. `supabase/config.jsonc` sets `auto_expose_new_tables: false` so tables get only the permissions our migrations give, like the cloud projects. (With the default, a missing permission works locally and breaks for real owners.) Test mode uses the cuadrix-test project; new migrations must be run there first.
 - **Sign-in.** Sign-in is by emailed code, so the script makes a sign-in link with the Supabase admin API and opens `/auth/callback?token_hash=...` — the same page the email link opens.
 - **Voice estimates.** `e2e/mock-ai.mjs` stands in for the Claude API with a fixed answer (painting, 2 rooms 12×14, move furniture $150). This tests our side (the request, the calculators, the lines) for free; it does not test how well Claude understands Spanish.
-- **Not covered:** real card or bank payments (Stripe), the microphone itself, sending WhatsApp/text/email (those open the owner's own apps), the founder area.
+- **WhatsApp inbox.** `e2e/mock-ai.mjs` also stands in for Twilio on port 4020 (every template approved, every message accepted). The test sends an estimate from the Cuadrix number, posts a customer reply signed like Twilio does, checks it shows translated once, answers it, and saves a chat summary to the customer's notes. A reply without Twilio's signature must be refused.
+- **Not covered:** real card or bank payments (Stripe), the microphone itself, real WhatsApp delivery, texting/email from the owner's own apps.
 - Each run makes a new owner (`owner-<random>@cuadrix-test.local`), so runs don't collide. Never point it at the real database or the live app; the script refuses `crew-jet-nine`.
 
 ## Adding a step
