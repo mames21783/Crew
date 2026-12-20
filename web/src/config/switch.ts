@@ -16,6 +16,14 @@ export type ExportGuide = {
 
 const w = (es: string, en: string): Words => ({ es, en });
 
+/**
+ * "2 months free when you switch" (Michael, Dec 20 2026). Earned by importing
+ * customers from one of these apps; applied as a free trial on the owner's
+ * first paid plan. A referral's free month doesn't add to it: the longer one wins.
+ */
+export const SWITCH_OFFER = { months: 2, trialDays: 60 };
+export const OFFER_APPS = ["Jobber", "Housecall Pro", "ServiceTitan", "Square", "QuickBooks", "Joist", "Workiz", "Markate", "Yardbook", "Thryv"];
+
 export const EXPORT_GUIDES: ExportGuide[] = [
   {
     id: "jobber",
@@ -125,6 +133,8 @@ export const SWITCH_PAGE = {
     ctaDemo: "Ver la demo",
     ctaImport: "Ya tengo cuenta: importar",
     ctaWhatsapp: "Escríbenos por WhatsApp",
+    offer: "🎁 2 meses gratis si te cambias de otra app",
+    offerFine: "Para dueños que traen sus clientes de otra app (Jobber, Housecall Pro, QuickBooks, Square y otras) con el importador de Cuadrix. Tus primeros 2 meses del plan que elijas son gratis.",
     trademarks: "Jobber, Housecall Pro, QuickBooks, Square, ServiceTitan y los otros nombres son marcas de sus dueños. Cuadrix no tiene relación con ellos; los nombramos solo para explicar cómo traer tus propios datos.",
     whatsappText: "Hola, quiero cambiarme a Cuadrix.",
   },
@@ -152,6 +162,8 @@ export const SWITCH_PAGE = {
     ctaDemo: "See the demo",
     ctaImport: "I have an account: import",
     ctaWhatsapp: "Message us on WhatsApp",
+    offer: "🎁 2 months free when you switch from another app",
+    offerFine: "For owners who bring their customers over from another app (Jobber, Housecall Pro, QuickBooks, Square and others) with Cuadrix's importer. Your first 2 months on the plan you pick are free.",
     trademarks: "Jobber, Housecall Pro, QuickBooks, Square, ServiceTitan and the other names are trademarks of their owners. Cuadrix is not affiliated with them; we name them only to explain how to bring over your own data.",
     whatsappText: "Hi, I'd like to switch to Cuadrix.",
   },

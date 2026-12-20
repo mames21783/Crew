@@ -50,6 +50,10 @@ export default async function SwitchPage({ searchParams }: PageProps<"/cambiate"
           {from ? s.heroFrom.replace("{app}", from.name) : s.hero}
         </h1>
         <p className="mt-3 text-gray-700">{s.sub}</p>
+        <div className="mt-4 rounded-2xl bg-accent-light p-3.5" data-testid="switch-offer">
+          <p className="font-bold">{s.offer}</p>
+          <p className="mt-1 text-sm text-gray-700">{s.offerFine}</p>
+        </div>
         <div className="mt-5 space-y-2">
           <Link href="/demo" className="btn-primary">{s.ctaDemo}</Link>
           {whatsapp && <a href={whatsapp} className="btn-secondary" target="_blank" rel="noopener noreferrer">💬 {s.ctaWhatsapp}</a>}

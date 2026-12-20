@@ -8,9 +8,10 @@ import { getPack } from "@/lib/packs";
 import { MAX_CUSTOM_ITEMS, newCustomId, type CustomItem } from "@/lib/custom-items";
 import { MAX_IMPORT_CUSTOMERS, splitDuplicates } from "@/lib/import/build";
 import { norm } from "@/lib/import/table";
+import { recordSwitch } from "@/lib/switch-offer";
 
 export type ImportResult =
-  | { ok: true; added: number; skipped: number; full?: number }
+  | { ok: true; added: number; skipped: number; full?: number; offer?: string }
   | { ok: false; error: "generic" | "notready" | "empty" | "role" };
 
 const customerSchema = z.object({
@@ -74,7 +75,9 @@ export async function importCustomers(rows: unknown, fromApp: string, language: 
   }
   revalidatePath("/customers");
   revalidatePath("/", "layout");
-  return { ok: true, added, skipped: dupes.length + (fresh.length - added) };
+  // Brought customers over from another app: 2 months free on their first plan.
+  const offer = (await recordSwitch(business.id, fromApp, added)) ? fromApp : undefined;
+  return { ok: true, added, skipped: dupes.length + (fresh.length - added), offer };
 }
 
 const itemSchema = z.object({

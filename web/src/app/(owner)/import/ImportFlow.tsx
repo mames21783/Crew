@@ -7,6 +7,7 @@ import { fieldsFor, guessApp, guessKind, guessMapping, readFile, type Field, typ
 import { MAX_IMPORT_CUSTOMERS, buildCustomers, buildPrices } from "@/lib/import/build";
 import { FIELD_LABELS } from "@/lib/import/labels";
 import { formatMoney } from "@/lib/money";
+import { OFFER_APPS } from "@/config/switch";
 import { importCustomers, importPrices, type ImportResult } from "./actions";
 
 const fill = (text: string, n: number | string) => text.replace("{n}", String(n));
@@ -101,6 +102,7 @@ export function ImportFlow({ t, lang, packs, startKind }: {
         <p className="text-lg font-bold text-brand-dark">✓ {fill(t.importDone, result.added)}</p>
         {result.skipped > 0 && <p className="text-sm text-gray-700">{fill(t.importSkipped, result.skipped)}</p>}
         {!!result.full && <p className="text-sm text-amber-900">{fill(t.importFull, result.full)}</p>}
+        {result.offer && <p className="rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark" data-testid="import-offer">🎁 {t.importOffer.replace("{app}", result.offer)}</p>}
         <Link href={kind === "customers" ? "/customers" : `/settings/prices#pack-${pack}`} className="btn-primary">
           {kind === "customers" ? t.importSeeCustomers : t.importSeePrices}
         </Link>
@@ -122,6 +124,9 @@ export function ImportFlow({ t, lang, packs, startKind }: {
         <p className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{t.importFile}</p>
         <p className="truncate font-semibold">📄 {loaded.fileName}{loaded.app && loaded.app !== "contacts" ? ` · ${t.importFromApp.replace("{app}", loaded.app)}` : ""}</p>
         <button type="button" onClick={reset} className="mt-1 text-sm font-semibold text-brand">{t.importAnother}</button>
+        {kind === "customers" && OFFER_APPS.includes(loaded.app) && (
+          <p className="mt-2 rounded-xl bg-accent-light px-3 py-2 text-sm font-semibold">🎁 {t.importOfferBefore.replace("{app}", loaded.app)}</p>
+        )}
       </section>
 
       <section className="card mx-4">

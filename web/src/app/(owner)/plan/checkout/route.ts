@@ -6,6 +6,7 @@ import { siteOrigin } from "@/lib/origin";
 import { stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
 import { applyReferralCredits, referredFirstMonthFree } from "@/lib/referrals";
+import { SWITCH_TRIAL_DAYS, switchOfferFor } from "@/lib/switch-offer";
 
 /**
  * The owner picked a plan. First time: Stripe's secure checkout page.
@@ -59,6 +60,9 @@ export async function POST(request: Request) {
     await applyReferralCredits(business.id);
     // A friend referred them: the first month is free.
     const freeMonth = !current?.stripe_subscription_id && (await referredFirstMonthFree(business.id));
+    // Switched from another app with the importer: the first 2 months are free (the longer offer wins).
+    const switched = !current?.stripe_subscription_id && (await switchOfferFor(business.id));
+    const trialDays = switched ? SWITCH_TRIAL_DAYS : freeMonth ? 30 : 0;
     const session = await stripe().checkout.sessions.create({
       mode: "subscription",
       customer,
@@ -66,7 +70,7 @@ export async function POST(request: Request) {
       line_items: [{ price: price.id, quantity: 1 }],
       subscription_data: {
         metadata: { cuadrix_business_id: business.id, cuadrix_plan: plan },
-        ...(freeMonth ? { trial_period_days: 30 } : {}),
+        ...(trialDays ? { trial_period_days: trialDays } : {}),
       },
       locale: business.owner_language === "en" ? "en" : "es",
       allow_promotion_codes: true,

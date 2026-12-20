@@ -611,11 +611,14 @@ await step("import-customers-from-jobber-file", async () => {
   await page.getByTestId("import-file").setInputFiles({ name: "jobber_clients.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await see("de Jobber");
   await see("Pedro Importado");
+  await see("ganas 2 meses gratis");
   await shot("import-preview");
   await page.getByTestId("import-go").click();
   await page.getByTestId("import-done").waitFor();
   await see("2 agregados");
   await see("1 ya estaban");
+  // Switching from another app earns 2 free months on the first plan.
+  await page.getByTestId("import-offer").waitFor();
   await link(/Ver mis clientes/);
   await page.waitForURL(/\/customers$/);
   await see("Pedro Importado");
@@ -639,6 +642,7 @@ await step("import-prices-from-excel-style-file", async () => {
 await step("switch-page-public", async () => {
   await go("/cambiate?de=jobber");
   await see("¿Usas Jobber?");
+  await page.getByTestId("switch-offer").waitFor();
   await see("Cómo sacar tus datos");
   await shot("switch-page-es");
   await go("/switch");
@@ -760,7 +764,7 @@ if (PHONE_LOGIN) {
   });
 }
 await step("settings-prices", async () => { await go("/settings/prices"); });
-await step("plan", async () => { await go("/plan"); });
+await step("plan", async () => { await go("/plan"); await see("Te cambiaste de Jobber"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
 
 // ---------- Referrals ----------
