@@ -1046,6 +1046,20 @@ await step("price-check-warns-before-sending", async () => {
   }
 });
 
+await step("price-check-local-labor-by-zip", async () => {
+  // White Plains (NY metro): deck labor's $20 US price becomes $25 locally; $19 is flagged.
+  await go(`/estimates/new?customer=${customerB}`);
+  await page.fill("#title", "Mano de obra local TEST");
+  await page.locator('[id^="d-"]').first().fill("Construcción de deck (por pie²)");
+  await page.locator('input[id^="q-"]').first().fill("100");
+  await page.locator('input[id^="p-"]').first().fill("19");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await page.getByTestId("price-check").waitFor();
+  await see("el precio típico en tu zona es $25.00 (24% menos)");
+  if (!(await page.getByTestId("price-check-area").innerText()).includes("New York-Newark")) throw new Error("area missing");
+});
+
 await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");
