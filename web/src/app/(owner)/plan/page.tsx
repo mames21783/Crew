@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/money";
 import { stripeTestMode } from "@/lib/stripe";
 import { PageHeader } from "@/components/PageHeader";
 import { formatDay } from "@/lib/dates";
+import { referredFirstMonthFree } from "@/lib/referrals";
 
 export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const { business, role } = await requireBusiness();
@@ -18,7 +19,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const sessionId = typeof params.session === "string" ? params.session : "";
   if (billing === "done" && sessionId) await confirmCheckout(sessionId, business.id);
 
-  const [sub, settings] = await Promise.all([getSubscription(business.id), getPlatformSettings()]);
+  const [sub, settings, freeMonth] = await Promise.all([getSubscription(business.id), getPlatformSettings(), referredFirstMonthFree(business.id)]);
   const isOwner = role === "owner";
   const status = sub?.status ?? "pilot";
   const paying = ["active", "trialing", "past_due"].includes(status);
@@ -76,6 +77,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
               <p className="rounded-2xl bg-brand-light p-3.5 text-sm font-medium text-brand-dark">{t.planClosed}</p>
             )}
             {!sub?.founding_number && <p className="text-sm font-semibold text-brand-dark">⭐ {t.planFoundingOffer}</p>}
+            {freeMonth && !paying && <p className="rounded-2xl bg-brand-light p-3.5 text-sm font-semibold text-brand-dark">🎁 {t.planReferredFree}</p>}
             <div className="space-y-2.5">
               {PAID_PLANS.map((key) => {
                 const p = PLANS[key];

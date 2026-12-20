@@ -9,11 +9,12 @@ const LINKS = [
   { href: "/founder/money", label: "Money" },
   { href: "/founder/usage", label: "Costs" },
   { href: "/founder/support", label: "Support" },
+  { href: "/founder/referrals", label: "Referrals" },
   { href: "/founder/agreements", label: "Agreements" },
   { href: "/founder/settings", label: "Settings" },
 ];
 
-export function FounderNav({ openTickets, toSign = 0 }: { openTickets: number; toSign?: number }) {
+export function FounderNav({ openTickets, toSign = 0, newReferrals = 0 }: { openTickets: number; toSign?: number; newReferrals?: number }) {
   const path = usePathname();
   return (
     <nav data-testid="founder-nav" className="-mx-4 overflow-x-auto px-4 lg:sticky lg:top-6 lg:mx-0 lg:overflow-visible lg:px-0">
@@ -29,6 +30,9 @@ export function FounderNav({ openTickets, toSign = 0 }: { openTickets: number; t
                 {label}
                 {href === "/founder/support" && openTickets > 0 && (
                   <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{openTickets}</span>
+                )}
+                {href === "/founder/referrals" && newReferrals > 0 && (
+                  <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold text-white">{newReferrals}</span>
                 )}
                 {href === "/founder/agreements" && toSign > 0 && (
                   <span className="rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white">{toSign}</span>

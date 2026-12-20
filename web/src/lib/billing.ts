@@ -5,6 +5,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { readDb } from "@/lib/data";
 import { paymentsConfigured, stripe } from "@/lib/stripe";
+import { trackReferralPayment } from "@/lib/referrals";
 
 // Owners paying Cuadrix for their monthly plan. This uses Cuadrix's own
 // Stripe account (Stripe Billing), not the owners' connected accounts.
@@ -197,7 +198,12 @@ export async function recordPlanPayment(invoice: Stripe.Invoice) {
     },
     { onConflict: "stripe_invoice_id" },
   );
-  if (error) console.error("recordPlanPayment failed", error.message);
+  if (error) {
+    console.error("recordPlanPayment failed", error.message);
+    return;
+  }
+  // A referred owner's paid month counts toward their friend's reward.
+  await trackReferralPayment(sub.business_id as string).catch((e) => console.error("trackReferralPayment failed", e));
 }
 
 /** The owner came back from Stripe Checkout: check right away instead of waiting for the webhook. */
