@@ -13,6 +13,8 @@ import { ShareButtons } from "./ShareButtons";
 import { DeleteEstimateButton } from "./DeleteEstimateButton";
 import { createInvoice } from "../../money/actions";
 import { formatDay } from "@/lib/dates";
+import { whatsappConfigured } from "@/lib/whatsapp";
+import { isDemoViewer } from "@/lib/demo-server";
 
 function formatDate(iso: string, lang: "es" | "en") {
   return formatDay(iso, lang);
@@ -24,6 +26,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const invoiceFailed = query.invoice === "error";
   const depositFailed = query.invoice === "deposit";
   const justUpdated = query.updated === "1";
+  const waProblem = String(query.wa ?? "");
   const { t, lang } = await getT();
   const [{ business, role }, estimate] = await Promise.all([requireBusiness(), getEstimate(id)]);
   if (!estimate) notFound();
@@ -241,7 +244,8 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
             {role === "support" ? (
               <p className="text-sm text-muted">🔒 Admin mode can&apos;t send estimates. The owner sends it from their phone.</p>
             ) : (
-              <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t} />
+              <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
+                cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
             )}
             <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-2">✏️ {t.editEstimate}</Link>
           </>

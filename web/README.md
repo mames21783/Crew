@@ -117,6 +117,17 @@ In Supabase → SQL Editor, run `web/supabase/migrations/0015_business_logo.sql`
 
 Owners add their logo in **Ajustes → Tu logo** (photos or camera). It shows in the top bar of their app and on every customer page (estimates, invoices; new customer pages can use `getPublicLogo` and `<BusinessBrand>`), with a small "via Cuadrix" line at the bottom.
 
+### 11. Translated WhatsApp inbox
+
+Estimates, invoices and messages go from the Cuadrix WhatsApp number (+1 914-647-6987). Customer replies come back into **Mensajes**, translated for the owner, and the owner's answers are translated for the customer. Texting (SMS) comes later, after the 10DLC registration.
+
+1. In Supabase → SQL Editor, run `web/supabase/migrations/0016_whatsapp_inbox.sql` once. Run it in the **cuadrix-test** project too.
+2. In Twilio Console → **Account Info** (home page), copy the **Account SID** and the **Auth Token**. In Vercel → Settings → Environment Variables add `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (all environments). Then **Deployments → ⋯ → Redeploy**.
+3. In Twilio → **Messaging → Senders → WhatsApp senders** → tap +1 914-647-6987. Under **Webhook URL for incoming messages** paste `https://cuadrix.app/api/twilio/whatsapp` (method POST) and save. Leave the status callback empty: Cuadrix sends it with each message.
+4. Open Cuadrix HQ → **Settings** → **WhatsApp inbox** and tap **Send templates to Meta for approval**. Meta must approve these before Cuadrix can write to a customer first (estimates, invoices, a message after 24 hours of silence). It usually takes minutes to a day; the list shows each one's status.
+
+Until a template is approved, sending an estimate by "WhatsApp, traducido" shows a message to use the owner's own WhatsApp instead. Owners also get a WhatsApp alert on the phone number in their business settings when a customer replies (at most every 15 minutes per customer).
+
 ## For developers
 
 ```bash

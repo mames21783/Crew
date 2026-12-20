@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCustomer, listCustomerNotes, listEstimates, listInvoices } from "@/lib/data";
+import { getCustomer, listCustomerNotes, listEstimates, listInvoices, requireBusiness } from "@/lib/data";
+import { after } from "next/server";
+import { adminClient } from "@/lib/supabase/admin";
+import { summarizeQuietConversations } from "@/lib/chat-summary";
 import { customerHistory, customerTotals, type HistoryEvent } from "@/lib/customer-history";
 import { formatMoney } from "@/lib/money";
 import type { Dict, Lang } from "@/lib/dictionary";
@@ -33,6 +36,10 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const { t, lang } = await getT();
   const customer = await getCustomer(id);
   if (!customer || customer.archived) notFound();
+  const { business, role } = await requireBusiness();
+  const admin = adminClient();
+  // A quiet WhatsApp chat gets its summary saved in this customer's notes (shown next visit).
+  if (admin && role !== "support") after(() => summarizeQuietConversations(admin, business.id, customer.id).catch((e) => console.error("summary failed", e)));
   const [estimates, invoices, notes] = await Promise.all([
     listEstimates(customer.id), listInvoices(customer.id),
     listCustomerNotes(customer.id).catch((error) => { console.error("listCustomerNotes failed", error); return []; }),
@@ -44,6 +51,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const actions = [
     { label: t.call, href: tel ? `tel:${tel}` : null, Icon: PhoneIcon },
     { label: t.text, href: tel ? `sms:${tel}` : null, Icon: ChatIcon },
+    { label: t.chatOpen, href: `/messages/${customer.id}`, Icon: ChatIcon },
     {
       label: t.directions,
       href: customer.address
@@ -66,7 +74,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </Link>
         }
       />
-      <div className="grid grid-cols-3 gap-3 px-4">
+      <div className="grid grid-cols-4 gap-2 px-4">
         {actions.map(({ label, href, Icon }) =>
           href ? (
             <a key={label} href={href} target={href.startsWith("http") ? "_blank" : undefined}

@@ -1,0 +1,183 @@
+// The rules of the translated WhatsApp inbox, with no database or network,
+// so they can be tested. The sending itself is in whatsapp.ts.
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { normalizePhone } from "./phone.ts";
+
+const HOUR = 3600 * 1000;
+
+/** "+19145550142" for any phone an owner typed, or null when it can't be a WhatsApp number. */
+export function waPhone(raw: string | null | undefined): string | null {
+  return normalizePhone(String(raw ?? ""));
+}
+
+/** Twilio writes WhatsApp numbers as "whatsapp:+19145550142". */
+export function fromWaAddress(address: string | null | undefined): string | null {
+  const v = String(address ?? "").trim().replace(/^whatsapp:/i, "");
+  return normalizePhone(v);
+}
+
+/**
+ * WhatsApp lets a business write freely only within 24 hours of the customer's
+ * last message. Outside that, only a template Meta approved can go out.
+ * Five minutes of margin, so a message never fails at the edge.
+ */
+export function windowOpen(lastInboundAt: string | null | undefined, now = new Date()): boolean {
+  if (!lastInboundAt) return false;
+  const age = now.getTime() - new Date(lastInboundAt).getTime();
+  return age >= -5 * 60 * 1000 && age < 24 * HOUR - 5 * 60 * 1000;
+}
+
+export type RouteCandidate = { id: string; business_id: string; last_outbound_at: string | null; last_message_at: string | null };
+
+/**
+ * Every pilot shares one Cuadrix number, so a customer's reply goes to the
+ * business that wrote to them most recently.
+ */
+export function pickConversation<T extends RouteCandidate>(candidates: T[]): T | null {
+  const time = (c: RouteCandidate) => new Date(c.last_outbound_at ?? c.last_message_at ?? 0).getTime();
+  return [...candidates].sort((a, b) => time(b) - time(a))[0] ?? null;
+}
+
+/**
+ * Template values can't have line breaks, tabs or long runs of spaces (Meta's rule),
+ * can't be empty, and should stay short.
+ */
+export function templateValue(text: string | null | undefined, fallback = "-", max = 900): string {
+  const v = String(text ?? "").replace(/[\r\n\t]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, max).trim();
+  return v || fallback;
+}
+
+/** Messages written freely carry the business name on top, because every business shares the Cuadrix number. */
+export function withBusinessName(business: string, text: string): string {
+  return `*${business.trim()}*\n${text.trim()}`;
+}
+
+export type MessageStatus = "queued" | "sent" | "delivered" | "read" | "failed" | "received" | "demo";
+
+/** Twilio's status words to ours. Never goes backwards (a late "sent" can't undo "read"). */
+export function nextStatus(current: MessageStatus, twilio: string): MessageStatus {
+  const order: MessageStatus[] = ["queued", "sent", "delivered", "read"];
+  const incoming: MessageStatus | null =
+    twilio === "failed" || twilio === "undelivered" ? "failed"
+      : twilio === "read" ? "read"
+        : twilio === "delivered" ? "delivered"
+          : twilio === "sent" ? "sent"
+            : twilio === "queued" || twilio === "accepted" || twilio === "sending" ? "queued"
+              : null;
+  if (!incoming) return current;
+  if (incoming === "failed") return current === "read" || current === "delivered" ? current : "failed";
+  if (current === "failed" || current === "received" || current === "demo") return current;
+  return order.indexOf(incoming) > order.indexOf(current) ? incoming : current;
+}
+
+/** What Twilio's error codes mean for the owner. */
+export function sendProblem(code: number | null | undefined): "window" | "template" | "number" | "other" {
+  if (code === 63016) return "window"; // outside the 24-hour window without a template
+  if (code === 63112 || code === 63027 || code === 63041 || code === 63049) return "template";
+  if (code === 21211 || code === 63003 || code === 21614) return "number"; // not a WhatsApp number
+  return "other";
+}
+
+// ----------------------------------------------------------------------------
+// Signature: proves a request really came from Twilio.
+// ----------------------------------------------------------------------------
+
+/** Twilio's signature: HMAC-SHA1 of the URL plus every form field (sorted by name), in base64. */
+export function twilioSignature(authToken: string, url: string, params: Record<string, string>): string {
+  const data = Object.keys(params).sort().reduce((acc, key) => acc + key + params[key], url);
+  return createHmac("sha1", authToken).update(Buffer.from(data, "utf-8")).digest("base64");
+}
+
+/** True when the signature matches one of the addresses the request may have been sent to. */
+export function validTwilioSignature(authToken: string, signature: string | null, urls: string[], params: Record<string, string>): boolean {
+  if (!authToken || !signature) return false;
+  const given = Buffer.from(signature);
+  return [...new Set(urls)].some((url) => {
+    const expected = Buffer.from(twilioSignature(authToken, url, params));
+    return expected.length === given.length && timingSafeEqual(expected, given);
+  });
+}
+
+// ----------------------------------------------------------------------------
+// Templates: the messages Meta must approve before Cuadrix can start a chat.
+// ----------------------------------------------------------------------------
+
+export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert";
+export type TemplateLang = "en" | "es";
+
+export type TemplateDef = {
+  key: TemplateKey;
+  lang: TemplateLang;
+  /** Name in Twilio and Meta. Lowercase, digits and underscores only. Change the version to submit new wording. */
+  name: string;
+  body: string;
+  /** Example values Meta sees when it reviews the template. */
+  sample: Record<string, string>;
+};
+
+const V = "v1";
+
+export const TEMPLATES: TemplateDef[] = [
+  {
+    key: "estimate", lang: "en", name: `cuadrix_estimate_en_${V}`,
+    body: "Hi {{1}}, this is {{2}}, sending you your estimate through Cuadrix. You can see it and approve it here: {{3}}\n\nReply to this message with any questions.",
+    sample: { "1": "Sarah", "2": "Rivera Painting", "3": "https://cuadrix.app/e/3f9a1c2b7d" },
+  },
+  {
+    key: "estimate", lang: "es", name: `cuadrix_estimate_es_${V}`,
+    body: "Hola {{1}}, le escribe {{2}} por Cuadrix con su presupuesto. Puede verlo y aprobarlo aquí: {{3}}\n\nResponda a este mensaje si tiene preguntas.",
+    sample: { "1": "Rosa", "2": "Rivera Painting", "3": "https://cuadrix.app/e/3f9a1c2b7d" },
+  },
+  {
+    key: "invoice", lang: "en", name: `cuadrix_invoice_en_${V}`,
+    body: "Hi {{1}}, this is {{2}}, sending you your invoice through Cuadrix. You can see it and pay it here: {{3}}\n\nReply to this message with any questions.",
+    sample: { "1": "Sarah", "2": "Rivera Painting", "3": "https://cuadrix.app/i/8b2e4d6f1a" },
+  },
+  {
+    key: "invoice", lang: "es", name: `cuadrix_invoice_es_${V}`,
+    body: "Hola {{1}}, le escribe {{2}} por Cuadrix con su factura. Puede verla y pagarla aquí: {{3}}\n\nResponda a este mensaje si tiene preguntas.",
+    sample: { "1": "Rosa", "2": "Rivera Painting", "3": "https://cuadrix.app/i/8b2e4d6f1a" },
+  },
+  {
+    key: "message", lang: "en", name: `cuadrix_message_en_${V}`,
+    body: "Hi {{1}}, {{2}} sent you a message about your project:\n\n{{3}}\n\nReply to this message to answer.",
+    sample: { "1": "Sarah", "2": "Rivera Painting", "3": "We can start on Monday at 8 AM. Does that work for you?" },
+  },
+  {
+    key: "message", lang: "es", name: `cuadrix_message_es_${V}`,
+    body: "Hola {{1}}, {{2}} le mandó un mensaje sobre su proyecto:\n\n{{3}}\n\nResponda a este mensaje para contestar.",
+    sample: { "1": "Rosa", "2": "Rivera Painting", "3": "Podemos empezar el lunes a las 8 de la mañana. ¿Le queda bien?" },
+  },
+  {
+    key: "owner_alert", lang: "es", name: `cuadrix_owner_alert_es_${V}`,
+    body: "Tienes un mensaje nuevo de {{1}}:\n\n{{2}}\n\nÁbrelo en Cuadrix para contestar: {{3}}\n\nSi respondes en este chat, tu cliente no lo recibe.",
+    sample: { "1": "Sarah Mitchell", "2": "Perfecto. ¿Pueden empezar después del 5?", "3": "https://cuadrix.app/messages/5c1d" },
+  },
+  {
+    key: "owner_alert", lang: "en", name: `cuadrix_owner_alert_en_${V}`,
+    body: "You have a new message from {{1}}:\n\n{{2}}\n\nOpen it in Cuadrix to answer: {{3}}\n\nIf you reply in this chat, your customer won't get it.",
+    sample: { "1": "Sarah Mitchell", "2": "Perfect. Can you start after the 5th?", "3": "https://cuadrix.app/messages/5c1d" },
+  },
+];
+
+export function findTemplate(key: TemplateKey, lang: TemplateLang): TemplateDef {
+  return TEMPLATES.find((t) => t.key === key && t.lang === lang) ?? TEMPLATES.find((t) => t.key === key && t.lang === "en")!;
+}
+
+/** The template's words with the values filled in: what the customer reads. */
+export function renderTemplate(def: TemplateDef, values: Record<string, string>): string {
+  return def.body.replace(/\{\{(\d+)\}\}/g, (_, n: string) => values[n] ?? "");
+}
+
+// ----------------------------------------------------------------------------
+// Demo replies: what the sample customer "answers" in demo mode.
+// ----------------------------------------------------------------------------
+
+export const DEMO_REPLIES: { en: string; es: string }[] = [
+  { en: "Sounds good, thank you! Does that include the ceilings?", es: "¡Suena bien, gracias! ¿Eso incluye los techos?" },
+  { en: "Great. Can you start next Monday?", es: "Perfecto. ¿Puede empezar el próximo lunes?" },
+  { en: "Perfect, see you then. I'll leave the side gate open.", es: "Perfecto, nos vemos. Dejaré abierta la puerta del costado." },
+  { en: "Thanks! I'll show it to my husband tonight and let you know.", es: "¡Gracias! Se lo enseño a mi esposo esta noche y le aviso." },
+];
+
+export const DEMO_DOC_REPLY = { en: "Thanks! I'll take a look tonight.", es: "¡Gracias! Lo reviso esta noche." };
