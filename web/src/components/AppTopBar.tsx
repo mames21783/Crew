@@ -2,16 +2,19 @@ import Link from "next/link";
 import { brand } from "@/config/brand";
 import type { Dict, Lang } from "@/lib/dictionary";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { HelpButton } from "./HelpButton";
 
 /**
  * The green bar at the top of every owner screen. Once the business is
  * known it shows the owner's own logo and business name, with a small
  * Cuadrix mark under it; until then (and on first load) just Cuadrix.
  */
-export function AppTopBar({ t, lang, business }: {
+export function AppTopBar({ t, lang, business, serverVoice = false }: {
   t: Dict;
   lang: Lang;
   business?: { name: string; logoUrl: string | null };
+  /** True when spoken notes can go to the speech-to-text service. */
+  serverVoice?: boolean;
 }) {
   return (
     <header className="sticky top-0 z-20 flex items-center gap-2.5 bg-brand lg:hidden px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 text-white">
@@ -33,6 +36,7 @@ export function AppTopBar({ t, lang, business }: {
       </Link>
       <span className="flex-1" />
       <LanguageSwitch lang={lang} dark />
+      <HelpButton t={t} lang={lang} variant="topbar" serverVoice={serverVoice} />
       <Link href="/settings" aria-label={t.settings}
         className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-lg active:bg-black/10">
         ⚙️

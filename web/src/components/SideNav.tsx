@@ -5,20 +5,23 @@ import { usePathname } from "next/navigation";
 import { brand } from "@/config/brand";
 import type { Dict, Lang } from "@/lib/dictionary";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { HelpButton } from "./HelpButton";
 
 /**
  * Laptop and desktop only (lg and up): the menu down the left side, in place
  * of the phone's green top bar and bottom tabs. Phones never see it.
  */
-export function SideNav({ t, lang, business }: {
+export function SideNav({ t, lang, business, serverVoice = false }: {
   t: Dict;
   lang: Lang;
   business?: { name: string; logoUrl: string | null };
+  serverVoice?: boolean;
 }) {
   const path = usePathname();
   const main = [
     { href: "/home", label: t.tabHome, icon: "🏠" },
     { href: "/today", label: t.todayTitle, icon: "📌" },
+    { href: "/schedule", label: t.scheduleTitle, icon: "📅" },
     { href: "/estimates", label: t.estimates, icon: "📝" },
     { href: "/customers", label: t.tabCustomers, icon: "👥" },
     { href: "/messages", label: t.tabMessages, icon: "💬" },
@@ -66,7 +69,10 @@ export function SideNav({ t, lang, business }: {
       <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Cuadrix">
         <ul className="space-y-0.5">{main.map(item)}</ul>
         <p className="mt-4 mb-1 px-3 text-[11px] font-bold tracking-wide text-muted uppercase">{t.deskMore}</p>
-        <ul className="space-y-0.5">{more.map(item)}</ul>
+        <ul className="space-y-0.5">
+          {more.map(item)}
+          <li><HelpButton t={t} lang={lang} variant="side" serverVoice={serverVoice} /></li>
+        </ul>
       </nav>
       <div className="border-t border-line px-4 py-3">
         <LanguageSwitch lang={lang} />

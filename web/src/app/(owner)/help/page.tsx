@@ -25,6 +25,17 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
     .order("created_at", { ascending: false })
     .limit(30);
   const tickets = (data ?? []) as Ticket[];
+  // "Report a problem" (the ❓ button). Nothing shows before 0035 is run.
+  const { data: problemRows } = await supabase
+    .from("problem_reports")
+    .select("id, note, status, reply, page_path, created_at")
+    .eq("business_id", business.id)
+    .order("created_at", { ascending: false })
+    .limit(30);
+  const problems = (problemRows ?? []) as { id: string; note: string; status: string; reply: string; page_path: string; created_at: string }[];
+  const problemStatus: Record<string, string> = {
+    new: t.problemStatusNew, fixing: t.problemStatusFixing, fixed: t.problemStatusFixed, wont_fix: t.problemStatusWontFix,
+  };
   const when = (iso: string) =>
     formatDayTime(iso, lang);
 
@@ -70,6 +81,30 @@ export default async function HelpPage({ searchParams }: PageProps<"/help">) {
               </ul>
             )}
           </>
+        )}
+        {problems.length > 0 && (
+          <section data-testid="help-problems">
+            <h2 className="section-title">🐞 {t.problemListTitle}</h2>
+            <ul className="space-y-2.5">
+              {problems.map((p) => (
+                <li key={p.id} className="card space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${p.status === "fixed" ? "bg-brand text-white" : p.status === "fixing" ? "bg-amber-100 text-amber-900" : "bg-gray-100 text-ink"}`}>
+                      {p.status === "fixed" ? "✓ " : ""}{problemStatus[p.status] ?? p.status}
+                    </span>
+                    <span className="text-xs text-muted">{when(p.created_at)}</span>
+                  </div>
+                  <p className="text-sm whitespace-pre-wrap">{p.note || t.problemNoNote}</p>
+                  {p.reply && (
+                    <p className="rounded-xl bg-brand-light p-2.5 text-sm whitespace-pre-wrap">
+                      <span className="block text-xs font-semibold text-brand-dark">{t.helpCuadrix}</span>
+                      {p.reply}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         <section className="card">
           <h2 className="font-bold">{t.supportLogTitle}</h2>

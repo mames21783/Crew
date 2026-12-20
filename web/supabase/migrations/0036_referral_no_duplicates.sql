@@ -1,5 +1,5 @@
 -- ============================================================
--- 0021: One referral per friend (Dec 20 2026).
+-- 0036: One referral per friend (Dec 20 2026).
 --
 -- A double tap on "Send" saved the same friend twice. The app now
 -- checks first, and these indexes make a repeat impossible: an owner

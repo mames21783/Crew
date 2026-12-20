@@ -14,6 +14,11 @@ import { adminClient } from "@/lib/supabase/admin";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { HomeSide } from "./HomeSide";
+import { listJobs } from "@/lib/jobs";
+import { jobsForDay, todayIso } from "@/lib/schedule";
+import { JobCard } from "../schedule/JobCard";
+import { HelpButton } from "@/components/HelpButton";
+import { voiceConfigured } from "@/lib/voice";
 
 /** What the pilot agreement card on Home should say: sign it, Cuadrix just signed, or nothing. */
 async function agreementCard(businessId: string, role: string): Promise<"sign" | "done" | null> {
@@ -58,6 +63,9 @@ export default async function HomePage() {
     agreementCard(business.id, role).catch(() => null),
     unreadMessages(business.id),
   ]);
+  const today = todayIso();
+  // Extra: Home still loads if the jobs setup file (0021) isn't run or the query fails.
+  const todayJobs = jobsForDay(await listJobs(today, today).catch(() => []), today);
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const firstName = business.owner_name.split(" ")[0] ?? "";
   // The laptop column is never shown on a phone, so phones skip its queries.
@@ -146,6 +154,24 @@ export default async function HomePage() {
           </Link>
         </div>
       </div>
+
+      {todayJobs.length > 0 ? (
+        <section className="mt-4" data-testid="home-jobs">
+          <div className="flex items-baseline justify-between">
+            <h2 className="section-title">📅 {t.homeJobsToday} · {todayJobs.length}</h2>
+            <Link href="/schedule" className="text-sm font-semibold text-brand">{t.scheduleTitle}</Link>
+          </div>
+          <div className="space-y-2.5">
+            {todayJobs.slice(0, 3).map((job) => <JobCard key={job.id} job={job} day={today} t={t} lang={lang} href={`/schedule/${job.id}`} />)}
+          </div>
+        </section>
+      ) : role !== "support" && (
+        <Link href="/schedule" data-testid="home-schedule" className="mt-3 flex items-center gap-2 rounded-2xl border border-line bg-white px-3.5 py-3 text-sm font-semibold active:bg-gray-50">
+          📅 <span className="flex-1">{t.scheduleTitle}<span className="block text-xs font-medium text-muted">{t.homeNoJobsToday}</span></span>
+          <ChevronRightIcon className="h-4 w-4 text-gray-400" />
+        </Link>
+      )}
+      <HelpButton t={t} lang={lang} variant="home" serverVoice={voiceConfigured} />
 
       {followups.length > 0 && (
         <section className="mt-4">

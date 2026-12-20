@@ -102,7 +102,7 @@ export function validTwilioSignature(authToken: string, signature: string | null
 // Templates: the messages Meta must approve before Cuadrix can start a chat.
 // ----------------------------------------------------------------------------
 
-export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed";
+export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report";
 export type TemplateLang = "en" | "es";
 
 export type TemplateDef = {
@@ -167,6 +167,12 @@ export const TEMPLATES: TemplateDef[] = [
     key: "agreement_signed", lang: "en", name: `cuadrix_agreement_signed_en_${V}`,
     body: "Hi {{1}}, Cuadrix signed your pilot agreement, so it is now complete. Your signed copy is here: {{2}}\n\nThank you for trying Cuadrix.",
     sample: { "1": "Luis", "2": "https://cuadrix.app/agreement" },
+  },
+  // To Michael only (the founder), when someone taps "Report a problem". English only.
+  {
+    key: "problem_report", lang: "en", name: `cuadrix_problem_report_en_${V}`,
+    body: "New problem report from {{1}} on the {{2}} screen:\n\n{{3}}\n\nSee the screenshot in Cuadrix HQ: {{4}}\n\nThis is an automatic notice from the Cuadrix app.",
+    sample: { "1": "Luis (Rivera Painting)", "2": "/estimates/new", "3": "The total did not update after I changed the price.", "4": "https://cuadrix.app/founder/problems" },
   },
 ];
 

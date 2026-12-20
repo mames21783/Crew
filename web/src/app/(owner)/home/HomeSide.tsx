@@ -5,6 +5,8 @@ import { buildReport, periodRange } from "@/lib/report";
 import { fill, type Dict, type Lang } from "@/lib/dictionary";
 import { BUSINESS_TIME_ZONE } from "@/lib/dates";
 import { ChevronRightIcon } from "@/components/Icons";
+import { listJobs } from "@/lib/jobs";
+import { formatTime, isOnDay, jobsForDay } from "@/lib/schedule";
 
 /** Monday to Sunday of this week, in the business's time zone. */
 function thisWeek(lang: Lang) {
@@ -31,6 +33,10 @@ function thisWeek(lang: Lang) {
  */
 export async function HomeSide({ t, lang, showMoney }: { t: Dict; lang: Lang; showMoney: boolean }) {
   const week = thisWeek(lang);
+  const jobs = await listJobs(week[0].key, week[6].key).catch(() => []);
+  const todayKey = week.find((d) => d.today)?.key ?? week[0].key;
+  const todayJobs = jobsForDay(jobs, todayKey);
+  const count = (iso: string) => jobs.filter((j) => j.status !== "canceled" && isOnDay(j, iso)).length;
   const report = showMoney ? buildReport(await reportData(periodRange("month").from), "month") : null;
   const money = (cents: number) => formatMoney(cents, lang).replace(/\.00$/, "");
 
@@ -39,17 +45,33 @@ export async function HomeSide({ t, lang, showMoney }: { t: Dict; lang: Lang; sh
       <section className="card" data-testid="home-calendar">
         <div className="flex items-center justify-between">
           <h2 className="font-bold">📅 {t.deskCalendar}</h2>
-          <span className="rounded-full bg-accent-light px-2 py-0.5 text-[11px] font-bold text-amber-800">{t.comingSoon}</span>
+          <Link href="/schedule" className="text-sm font-semibold text-brand">{t.scheduleTitle}</Link>
         </div>
         <ol className="mt-3 grid grid-cols-7 gap-1 text-center">
           {week.map((d) => (
-            <li key={d.key} className={`rounded-xl py-2 ${d.today ? "bg-brand text-white" : "bg-page"}`}>
-              <span className={`block text-[11px] font-semibold capitalize ${d.today ? "opacity-90" : "text-muted"}`}>{d.weekday}</span>
-              <span className="block text-lg font-extrabold tabular-nums">{d.day}</span>
+            <li key={d.key}>
+              <Link href={`/schedule?dia=${d.key}`} className={`block rounded-xl py-2 ${d.today ? "bg-brand text-white" : "bg-page"}`}>
+                <span className={`block text-[11px] font-semibold capitalize ${d.today ? "opacity-90" : "text-muted"}`}>{d.weekday}</span>
+                <span className="block text-lg font-extrabold tabular-nums">{d.day}</span>
+                <span className={`mx-auto mt-1 block h-1.5 w-1.5 rounded-full ${count(d.key) ? (d.today ? "bg-white" : "bg-brand") : "bg-transparent"}`} />
+              </Link>
             </li>
           ))}
         </ol>
-        <p className="mt-3 text-sm text-muted">{t.deskCalendarSoon}</p>
+        {todayJobs.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">{t.homeNoJobsToday}</p>
+        ) : (
+          <ul className="mt-3 space-y-1.5 text-sm">
+            {todayJobs.map((j) => (
+              <li key={j.id}>
+                <Link href={`/schedule/${j.id}`} className="flex gap-2 rounded-lg px-1 py-0.5 hover:bg-page">
+                  <span className="w-16 shrink-0 font-bold tabular-nums">{formatTime(j.start_time, lang) || "—"}</span>
+                  <span className="min-w-0 flex-1 truncate">{j.title}{j.crew.length ? ` · 👷 ${j.crew.map((c) => c.name.split(" ")[0]).join(", ")}` : ""}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {report && (
