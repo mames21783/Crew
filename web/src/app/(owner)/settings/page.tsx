@@ -89,6 +89,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <button className="btn-secondary mt-3">{saved === "trades" ? `✓ ${t.save}` : t.save}</button>
       </form>
 
+      <Link href="/settings/reminders" data-testid="settings-reminders" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">⏰</span>
+        <span className="flex-1 font-semibold">{t.remindTitle}</span>
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
+
+      <Link href="/settings/export" data-testid="settings-export" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">📤</span>
+        <span className="flex-1 font-semibold">{t.qbLink}</span>
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
+
+      <Link href="/papers" data-testid="settings-papers" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
+        <span className="text-xl" aria-hidden="true">📋</span>
+        <span className="flex-1 font-semibold">{t.papersLink}</span>
+        <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
+      </Link>
+
       <Link href="/team" className="card mx-4 mt-4 flex items-center gap-3 active:bg-gray-50">
         <span className="text-xl" aria-hidden="true">👷</span>
         <span className="flex-1 font-semibold">{t.teamTitle}</span>

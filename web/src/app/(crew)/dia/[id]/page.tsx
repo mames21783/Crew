@@ -13,8 +13,9 @@ import { jobPhotos } from "@/lib/job-photos";
 import { JobPhotos } from "@/components/JobPhotos";
 
 /** One job for the crew: where, when, the customer's phone, notes, and Empecé / Terminé. */
-export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
+export default async function CrewJobPage({ params, searchParams }: PageProps<"/dia/[id]">) {
   const { id } = await params;
+  const receiptSaved = (await searchParams).recibo === "1";
   const { t, lang } = await getT();
   const job = await crewJob(id);
   if (!job) notFound();
@@ -50,6 +51,9 @@ export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
           </p>
         )}
       </section>
+      {job.estimate_id && job.status !== "done" && (
+        <Link href={`/dia/${job.id}/compras`} data-testid="crew-shopping" className="btn-secondary">🛒 {t.shopTitle}</Link>
+      )}
       {job.notes && (
         <section className="card">
           <h2 className="text-sm font-semibold text-muted">{t.jobNotes}</h2>
@@ -65,6 +69,10 @@ export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
         <JobPhotos jobId={job.id} photos={photos} manager={false} words={{ title: t.jobPhotosTitle, help: t.jobPhotosHelpCrew, before: t.jobPhotoBefore, after: t.jobPhotoAfter, add: t.jobPhotoAdd,
           saving: t.jobPhotoSaving, customerSees: t.jobPhotoCustomerSees, del: t.jobPhotoDelete, confirmDelete: t.jobPhotoConfirmDelete,
           none: t.jobPhotoNone, error: t.jobPhotoError, full: t.jobPhotoFull, notReady: t.jobPhotoNotReady }} />
+      )}
+      {receiptSaved && <p role="status" className="rounded-xl bg-brand-light px-4 py-3 text-sm font-medium text-brand-dark">✓ {t.expenseSaved}</p>}
+      {job.status !== "done" && (
+        <Link href={`/dia/${job.id}/recibo`} data-testid="crew-add-receipt" className="btn-secondary">📸 {t.receiptAddToJob}</Link>
       )}
       {job.status === "done" && <p className="rounded-xl bg-brand-light px-4 py-3 text-center font-semibold text-brand-dark">✅ {t.crewJobDone}</p>}
     </main>

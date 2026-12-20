@@ -217,3 +217,12 @@ export const DEMO_JOBS: SeedJob[] = [
   { key: "james", customer: "james", estimate: "james_ext", title: "Pintura exterior y molduras", day: -18, days: 4, start: "08:00", crew: ["miguel", "jose"], status: "done" },
   { key: "karen", customer: "karen", estimate: "karen_rooms", title: "2 cuartos y molduras", day: -22, days: 2, start: "08:00", crew: ["jose"], status: "done" },
 ];
+
+/** Store receipts on the demo jobs (days from the job's first day), so profit per job has real numbers. */
+export const DEMO_EXPENSES: { job: string; vendor: string; category: "materials" | "gas" | "equipment" | "dump"; dollars: number; dayOffset: number }[] = [
+  { job: "sarah", vendor: "Sherwin-Williams", category: "materials", dollars: 412.37, dayOffset: 0 },
+  { job: "sarah", vendor: "Shell", category: "gas", dollars: 58.2, dayOffset: 0 },
+  { job: "james", vendor: "Benjamin Moore", category: "materials", dollars: 968.55, dayOffset: 0 },
+  { job: "james", vendor: "Home Depot", category: "equipment", dollars: 145, dayOffset: 1 },
+  { job: "karen", vendor: "Sherwin-Williams", category: "materials", dollars: 236.9, dayOffset: 0 },
+];

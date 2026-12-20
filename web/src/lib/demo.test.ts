@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanDemoText, isDemoEmail } from "./demo.ts";
-import { DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_JOBS, DEMO_INVOICES, DEMO_NOTES, DEMO_TRADES, fitDays, lineTotal } from "./demo-seed.ts";
+import { DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_JOBS, DEMO_INVOICES, DEMO_NOTES, DEMO_TRADES, fitDays, lineTotal } from "./demo-seed.ts";
 import { CUSTOMER_SOURCES } from "../config/sources.ts";
 
 test("only demo logins count as demo", () => {
@@ -33,6 +33,10 @@ test("sample data points at real customers and estimates", () => {
     if (j.estimate) assert.equal(DEMO_ESTIMATES.find((e) => e.key === j.estimate)?.status, "accepted", j.key);
     for (const c of j.crew) assert.ok(crew.has(c), c);
   }
+});
+
+test("demo receipts are on demo jobs", () => {
+  for (const x of DEMO_EXPENSES) assert.ok(DEMO_JOBS.some((j) => j.key === x.job && j.status !== "scheduled"), x.job);
 });
 
 test("the demo always has a job today", () => {

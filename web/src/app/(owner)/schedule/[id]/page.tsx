@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireBusiness } from "@/lib/data";
+import { readDb, requireBusiness } from "@/lib/data";
 import { getJob, listCrew } from "@/lib/jobs";
 import { getT } from "@/lib/i18n";
 import { siteOrigin } from "@/lib/origin";
@@ -17,17 +17,39 @@ import { entriesForJob } from "@/lib/timeclock";
 import { formatHours, jobLaborCents } from "@/lib/hours";
 import { jobPhotos } from "@/lib/job-photos";
 import { JobPhotos } from "@/components/JobPhotos";
+import { listExpenses } from "@/lib/expenses";
+import { jobProfit } from "@/lib/profit";
+import { sendReviewRequest } from "../../messages/actions";
+import type { Dict } from "@/lib/dictionary";
+
+const reviewErrors: Record<string, keyof Dict> = {
+  nophone: "chatErrNophone", translate: "chatErrTranslate", window: "chatErrTemplate", template: "chatErrTemplate",
+  number: "chatErrNumber", config: "chatErrConfig", other: "chatErrOther", demoLimit: "chatErrDemoLimit", already: "reviewAlready",
+};
 
 export default async function JobPage({ params, searchParams }: PageProps<"/schedule/[id]">) {
   const { role } = await requireBusiness();
   const { id } = await params;
-  const created = (await searchParams).nuevo === "1";
+  const query = await searchParams;
+  const created = query.nuevo === "1";
+  const reviewProblem = String(query.review ?? "");
   const { t, lang } = await getT();
   const [job, roster, origin] = await Promise.all([getJob(id), listCrew(true), siteOrigin()]);
   if (!job) notFound();
-  const [shifts, photos] = await Promise.all([entriesForJob(job.id).catch(() => []), jobPhotos(job.id)]);
-  const labor = jobLaborCents(shifts, Object.fromEntries(roster.map((m) => [m.id, m.hourly_cents])));
   const canEdit = role === "owner" || role === "office";
+  const askReview = canEdit && job.status === "done" && Boolean(job.customer?.phone);
+  const [shifts, expenses, reviewAsked, photos] = await Promise.all([
+    entriesForJob(job.id).catch(() => []),
+    canEdit ? listExpenses({ jobId: job.id }).catch(() => []) : Promise.resolve([]),
+    askReview
+      ? readDb().then((db) => db.from("reminder_log").select("sent_at, ok").eq("kind", "review").eq("ref_id", job.customer!.id).maybeSingle()).then((r) => r.data)
+      : Promise.resolve(null),
+    jobPhotos(job.id),
+  ]);
+  const labor = jobLaborCents(shifts, Object.fromEntries(roster.map((m) => [m.id, m.hourly_cents])));
+  const spent = expenses.reduce((n, e) => n + e.amount_cents, 0);
+  const profit = jobProfit(job.quoted_cents, spent, labor.cents);
+  const healthStyle = { good: "bg-brand-light text-brand-dark", thin: "bg-amber-100 text-amber-800", loss: "bg-red-50 text-red-700", unknown: "bg-page text-muted" }[profit.health];
   const address = job.address || job.customer?.address || "";
   const when = [
     formatDay(job.day, lang, "long") + (job.days > 1 ? ` → ${formatDay(lastDay(job), lang, "long")}` : ""),
@@ -68,6 +90,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
           )}
           {job.quoted_cents > 0 && <p className="text-sm text-muted">💵 {t.jobQuoted}: {formatMoney(job.quoted_cents, lang)}</p>}
           {job.estimate_id && <Link href={`/estimates/${job.estimate_id}`} className="block text-sm font-semibold text-brand">📝 {t.jobSeeEstimate}</Link>}
+          {job.estimate_id && canEdit && <Link href={`/estimates/${job.estimate_id}/shopping`} data-testid="job-shopping" className="block text-sm font-semibold text-brand">🛒 {t.shopTitle}</Link>}
         </section>
 
         {job.notes && (
@@ -103,13 +126,52 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
           none: t.jobPhotoNone, error: t.jobPhotoError, full: t.jobPhotoFull, notReady: t.jobPhotoNotReady }} />
         )}
 
-        {shifts.length > 0 && (
-          <section className="card" data-testid="job-labor">
-            <h2 className="font-bold">⏱️ {t.jobLabor}</h2>
-            <p className="mt-1 text-[15px]"><span className="font-bold">{formatHours(labor.hours, lang)}</span>
-              {labor.cents > 0 && <> · <span className="font-bold text-brand">{formatMoney(labor.cents, lang)}</span> {t.jobLaborPay}</>}
-            </p>
-            <Link href="/hours" className="mt-1 block text-sm font-semibold text-brand">{t.hoursTitle} →</Link>
+        {canEdit && (
+          <section className="card" data-testid="job-profit">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold">💰 {t.profitTitle}</h2>
+              {profit.margin !== null && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${healthStyle}`}>{Math.round(profit.margin * 100)}%</span>}
+            </div>
+            <dl className="mt-2 space-y-1 text-[15px]">
+              <div className="flex justify-between"><dt>{t.jobQuoted}</dt><dd className="font-semibold tabular-nums">{formatMoney(profit.priceCents, lang)}</dd></div>
+              <div className="flex justify-between"><dt>🧾 {t.profitExpenses}</dt><dd className="tabular-nums">− {formatMoney(profit.expensesCents, lang)}</dd></div>
+              <div className="flex justify-between"><dt>⏱️ {t.profitLabor} {labor.hours > 0 && <span className="text-sm text-muted">({formatHours(labor.hours, lang)})</span>}</dt><dd className="tabular-nums">− {formatMoney(profit.laborCents, lang)}</dd></div>
+              <div className="flex justify-between border-t border-line pt-1 text-base font-extrabold">
+                <dt>{t.profitLeft}</dt><dd className={`tabular-nums ${profit.profitCents < 0 ? "text-red-600" : "text-brand"}`}>{formatMoney(profit.profitCents, lang)}</dd>
+              </div>
+            </dl>
+            {profit.health === "loss" && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{t.profitLossNote}</p>}
+            {profit.health === "unknown" && <p className="mt-2 text-sm text-muted">{t.profitNoPrice}</p>}
+            {labor.hours > 0 && labor.cents === 0 && <p className="mt-2 text-xs text-muted">{t.profitNoRates}</p>}
+            {expenses.length > 0 && (
+              <ul className="mt-3 space-y-1 border-t border-line pt-2 text-sm">
+                {expenses.map((e) => (
+                  <li key={e.id} className="flex justify-between gap-2">
+                    <span className="truncate">{e.vendor || t.expenseCategories[e.category]} · <span className="text-muted">{formatDay(e.spent_on, lang)}</span>{e.receipt_path ? " 🧾" : ""}</span>
+                    <span className="tabular-nums">{formatMoney(e.amount_cents, lang)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href={`/expenses/new?job=${job.id}`} data-testid="job-add-receipt" className="btn-secondary mt-3">📸 {t.receiptAddToJob}</Link>
+          </section>
+        )}
+
+        {askReview && (
+          <section className="card" data-testid="job-review">
+            <h2 className="font-bold">⭐ {t.reviewAskTitle}</h2>
+            {reviewAsked ? (
+              <p className="mt-1 text-sm text-muted" data-testid="job-review-asked">✓ {fill(t.reviewAskedOn, formatDayTime(reviewAsked.sent_at as string, lang))}</p>
+            ) : (
+              <form action={sendReviewRequest} className="mt-2">
+                <p className="mb-2 text-sm text-muted">{t.reviewAskSub}</p>
+                <input type="hidden" name="$job" value={job.id} />
+                <button className="btn-primary w-full" data-testid="job-review-ask">⭐ {t.reviewAskButton}</button>
+              </form>
+            )}
+            {reviewProblem && reviewErrors[reviewProblem] && (
+              <p role="alert" className="mt-2 text-sm font-medium text-red-600">{String(t[reviewErrors[reviewProblem]])}</p>
+            )}
           </section>
         )}
 
