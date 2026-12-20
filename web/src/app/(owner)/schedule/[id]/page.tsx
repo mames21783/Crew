@@ -15,6 +15,8 @@ import { statusLabel } from "../JobCard";
 import { DeleteJobButton } from "./DeleteJobButton";
 import { entriesForJob } from "@/lib/timeclock";
 import { formatHours, jobLaborCents } from "@/lib/hours";
+import { jobPhotos } from "@/lib/job-photos";
+import { JobPhotos } from "@/components/JobPhotos";
 import { listExpenses } from "@/lib/expenses";
 import { jobProfit } from "@/lib/profit";
 import { sendReviewRequest } from "../../messages/actions";
@@ -36,12 +38,13 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
   if (!job) notFound();
   const canEdit = role === "owner" || role === "office";
   const askReview = canEdit && job.status === "done" && Boolean(job.customer?.phone);
-  const [shifts, expenses, reviewAsked] = await Promise.all([
+  const [shifts, expenses, reviewAsked, photos] = await Promise.all([
     entriesForJob(job.id).catch(() => []),
     canEdit ? listExpenses({ jobId: job.id }).catch(() => []) : Promise.resolve([]),
     askReview
       ? readDb().then((db) => db.from("reminder_log").select("sent_at, ok").eq("kind", "review").eq("ref_id", job.customer!.id).maybeSingle()).then((r) => r.data)
       : Promise.resolve(null),
+    jobPhotos(job.id),
   ]);
   const labor = jobLaborCents(shifts, Object.fromEntries(roster.map((m) => [m.id, m.hourly_cents])));
   const spent = expenses.reduce((n, e) => n + e.amount_cents, 0);
@@ -116,6 +119,12 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
             </ul>
           )}
         </section>
+
+        {photos && (canEdit || photos.length > 0) && (
+          <JobPhotos jobId={job.id} photos={photos} manager={canEdit} words={{ title: t.jobPhotosTitle, help: t.jobPhotosHelp, before: t.jobPhotoBefore, after: t.jobPhotoAfter, add: t.jobPhotoAdd,
+          saving: t.jobPhotoSaving, customerSees: t.jobPhotoCustomerSees, del: t.jobPhotoDelete, confirmDelete: t.jobPhotoConfirmDelete,
+          none: t.jobPhotoNone, error: t.jobPhotoError, full: t.jobPhotoFull, notReady: t.jobPhotoNotReady }} />
+        )}
 
         {canEdit && (
           <section className="card" data-testid="job-profit">

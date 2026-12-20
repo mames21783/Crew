@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getT } from "@/lib/i18n";
 import { CustomerViewBar } from "@/components/CustomerViewBar";
 import { customerText } from "@/lib/estimate-text";
+import { publicInvoiceJobPhotos } from "@/lib/job-photos";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { MIN_ONLINE_PAYMENT_CENTS } from "@/lib/fees";
@@ -54,6 +55,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const canPayOnline = paymentsConfigured && invoice.can_pay_card && invoice.total_cents >= MIN_ONLINE_PAYMENT_CENTS;
   const payError = query.pay === "error";
   const demo = invoice.status === "open" && (await isDemoToken("invoices", token));
+  const jobShots = await publicInvoiceJobPhotos(token);
   const phoneHref = business.phone ? `tel:${business.phone.replace(/[^\d+]/g, "")}` : null;
 
   const payButton = (method: "card" | "bank", label: string, sub: string, icon: string, primary: boolean) => (
@@ -193,6 +195,30 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
             </tr>
           </tbody>
         </table>
+        {jobShots.length > 0 && (
+          <section className="mt-4 border-t border-line pt-3" data-testid="invoice-job-photos">
+            <h2 className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{words.beforeAfter}</h2>
+            {(["before", "after"] as const).map((kind) => {
+              const list = jobShots.filter((p) => p.kind === kind);
+              if (!list.length) return null;
+              return (
+                <div key={kind} className="mt-2">
+                  <p className="font-sans text-sm font-semibold">{kind === "before" ? words.before : words.after}</p>
+                  <ul className="mt-1 grid grid-cols-2 gap-2">
+                    {list.map((p) => (
+                      <li key={p.id} className="break-inside-avoid">
+                        <a href={p.url!} target="_blank" rel="noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a signed private link */}
+                          <img src={p.url!} alt={kind === "before" ? words.before : words.after} className="aspect-[4/3] w-full rounded-lg border border-line object-cover" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </section>
+        )}
       </article>
 
       {invoice.preview && invoice.status === "open" && !demo && query.vista !== "1" && (
