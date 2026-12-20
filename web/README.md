@@ -128,6 +128,15 @@ Estimates, invoices and messages go from the Cuadrix WhatsApp number (+1 914-647
 
 Until a template is approved, sending an estimate by "WhatsApp, traducido" shows a message to use the owner's own WhatsApp instead. Owners also get a WhatsApp alert on the phone number in their business settings when a customer replies (at most every 15 minutes per customer).
 
+### 12. Customers sign on the phone
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0018_customer_signatures.sql` once (after 0017), in the real project and in **cuadrix-test**.
+
+- **Estimates:** accepting is now signing. The customer checks "I agree to sign electronically" and can draw a signature. You see it on the estimate.
+- **Change orders:** on an accepted estimate, tap **Orden de cambio para firmar**, write what changes and the price change. Send the link, or tap **Firmar aquí, en mi teléfono** and hand your phone to the customer. They initial the price change and sign, then you tap **Firmar como negocio**.
+- **Your own agreements:** on a customer, tap **Acuerdo para firmar**. It starts from a plain template in the customer's language; fill in the [brackets] (it won't send with blanks). The customer initials each section and signs.
+- Both sides can download the signed PDF with its signing record. Plain-language template, not legal advice.
+
 ## For developers
 
 ```bash

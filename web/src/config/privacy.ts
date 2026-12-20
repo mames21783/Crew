@@ -40,7 +40,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Sobre usted: su nombre, correo, teléfono, nombre del negocio, oficios, idioma y su lista de precios.",
           "Sobre sus clientes: los nombres, teléfonos, correos, direcciones y notas que usted escribe.",
           "Sus presupuestos: partidas, precios, totales y estado (enviado, visto, aceptado o rechazado).",
-          "Cuando su cliente responde un presupuesto: el nombre que escribe y si lo aceptó o rechazó.",
+          "Cuando su cliente responde un presupuesto: el nombre que escribe, si lo aceptó o rechazó y, si lo acepta, su firma electrónica.",
+          "Las órdenes de cambio y acuerdos que usted envía para firmar. Cuando su cliente (o usted) firma: el nombre, las iniciales, la firma dibujada si la hace, la fecha y hora, la dirección IP y el tipo de teléfono o navegador, como prueba de la firma.",
           "Sus facturas: partidas, totales y si están pagadas, cuándo y cómo. Nunca guardamos números de tarjeta ni de cuenta de banco.",
           "Su plan de Cuadrix y sus pagos del plan. La tarjeta la guarda Stripe, no nosotros.",
           "Cuando firma su acuerdo con Cuadrix en la app: el texto que firmó, su nombre, sus iniciales, su firma dibujada si la hace, la fecha y hora, su correo o teléfono de entrada, su dirección IP y el tipo de teléfono o navegador. Lo guardamos como prueba de la firma, para usted y para nosotros.",
@@ -100,7 +101,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         heading: "Sus clientes",
         paragraphs: [
-          "Usted decide qué clientes agregar y a quién escribir. Escríbale por el WhatsApp de Cuadrix solo a clientes que le dieron su número para hablar del trabajo. Su cliente solo puede ver su propio presupuesto, con un enlace privado. No contactamos a sus clientes por nuestra cuenta.",
+          "Usted decide qué clientes agregar y a quién escribir. Escríbale por el WhatsApp de Cuadrix solo a clientes que le dieron su número para hablar del trabajo. Su cliente solo puede ver sus propios presupuestos y documentos, con un enlace privado, y puede descargar su copia firmada. No contactamos a sus clientes por nuestra cuenta.",
         ],
       },
       {
@@ -139,7 +140,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "About you: your name, email, phone, business name, trades, language and your price list.",
           "About your customers: the names, phone numbers, emails, addresses and notes you type in.",
           "Your estimates: line items, prices, totals and status (sent, viewed, accepted or declined).",
-          "When your customer answers an estimate: the name they type and whether they accepted or declined.",
+          "When your customer answers an estimate: the name they type, whether they accepted or declined and, if they accept, their electronic signature.",
+          "The change orders and agreements you send to be signed. When your customer (or you) signs: the name, initials, drawn signature if any, date and time, IP address and the kind of phone or browser, as proof of the signature.",
           "Your invoices: line items, totals, and whether, when and how they were paid. We never keep card or bank account numbers.",
           "Your Cuadrix plan and plan payments. Stripe keeps your card, not us.",
           "When you sign your agreement with Cuadrix in the app: the text you signed, your name, your initials, your drawn signature if you draw one, the date and time, your sign-in email or phone, your IP address and the kind of phone or browser. We keep it as proof of the signature, for you and for us.",
@@ -199,7 +201,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         heading: "Your customers",
         paragraphs: [
-          "You decide which customers to add and who to message. Only message customers through Cuadrix WhatsApp if they gave you their number to talk about the job. Your customer can see only their own estimate, through a private link. We don't contact your customers for our own reasons.",
+          "You decide which customers to add and who to message. Only message customers through Cuadrix WhatsApp if they gave you their number to talk about the job. Your customer can see only their own estimates and documents, through a private link, and can download their signed copy. We don't contact your customers for our own reasons.",
         ],
       },
       {

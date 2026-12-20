@@ -23,3 +23,8 @@ test("New York date", () => {
 test("device label", () => {
   assert.equal(deviceLabel("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1"), "Safari on iPhone");
 });
+
+import { sections } from "./common.ts";
+test("sections split at blank lines", () => {
+  assert.deepEqual(sections("A\nB\n\n  \nC\r\n\r\nD"), ["A\nB", "C", "D"]);
+});

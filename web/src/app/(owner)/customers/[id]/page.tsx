@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCustomer, listCustomerNotes, listEstimates, listInvoices, requireBusiness } from "@/lib/data";
+import { getCustomer, listCustomerNotes, listEstimates, listInvoices, readDb, requireBusiness } from "@/lib/data";
 import { after } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { summarizeQuietConversations } from "@/lib/chat-summary";
+import { listDocs } from "@/lib/customer-docs";
+import { DocList } from "../../documents/DocList";
 import { customerHistory, customerTotals, type HistoryEvent } from "@/lib/customer-history";
 import { formatMoney } from "@/lib/money";
 import type { Dict, Lang } from "@/lib/dictionary";
@@ -40,9 +42,10 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const admin = adminClient();
   // A quiet WhatsApp chat gets its summary saved in this customer's notes (shown next visit).
   if (admin && role !== "support") after(() => summarizeQuietConversations(admin, business.id, customer.id).catch((e) => console.error("summary failed", e)));
-  const [estimates, invoices, notes] = await Promise.all([
+  const [estimates, invoices, notes, docs] = await Promise.all([
     listEstimates(customer.id), listInvoices(customer.id),
     listCustomerNotes(customer.id).catch((error) => { console.error("listCustomerNotes failed", error); return []; }),
+    readDb().then((db) => listDocs(db, { customerId: customer.id })),
   ]);
   const history = customerHistory(estimates, invoices, notes);
   const totals = customerTotals(estimates, invoices);
@@ -123,6 +126,21 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           ))}
         </div>
       )}
+
+      <section className="mx-4 mt-6 space-y-2">
+        <h2 className="text-lg font-bold">{t.docList}</h2>
+        <DocList docs={docs} t={t} />
+        {role !== "support" && (
+          <Link href={`/documents/new?kind=agreement&customer=${customer.id}`}
+            className="flex items-center gap-3 rounded-[14px] border border-dashed border-brand bg-white p-3 active:bg-[#f8faf9]">
+            <span className="text-lg" aria-hidden="true">✍️</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-brand">{t.docAgreementNew}</span>
+              <span className="block text-xs text-muted">{t.docAgreementSub}</span>
+            </span>
+          </Link>
+        )}
+      </section>
 
       <section className="mx-4 mt-6">
         <div className="mb-2 flex items-center justify-between">

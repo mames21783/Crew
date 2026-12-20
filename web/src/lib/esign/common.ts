@@ -30,11 +30,17 @@ export function validSignaturePng(value: string): boolean {
 }
 
 /** The consent to sign electronically (US E-SIGN Act style). Shown above the signature, and kept in the signing record. */
-export function esignConsent(lang: Lang): string {
+export function esignConsent(lang: Lang, contact: string = brand.contactEmail): string {
+  const email = contact.includes("@");
   if (lang === "es") {
-    return `Acepto usar firmas e iniciales electrónicas y recibir este documento en forma electrónica. Mi firma electrónica vale igual que mi firma en papel. Puedo pedir una copia en papel gratis o dejar de usar la firma electrónica escribiendo a ${brand.contactEmail}; eso no cambia lo que ya firmé. Necesito un teléfono o computadora con navegador para ver y guardar el PDF.`;
+    return `Acepto usar firmas e iniciales electrónicas y recibir este documento en forma electrónica. Mi firma electrónica vale igual que mi firma en papel. Puedo pedir una copia en papel gratis o dejar de usar la firma electrónica ${email ? "escribiendo a" : "avisando a"} ${contact}; eso no cambia lo que ya firmé. Necesito un teléfono o computadora con navegador para ver y guardar el PDF.`;
   }
-  return `I agree to use electronic signatures and initials and to receive this document electronically. My electronic signature counts the same as my signature on paper. I can ask for a free paper copy, or stop using electronic signatures, by writing to ${brand.contactEmail}; that doesn't change what I already signed. I need a phone or computer with a web browser to see and save the PDF.`;
+  return `I agree to use electronic signatures and initials and to receive this document electronically. My electronic signature counts the same as my signature on paper. I can ask for a free paper copy, or stop using electronic signatures, by ${email ? "writing to" : "telling"} ${contact}; that doesn't change what I already signed. I need a phone or computer with a web browser to see and save the PDF.`;
+}
+
+/** Splits a document's text into sections at blank lines. */
+export function sections(body: string): string[] {
+  return body.replace(/\r\n?/g, "\n").split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
 }
 
 /** "December 20, 2026" / "20 de diciembre de 2026", New York time. */

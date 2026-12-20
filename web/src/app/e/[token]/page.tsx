@@ -11,6 +11,8 @@ import { PrintButton } from "./PrintButton";
 import { formatDay } from "@/lib/dates";
 import { getPublicLogo } from "@/lib/branding";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
+import { esignConsent, stampET } from "@/lib/esign/common";
+import { adminClient } from "@/lib/supabase/admin";
 
 export async function generateMetadata({ params }: PageProps<"/e/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -19,6 +21,14 @@ export async function generateMetadata({ params }: PageProps<"/e/[token]">): Pro
     title: estimate ? `${customerText[estimate.customer.language].estimate} #${estimate.number} · ${estimate.business.name}` : "Estimate",
     robots: { index: false, follow: false },
   };
+}
+
+/** The customer's e-signature on an accepted estimate (0018), read with the server key. */
+async function estimateSignature(token: string) {
+  const db = adminClient();
+  if (!db) return null;
+  const { data } = await db.from("estimates").select("signature_png, signature_consent_at").eq("public_token", token).maybeSingle();
+  return data as { signature_png: string; signature_consent_at: string | null } | null;
 }
 
 function formatDate(iso: string, lang: "es" | "en") {
@@ -47,6 +57,7 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
   const { business, customer } = estimate;
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   const formLocked = estimate.preview && !(await isDemoToken("estimates", token));
+  const signature = estimate.status === "accepted" ? await estimateSignature(token) : null;
 
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
@@ -128,13 +139,27 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
 
       <section className="card mt-3">
         {answered ? (
-          <p className={`font-semibold ${estimate.status === "accepted" ? "text-brand-dark" : "text-gray-700"}`}>
-            {estimate.status === "accepted" ? words.acceptedBy : words.declinedBy} {estimate.responder_name}
-            {estimate.responded_at && ` · ${formatDate(estimate.responded_at, lang)}`}
-          </p>
+          <>
+            {signature?.signature_consent_at && (
+              signature.signature_png
+                // eslint-disable-next-line @next/next/no-img-element -- a small data URL
+                ? <img src={signature.signature_png} alt={words.signedElectronically} className="h-16" />
+                : <p className="font-serif text-2xl italic">{estimate.responder_name}</p>
+            )}
+            <p className={`font-semibold ${estimate.status === "accepted" ? "text-brand-dark" : "text-gray-700"}`}>
+              {estimate.status === "accepted" ? words.acceptedBy : words.declinedBy} {estimate.responder_name}
+              {estimate.responded_at && ` · ${formatDate(estimate.responded_at, lang)}`}
+            </p>
+            {signature?.signature_consent_at && (
+              <p className="text-xs text-muted">{words.signedElectronically} · {stampET(signature.signature_consent_at, lang)}</p>
+            )}
+          </>
         ) : (
-          <ResponseForm token={token} disabled={formLocked} words={{
-            acceptTitle: words.acceptTitle, yourName: words.yourName, accept: words.accept,
+          <ResponseForm token={token} disabled={formLocked}
+            consent={esignConsent(lang, `${business.name}${business.phone ? ` (${formatPhone(business.phone)})` : ""}`)} words={{
+            acceptTitle: words.acceptTitle, yourName: words.yourName, accept: words.signAndAccept,
+            consentNeeded: words.consentNeeded, consentCheck: words.consentCheck, drawSignature: words.drawSignature,
+            drawHint: words.drawHint, clear: words.clear,
             decline: words.decline, thanksAccepted: words.thanksAccepted,
             thanksDeclined: words.thanksDeclined, nameNeeded: words.nameNeeded, tryAgain: words.tryAgain,
           }} />

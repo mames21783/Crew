@@ -398,6 +398,7 @@ await step("customer-accepts-from-link", async () => {
   p.on("pageerror", (e) => problems.push(`customer page error: ${e.message}`));
   await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
   await p.fill("#name", "Jane Testcustomer");
+  await p.getByLabel("I agree to sign electronically").check();
   await p.getByRole("button", { name: /Accept|Aceptar/ }).first().click();
   await see("We'll be in touch to schedule the work", p);
   // The owner's logo is on the customer's estimate, with the small Cuadrix mark below.
@@ -405,6 +406,7 @@ await step("customer-accepts-from-link", async () => {
   await see("via Cuadrix", p);
   await p.reload({ waitUntil: "networkidle" });
   await see("Accepted by Jane Testcustomer", p);
+  await see("Signed electronically", p);
   await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-accepted.png`), fullPage: true });
   await customer.close();
   await go(`/estimates/${estimateId}`);
@@ -499,6 +501,96 @@ await step("tu-negocio-report", async () => {
     const l = page.locator(`a[href="/report?p=${p}"]`);
     if (await l.count()) { await l.click(); await page.waitForLoadState("networkidle"); }
   }
+});
+
+let changeOrderId = "";
+await step("change-order-signed-in-person", async () => {
+  await go(`/estimates/${estimateId}`);
+  await link(/Orden de cambio para firmar/);
+  await page.waitForURL(/\/documents\/new/);
+  await page.fill("#body", "Pintar también el pasillo TEST, 2 manos");
+  await page.fill("#amount", "150");
+  await tap(/Crear y enviar para firmar/);
+  await page.waitForURL(/\/documents\/[0-9a-f-]{36}$/);
+  changeOrderId = page.url().split("/").pop();
+  await see("Esperando la firma del cliente");
+  // The owner hands the phone to the customer.
+  await link(/Firmar aquí, en mi teléfono/);
+  await page.waitForURL(/\/s\//);
+  await see("+$150.00");
+  if (!(await page.getByRole("button", { name: /^✍️ Sign$/ }).isDisabled())) throw new Error("sign should wait for initials");
+  await page.fill("#sign_name", "Jane Testcustomer");
+  await page.getByTestId("initial-0").click();
+  await page.getByLabel("I agree to sign electronically").check();
+  await tap(/^✍️ Sign$/);
+  await see("Thank you!");
+  const rows = await admin(`customer_documents?select=status,in_person,signer_initials,body_sha256&id=eq.${changeOrderId}`, { rest: true });
+  if (rows[0]?.status !== "signed" || !rows[0].in_person || rows[0].signer_initials !== "JT" || rows[0].body_sha256.length !== 64) throw new Error(`not signed right: ${JSON.stringify(rows[0])}`);
+});
+await step("change-order-owner-countersigns", async () => {
+  await go(`/documents/${changeOrderId}`);
+  await see("Tu cliente firmó");
+  await page.getByLabel("Acepto firmar de forma electrónica").check();
+  await tap(/^Firmar como negocio$/);
+  await see("Firmado por los dos");
+  const res = await page.request.get(`${BASE}/documents/${changeOrderId}/pdf`);
+  const body = await res.body();
+  if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
+  fs.writeFileSync(path.join(OUT, "change-order-both-signed.pdf"), body);
+  await go(`/estimates/${estimateId}`);
+  await see("Firmado por los dos");
+});
+await step("agreement-customer-signs-from-link", async () => {
+  await go(`/customers/${customerB}`);
+  await link(/Acuerdo para firmar/);
+  await page.waitForURL(/\/documents\/new/);
+  // Starts from the plain-language template, in the customer's language.
+  const template = await page.locator("#body").inputValue();
+  if (!template.includes("José Prueba")) throw new Error("template not filled in");
+  // Blanks like [total] must be filled before it can go out.
+  await tap(/Crear y enviar para firmar/);
+  await see("Llena las partes entre [corchetes] antes");
+  await page.fill("#body", template.replace(/\[[^\]]*\]/g, "2,400"));
+  await tap(/Crear y enviar para firmar/);
+  await page.waitForURL(/\/documents\/[0-9a-f-]{36}$/);
+  const docId = page.url().split("/").pop();
+  const href = await page.getByRole("link", { name: /Firmar aquí/ }).getAttribute("href");
+  const token = href.split("/s/")[1].split("?")[0];
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
+  const p = await customer.newPage();
+  p.on("pageerror", (e) => problems.push(`customer page error: ${e.message}`));
+  await p.goto(`${BASE}/s/${token}`, { waitUntil: "networkidle" });
+  await see("Acuerdo de servicio", p);
+  await p.fill("#sign_name", "José Prueba");
+  const boxes = p.locator('[data-testid^="initial-"]');
+  const n = await boxes.count();
+  if (n !== 9) throw new Error(`expected 9 initial boxes, got ${n}`);
+  for (let i = 0; i < n; i++) await boxes.nth(i).click();
+  await p.getByTestId("signature-pad").evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const fire = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 3, pointerType: "touch", isPrimary: true, clientX: r.left + x, clientY: r.top + y }));
+    fire("pointerdown", 30, 60);
+    for (const [x, y] of [[80, 100], [140, 40], [200, 90]]) fire("pointermove", x, y);
+    fire("pointerup", 200, 90);
+  });
+  await p.getByLabel("Acepto firmar de forma electrónica").check();
+  // Leaving and coming back keeps everything filled in.
+  await p.reload({ waitUntil: "networkidle" });
+  await p.waitForTimeout(500);
+  if ((await p.locator('[data-testid^="initial-"][aria-pressed="true"]').count()) !== 9) throw new Error("initials lost after reload");
+  if ((await p.locator("#sign_name").inputValue()) !== "José Prueba") throw new Error("name lost after reload");
+  await p.getByRole("button", { name: "Borrar" }).waitFor();
+  await p.getByRole("button", { name: /^✍️ Firmar$/ }).click();
+  await see("¡Gracias!", p);
+  await p.reload({ waitUntil: "networkidle" });
+  const res = await p.request.get(`${BASE}/s/${token}/pdf`);
+  const body = await res.body();
+  if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`customer can't download PDF (${res.status()})`);
+  fs.writeFileSync(path.join(OUT, "agreement-customer-signed.pdf"), body);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-signed-agreement.png`), fullPage: true });
+  await customer.close();
+  const rows = await admin(`customer_documents?select=status,in_person,initialed,signature_png&id=eq.${docId}`, { rest: true });
+  if (rows[0]?.status !== "signed" || rows[0].in_person || rows[0].initialed.length !== 9 || !rows[0].signature_png) throw new Error(`not signed right: ${JSON.stringify(rows[0]).slice(0, 200)}`);
 });
 
 await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
