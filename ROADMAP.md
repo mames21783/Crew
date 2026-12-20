@@ -26,6 +26,8 @@ Michael reviews and merges. The order can change after owner interviews.
 - **Tu negocio** report (from Cobros): collected this month, last month or year, by payment method; owed today; estimates sent, won and close rate; average job; sales tax collected; payment fees; where customers come from.
 - **Switch from another app**: Clientes → Importar reads a customer list or price list exported from Jobber, Housecall Pro, QuickBooks, Square, ServiceTitan or others, phone contacts (.vcf), Excel (.xlsx) or CSV. It matches the columns by their headings (English or Spanish), lets the owner fix any column, skips customers they already have, and puts prices into a calculator's own items. The file is read on the phone. Public page `/cambiate` (`/switch` in English, `?de=jobber` names the app) explains how to export from each app. **2 months free when you switch** (Michael, Dec 20 2026): importing customers from a known app (Jobber, Housecall Pro, QuickBooks, Square, ServiceTitan…) records the offer (`0020_switch_offer.sql`), and the first Stripe checkout gets a 60-day trial (beats a referral's 30 days, never added to it). Shown on the plan screen and in HQ.
 
+- **Jobs, schedule and crew** (Dec 20 2026, `0021_jobs_crew.sql`): Agenda (week strip, jobs per day, multi-day jobs) from an accepted estimate, a customer or any day; today's jobs on Home and the laptop calendar. **Tu equipo** (Ajustes or Agenda): the crew roster with role and pay per hour; "Darle la app" makes an invite link (`/unirse/…`) to send by WhatsApp. Crew leads and workers sign in and see only **Mi día** (`/dia`): their own jobs, directions, the customer's phone, notes, and "Empecé" / "Terminé". They never reach prices, money or customers' screens. People with the app follow the plan (Solo 1, Cuadrilla 5, Empresa 15 + $5 each; 15 in the pilot); roster names without the app are free.
+
 ## Daily operating system (Dec 17, 2026)
 
 Michael wants Cuadrix to grow into the owner's operating system for the day, with reporting, starting simple so nobody is overwhelmed.
@@ -67,7 +69,7 @@ All-inclusive monthly plans (approved Dec 15, 2026):
    - How: one Cuadrix account with a messaging provider (Twilio suggested) handles both WhatsApp and text. Each owner connects their own WhatsApp Business number in a few taps, and the number is registered under Cuadrix's account, so messages come from the owner's number but the bill comes to Cuadrix. Automatic WhatsApp messages use templates that Meta approves.
    - Cost to Cuadrix (US, Dec 2026, to confirm before signup): a WhatsApp reminder is about $0.0034 (Meta) + $0.005 (Twilio) ≈ 1¢; a text is about 1¢ plus carrier fees. 100 reminders a month costs Cuadrix roughly $1–2 per owner, small enough to include in the plan price.
    - *Needs: a Twilio account for Cuadrix (with a card), Meta business verification for Ames Capital Group (a website is required), and US carrier registration for texting (10DLC).*
-5. **Change orders.** Add-on work that the customer signs on their phone.
+5. ~~**Change orders.**~~ Done (signed on the customer's phone, PR 74).
 6. **Walkthrough recording.** ~~AI estimates from voice or text~~ done. Still to do: record a long site walkthrough and get the estimate plus a checklist of what the customer asked for. *Needs a speech-to-text service for long recordings (Deepgram suggested); confirm the price first.*
 7. **Photos on estimates and jobs.** The owner takes or attaches photos while estimating, for example the old fence, the damage or the measurements. The photos carry over to the job, where before and after photos are added, and stay filed on the customer for reference and disputes. The owner chooses which photos the customer sees on the estimate. *No new account at first (Supabase's free storage). Likely needs Supabase's $25/month plan once in real use.*
 8. **Material shopping list** from the calculator, to text or email to the store. Home Depot and Lowe's don't offer apps a way to fill a cart.
@@ -75,7 +77,7 @@ All-inclusive monthly plans (approved Dec 15, 2026):
 10. **Profit per job** (quoted against actual spend), then the **local price check**: a warning in Spanish when an estimate is far below typical prices for that job in the customer's ZIP code. At first this uses published regional cost data. Later it uses anonymized Cuadrix averages, shown only once enough businesses in the area contribute.
 11. **Reviews.** An automatic review request after payment, plus Google reviews in the app with Spanish translations and Claude-drafted English replies. *Needs: Google Business Profile API access. The applying company needs its own Business Profile, verified for at least 60 days and with a website, so start early.*
 12. **Paperwork reminders** for license, insurance and permit expirations, and 1099 totals for subcontractors.
-13. **Job schedule**: jobs on a calendar so each crew knows where to go (Phase 2, "Mi día").
+13. ~~**Job schedule**~~ Done (Dec 20 2026): Agenda, crew roster and invites, and the crew's own "Mi día".
 14. **Expenses and receipts**: snap a supply receipt and it goes on the job. Feeds profit per job (step 10).
 15. **QuickBooks export** of invoices, payments and expenses for the owner's accountant.
 

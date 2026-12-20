@@ -135,10 +135,15 @@ export const getMembership = cache(
   },
 );
 
-/** Use on every owner page: sends to onboarding if there's no business yet. */
+/**
+ * Use on every owner page: sends to onboarding if there's no business yet.
+ * Crew leaders and workers only have "Mi día" (/dia), so they are sent there:
+ * the owner screens (money, estimates, customers) are never theirs.
+ */
 export async function requireBusiness() {
   const membership = await getMembership();
   if (!membership) redirect("/onboarding");
+  if (membership.role === "crew_lead" || membership.role === "worker") redirect("/dia");
   return membership;
 }
 

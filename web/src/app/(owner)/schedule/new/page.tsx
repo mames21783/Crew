@@ -1,0 +1,44 @@
+import { getEstimate, getCustomer, listCustomers, requireBusiness } from "@/lib/data";
+import { listCrew } from "@/lib/jobs";
+import { getT } from "@/lib/i18n";
+import { PageHeader } from "@/components/PageHeader";
+import { isIsoDay, todayIso } from "@/lib/schedule";
+import { JobForm } from "../JobForm";
+import { createJob } from "../actions";
+
+/** New job. From an accepted estimate (?estimate=), a customer (?customer=) or a day on the agenda (?dia=). */
+export default async function NewJobPage({ searchParams }: PageProps<"/schedule/new">) {
+  await requireBusiness();
+  const { t } = await getT();
+  const params = await searchParams;
+  const str = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : "");
+  const [estimate, customerParam, customers, crew] = await Promise.all([
+    str("estimate") ? getEstimate(str("estimate")) : null,
+    str("customer") ? getCustomer(str("customer")) : null,
+    listCustomers(),
+    listCrew(),
+  ]);
+  const customerId = estimate?.customer_id ?? customerParam?.id ?? "";
+  const customer = customers.find((c) => c.id === customerId);
+  const back = estimate ? `/estimates/${estimate.id}` : customerParam ? `/customers/${customerParam.id}` : "/schedule";
+  return (
+    <main className="pb-6">
+      <PageHeader title={t.jobNew} backHref={back} backLabel={t.back} />
+      <JobForm t={t} action={createJob} cancelHref={back}
+        customers={customers.map((c) => ({ id: c.id, name: c.name, address: c.address }))}
+        crew={crew.map((c) => ({ id: c.id, name: c.name, role: c.role }))}
+        job={{
+          title: estimate?.title || "",
+          customer_id: customerId,
+          estimate_id: estimate?.id ?? "",
+          address: customer?.address ?? "",
+          day: isIsoDay(str("dia")) ? str("dia") : todayIso(),
+          start_time: "08:00",
+          days: 1,
+          notes: "",
+          quoted: estimate ? (estimate.total_cents / 100).toFixed(2) : "",
+          crew: [],
+        }} />
+    </main>
+  );
+}

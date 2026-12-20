@@ -417,6 +417,88 @@ await step("customer-accepts-from-link", async () => {
   await see("Aceptado");
 });
 
+// ---------- jobs, schedule and crew (0021) ----------
+let jobId, inviteLink;
+await step("team-add-crew-member", async () => {
+  await go("/team");
+  await see("Tu equipo");
+  await page.fill("#crew-name", "Pedro Crew TEST");
+  await page.fill("#crew-phone", "(914) 555-0177");
+  await page.fill("#crew-hourly", "25");
+  await tap(/Agregar al equipo/);
+  await see("Pedro Crew TEST");
+  await see("Sin app");
+});
+
+await step("team-invite-link", async () => {
+  await tap(/Darle la app/);
+  await page.getByTestId("crew-invite-link").waitFor();
+  inviteLink = await page.getByTestId("crew-invite-link").inputValue();
+  if (!/\/unirse\/[A-Za-z0-9_-]{32}$/.test(inviteLink)) throw new Error(`bad invite link ${inviteLink}`);
+  await see("Invitado");
+});
+
+await step("schedule-job-from-accepted-estimate", async () => {
+  await go(`/estimates/${estimateId}`);
+  await page.getByTestId("schedule-job").click();
+  await page.waitForURL(/\/schedule\/new/);
+  if (!(await page.inputValue("#title"))) throw new Error("title not filled from the estimate");
+  await page.locator('label:has-text("Pedro Crew TEST")').click();
+  await page.fill("#notes", "Llave debajo del tapete TEST");
+  await tap(/Guardar/);
+  await page.waitForURL(/\/schedule\/[0-9a-f-]{36}/);
+  jobId = page.url().split("/").pop().split("?")[0];
+  await see("Trabajo agendado");
+  await see("Pedro Crew TEST");
+  await page.getByTestId("job-notify-crew").waitFor();
+});
+
+await step("schedule-week-and-home", async () => {
+  await go("/schedule");
+  await page.getByTestId("week-strip").waitFor();
+  await page.getByTestId("job-card").first().waitFor();
+  await go("/home");
+  await page.getByTestId("home-jobs").waitFor();
+  await see("Trabajos de hoy");
+});
+
+await step("crew-member-joins-from-invite", async () => {
+  const crewCtx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" });
+  const p = await crewCtx.newPage();
+  p.on("pageerror", (e) => problems.push(`crew page error: ${e.message}`));
+  await p.goto(inviteLink, { waitUntil: "networkidle" });
+  await see("Únete al equipo de Rivera Painting TEST", p);
+  await p.getByRole("button", { name: /Entrar para unirme/ }).click();
+  await p.waitForURL(/\/login/);
+  const crewEmail = `crew-${run}@cuadrix-test.local`;
+  await admin("users", { method: "POST", body: { email: crewEmail, email_confirm: true } });
+  await p.goto(`${BASE}/auth/callback?token_hash=${await signInToken(crewEmail)}&type=magiclink`, { waitUntil: "networkidle" });
+  await p.waitForURL(/\/unirse\//);
+  await p.getByRole("button", { name: /Unirme al equipo/ }).click();
+  await p.waitForURL(/\/dia/);
+  await see("Hola Pedro", p);
+  await see("Pintura interior TEST", p);
+  await p.getByTestId("job-card").first().click();
+  await p.waitForURL(/\/dia\/[0-9a-f-]{36}/);
+  await see("Llave debajo del tapete TEST", p);
+  await p.getByRole("button", { name: /Empecé/ }).click();
+  await see("Terminé", p);
+  // The crew never reaches the owner's screens: money, estimates, customers.
+  for (const path of ["/money", "/estimates", "/customers", "/home", "/team"]) {
+    await p.goto(BASE + path, { waitUntil: "networkidle" });
+    if (!/\/dia/.test(p.url())) throw new Error(`crew opened ${path}`);
+  }
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-crew-mi-dia.png`), fullPage: true });
+  await crewCtx.close();
+});
+
+await step("owner-sees-crew-started", async () => {
+  await go(`/schedule/${jobId}`);
+  await see("En curso");
+  await go("/team");
+  await see("Tiene la app");
+});
+
 await step("deposit-invoice", async () => {
   await go(`/estimates/${estimateId}`);
   await page.locator("summary", { hasText: "Pedir un depósito primero" }).click();
