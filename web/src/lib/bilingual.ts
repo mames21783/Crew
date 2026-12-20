@@ -54,7 +54,7 @@ export async function bothLanguages(businessId: string, input: TextsInput): Prom
   }
 }
 
-/** Saved texts for these estimates. Empty when the setup file (0016) isn't run yet. */
+/** Saved texts for these estimates. Empty when the setup file (0017) isn't run yet. */
 export async function loadTexts(supabase: Db, estimateIds: string[]): Promise<Map<string, EstimateTexts>> {
   const out = new Map<string, EstimateTexts>();
   const ids = [...new Set(estimateIds.filter(Boolean))];
@@ -78,7 +78,7 @@ export async function saveTexts(supabase: Db, businessId: string, estimateId: st
 /**
  * Estimates saved before both languages were kept: make them once, the first time the owner
  * opens one. Does nothing when they're already there, the AI isn't set up, or the setup file
- * (0016) isn't run yet.
+ * (0017) isn't run yet.
  */
 export async function fillMissingTexts(supabase: Db, businessId: string, estimateId: string | null) {
   if (!aiConfigured || !estimateId) return;
