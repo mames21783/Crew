@@ -340,6 +340,42 @@ await step("estimate-send-copy-link", async () => {
   if (!estimateToken) throw new Error("no customer link copied");
 });
 
+await step("estimate-photo-add", async () => {
+  await go(`/estimates/${estimateId}`);
+  await see("Fotos y medidas");
+  // A made-up 3000×2000 phone photo; the app shrinks it before it uploads.
+  const dataUrl = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 3000; c.height = 2000;
+    const x = c.getContext("2d");
+    x.fillStyle = "#b45309"; x.fillRect(0, 0, 3000, 2000);
+    x.fillStyle = "#fff"; x.font = "bold 300px sans-serif"; x.fillText("PARED", 600, 1100);
+    return c.toDataURL("image/jpeg", 0.9);
+  });
+  await page.getByTestId("photo-input").setInputFiles({
+    name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: Buffer.from(dataUrl.split(",")[1], "base64"),
+  });
+  await page.locator('[data-testid="estimate-photo"] img[src*="/storage/v1/object/sign/estimate-photos/"]').first().waitFor({ timeout: 15000 });
+});
+
+await step("estimate-photo-note", async () => {
+  await page.getByPlaceholder(/Nota o medida/).first().fill("Pared del fondo 12 ft 4 in");
+  await tap(/Guardar nota/);
+  await page.waitForTimeout(1500);
+  await page.reload({ waitUntil: "networkidle" });
+  if ((await page.getByPlaceholder(/Nota o medida/).first().inputValue()) !== "Pared del fondo 12 ft 4 in") throw new Error("photo note not saved");
+});
+
+await step("estimate-photo-on-customer-link", async () => {
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+  const p = await customer.newPage();
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await p.getByTestId("customer-photos").waitFor({ timeout: 10000 });
+  await see("Pared del fondo 12 ft 4 in", p);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-photos.png`), fullPage: true });
+  await customer.close();
+});
+
 
 // ---------- Translated WhatsApp inbox (run-local.sh stands in for Twilio) ----------
 const MOCK_TWILIO = process.env.MOCK_TWILIO || "";
@@ -690,6 +726,7 @@ await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");
   await see("Llamó, quiere empezar en enero");
+  await see("Fotos de sus trabajos");
 });
 
 await step("tu-negocio-report", async () => {
@@ -1328,7 +1365,8 @@ if (FOUNDER_EMAIL) {
     const img = await page.request.get(src);
     if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
     await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
-    await item.getByRole("button", { name: /Fixed/ }).click();
+    // Wait for the server action itself, not just a quiet network: leaving too early cancels it.
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), item.getByRole("button", { name: /Fixed/ }).click()]);
     await page.waitForLoadState("networkidle");
     await go("/founder/problems?status=fixed");
     await see("el total no cambió");
@@ -1362,6 +1400,104 @@ if (FOUNDER_EMAIL) {
     await go("/help");
     await see("Arreglado");
     await see("¡Ya quedó, gracias!");
+  });
+  // The hidden safety ceiling: a business that costs $25+ in a day pauses on its own.
+  const transcribe = () => page.request.post(`${BASE}/api/transcribe`, { headers: { "content-type": "audio/webm" }, data: Buffer.from("fake audio") });
+  await step("safety-ceiling-pauses-by-itself", async () => {
+    await admin("usage_events", { method: "POST", rest: true, body: { business_id: businessId, kind: "voice", units: 1, cost_micros: 30_000_000 } });
+    const res = await transcribe();
+    if (res.status() !== 429) throw new Error(`not paused (${res.status()})`);
+    const notes = await admin(`founder_notes?select=body&business_id=eq.${businessId}&body=like.${encodeURIComponent("*Safety ceiling:*")}`, { rest: true });
+    if (notes.length !== 1) throw new Error(`no HQ note: ${JSON.stringify(notes)}`);
+    if (MOCK_TWILIO) {
+      const last = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).at(-1);
+      if (!JSON.stringify(last).includes("Safety ceiling")) throw new Error(`founder not told on WhatsApp: ${JSON.stringify(last)}`);
+    }
+    // Still paused on the next try, with no second note.
+    if ((await transcribe()).status() !== 429) throw new Error("unpaused by itself");
+  });
+  await step("hq-unpause-one-tap", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+    await go(`/founder/owners/${businessId}`);
+    await see("Paused by the safety ceiling");
+    await shot("hq-safety-paused");
+    await page.getByTestId("safety-paused").getByRole("button", { name: /Unpause/ }).click();
+    await page.getByTestId("safety-paused").waitFor({ state: "detached" });
+    await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+    if ((await transcribe()).status() === 429) throw new Error("still paused after Unpause");
+  });
+
+  // ---------- Keeping an eye on the app: crashes, quiet owners, the Monday summary ----------
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const twilioSent = async () => (MOCK_TWILIO ? (await fetch(`${MOCK_TWILIO}/sent`)).json() : []);
+  await step("crash-is-caught-counted-and-alerted", async () => {
+    // A separate tab, so the test's own "no page errors" rule doesn't trip on purpose.
+    const crashTab = await ctx.newPage();
+    await crashTab.goto(`${BASE}/home`, { waitUntil: "networkidle" });
+    await crashTab.evaluate(() => {
+      setTimeout(() => { throw new Error("PRUEBA crash 1"); }, 0);
+      setTimeout(() => { throw new Error("PRUEBA crash 2"); }, 10);
+    });
+    let rows = [];
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(500)) {
+      rows = await admin(`app_errors?select=count,source,path,status,alerted_at&message=like.*PRUEBA%20crash*`, { rest: true });
+      if (rows[0]?.count >= 2) break;
+    }
+    await crashTab.close();
+    if (rows.length !== 1 || rows[0].count !== 2 || rows[0].source !== "phone" || rows[0].path !== "/home") throw new Error(`crash not counted as one: ${JSON.stringify(rows)}`);
+    if (MOCK_TWILIO) {
+      const alert = (await twilioSent()).find((m) => m.To === "whatsapp:+19144691769" && String(m.ContentVariables ?? "").includes("PRUEBA crash"));
+      if (!alert) throw new Error("Michael got no WhatsApp about the new crash");
+    }
+  });
+  await step("app-open-is-recorded", async () => {
+    const rows = await admin(`business_activity?select=last_seen_at&business_id=eq.${businessId}`, { rest: true });
+    if (!rows[0]?.last_seen_at) throw new Error("opening the app was not recorded");
+  });
+  await step("monday-summary-sent-once", async () => {
+    if ((await page.request.get(`${BASE}/api/cron/weekly`)).status() !== 401) throw new Error("cron runs without the secret");
+    const first = await (await page.request.get(`${BASE}/api/cron/weekly`, CRON)).json();
+    if (!first.ok || first.sent < 1) throw new Error(`weekly summary not sent: ${JSON.stringify(first)}`);
+    const mine = (list) => list.filter((m) => m.To === "whatsapp:+19145550100" && String(m.ContentVariables ?? "").includes("/report"));
+    const msgs = mine(await twilioSent());
+    if (MOCK_TWILIO && msgs.length !== 1) throw new Error(`owner should get 1 summary, got ${msgs.length}`);
+    if (MOCK_TWILIO) {
+      const v = JSON.parse(msgs[0].ContentVariables);
+      if (v["1"] !== "Miguel" || !v["3"].startsWith("$")) throw new Error(`summary values look wrong: ${msgs[0].ContentVariables}`);
+    }
+    await page.request.get(`${BASE}/api/cron/weekly`, CRON);
+    if (MOCK_TWILIO && mine(await twilioSent()).length !== 1) throw new Error("summary sent twice in one week");
+  });
+  await step("monday-summary-off-switch", async () => {
+    await go("/settings");
+    const card = page.getByTestId("weekly-summary");
+    await card.getByText("Encendido").waitFor();
+    await card.getByRole("button", { name: "Apagar" }).click();
+    await page.waitForURL(/saved=weekly/);
+    await page.getByTestId("weekly-summary").getByText("Apagado").waitFor();
+    const prefs = await admin(`business_prefs?select=weekly_summary&business_id=eq.${businessId}`, { rest: true });
+    if (prefs[0]?.weekly_summary !== false) throw new Error("summary not turned off");
+  });
+  await step("daily-check-tells-michael-about-quiet-owner", async () => {
+    const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    await admin(`business_activity?business_id=eq.${businessId}`, { method: "PATCH", rest: true, body: { last_seen_at: weekAgo, quiet_alerted_at: null } });
+    const first = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
+    if (!first.sent || !String(first.line).includes("Rivera Painting TEST (7 days)")) throw new Error(`daily check: ${JSON.stringify(first)}`);
+    const second = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
+    if (String(second.line ?? "").includes("Rivera Painting TEST")) throw new Error("quiet owner reported twice");
+  });
+  await step("hq-errors-and-quiet-owner", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+    await go("/founder");
+    await page.getByTestId("quiet-owner").filter({ hasText: "Rivera Painting TEST" }).waitFor();
+    await go("/founder/errors");
+    const item = page.getByTestId("error-item").filter({ hasText: "PRUEBA crash" }).first();
+    await item.getByText("2×").waitFor();
+    // Wait for the server action itself, not just a quiet network: leaving too early cancels it.
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST"), item.getByRole("button", { name: /Fixed/ }).click()]);
+    await page.waitForLoadState("networkidle");
+    await go("/founder/errors?status=fixed");
+    await see("PRUEBA crash");
   });
 }
 

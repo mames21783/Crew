@@ -104,7 +104,7 @@ http.createServer((req, res) => {
 // every message is accepted, and GET /sent lists what the app sent.
 const twilioPort = Number(process.env.MOCK_TWILIO_PORT || 4020);
 const sent = [];
-const templateNames = ["estimate", "invoice", "message", "owner_alert", "agreement_signed"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
+const templateNames = ["estimate", "invoice", "message", "owner_alert", "agreement_signed", "problem_report", "owner_weekly", "founder_alert"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
 http.createServer((req, res) => {
   let raw = "";
   req.on("data", (c) => (raw += c));

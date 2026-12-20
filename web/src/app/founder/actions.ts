@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { isPaidPlan } from "@/config/plans";
 import { requireFounder } from "@/lib/founder";
 import { parseMoney } from "@/lib/money";
+import { liftCeiling } from "@/lib/safety";
 
 // Every action checks again that the founder is signed in: a server action
 // can be called directly, without opening the page first.
@@ -63,7 +64,28 @@ export async function updateProblem(form: FormData) {
   revalidatePath("/founder", "layout");
 }
 
+/** An app error: fixed (comes back as new if it happens again) or ignored (noise). */
+export async function setErrorStatus(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const status = text(form, "status", 20);
+  if (!isUuid(id) || !["new", "fixed", "ignored"].includes(status)) return;
+  const { error } = await client.from("app_errors").update({ status }).eq("id", id);
+  if (error) console.error("setErrorStatus failed", error.message);
+  revalidatePath("/founder/errors");
+  revalidatePath("/founder", "layout");
+}
+
 // ---------------- Owners ----------------
+
+/** "Unpause" on an owner paused by the hidden safety ceiling: back to normal for 24 hours. */
+export async function unpauseOwner(form: FormData) {
+  const client = await db();
+  const businessId = text(form, "$business", 40);
+  if (!isUuid(businessId)) return;
+  await liftCeiling(client, businessId);
+  revalidatePath(`/founder/owners/${businessId}`);
+}
 
 export async function addOwnerNote(form: FormData) {
   const client = await db();

@@ -7,6 +7,7 @@ import { cuadrixFee, stripeFee } from "@/lib/fees";
 import { DEMO_AI_LIMIT, DEMO_DAYS, isDemoEmail } from "@/lib/demo";
 import { DEMO_CHATS, DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_INVOICES, DEMO_JOBS, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
 import { waPhone } from "@/lib/whatsapp-rules";
+import { spendCeilingReached } from "@/lib/safety";
 import { addDays, todayIso } from "@/lib/schedule";
 import { nyToIso } from "@/lib/hours";
 
@@ -33,9 +34,12 @@ export async function isDemoBusiness(businessId: string): Promise<boolean> {
   return demo;
 }
 
-/** True when a demo business has used up its AI and voice allowance. Never true for real owners. */
-export async function demoAiLimitReached(businessId: string): Promise<boolean> {
-  if (!(await isDemoViewer())) return false;
+/**
+ * True when AI and voice should pause for this business: a demo that used up its
+ * allowance, or any business past the hidden safety ceiling (lib/safety-rules.ts).
+ */
+export async function aiLimitReached(businessId: string): Promise<boolean> {
+  if (!(await isDemoViewer())) return spendCeilingReached(businessId);
   const db = adminClient();
   if (!db) return true;
   const { count } = await db.from("usage_events").select("id", { count: "exact", head: true })
