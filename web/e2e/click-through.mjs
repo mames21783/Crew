@@ -42,8 +42,11 @@ async function admin(pathname, { method = "GET", body, rest = false } = {}) {
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write"] });
-const page = await ctx.newPage();
+// `page` is the phone. The laptop steps swap in a laptop-size page for a while.
+let page = await ctx.newPage();
 let problems = [];
+watch(page);
+function watch(page) {
 page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
 page.on("console", (m) => {
   if (m.type() !== "error") return;
@@ -58,6 +61,7 @@ page.on("console", (m) => {
   problems.push(`console: ${text.slice(0, 300)}`);
 });
 page.on("response", (r) => { if (r.status() >= 500) problems.push(`HTTP ${r.status()} ${r.url()}`); });
+}
 
 async function shot(name) {
   shotNo += 1;
@@ -596,6 +600,91 @@ await step("agreement-customer-signs-from-link", async () => {
 await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
 await step("settings", async () => { await go("/settings"); await see("Ajustes"); });
 
+// ---------- Laptop (office work): side menu, tables, two-pane inbox ----------
+const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" };
+/** True when the element is on screen (not display:none). */
+const shown = async (testId, on = page) => on.getByTestId(testId).first().isVisible();
+/** Waits up to 10 seconds for it to show (screens stream in after loading.tsx). */
+const appears = async (testId) => page.getByTestId(testId).first().waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+{
+  const phone = page;
+  await step("phone-has-no-laptop-menu", async () => {
+    await go("/home");
+    if (await shown("side-nav")) throw new Error("the laptop side menu shows on a phone");
+    if (!(await page.getByRole("link", { name: /Clientes/ }).last().isVisible())) throw new Error("bottom tabs missing on the phone");
+  });
+  const laptopCtx = await browser.newContext(LAPTOP);
+  page = await laptopCtx.newPage();
+  watch(page);
+  await step("laptop-sign-in-side-menu", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+    if (!/\/home/.test(page.url())) throw new Error(`laptop ended on ${page.url()}`);
+    if (!(await appears("side-nav"))) throw new Error("no side menu on a laptop");
+    const menu = await page.getByTestId("side-nav").boundingBox();
+    if (!menu || menu.x > 1 || menu.width > 260) throw new Error("side menu is not down the left side");
+    // The phone's bottom tabs and green top bar are hidden.
+    if (await page.locator("nav.fixed").first().isVisible()) throw new Error("bottom tabs show on a laptop");
+  });
+  await step("laptop-home-calendar-and-report", async () => {
+    if (!(await appears("home-calendar"))) throw new Error("no calendar space on Home");
+    if (!(await appears("home-report"))) throw new Error("no Tu negocio numbers on Home");
+    await see("Tu negocio este mes");
+  });
+  await step("laptop-estimates-table", async () => {
+    await page.getByTestId("side-nav").getByRole("link", { name: "Estimados" }).click();
+    await page.waitForURL(/\/estimates$/);
+    if (!(await appears("estimate-table"))) throw new Error("no estimates table");
+    const table = page.getByTestId("estimate-table");
+    await see("Pintura interior TEST");
+    const search = table.getByRole("searchbox");
+    await search.fill("zzz-nothing");
+    await see("Nada coincide");
+    await search.fill("Jane");
+    await see("Jane Testcustomer");
+    await table.getByRole("button", { name: "Aceptado" }).click();
+    if ((await table.locator("tbody tr").count()) < 1) throw new Error("accepted filter hides the accepted estimate");
+    await table.getByRole("button", { name: /^Total/ }).click();
+    if ((await table.locator('th[aria-sort="ascending"]').count()) !== 1) throw new Error("sorting by Total did nothing");
+    await table.locator("tbody tr").first().click();
+    await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  });
+  await step("laptop-invoices-table", async () => {
+    await go("/money");
+    if (!(await appears("invoice-table"))) throw new Error("no invoices table");
+    const table = page.getByTestId("invoice-table");
+    await table.getByRole("button", { name: "Pagada" }).click();
+    await see("Depósito");
+    await see("Suma de la lista");
+  });
+  await step("laptop-customers-table", async () => {
+    await go("/customers");
+    if (!(await appears("customer-table"))) throw new Error("no customers table");
+    const table = page.getByTestId("customer-table");
+    await table.getByRole("searchbox").fill("José");
+    if ((await table.locator("tbody tr").count()) !== 1) throw new Error("customer search should leave just José");
+    await see("Facebook");
+  });
+  await step("laptop-messages-two-panes", async () => {
+    await go("/messages");
+    if (!(await appears("inbox-pane"))) throw new Error("no inbox pane on a laptop");
+    await see("Elige una conversación");
+    const chat = page.getByTestId("inbox-pane").getByRole("link").first();
+    if (await chat.count()) {
+      await chat.click();
+      await page.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
+      // The inbox stays beside the open conversation.
+      if (!(await appears("inbox-pane"))) throw new Error("inbox pane gone after opening a chat");
+    }
+  });
+  await step("laptop-report", async () => {
+    await page.getByTestId("side-nav").getByRole("link", { name: "Tu negocio" }).click();
+    await page.waitForURL(/\/report/);
+    await see("Cobrado");
+  });
+  await laptopCtx.close();
+  page = phone;
+}
+
 // ---------- Codes by text / WhatsApp (local mode only: fixed test numbers, nothing is sent) ----------
 const PHONE_LOGIN = process.env.PHONE_LOGIN === "1";
 const TEST_CODE = "123456";
@@ -814,6 +903,26 @@ if (FOUNDER_EMAIL) {
     await see("Cuadrix HQ");
     const rows = await admin(`business_members?select=business_id&user_id=eq.${ownerId}`, { rest: true });
     businessId = rows[0].business_id;
+  });
+  await step("hq-laptop-side-menu", async () => {
+    const laptopCtx = await browser.newContext(LAPTOP);
+    const phone = page;
+    page = await laptopCtx.newPage();
+    watch(page);
+    try {
+      await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+      await go("/founder/owners");
+      await see("Cuadrix HQ");
+      // The HQ menu runs down the left; pages sit beside it.
+      const nav = await page.getByTestId("founder-nav").boundingBox();
+      const main = await page.locator("main").first().boundingBox();
+      if (!nav || !main) throw new Error("HQ menu or page missing");
+      if (nav.width > 240 || main.x < nav.x + nav.width) throw new Error("HQ menu is not beside the page");
+      await shot("hq-laptop");
+    } finally {
+      await laptopCtx.close();
+      page = phone;
+    }
   });
   await step("hq-owner-page-fits-a-phone", async () => {
     await go(`/founder/owners/${businessId}`);

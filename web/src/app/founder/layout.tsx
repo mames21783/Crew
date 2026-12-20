@@ -19,13 +19,15 @@ export default async function FounderLayout({ children }: LayoutProps<"/founder"
     toSign = agreements.count ?? 0;
   }
   return (
-    <div className="mx-auto min-h-dvh max-w-6xl bg-page px-4 pt-4 pb-16">
+    <div className="mx-auto min-h-dvh max-w-6xl bg-page px-4 pt-4 pb-16 lg:max-w-[88rem] lg:px-8 lg:pt-6">
       <header className="mb-3 flex items-center gap-3">
         <h1 className="flex-1 text-xl font-extrabold tracking-tight">🛠️ Cuadrix HQ</h1>
         <Link href="/home" className="text-sm font-semibold text-brand">Owner app →</Link>
       </header>
+      {/* Laptop: the menu runs down the left and pages get the rest of the width. */}
+      <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:items-start lg:gap-8">
       <FounderNav openTickets={openTickets} toSign={toSign} />
-      <div className="mt-4">
+      <div className="mt-4 lg:mt-0">
         {db ? (
           children
         ) : (
@@ -37,6 +39,7 @@ export default async function FounderLayout({ children }: LayoutProps<"/founder"
             </p>
           </div>
         )}
+      </div>
       </div>
     </div>
   );
