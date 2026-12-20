@@ -574,6 +574,12 @@ await step("agreement-customer-signs-from-link", async () => {
     fire("pointerup", 200, 90);
   });
   await p.getByLabel("Acepto firmar de forma electrónica").check();
+  // Leaving and coming back keeps everything filled in.
+  await p.reload({ waitUntil: "networkidle" });
+  await p.waitForTimeout(500);
+  if ((await p.locator('[data-testid^="initial-"][aria-pressed="true"]').count()) !== 9) throw new Error("initials lost after reload");
+  if ((await p.locator("#sign_name").inputValue()) !== "José Prueba") throw new Error("name lost after reload");
+  await p.getByRole("button", { name: "Borrar" }).waitFor();
   await p.getByRole("button", { name: /^✍️ Firmar$/ }).click();
   await see("¡Gracias!", p);
   await p.reload({ waitUntil: "networkidle" });

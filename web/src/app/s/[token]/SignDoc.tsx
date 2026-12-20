@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { initialsOf } from "@/lib/esign/common";
 import { SignaturePad } from "@/components/SignaturePad";
 import { declineDocument, signDocument, type DocSignState } from "./actions";
@@ -15,10 +15,25 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
 }) {
   const [state, action, pending] = useActionState<DocSignState, FormData>(signDocument, {});
   const [declined, declineAction, declining] = useActionState<DocSignState, FormData>(declineDocument, {});
-  const [name, setName] = useState("");
-  const [initials, setInitials] = useState("");
-  const [touched, setTouched] = useState(false);
-  const [tapped, setTapped] = useState<Record<number, string>>({});
+  // The half-filled form waits in this tab, so leaving and coming back loses nothing.
+  const key = `cuadrix:sign:${token}`;
+  const [draft, setDraft] = useState({ name: "", initials: "", touched: false, tapped: {} as Record<number, string>, consent: false });
+  const [ready, setReady] = useState(false);
+  const { name, initials, touched, tapped } = draft;
+  const set = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const setTapped = (f: (t: Record<number, string>) => Record<number, string>) => setDraft((d) => ({ ...d, tapped: f(d.tapped) }));
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage only exists in the browser, after the first paint
+      if (saved && typeof saved.name === "string") setDraft({ ...saved, tapped: saved.tapped ?? {} });
+    } catch { /* nothing saved */ }
+    setReady(true);
+  }, [key]);
+  useEffect(() => {
+    if (!ready) return;
+    try { sessionStorage.setItem(key, JSON.stringify(draft)); } catch { /* not kept */ }
+  }, [draft, ready, key]);
   const missing = wants.filter((n) => !tapped[n]).length;
 
   if (state.done || declined.done) {
@@ -29,7 +44,7 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
     );
   }
 
-  const onName = (v: string) => { setName(v); if (!touched) setInitials(initialsOf(v)); };
+  const onName = (v: string) => set(touched ? { name: v } : { name: v, initials: initialsOf(v) });
   const toggle = (n: number) => {
     setTapped((t) => {
       const next = { ...t };
@@ -48,7 +63,9 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
 
   const error = state.error ?? declined.error;
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} className="space-y-3" onSubmit={() => {
+      try { sessionStorage.removeItem(key); sessionStorage.removeItem(`${key}:drawn`); } catch { /* fine */ }
+    }}>
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="in_person" value={inPerson ? "1" : "0"} />
       <input type="hidden" name="initialed" value={JSON.stringify(Object.entries(tapped).map(([part, at]) => ({ part: Number(part), at })))} />
@@ -79,14 +96,15 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
           <div>
             <label htmlFor="initials" className="field-label">{words.yourInitials}</label>
             <input id="initials" name="initials" className="field-input text-center uppercase" maxLength={6}
-              value={initials} onChange={(e) => { setTouched(true); setInitials(e.target.value.toUpperCase()); }} />
+              value={initials} onChange={(e) => set({ touched: true, initials: e.target.value.toUpperCase() })} />
           </div>
         </div>
         {name.trim() && <p className="rounded-xl bg-white px-3 py-1 font-serif text-2xl italic" aria-hidden="true">{name}</p>}
-        <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} />
+        <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} storageKey={`${key}:drawn`} />
         <p className="text-xs leading-relaxed text-muted">{consent}</p>
         <label className="flex items-start gap-3 text-[15px] font-medium">
-          <input type="checkbox" name="consent" required className="mt-1 h-5 w-5 accent-[var(--color-brand)]" />
+          <input type="checkbox" name="consent" required className="mt-1 h-5 w-5 accent-[var(--color-brand)]"
+            checked={draft.consent} onChange={(e) => set({ consent: e.target.checked })} />
           <span>{words.consentCheck}</span>
         </label>
         {missing > 0 && <p className="text-sm font-medium text-amber-800">{words.needInitials.replace("{n}", String(missing))}</p>}

@@ -28,7 +28,7 @@ export function ResponseForm({ token, words, disabled, consent }: { token: strin
         <input id="name" name="name" className="field-input" required maxLength={120}
           autoComplete="name" disabled={disabled} />
       </div>
-      <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} />
+      <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} storageKey={`cuadrix:estimate:${token}:drawn`} />
       <p className="text-xs leading-relaxed text-muted">{consent}</p>
       <label className="flex items-start gap-3 text-[15px] font-medium">
         <input type="checkbox" name="consent" required disabled={disabled} className="mt-1 h-5 w-5 accent-[var(--color-brand)]" />
