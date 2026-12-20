@@ -18,7 +18,7 @@ else
   # Retried: right after a previous run the database can still be starting.
   started=""
   for _ in 1 2 3; do
-    npx -y supabase@latest start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,storage-api,postgres-meta,supavisor >/tmp/supabase-start.log 2>&1 && { started=1; break; }
+    npx -y supabase@latest start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,postgres-meta,supavisor >/tmp/supabase-start.log 2>&1 && { started=1; break; }
     sleep 10
   done
   [ -n "$started" ] || { tail -20 /tmp/supabase-start.log; exit 1; }

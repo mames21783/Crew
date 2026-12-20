@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { TradePicker } from "@/components/TradePicker";
 import { viewerIsFounder } from "@/lib/founder";
 import { updateBusiness, updateTrades } from "./actions";
+import { LogoForm } from "./LogoForm";
+import { logoUrl } from "@/lib/branding";
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
   const { saved, error } = await searchParams;
@@ -48,6 +50,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           </div>
           <button className="btn-secondary">{saved === "business" ? `✓ ${t.save}` : t.save}</button>
         </form>
+      )}
+
+      {!support && (
+        <LogoForm logoUrl={logoUrl(business.logo_path)} businessName={business.name} words={{
+          logoTitle: t.logoTitle, logoHelp: t.logoHelp, logoPick: t.logoPick, logoChange: t.logoChange,
+          logoRemove: t.logoRemove, logoSaving: t.logoSaving, logoSaved: t.logoSaved, logoError: t.logoError,
+          logoNotReady: t.logoNotReady,
+        }} />
       )}
 
       <form action={updateTrades} className="card mx-4 mt-4">

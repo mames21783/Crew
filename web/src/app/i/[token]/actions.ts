@@ -14,7 +14,8 @@ export async function demoPayInvoice(formData: FormData) {
   const token = String(formData.get("token") ?? "");
   if (!isToken(token)) redirect("/");
   const ok = await demoPayByToken(token, formData.get("method") === "bank" ? "bank" : "card");
-  redirect(ok ? `/i/${token}?paid=demo` : `/i/${token}?pay=error`);
+  // The demo owner is looking from the app, so keep the Back bar.
+  redirect(ok ? `/i/${token}?paid=demo&vista=1` : `/i/${token}?pay=error&vista=1`);
 }
 
 /** The customer tapped "Pay": open Stripe's secure payment page for this invoice. */
