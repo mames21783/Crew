@@ -7,6 +7,19 @@ const port = Number(process.env.MOCK_AI_PORT || 4010);
 
 function reply(body) {
   const system = JSON.stringify(body.system ?? "");
+  if (system.includes("You are a live interpreter at a home-improvement site visit")) {
+    const content = String(body.messages[0].content);
+    const speech = (content.match(/<speech>\n([\s\S]*)\n<\/speech>/) ?? [, ""])[1];
+    const english = /\b(I|the|want|and)\b/.test(speech);
+    return { language: english ? "en" : "es", translation: `${english ? "[ES]" : "[EN]"} ${speech}` };
+  }
+  if (system.includes("You read the transcript of a site visit")) {
+    return {
+      asked: ["Sala en gris claro TEST", "Molduras en blanco TEST"],
+      questions: ["¿Cuántos pies mide la sala?"],
+      job: "pintar la sala gris claro y las molduras blancas TEST",
+    };
+  }
   if (system.includes("You summarize WhatsApp conversations")) {
     return { summary: "• Resumen TEST: el cliente quiere empezar el lunes." };
   }
@@ -50,11 +63,23 @@ function addresses(text) {
   return /main/i.test(text) ? all : [];
 }
 
+let heard = 0;
 http.createServer((req, res) => {
   if (req.method === "GET" && req.url?.startsWith("/v1/geocode/autocomplete")) {
     const text = new URL(req.url, "http://x").searchParams.get("text") ?? "";
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ results: addresses(text) }));
+    return;
+  }
+  // Stand-in for Deepgram speech-to-text: the customer and the owner take turns.
+  if (req.method === "POST" && req.url?.startsWith("/v1/listen")) {
+    req.resume();
+    req.on("end", () => {
+      heard += 1;
+      const transcript = heard % 2 ? "I want the living room painted light gray and the trim white" : "Sí, también le arreglo la pared";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ metadata: { duration: 3 }, results: { channels: [{ alternatives: [{ transcript }] }] } }));
+    });
     return;
   }
   let raw = "";

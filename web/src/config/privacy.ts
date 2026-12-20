@@ -72,13 +72,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Anthropic (Claude)",
-        does: "IA que prepara borradores de presupuestos y traduce los mensajes con sus clientes",
-        gets: "Lo que usted escribe o dice para ese presupuesto, y cada mensaje que hay que traducir. No se usa para entrenar su IA.",
+        does: "IA que prepara borradores de presupuestos y traduce los mensajes y las conversaciones con sus clientes",
+        gets: "Lo que usted escribe o dice para ese presupuesto, cada mensaje que hay que traducir y, si usa el traductor en la visita, el texto de lo que dicen usted y su cliente. No se usa para entrenar su IA.",
       },
       {
         name: "Deepgram",
         does: "Convierte su voz en texto",
-        gets: "Su grabación de voz para esa sola solicitud. No se guarda para entrenamiento.",
+        gets: "Su grabación de voz para esa sola solicitud y, si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas. No se guarda para entrenamiento.",
       },
       {
         name: "Geoapify",
@@ -173,13 +173,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Anthropic (Claude)",
-        does: "AI that drafts estimates and translates messages with your customers",
-        gets: "What you type or say for that estimate, and each message that needs translating. It is not used to train their AI.",
+        does: "AI that drafts estimates and translates messages and conversations with your customers",
+        gets: "What you type or say for that estimate, each message that needs translating and, if you use the translator at a visit, the text of what you and your customer say. It is not used to train their AI.",
       },
       {
         name: "Deepgram",
         does: "Turns your voice into text",
-        gets: "Your voice recording for that one request. It is not kept for training.",
+        gets: "Your voice recording for that one request and, if you use the translator at a visit, your voice and your customer's, in short pieces. It is not kept for training.",
       },
       {
         name: "Geoapify",
