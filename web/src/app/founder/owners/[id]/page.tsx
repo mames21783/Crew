@@ -18,14 +18,16 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
   const { comp } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const [snap, notesRes, ticketsRes, estimatesRes, subRes, visitsRes] = await Promise.all([
+  const [snap, notesRes, ticketsRes, estimatesRes, subRes, visitsRes, agreementRes] = await Promise.all([
     loadSnapshot(db, 1),
     db.from("founder_notes").select("id, body, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(100),
     db.from("support_tickets").select("id, body, status, reply, created_at, replied_at").eq("business_id", id).order("created_at", { ascending: false }).limit(30),
     db.from("estimates").select("id, number, title, status, total_cents, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(10),
     db.from("subscriptions").select("current_period_end, cancel_at_period_end, started_at, stripe_subscription_id").eq("business_id", id).maybeSingle(),
     db.from("support_access_log").select("id, path, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(15),
+    db.from("cuadrix_agreements").select("id, status, owner_signed_at").eq("business_id", id).neq("status", "void").maybeSingle(),
   ]);
+  const agreement = agreementRes.data as { id: string; status: string; owner_signed_at: string } | null;
   const o = snap.owners.find((x) => x.id === id);
   if (!o) notFound();
   const notes = (notesRes.data ?? []) as { id: string; body: string; created_at: string }[];
@@ -57,6 +59,19 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
           {o.email && <a href={`mailto:${o.email}`} className="f-btn-light">✉️ Email</a>}
         </div>
       </header>
+
+      {!agreementRes.error && (
+        <p className="text-sm">
+          📝 Pilot agreement:{" "}
+          {agreement ? (
+            <Link href={`/founder/agreements/${agreement.id}`} className="font-semibold text-brand">
+              {agreement.status === "complete" ? "signed by both" : `they signed ${shortDate(agreement.owner_signed_at)}, your turn to counter-sign`} →
+            </Link>
+          ) : (
+            <span className="font-semibold text-amber-700">not signed yet (they sign in Ajustes → Acuerdo con Cuadrix)</span>
+          )}
+        </p>
+      )}
 
       <section className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
         <Stat label="Customers" value={String(o.customers)} />

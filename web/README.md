@@ -97,6 +97,12 @@ In Supabase → SQL Editor, run `web/supabase/migrations/0011_customer_history.s
 
 In Supabase → SQL Editor, run `web/supabase/migrations/0012_invoice_followup_grant.sql` once (one line). It lets **Listo** and **Escribir** hide an unpaid invoice from Para hoy for a few days. Until it's run, they work for estimates but not for invoices. Run it in the **cuadrix-test** project too.
 
+### 9. Pilot agreement signed on the phone
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0014_agreements.sql` once, in the real project and in **cuadrix-test**. Until it's run, the app just doesn't show the agreement card.
+
+Owners see **Firma tu acuerdo de prueba** on Inicio (and **Ajustes → Acuerdo con Cuadrix**). They read it, tap three boxes to initial, sign with their finger (or just their typed name) and tap **Firmar acuerdo**. You counter-sign in **Cuadrix HQ → Agreements**. Both of you can then download the signed PDF, which ends with a signing record (times, IPs, devices and a fingerprint of the exact text). To show your phone number in the agreement, set `contactPhone` in `web/src/config/brand.ts`. Plain-language template, not legal advice.
+
 ## For developers
 
 ```bash

@@ -9,6 +9,19 @@ import { TodayDate } from "@/components/TodayDate";
 import { ChevronRightIcon } from "@/components/Icons";
 import { EstimateList } from "../estimates/EstimateList";
 import { getPlatformSettings } from "@/lib/billing";
+import { loadPilotAgreement } from "@/lib/pilot-agreement";
+import { adminClient } from "@/lib/supabase/admin";
+
+/** What the pilot agreement card on Home should say: sign it, Cuadrix just signed, or nothing. */
+async function agreementCard(businessId: string, role: string): Promise<"sign" | "done" | null> {
+  if (role !== "owner" || !adminClient()) return null;
+  const row = await loadPilotAgreement(await readDb(), businessId);
+  if (row === "missing") return null;
+  if (!row) return "sign";
+  const week = 7 * 24 * 3600 * 1000;
+  if (row.status === "complete" && row.cuadrix_signed_at && Date.now() - new Date(row.cuadrix_signed_at).getTime() < week) return "done";
+  return null;
+}
 
 /** True when Cuadrix answered one of this business's messages in the last week. */
 async function hasNewReply(businessId: string) {
@@ -24,14 +37,15 @@ async function hasNewReply(businessId: string) {
 }
 
 export default async function HomePage() {
-  const { business } = await requireBusiness();
+  const { business, role } = await requireBusiness();
   const { t, lang } = await getT();
   // Only what Home shows: the 5 newest estimates and the owed total, not every row.
-  const [customers, stats, recent, owed, settings, newReply, followups, origin] = await Promise.all([
+  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement] = await Promise.all([
     countCustomers(), estimateStats(), listEstimates(undefined, 5), owedTotal(), getPlatformSettings(), hasNewReply(business.id),
     // The follow-up card is extra: if it fails, Home still loads without it.
     listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
     siteOrigin(),
+    agreementCard(business.id, role).catch(() => null),
   ]);
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const firstName = business.owner_name.split(" ")[0] ?? "";
@@ -49,6 +63,23 @@ export default async function HomePage() {
       {newReply && (
         <Link href="/help" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-sm font-semibold text-brand-dark">
           💬 <span className="flex-1">{t.helpNewReply}</span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+
+      {agreement === "sign" && (
+        <Link href="/agreement" className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 px-3.5 py-3 text-amber-900 active:bg-amber-100">
+          <span className="text-2xl" aria-hidden="true">✍️</span>
+          <span className="flex-1">
+            <span className="block text-[15px] font-bold">{t.agreementHomeCta}</span>
+            <span className="block text-[13px]">{t.agreementHomeCtaSub}</span>
+          </span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+      {agreement === "done" && (
+        <Link href="/agreement" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-sm font-semibold text-brand-dark">
+          ✅ <span className="flex-1">{t.agreementHomeDone}</span>
           <ChevronRightIcon className="h-4 w-4" />
         </Link>
       )}

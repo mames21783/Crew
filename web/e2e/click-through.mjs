@@ -405,6 +405,43 @@ await step("settings-prices", async () => { await go("/settings/prices"); });
 await step("plan", async () => { await go("/plan"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
 await step("privacy", async () => { await go("/privacy"); });
+await step("pilot-agreement-card-on-home", async () => {
+  await go("/home");
+  await see("Firma tu acuerdo de prueba");
+});
+await step("pilot-agreement-sign-on-phone", async () => {
+  await link(/Firma tu acuerdo de prueba/);
+  await page.waitForURL(/\/agreement/);
+  await see("Acuerdo de Prueba Piloto de Cuadrix");
+  if ((await page.locator("#sign_name").inputValue()) !== "Miguel Prueba") throw new Error("owner's name not filled in");
+  if ((await page.locator("#initials").inputValue()) !== "MP") throw new Error("initials not suggested");
+  // Can't sign until every part that needs initials has them.
+  if (!(await page.getByRole("button", { name: /Firmar acuerdo/ }).isDisabled())) throw new Error("sign button should wait for initials");
+  for (const n of [3, 8, 9]) await page.getByTestId(`initial-${n}`).click();
+  // Draw a signature with a finger (touch pointer events, like a phone).
+  await page.getByTestId("signature-pad").evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const fire = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: r.left + x, clientY: r.top + y }));
+    fire("pointerdown", 20, 80);
+    for (const [x, y] of [[60, 30], [110, 90], [160, 40], [220, 100], [280, 50]]) fire("pointermove", x, y);
+    fire("pointerup", 280, 50);
+  });
+  await page.getByRole("button", { name: "Borrar" }).waitFor();
+  await page.getByLabel("Acepto firmar de forma electrónica").check();
+  await page.getByLabel(/Leí el aviso de privacidad/).check();
+  await tap(/Firmar acuerdo/);
+  await see("Falta la firma de Cuadrix");
+  const rows = await admin(`cuadrix_agreements?select=owner_initials,owner_initialed,owner_signature_png,owner_ip,status&business_id=not.is.null&owner_sign_name=eq.Miguel%20Prueba&order=created_at.desc&limit=1`, { rest: true });
+  const r = rows[0];
+  if (!r || r.status !== "owner_signed" || r.owner_initials !== "MP" || r.owner_initialed.length !== 3) throw new Error(`agreement not saved right: ${JSON.stringify(r).slice(0, 200)}`);
+  if (!r.owner_signature_png.startsWith("data:image/png;base64,")) throw new Error("drawn signature not saved");
+});
+await step("pilot-agreement-pdf", async () => {
+  const res = await page.request.get(`${BASE}/agreement/pdf`);
+  const body = await res.body();
+  if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
+  fs.writeFileSync(path.join(OUT, "agreement-owner-signed.pdf"), body);
+});
 await step("english-switch", async () => {
   await go("/home");
   await page.getByRole("button", { name: "EN" }).first().click();
@@ -486,6 +523,25 @@ if (FOUNDER_EMAIL) {
     await link(/^Exit$/);
     await page.waitForURL(/\/founder\/owners\//);
     await see("opened the app");
+  });
+  await step("hq-countersigns-agreement", async () => {
+    await see("your turn to counter-sign");
+    await link(/your turn to counter-sign/);
+    await page.waitForURL(/\/founder\/agreements\//);
+    await see("Counter-sign for Cuadrix");
+    await page.fill("#sign_name", "Michael Founder TEST");
+    await page.locator('input[name="consent"]').check();
+    await tap(/^Counter-sign$/);
+    await see("Cuadrix signed");
+    const rows = await admin(`cuadrix_agreements?select=status&business_id=eq.${businessId}`, { rest: true });
+    if (rows[0]?.status !== "complete") throw new Error("agreement not complete");
+  });
+  await step("hq-signed-pdf", async () => {
+    const id = page.url().split("/").pop();
+    const res = await page.request.get(`${BASE}/founder/agreements/${id}/pdf`);
+    const body = await res.body();
+    if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
+    fs.writeFileSync(path.join(OUT, "agreement-both-signed.pdf"), body);
   });
 }
 
