@@ -8,7 +8,7 @@ import { AI_MODEL, ai, aiConfigured, aiProblem, type AiProblem } from "@/lib/ai"
 import { customCatalog, draftToRows, packCatalog, type DraftResult } from "@/lib/packs/draft";
 import { PACKS } from "@/lib/packs";
 import { logAiUsage } from "@/lib/usage";
-import { demoAiLimitReached } from "@/lib/demo-server";
+import { aiLimitReached } from "@/lib/demo-server";
 import { getLang } from "@/lib/i18n";
 
 const DraftSchema = z.object({
@@ -62,7 +62,7 @@ export type DraftResponse = ({ ok: true } & DraftResult) | { ok: false; problem:
 /** Turn the owner's spoken or typed description of a job into estimate lines. */
 export async function draftEstimate(text: string, customerLang: "en" | "es"): Promise<DraftResponse> {
   const { business, role } = await requireBusiness();
-  if (await demoAiLimitReached(business.id)) return { ok: false, problem: "busy" };
+  if (await aiLimitReached(business.id)) return { ok: false, problem: "busy" };
   if (role !== "owner" && role !== "office") return { ok: false, problem: "notAllowed" };
   const job = String(text ?? "").trim().slice(0, 4000);
   if (job.length < 5) return { ok: false, problem: "tooShort" };
@@ -112,6 +112,7 @@ export type TranslateResponse = { ok: true; lines: string[]; message: string } |
 export async function translateEstimate(lines: string[], message: string): Promise<TranslateResponse> {
   const { business, role } = await requireBusiness();
   if (role !== "owner" && role !== "office") return { ok: false, problem: "notAllowed" };
+  if (await aiLimitReached(business.id)) return { ok: false, problem: "busy" };
   if (!aiConfigured) return { ok: false, problem: "missing" };
   const input = lines.slice(0, 100).map((l) => String(l ?? "").slice(0, 500));
   const msg = String(message ?? "").slice(0, 2000);

@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/data";
 import { MAX_AUDIO_BYTES, transcribe } from "@/lib/voice";
 import { logVoiceUsage } from "@/lib/usage";
-import { demoAiLimitReached } from "@/lib/demo-server";
+import { aiLimitReached } from "@/lib/demo-server";
 import { translateSpoken } from "@/lib/conversation";
 
 export const maxDuration = 60;
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, problem: "notAllowed" }, { status: 403 });
   }
   const businessId = membership.business.id;
-  if (await demoAiLimitReached(businessId)) return NextResponse.json({ ok: false, problem: "busy" }, { status: 429 });
+  if (await aiLimitReached(businessId)) return NextResponse.json({ ok: false, problem: "busy" }, { status: 429 });
   const type = request.headers.get("content-type") ?? "";
   if (!type.startsWith("audio/")) return NextResponse.json({ ok: false, problem: "other" }, { status: 415 });
   const ownerLang = request.nextUrl.searchParams.get("lang") === "en" ? "en" : "es";

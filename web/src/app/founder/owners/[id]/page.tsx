@@ -5,7 +5,8 @@ import { requireFounder } from "@/lib/founder";
 import { loadSnapshot } from "@/lib/founder-data";
 import { microsToCents } from "@/lib/costs";
 import { stripeTestMode } from "@/lib/stripe";
-import { addOwnerNote, deleteOwnerNote, replyToTicket, setComp } from "../../actions";
+import { addOwnerNote, deleteOwnerNote, replyToTicket, setComp, unpauseOwner } from "../../actions";
+import { safetyState } from "@/lib/safety";
 import { Tasks } from "../../Tasks";
 import { Notice, PlanBadge, Stat, ago, dateTime, shortDate, usd } from "../../ui";
 
@@ -28,6 +29,7 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
     db.from("cuadrix_agreements").select("id, status, owner_signed_at").eq("business_id", id).neq("status", "void").maybeSingle(),
     db.from("switch_offers").select("from_app, customers_imported, created_at").eq("business_id", id).maybeSingle(),
   ]);
+  const safety = await safetyState(db, id);
   const switched = switchRes.data as { from_app: string; customers_imported: number; created_at: string } | null;
   const agreement = agreementRes.data as { id: string; status: string; owner_signed_at: string } | null;
   const o = snap.owners.find((x) => x.id === id);
@@ -47,6 +49,13 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
   return (
     <main className="space-y-4">
       <Link href="/founder/owners" className="text-sm font-semibold text-brand">← All owners</Link>
+      {safety === "paused" && (
+        <form action={unpauseOwner} data-testid="safety-paused" className="flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 md:flex-row md:items-center">
+          <input type="hidden" name="$business" value={id} />
+          <p className="flex-1"><b>⚠️ Paused by the safety ceiling.</b> AI, voice and WhatsApp stopped on their own for this owner (see the note below). If this is a real owner and not a bot or stolen login, unpause for 24 hours.</p>
+          <button className="f-btn">Unpause</button>
+        </form>
+      )}
       <header className="flex flex-col gap-3 md:flex-row md:items-start">
         <div className="min-w-0 md:flex-1">
           <h2 className="text-2xl font-extrabold tracking-tight break-words">{o.name}</h2>
