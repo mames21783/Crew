@@ -287,21 +287,21 @@
       // template into Supabase -> Authentication -> Emails for the live project.
       "template": {
         "magic_link": {
-          "subject": "Tu código para entrar / Your sign-in code",
+          "subject": "Tu código de Cuadrix / Your Cuadrix code",
           "content_path": "./supabase/templates/login-code.html"
         },
         "confirmation": {
-          "subject": "Tu código para entrar / Your sign-in code",
+          "subject": "Tu código de Cuadrix / Your Cuadrix code",
           "content_path": "./supabase/templates/login-code.html"
         },
         "recovery": {
-          "subject": "Tu código para entrar / Your sign-in code",
+          "subject": "Tu código de Cuadrix / Your Cuadrix code",
           "content_path": "./supabase/templates/login-code.html"
         },
         // Adding an email in Settings (owners who started with their cell number).
         // Paste into Supabase -> Authentication -> Emails -> "Change email address".
         "email_change": {
-          "subject": "Confirma tu correo / Confirm your email",
+          "subject": "Cuadrix: confirma tu correo / Confirm your email",
           "content_path": "./supabase/templates/email-change-code.html"
         }
       },
