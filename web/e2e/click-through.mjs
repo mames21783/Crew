@@ -508,6 +508,25 @@ await step("crew-member-joins-from-invite", async () => {
   await see("Llave debajo del tapete TEST", p);
   await p.getByRole("button", { name: /Empecé/ }).click();
   await see("Terminé", p);
+  // Straight from the database with the crew member's own sign-in: only the customer of their job,
+  // no business row (prices), no estimates, no plan.
+  if (process.env.SUPABASE_PUBLISHABLE_KEY) {
+    const parts = (await crewCtx.cookies()).filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const raw = parts.map((c) => c.value).join("");
+    const session = JSON.parse(raw.startsWith("base64-") ? Buffer.from(raw.slice(7), "base64url").toString() : decodeURIComponent(raw));
+    const rest = async (table) => {
+      const r = await fetch(`${SB_URL}/rest/v1/${table}?select=*`, { headers: { apikey: process.env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${session.access_token}` } });
+      return r.json();
+    };
+    const customers = await rest("customers");
+    if (!Array.isArray(customers) || customers.length !== 1 || customers[0].name !== "Jane Testcustomer") throw new Error(`crew can read customers: ${JSON.stringify(customers).slice(0, 200)}`);
+    for (const table of ["businesses", "estimates", "invoices", "subscriptions", "support_tickets", "crew_members"]) {
+      const rows = await rest(table);
+      const own = table === "crew_members" && rows.length === 1 && rows[0].name === "Pedro Crew TEST";
+      if (Array.isArray(rows) && rows.length && !own) throw new Error(`crew can read ${table}`);
+    }
+  }
   // The crew never reaches the owner's screens: money, estimates, customers.
   for (const path of ["/money", "/estimates", "/customers", "/home", "/team"]) {
     await p.goto(BASE + path, { waitUntil: "networkidle" });
