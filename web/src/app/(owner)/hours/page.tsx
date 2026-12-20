@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { FileButton } from "@/components/FileButton";
+import { fileLabels } from "@/lib/shopping-labels";
 import { requireBusiness } from "@/lib/data";
 import { listCrew, listJobs } from "@/lib/jobs";
 import { listEntries, openEntries } from "@/lib/timeclock";
@@ -114,7 +116,7 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
                 </li>
               ))}
             </ul>
-            <a href={`/hours/csv?semana=${monday}`} download data-testid="hours-csv" className="btn-secondary mt-3">⬇️ {t.hoursExport}</a>
+            <div className="mt-3"><FileButton href={`/hours/csv?semana=${monday}`} fallbackName={`horas-${monday}.csv`} labels={fileLabels(t)} testId="hours-csv" className="btn-secondary w-full">⬇️ {t.hoursExport}</FileButton></div>
             <p className="mt-1 text-xs text-muted">{t.hoursExportHelp}</p>
           </section>
         )}

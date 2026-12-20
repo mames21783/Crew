@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { FileButton } from "@/components/FileButton";
+import { fileLabels } from "@/lib/shopping-labels";
 import { requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
@@ -76,7 +78,7 @@ export default async function Page1099({ searchParams }: PageProps<"/papers/1099
         )}
 
         {rows.length > 0 && (
-          <a href={`/papers/1099/csv?year=${year}`} data-testid="t1099-csv" className="btn-secondary w-full">⬇️ {t.t1099Download}</a>
+          <div><FileButton href={`/papers/1099/csv?year=${year}`} fallbackName={`1099-${year}.csv`} labels={fileLabels(t)} testId="t1099-csv" className="btn-secondary w-full">⬇️ {t.t1099Download}</FileButton></div>
         )}
         <p className="text-xs text-muted">{t.t1099Fine}</p>
       </div>

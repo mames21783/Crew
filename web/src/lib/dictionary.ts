@@ -1029,6 +1029,10 @@ const es = {
   priceCheckWins: "Ganaste {won} de tus últimos {decided} estimados. Cuando ganas casi todos, puede que estés cobrando poco.",
   priceCheckFix: "Cambiar precios",
   priceCheckOnlyYou: "Solo tú lo ves. Tu cliente no.",
+  // File downloads that keep the app open
+  fileWorking: "Preparando el archivo…",
+  fileFailed: "No se pudo bajar el archivo. Intenta otra vez.",
+  fileShareAgain: "Guardar o compartir el archivo",
 };
 
 const en: typeof es = {
@@ -2045,6 +2049,10 @@ const en: typeof es = {
   priceCheckWins: "You won {won} of your last {decided} estimates. Winning almost every one can mean you're charging too little.",
   priceCheckFix: "Change prices",
   priceCheckOnlyYou: "Only you see this, not your customer.",
+  // File downloads that keep the app open
+  fileWorking: "Preparing the file…",
+  fileFailed: "Couldn't get the file. Please try again.",
+  fileShareAgain: "Save or share the file",
 };
 
 export const dict = { es, en };

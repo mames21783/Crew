@@ -946,7 +946,7 @@ await step("quickbooks-export-files", async () => {
   await page.waitForURL(/\/settings\/export/);
   const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
   const get = async (file) => {
-    const href = await page.getByTestId(`qb-${file}`).getAttribute("href");
+    const href = await page.getByTestId(`qb-${file}`).getAttribute("data-href");
     const res = await page.request.get(BASE + href);
     if (!res.ok() || !/attachment; filename="cuadrix-/.test(res.headers()["content-disposition"] ?? "")) throw new Error(`${file} file not downloadable`);
     return res.text();
@@ -962,6 +962,45 @@ await step("quickbooks-export-files", async () => {
   if (!(await page.getByTestId("qb-invoices").innerText()).includes(year)) throw new Error("year missing");
   const other = await page.request.get(`${BASE}/settings/export/secrets`);
   if (other.status() !== 404) throw new Error("unknown export file not refused");
+});
+
+await step("files-open-share-sheet-and-stay-in-app", async () => {
+  // On iPhone (home-screen app) a plain file link opened a full-screen preview with no way back.
+  // Files now go to the share sheet; the app never leaves its page.
+  const stubShare = (mode) => page.evaluate((m) => {
+    window.__shared = [];
+    let calls = 0;
+    navigator.canShare = (d) => Array.isArray(d?.files) && d.files.length > 0;
+    navigator.share = async (d) => {
+      calls++;
+      if (m === "late" && calls === 1) throw new DOMException("no tap", "NotAllowedError");
+      window.__shared.push(...d.files.map((f) => ({ name: f.name, size: f.size, type: f.type })));
+    };
+  }, mode);
+  const shared = () => page.evaluate(() => window.__shared);
+  await go("/settings/export");
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  await stubShare("now");
+  await page.getByTestId("qb-invoices").click();
+  await page.waitForFunction(() => window.__shared?.length === 1, null, { timeout: 8000 }).catch(() => { throw new Error("share sheet not opened"); });
+  const [file] = await shared();
+  if (file.name !== `cuadrix-invoices-${year}.csv` || !(file.size > 50)) throw new Error(`wrong file shared: ${JSON.stringify(file)}`);
+  if (!/\/settings\/export/.test(page.url())) throw new Error(`app left its page: ${page.url()}`);
+  // Too slow for Safari's tap rule: one more tap shares the file already fetched.
+  await stubShare("late");
+  await page.getByTestId("qb-customers").click();
+  await page.getByRole("button", { name: /Guardar o compartir el archivo/ }).click();
+  await page.waitForFunction(() => window.__shared?.length === 1, null, { timeout: 8000 }).catch(() => { throw new Error("second tap didn't share"); });
+  // Same on Horas and the signed agreement PDF.
+  await go("/hours");
+  await stubShare("now");
+  await page.getByTestId("hours-csv").click();
+  await page.waitForFunction(() => window.__shared?.[0]?.name?.startsWith("horas-"), null, { timeout: 8000 }).catch(() => { throw new Error("hours file not shared"); });
+  // No share sheet (laptop): it downloads in place.
+  await go("/settings/export");
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), page.getByTestId("qb-expenses").click()]);
+  if (download.suggestedFilename() !== `cuadrix-expenses-${year}.csv`) throw new Error(`download name ${download.suggestedFilename()}`);
+  if (!/\/settings\/export/.test(page.url())) throw new Error("download navigated away");
 });
 
 await step("price-check-warns-before-sending", async () => {
@@ -1426,6 +1465,15 @@ await step("pilot-agreement-pdf", async () => {
   // The HQ counter-sign shortcut is for the founder only, never a regular owner.
   await go("/agreement");
   if (await page.getByTestId("founder-countersign").count()) throw new Error("owner sees the founder counter-sign button");
+  // The PDF goes to the share sheet on a phone; the app stays on the page.
+  await page.evaluate(() => {
+    window.__shared = [];
+    navigator.canShare = () => true;
+    navigator.share = async (d) => { window.__shared.push(...d.files.map((f) => ({ name: f.name, type: f.type, size: f.size }))); };
+  });
+  await page.getByTestId("agreement-pdf").click();
+  await page.waitForFunction(() => window.__shared?.[0]?.type === "application/pdf", null, { timeout: 8000 }).catch(() => { throw new Error("PDF not shared"); });
+  if (!/\/agreement$/.test(page.url())) throw new Error("PDF navigated away");
 });
 await step("english-switch", async () => {
   await go("/home");
