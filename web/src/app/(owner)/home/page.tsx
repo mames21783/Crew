@@ -57,19 +57,23 @@ export default async function HomePage() {
   const { business, role } = await requireBusiness();
   const { t, lang } = await getT();
   // Only what Home shows: the 5 newest estimates and the owed total, not every row.
-  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread] = await Promise.all([
+  const today = todayIso();
+  // Everything Home shows is asked for at once, so opening the app waits for one trip to the
+  // database instead of one after another.
+  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread, jobs, papers] = await Promise.all([
     countCustomers(), estimateStats(), listEstimates(undefined, 5), owedTotal(), getPlatformSettings(), hasNewReply(business.id),
     // The follow-up card is extra: if it fails, Home still loads without it.
     listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
     siteOrigin(),
     agreementCard(business.id, role).catch(() => null),
     unreadMessages(business.id),
+    // Extra: Home still loads if the jobs setup file (0021) isn't run or the query fails.
+    listJobs(today, today).catch(() => []),
+    // Extra: papers expiring within 30 days or expired (0026).
+    listPapers().catch(() => []),
   ]);
-  const today = todayIso();
-  // Extra: Home still loads if the jobs setup file (0021) isn't run or the query fails.
-  const todayJobs = jobsForDay(await listJobs(today, today).catch(() => []), today);
-  // Extra: papers expiring within 30 days or expired (0026).
-  const duePapers = (await listPapers().catch(() => [])).filter((p) => ["soon", "expired"].includes(paperStatus(p.expires_on, today).state));
+  const todayJobs = jobsForDay(jobs, today);
+  const duePapers = papers.filter((p) => ["soon", "expired"].includes(paperStatus(p.expires_on, today).state));
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const firstName = business.owner_name.split(" ")[0] ?? "";
   // The laptop column is never shown on a phone, so phones skip its queries.
