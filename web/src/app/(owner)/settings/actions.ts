@@ -100,3 +100,17 @@ export async function removeLogo(): Promise<LogoResult> {
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/** The Monday WhatsApp summary, on or off. Owners and office helpers only. */
+export async function setWeeklySummary(formData: FormData) {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return;
+  const { adminClient } = await import("@/lib/supabase/admin");
+  const db = adminClient();
+  if (!db) return;
+  const on = formData.get("on") === "1";
+  const { error } = await db.from("business_prefs").upsert({ business_id: business.id, weekly_summary: on, updated_at: new Date().toISOString() });
+  if (error) console.error("setWeeklySummary failed", error.message);
+  revalidatePath("/settings");
+  redirect("/settings?saved=weekly");
+}

@@ -13,6 +13,7 @@ import { getPublicLogo } from "@/lib/branding";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
 import { esignConsent, stampET } from "@/lib/esign/common";
 import { adminClient } from "@/lib/supabase/admin";
+import { publicEstimatePhotos } from "@/lib/estimate-photos";
 
 export async function generateMetadata({ params }: PageProps<"/e/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -58,6 +59,7 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   const formLocked = estimate.preview && !(await isDemoToken("estimates", token));
   const signature = estimate.status === "accepted" ? await estimateSignature(token) : null;
+  const photos = await publicEstimatePhotos(token);
 
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
@@ -130,6 +132,22 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
         </table>
         {estimate.valid_until && (
           <p className="mt-2 text-xs text-muted">{words.validUntil} {formatDate(estimate.valid_until, lang)}</p>
+        )}
+        {photos.length > 0 && (
+          <section className="mt-4 border-t border-line pt-3" data-testid="customer-photos">
+            <h2 className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{words.photos}</h2>
+            <ul className="mt-2 grid grid-cols-2 gap-2">
+              {photos.map((p) => (
+                <li key={p.id} className="break-inside-avoid">
+                  <a href={p.url!} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a signed private link */}
+                    <img src={p.url!} alt={p.caption || words.photos} className="aspect-[4/3] w-full rounded-lg border border-line object-cover" />
+                  </a>
+                  {p.caption && <p className="mt-0.5 text-xs">{p.caption}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </article>
 

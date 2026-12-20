@@ -5,10 +5,9 @@ import { adminClient } from "@/lib/supabase/admin";
 import { getMembership } from "@/lib/data";
 import { isDemoEmail } from "@/lib/demo";
 import { siteOrigin } from "@/lib/origin";
-import { brand } from "@/config/brand";
-import { clean } from "@/lib/env";
 import { sendWhatsApp } from "@/lib/whatsapp";
-import { templateValue, waPhone } from "@/lib/whatsapp-rules";
+import { templateValue } from "@/lib/whatsapp-rules";
+import { founderWhatsapp } from "@/lib/health";
 import {
   DEMO_PROBLEM_DAILY_LIMIT, MAX_PROBLEM_IMAGE_BYTES, PROBLEM_DAILY_LIMIT,
   describeDevice, field, imageExtension, safePath, whoReported,
@@ -17,10 +16,6 @@ import {
 export const maxDuration = 30;
 
 const BUCKET = "problem-reports";
-
-// Michael's WhatsApp, where a new report is announced. FOUNDER_WHATSAPP in Vercel
-// overrides it; otherwise the support phone shown in the app.
-const founderWhatsapp = waPhone(clean(process.env.FOUNDER_WHATSAPP, "FOUNDER_WHATSAPP") || brand.contactPhone);
 
 type Problem = "notAllowed" | "notReady" | "tooMany" | "empty" | "other";
 const fail = (problem: Problem, status: number) => NextResponse.json({ ok: false, problem }, { status });
@@ -114,7 +109,8 @@ export async function POST(request: NextRequest) {
   // Tell Michael on WhatsApp, after the person already sees "Sent".
   // Not for demo visitors or Michael himself in support mode.
   const origin = await siteOrigin();
-  if (!demo && role !== "support" && founderWhatsapp && origin.startsWith("https://")) {
+  const to = founderWhatsapp;
+  if (!demo && role !== "support" && to && origin.startsWith("https://")) {
     after(async () => {
       const values = {
         "1": templateValue(whoReported(reporter, row.business_name), "Someone", 200),
@@ -122,10 +118,10 @@ export async function POST(request: NextRequest) {
         "3": templateValue(note, screenshotPath ? "(screenshot only)" : "(no note)", 500),
         "4": `${origin}/founder/problems`,
       };
-      let sent = await sendWhatsApp(founderWhatsapp, { template: "problem_report", lang: "en", values });
+      let sent = await sendWhatsApp(to, { template: "problem_report", lang: "en", values });
       // Until Meta approves the template, free text still works if Michael wrote to the number in the last 24 hours.
       if (!sent.ok && sent.problem === "template") {
-        sent = await sendWhatsApp(founderWhatsapp, {
+        sent = await sendWhatsApp(to, {
           text: `🐞 New problem report from ${values["1"]} on ${values["2"]}:\n\n${values["3"]}\n\n${values["4"]}`,
         });
       }
