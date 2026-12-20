@@ -21,6 +21,8 @@ The full plan (13 milestones, all three phases) is in the project's build plan d
 
 ## One-time setup (Michael)
 
+> **Since Dec 20 2026, database updates run by themselves when a pull request is merged** (see `supabase/auto/README.md`). The "run this in SQL Editor" steps below are history; skip them.
+
 ### 1. Supabase (database and logins), free
 
 1. Go to supabase.com and sign up with your GitHub account.

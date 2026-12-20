@@ -1,0 +1,48 @@
+name: Database check
+
+# On every pull request that touches a migration: build a brand-new empty
+# Supabase database, run every migration in order, then run the pull request's
+# new or changed migrations a second time to prove they are safe to re-run.
+# Touches no real database and needs no secrets.
+on:
+  pull_request:
+    paths: ["web/supabase/**", ".github/workflows/database-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start an empty local Supabase
+        run: |
+          mkdir -p /tmp/sb/supabase
+          cp web/supabase/config.jsonc /tmp/sb/supabase/
+          cp -r web/supabase/templates /tmp/sb/supabase/
+          cd /tmp/sb
+          supabase start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,postgres-meta,supavisor,mailpit,kong,postgrest
+      - name: Run every migration on the empty database
+        env:
+          DB_LABEL: fresh test database
+        run: bash web/supabase/auto/apply.sh "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+      - name: Run this pull request's migrations a second time (must be safe to re-run)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PGOPTIONS: "-c client_min_messages=warning"
+        run: |
+          changed=$(git diff --name-only --diff-filter=AM "$BASE"...HEAD -- 'web/supabase/migrations/*.sql' || true)
+          if [ -z "$changed" ]; then echo "No new migrations in this pull request."; exit 0; fi
+          for f in $changed; do
+            echo "second run: $f"
+            psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$f" \
+              || { echo "::error file=$f::$f fails when run twice. Use 'if not exists', 'create or replace', 'drop policy if exists' etc."; exit 1; }
+          done
+          echo "All new migrations are safe to re-run."
