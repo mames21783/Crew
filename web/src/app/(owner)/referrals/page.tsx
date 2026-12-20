@@ -8,6 +8,7 @@ import { ensureReferralCode } from "@/lib/referrals";
 import { nextReward } from "@/lib/referral-rules";
 import { referFriend } from "./actions";
 import { ShareLink } from "./ShareLink";
+import { SendButton } from "./SendButton";
 
 type Referral = { id: string; friend_name: string; friend_business: string; status: string; created_at: string };
 
@@ -31,6 +32,8 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/referr
   const ready = !error;
   const referrals = (data ?? []) as Referral[];
   const counted = referrals.filter((r) => r.status === "counted").length;
+  // Sent but not counting yet: waiting to join, or joined and not yet 3 paid months.
+  const pending = referrals.filter((r) => r.status === "new" || r.status === "contacted" || r.status === "joined").length;
   const earned = (credits ?? []).reduce((sum, c) => sum + Number(c.amount_cents), 0);
   const waiting = (credits ?? []).some((c) => !c.applied_at && Number(c.amount_cents) > 0);
   const next = nextReward(counted);
@@ -44,6 +47,7 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/referr
   };
   const notice =
     sent === "1" ? { ok: true, text: t.referSent }
+    : sent === "already" ? { ok: true, text: t.referAlready }
     : sent === "missing" ? { ok: false, text: t.referNeedContact }
     : sent === "too-many" ? { ok: false, text: t.referTooMany }
     : sent === "demo" ? { ok: false, text: t.referDemoNote }
@@ -70,9 +74,15 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/referr
           <p className="card text-sm text-muted">{t.referNotReady}</p>
         ) : (
           <>
-            {(counted > 0 || earned > 0) && (
+            {(counted > 0 || earned > 0 || pending > 0) && (
               <section className="card space-y-1" data-testid="referral-progress">
-                <p className="font-bold">{t.referCounted.replace("{n}", String(counted))}</p>
+                {(counted > 0 || earned > 0) && <p className="font-bold">{t.referCounted.replace("{n}", String(counted))}</p>}
+                {pending > 0 && (
+                  <p className="text-sm" data-testid="referral-pending">
+                    <span className="font-bold">⏳ {t.referPending.replace("{n}", String(pending))}</span>{" "}
+                    <span className="text-muted">{t.referPendingWhy}</span>
+                  </p>
+                )}
                 {earned > 0 && <p className="text-sm font-semibold text-brand-dark">{t.referEarned.replace("{amount}", formatMoney(earned, lang))}</p>}
                 {waiting && <p className="text-xs text-muted">{t.referEarnedWaiting}</p>}
               </section>
@@ -108,7 +118,7 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/referr
                 <textarea name="note" rows={2} maxLength={1000} className="field-input" />
               </label>
               <p className="text-xs text-muted">{t.referConsent}</p>
-              <button className="btn-primary w-full">{t.referSend}</button>
+              <SendButton label={t.referSend} sending={t.referSending} />
               {notice && (
                 <p role={notice.ok ? "status" : "alert"} className={`text-sm font-medium ${notice.ok ? "text-brand-dark" : "text-red-700"}`}>
                   {notice.ok ? "✓ " : ""}{notice.text}
