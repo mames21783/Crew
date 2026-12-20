@@ -1361,6 +1361,31 @@ if (FOUNDER_EMAIL) {
     await see("Arreglado");
     await see("¡Ya quedó, gracias!");
   });
+  // The hidden safety ceiling: a business that costs $25+ in a day pauses on its own.
+  const transcribe = () => page.request.post(`${BASE}/api/transcribe`, { headers: { "content-type": "audio/webm" }, data: Buffer.from("fake audio") });
+  await step("safety-ceiling-pauses-by-itself", async () => {
+    await admin("usage_events", { method: "POST", rest: true, body: { business_id: businessId, kind: "voice", units: 1, cost_micros: 30_000_000 } });
+    const res = await transcribe();
+    if (res.status() !== 429) throw new Error(`not paused (${res.status()})`);
+    const notes = await admin(`founder_notes?select=body&business_id=eq.${businessId}&body=like.${encodeURIComponent("*Safety ceiling:*")}`, { rest: true });
+    if (notes.length !== 1) throw new Error(`no HQ note: ${JSON.stringify(notes)}`);
+    if (MOCK_TWILIO) {
+      const last = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).at(-1);
+      if (!JSON.stringify(last).includes("Safety ceiling")) throw new Error(`founder not told on WhatsApp: ${JSON.stringify(last)}`);
+    }
+    // Still paused on the next try, with no second note.
+    if ((await transcribe()).status() !== 429) throw new Error("unpaused by itself");
+  });
+  await step("hq-unpause-one-tap", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+    await go(`/founder/owners/${businessId}`);
+    await see("Paused by the safety ceiling");
+    await shot("hq-safety-paused");
+    await page.getByTestId("safety-paused").getByRole("button", { name: /Unpause/ }).click();
+    await page.getByTestId("safety-paused").waitFor({ state: "detached" });
+    await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+    if ((await transcribe()).status() === 429) throw new Error("still paused after Unpause");
+  });
 }
 
 await browser.close();
