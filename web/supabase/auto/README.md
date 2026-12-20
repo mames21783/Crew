@@ -23,7 +23,7 @@ Then GitHub → **Actions → Database updates → Run workflow** (leave "Only s
 
 ## How it knows what already ran
 
-It keeps a list in each database (`cuadrix_ops.applied_migrations`). The first time, `already-run-checks.sql` looks for what
+It keeps a list in each database (`cuadrix_ops.applied_migrations`). Before each run, `already-run-checks.sql` looks for what
 each old migration made (0001–0022, 0027, 0035, 0036, 0040 were pasted by hand), marks those as done, and runs only what's missing.
 
 ## Rules for new migrations (for Claude)

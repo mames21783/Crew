@@ -40,13 +40,15 @@ create table if not exists cuadrix_ops.applied_migrations (
 );
 SQL
 
-# First time on this database: note the migrations that were already pasted by hand.
 found_now=""
-already=$(psql_q -tA -c "select count(*) from cuadrix_ops.applied_migrations")
-if [ "$already" = "0" ]; then
-  echo "First automatic run on $LABEL: checking which migrations are already in it."
+# Every run: for each migration not on the list yet, look for what it makes. If it's
+# already there (pasted by hand), note it as done instead of running it again.
+recorded=$(psql_q -tA -c "select filename from cuadrix_ops.applied_migrations")
+{
+  echo "Checking $LABEL for migrations that were pasted by hand."
   while IFS='|' read -r file ok; do
     [ -n "$file" ] && [ -f "$MIGRATIONS/$file" ] || continue
+    printf '%s\n' "$recorded" | grep -qxF "$file" && continue
     if [ "$ok" = "t" ] && [ -f "$MIGRATIONS/$file" ]; then
       sum=$(sha256sum "$MIGRATIONS/$file" | cut -d' ' -f1)
       if [ "$DRY_RUN" != "--dry-run" ]; then
@@ -62,7 +64,7 @@ $file|$sum"
   if [ "$DRY_RUN" = "--dry-run" ]; then
     echo "(dry run: notes not saved)"
   fi
-fi
+}
 
 done_list="$(psql_q -tA -c "select filename || '|' || checksum from cuadrix_ops.applied_migrations")$found_now"
 ran=0
@@ -70,7 +72,7 @@ ran=0
 for path in $(ls "$MIGRATIONS"/*.sql | sort); do
   file=$(basename "$path")
   sum=$(sha256sum "$path" | cut -d' ' -f1)
-  prev=$(printf '%s\n' "$done_list" | grep -F "$file|" | cut -d'|' -f2 || true)
+  prev=$(printf '%s\n' "$done_list" | grep -F "$file|" | head -n1 | cut -d'|' -f2 || true)
   if [ -n "$prev" ]; then
     if [ "$prev" != "$sum" ]; then
       echo "::warning::$file was changed after it already ran on $LABEL. Changes to an old file are NOT run again; put them in a new numbered file."
