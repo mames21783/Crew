@@ -7,6 +7,15 @@ const port = Number(process.env.MOCK_AI_PORT || 4010);
 
 function reply(body) {
   const system = JSON.stringify(body.system ?? "");
+  if (system.includes("You summarize WhatsApp conversations")) {
+    return { summary: "• Resumen TEST: el cliente quiere empezar el lunes." };
+  }
+  if (system.includes("You translate WhatsApp messages")) {
+    const content = String(body.messages[0].content);
+    const toSpanish = content.includes("Target language: Spanish");
+    const msg = (content.match(/<message>\n([\s\S]*)\n<\/message>/) ?? [, ""])[1];
+    return { language: toSpanish ? "en" : "es", translation: `${toSpanish ? "[ES]" : "[EN]"} ${msg}` };
+  }
   if (system.includes("You translate estimate text")) {
     const input = JSON.parse(body.messages[0].content);
     return { lines: input.lines.map((l) => (l ? `[EN] ${l}` : "")), message: input.message ? `[EN] ${input.message}` : "" };
@@ -53,3 +62,30 @@ http.createServer((req, res) => {
     }));
   });
 }).listen(port, "127.0.0.1", () => console.log(`mock AI on http://127.0.0.1:${port}`));
+
+// A stand-in for Twilio (WhatsApp), on its own port: every template is approved,
+// every message is accepted, and GET /sent lists what the app sent.
+const twilioPort = Number(process.env.MOCK_TWILIO_PORT || 4020);
+const sent = [];
+const templateNames = ["estimate", "invoice", "message", "owner_alert"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
+http.createServer((req, res) => {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
+  req.on("end", () => {
+    const json = (status, data) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(data)); };
+    if (req.method === "GET" && req.url === "/sent") return json(200, sent);
+    if (req.method === "GET" && req.url.startsWith("/v1/ContentAndApprovals")) {
+      return json(200, {
+        contents: templateNames.map((n, i) => ({ sid: `HX${String(i).padStart(32, "0")}`, friendly_name: n, approval_requests: { status: "approved", name: n } })),
+        meta: { next_page_url: null },
+      });
+    }
+    if (req.method === "POST" && /\/Messages\.json$/.test(req.url)) {
+      const form = Object.fromEntries(new URLSearchParams(raw));
+      const sid = `SM${Date.now().toString(16)}${sent.length}`;
+      sent.push({ sid, ...form });
+      return json(201, { sid, status: "queued" });
+    }
+    json(404, { message: "not mocked" });
+  });
+}).listen(twilioPort, "127.0.0.1", () => console.log(`mock Twilio on http://127.0.0.1:${twilioPort}`));

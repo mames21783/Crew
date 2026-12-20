@@ -44,6 +44,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Sus facturas: partidas, totales y si están pagadas, cuándo y cómo. Nunca guardamos números de tarjeta ni de cuenta de banco.",
           "Su plan de Cuadrix y sus pagos del plan. La tarjeta la guarda Stripe, no nosotros.",
           "Cuando firma su acuerdo con Cuadrix en la app: el texto que firmó, su nombre, sus iniciales, su firma dibujada si la hace, la fecha y hora, su correo o teléfono de entrada, su dirección IP y el tipo de teléfono o navegador. Lo guardamos como prueba de la firma, para usted y para nosotros.",
+          "Los mensajes de WhatsApp entre usted y sus clientes que pasan por el número de Cuadrix: lo que se escribió, su traducción, la hora y si se entregó. No guardamos fotos ni archivos.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Cuántas veces usa la IA y la voz, para saber lo que nos cuesta. No guardamos sus grabaciones.",
         ],
@@ -64,13 +65,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Vercel", does: "Aloja la app", gets: "Las páginas que usted abre" },
       {
         name: "Twilio",
-        does: "Envía su código para entrar por mensaje de texto o WhatsApp, si usted elige recibirlo así",
-        gets: "Su número de celular y el código. Si elige WhatsApp, el mensaje también pasa por WhatsApp (Meta).",
+        does: "Envía su código para entrar por texto o WhatsApp, si usted lo elige, y envía y recibe los mensajes de WhatsApp con sus clientes desde el número de Cuadrix",
+        gets: "Su número de celular y el código. El número de su cliente y cada mensaje que usted le manda o que su cliente le contesta.",
       },
       {
         name: "Anthropic (Claude)",
-        does: "IA que prepara borradores de presupuestos",
-        gets: "Lo que usted escribe o dice para ese presupuesto. No se usa para entrenar su IA.",
+        does: "IA que prepara borradores de presupuestos y traduce los mensajes con sus clientes",
+        gets: "Lo que usted escribe o dice para ese presupuesto, y cada mensaje que hay que traducir. No se usa para entrenar su IA.",
       },
       {
         name: "Deepgram",
@@ -87,14 +88,19 @@ export const privacy: Record<Lang, PrivacyNote> = {
         does: "Procesa los pagos con tarjeta y banco, deposita el dinero en su cuenta y cobra su plan mensual",
         gets: "Sus datos para abrir su cuenta de Stripe, el total de cada factura y el correo de su cliente. Su cliente escribe su tarjeta o banco directo en Stripe.",
       },
+      {
+        name: "Meta (WhatsApp)",
+        does: "Entrega los mensajes de WhatsApp",
+        gets: "Su número o el de su cliente, el nombre de su negocio y cada mensaje, como en cualquier chat de WhatsApp.",
+      },
     ],
     servicesAfter:
-      "Cuando envía un presupuesto por WhatsApp, texto o correo, sale desde su propio teléfono, por esas apps.",
+      "Cuando manda un presupuesto, factura o mensaje con «WhatsApp, traducido», sale desde el número de WhatsApp de Cuadrix con el nombre de su negocio, y las respuestas de su cliente llegan a la app. Si manda por su propio WhatsApp, texto o correo, sale desde su teléfono, por esas apps.",
     moreSections: [
       {
         heading: "Sus clientes",
         paragraphs: [
-          "Usted decide qué clientes agregar. Su cliente solo puede ver su propio presupuesto, con un enlace privado. No contactamos a sus clientes por nuestra cuenta.",
+          "Usted decide qué clientes agregar y a quién escribir. Escríbale por el WhatsApp de Cuadrix solo a clientes que le dieron su número para hablar del trabajo. Su cliente solo puede ver su propio presupuesto, con un enlace privado. No contactamos a sus clientes por nuestra cuenta.",
         ],
       },
       {
@@ -137,6 +143,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Your invoices: line items, totals, and whether, when and how they were paid. We never keep card or bank account numbers.",
           "Your Cuadrix plan and plan payments. Stripe keeps your card, not us.",
           "When you sign your agreement with Cuadrix in the app: the text you signed, your name, your initials, your drawn signature if you draw one, the date and time, your sign-in email or phone, your IP address and the kind of phone or browser. We keep it as proof of the signature, for you and for us.",
+          "WhatsApp messages between you and your customers that go through the Cuadrix number: what was written, its translation, the time and whether it was delivered. We don't keep photos or files.",
           "The messages you send us in Help, and our answers.",
           "How often you use the AI and voice features, so we know what they cost us. We don't keep your recordings.",
         ],
@@ -157,13 +164,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Vercel", does: "Hosts the app", gets: "Pages you open" },
       {
         name: "Twilio",
-        does: "Sends your sign-in code by text message or WhatsApp, if you choose to get it that way",
-        gets: "Your cell number and the code. If you choose WhatsApp, the message also goes through WhatsApp (Meta).",
+        does: "Sends your sign-in code by text or WhatsApp, if you choose that, and sends and receives WhatsApp messages with your customers from the Cuadrix number",
+        gets: "Your cell number and the code. Your customer's number and each message you send them or they send back.",
       },
       {
         name: "Anthropic (Claude)",
-        does: "AI that drafts estimates",
-        gets: "What you type or say for that estimate. It is not used to train their AI.",
+        does: "AI that drafts estimates and translates messages with your customers",
+        gets: "What you type or say for that estimate, and each message that needs translating. It is not used to train their AI.",
       },
       {
         name: "Deepgram",
@@ -180,13 +187,19 @@ export const privacy: Record<Lang, PrivacyNote> = {
         does: "Processes card and bank payments, deposits the money in your account, and charges your monthly plan",
         gets: "Your details to open your Stripe account, each invoice total and your customer's email. Your customer types their card or bank details straight into Stripe.",
       },
+      {
+        name: "Meta (WhatsApp)",
+        does: "Delivers WhatsApp messages",
+        gets: "Your number or your customer's, your business name and each message, like any WhatsApp chat.",
+      },
     ],
-    servicesAfter: "When you send an estimate by WhatsApp, text or email, it goes from your own phone, through those apps.",
+    servicesAfter:
+      "When you send an estimate, invoice or message with \"WhatsApp, translated\", it goes from Cuadrix's WhatsApp number with your business name, and your customer's replies come back to the app. When you send from your own WhatsApp, text or email, it goes from your own phone, through those apps.",
     moreSections: [
       {
         heading: "Your customers",
         paragraphs: [
-          "You decide which customers to add. Your customer can see only their own estimate, through a private link. We don't contact your customers for our own reasons.",
+          "You decide which customers to add and who to message. Only message customers through Cuadrix WhatsApp if they gave you their number to talk about the job. Your customer can see only their own estimate, through a private link. We don't contact your customers for our own reasons.",
         ],
       },
       {

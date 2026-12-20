@@ -36,16 +36,24 @@ async function hasNewReply(businessId: string) {
   return !error && (count ?? 0) > 0;
 }
 
+/** Customer replies the owner hasn't opened yet. 0 before 0016 is run. */
+async function unreadMessages(businessId: string) {
+  const supabase = await readDb();
+  const { data, error } = await supabase.from("conversations").select("unread").eq("business_id", businessId).gt("unread", 0);
+  return error ? 0 : (data ?? []).reduce((n, r) => n + Number(r.unread ?? 0), 0);
+}
+
 export default async function HomePage() {
   const { business, role } = await requireBusiness();
   const { t, lang } = await getT();
   // Only what Home shows: the 5 newest estimates and the owed total, not every row.
-  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement] = await Promise.all([
+  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread] = await Promise.all([
     countCustomers(), estimateStats(), listEstimates(undefined, 5), owedTotal(), getPlatformSettings(), hasNewReply(business.id),
     // The follow-up card is extra: if it fails, Home still loads without it.
     listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
     siteOrigin(),
     agreementCard(business.id, role).catch(() => null),
+    unreadMessages(business.id),
   ]);
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
   const firstName = business.owner_name.split(" ")[0] ?? "";
@@ -81,6 +89,12 @@ export default async function HomePage() {
         <Link href="/agreement" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-sm font-semibold text-brand-dark">
           ✅ <span className="flex-1">{t.agreementHomeDone}</span>
           <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+      {unread > 0 && (
+        <Link href="/messages" className="mt-3 flex items-center gap-2 rounded-2xl bg-[#d9fdd3] px-3.5 py-3 text-sm font-semibold text-[#0b5d2b]">
+          💬 <span className="flex-1">{t.homeNewMessages}</span>
+          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#25d366] px-1.5 text-xs font-bold text-white">{unread}</span>
         </Link>
       )}
 

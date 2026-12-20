@@ -16,14 +16,16 @@ import { InvoiceStatusBadge, methodLabel } from "../../money/InvoiceList";
 import { markInvoicePaid, markInvoiceUnpaid } from "../../money/actions";
 import { DeleteInvoiceButton } from "./DeleteInvoiceButton";
 import { formatDay } from "@/lib/dates";
+import { whatsappConfigured } from "@/lib/whatsapp";
 
 function formatDate(iso: string, lang: "es" | "en") {
   return formatDay(iso, lang);
 }
 
-export default async function InvoicePage({ params }: PageProps<"/invoices/[id]">) {
+export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   if ((await requireBusiness()).role === "support") return <SupportLocked what="This invoice" />;
   const { id } = await params;
+  const waProblem = String((await searchParams).wa ?? "");
   const { t, lang } = await getT();
   const [{ business }, invoice, setup] = await Promise.all([requireBusiness(), getInvoice(id), getPaymentSetup()]);
   if (!invoice) notFound();
@@ -160,7 +162,8 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
 
       {(invoice.status === "open" || invoice.status === "processing") && (
         <div className="mx-4 mt-4">
-          <ShareButtons kind="invoice" id={invoice.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t} />
+          <ShareButtons kind="invoice" id={invoice.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
+            cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
         </div>
       )}
       {(invoice.status === "paid" || invoice.status === "void") && (

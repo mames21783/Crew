@@ -1,12 +1,37 @@
 "use client";
 
 import { useState } from "react";
+import { useFormStatus } from "react-dom";
 import type { Dict } from "@/lib/dictionary";
 import { ChatIcon, EyeIcon, LinkIcon, MailIcon } from "@/components/Icons";
 import { markEstimateSent } from "../actions";
 import { markInvoiceSent } from "../../money/actions";
+import { sendDocByWhatsApp } from "../../messages/actions";
 
-export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind = "estimate" }: {
+const waErrors: Record<string, keyof Dict> = {
+  nophone: "chatErrNophone", translate: "chatErrTranslate", window: "chatErrTemplate", template: "chatErrTemplate",
+  number: "chatErrNumber", config: "chatErrConfig", other: "chatErrOther", demoLimit: "chatErrDemoLimit",
+};
+
+function CuadrixButton({ t }: { t: Dict }) {
+  const { pending } = useFormStatus();
+  return (
+    <button disabled={pending}
+      className="card flex w-full items-center gap-3 border-[#1da851] bg-[#25d366] py-3 text-left text-white active:bg-[#1da851] disabled:opacity-70">
+      <ChatIcon className="h-6 w-6 shrink-0" />
+      <span className="flex-1">
+        <span className="block font-bold">🌎 {pending ? t.chatSending : t.sendByCuadrix}</span>
+        <span className="block text-[13px] font-medium opacity-95">{t.sendByCuadrixSub}</span>
+      </span>
+    </button>
+  );
+}
+
+export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind = "estimate", cuadrix = false, waProblem }: {
+  /** True when the Cuadrix WhatsApp number can send (or in the demo). */
+  cuadrix?: boolean;
+  /** Why the last Cuadrix WhatsApp send failed, from the page address. */
+  waProblem?: string;
   id: string;
   kind?: "estimate" | "invoice";
   url: string;
@@ -32,9 +57,19 @@ export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind
   const button = "card flex items-center gap-3 py-3 font-semibold active:bg-gray-50";
   return (
     <div className="space-y-2">
+      {cuadrix && (
+        <form action={sendDocByWhatsApp}>
+          <input type="hidden" name="kind" value={kind} />
+          <input type="hidden" name="$id" value={id} />
+          <CuadrixButton t={t} />
+        </form>
+      )}
+      {waProblem && waErrors[waProblem] && (
+        <p role="alert" className="text-sm font-medium text-red-600">{String(t[waErrors[waProblem]])}</p>
+      )}
       <a href={whatsappHref} target="_blank" rel="noreferrer" onClick={sent}
-        className={`${button} border-[#1da851] bg-[#25d366] text-white active:bg-[#1da851]`}>
-        <ChatIcon className="h-5 w-5" /> {t.sendByWhatsApp}
+        className={cuadrix ? `${button} text-[#128c4a]` : `${button} border-[#1da851] bg-[#25d366] text-white active:bg-[#1da851]`}>
+        <ChatIcon className="h-5 w-5" /> {cuadrix ? t.sendByOwnWhatsApp : t.sendByWhatsApp}
       </a>
       {smsHref ? (
         <a href={smsHref} onClick={sent} className={`${button} text-brand`}>
