@@ -41,6 +41,16 @@ test("1099 totals from the time clock, contractors only flagged", () => {
   assert.deepEqual(r.map((x) => [x.id, x.hours, x.cents, x.needs1099]), [["carla", 200, 500000, false], ["ana", 96, 240000, true], ["beto", 10, 25000, false]]);
   const file = csv1099(r, 2026);
   assert.match(file, /^Name,Year,Type/);
-  assert.match(file, /Ana,2026,Contractor,96\.00,25\.00,2400\.00,Yes,No/);
+  assert.match(file, /Ana,2026,Contractor,96\.00,25\.00,2400\.00,Yes,No,Hourly,,9/);
   assert.match(file, /Carla,2026,Employee \(W-2\),200\.00,25\.00,5000\.00,No,/);
+});
+
+test("1099 totals for day-rate people: days x day rate", () => {
+  const shift = (id: string, day: string) => ({ id, crew_member_id: "dia", job_id: null, clock_in: `${day}T13:00:00Z`, clock_out: `${day}T21:00:00Z` });
+  const entries = Array.from({ length: 11 }, (_, i) => shift(`d${i}`, `2026-04-${String(i + 1).padStart(2, "0")}`));
+  const [r] = totals1099(entries, [{ id: "dia", name: "Dia", hourly_cents: 0, pay_type: "daily", day_cents: 20000, employee: false, w9_on_file: true }], 2026);
+  assert.equal(r.days, 11);
+  assert.equal(r.cents, 220000);
+  assert.equal(r.needs1099, true);
+  assert.match(csv1099([r], 2026), /Dia,2026,Contractor,88\.00,,2200\.00,Yes,Yes,Daily,200\.00,11/);
 });

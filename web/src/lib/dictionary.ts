@@ -1024,11 +1024,25 @@ const es = {
   priceCheckTitle: "Revisión de precios",
   priceCheckOk: "Tus precios se ven bien comparados con los precios típicos y con lo que sueles cobrar.",
   priceCheckTypical: "{line}: cobras {yours}, el precio típico es {typical} ({pct}% menos).",
+  priceCheckTypicalLocal: "{line}: cobras {yours}, el precio típico en tu zona es {typical} ({pct}% menos).",
+  priceCheckArea: "Mano de obra típica ajustada a lo que se paga en {area} (salarios del gobierno, BLS 2025). Materiales a precio nacional.",
   priceCheckUsual: "{line}: cobras {yours}, normalmente cobras {usual} ({pct}% menos).",
   priceCheckZero: "{line} está en $0.",
   priceCheckWins: "Ganaste {won} de tus últimos {decided} estimados. Cuando ganas casi todos, puede que estés cobrando poco.",
   priceCheckFix: "Cambiar precios",
   priceCheckOnlyYou: "Solo tú lo ves. Tu cliente no.",
+  // File downloads that keep the app open
+  fileWorking: "Preparando el archivo…",
+  fileFailed: "No se pudo bajar el archivo. Intenta otra vez.",
+  fileShareAgain: "Guardar o compartir el archivo",
+  // Pay by the day (0042)
+  crewPay: "Pago",
+  crewPayType: "Por hora o por día",
+  crewPerHour: "por hora",
+  crewPerDay: "por día",
+  crewPerDayShort: "/día",
+  crewDailyNote: "Aunque pagues por día, la ley puede exigir horas extra si trabaja más de 40 horas en la semana. Consulta con tu contador.",
+  hoursDays: "{d} día(s) × {rate} por día",
 };
 
 const en: typeof es = {
@@ -2040,11 +2054,25 @@ const en: typeof es = {
   priceCheckTitle: "Price check",
   priceCheckOk: "Your prices look right compared with typical prices and what you usually charge.",
   priceCheckTypical: "{line}: you charge {yours}, the typical price is {typical} ({pct}% less).",
+  priceCheckTypicalLocal: "{line}: you charge {yours}, the typical price in your area is {typical} ({pct}% less).",
+  priceCheckArea: "Typical labor adjusted to pay in {area} (government wage data, BLS 2025). Materials at national prices.",
   priceCheckUsual: "{line}: you charge {yours}, you usually charge {usual} ({pct}% less).",
   priceCheckZero: "{line} is at $0.",
   priceCheckWins: "You won {won} of your last {decided} estimates. Winning almost every one can mean you're charging too little.",
   priceCheckFix: "Change prices",
   priceCheckOnlyYou: "Only you see this, not your customer.",
+  // File downloads that keep the app open
+  fileWorking: "Preparing the file…",
+  fileFailed: "Couldn't get the file. Please try again.",
+  fileShareAgain: "Save or share the file",
+  // Pay by the day (0042)
+  crewPay: "Pay",
+  crewPayType: "Per hour or per day",
+  crewPerHour: "per hour",
+  crewPerDay: "per day",
+  crewPerDayShort: "/day",
+  crewDailyNote: "Even with a day rate, the law may require overtime if they work more than 40 hours in a week. Check with your accountant.",
+  hoursDays: "{d} day(s) × {rate} per day",
 };
 
 export const dict = { es, en };

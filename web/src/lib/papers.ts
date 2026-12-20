@@ -1,6 +1,6 @@
 // Paperwork reminders and 1099 totals. Pure, so it can be tested.
 
-import { entryDay, entryHours, round2, type TimeEntry } from "./hours.ts";
+import { entryDay, entryHours, isDaily, round2, type PayRate, type TimeEntry } from "./hours.ts";
 
 export const PAPER_KINDS = ["license", "insurance", "workers_comp", "vehicle", "permit", "certification", "tax", "other"] as const;
 export type PaperKind = (typeof PAPER_KINDS)[number];
@@ -47,8 +47,8 @@ export function threshold1099Cents(year: number): number {
   return year >= 2026 ? 200_000 : 60_000;
 }
 
-export type Person1099 = { id: string; name: string; hourly_cents: number; employee: boolean; w9_on_file: boolean };
-export type Total1099 = Person1099 & { hours: number; cents: number; needs1099: boolean };
+export type Person1099 = { id: string; name: string; hourly_cents: number; employee: boolean; w9_on_file: boolean } & PayRate;
+export type Total1099 = Person1099 & { hours: number; days: number; cents: number; needs1099: boolean };
 
 /**
  * What each contractor earned in a year from the time clock (hours x their rate,
@@ -58,11 +58,11 @@ export type Total1099 = Person1099 & { hours: number; cents: number; needs1099: 
 export function totals1099(entries: TimeEntry[], people: Person1099[], year: number, now = new Date()): Total1099[] {
   const line = threshold1099Cents(year);
   return people.map((p) => {
-    const hours = entries
-      .filter((e) => e.crew_member_id === p.id && entryDay(e).startsWith(`${year}-`) && e.clock_out)
-      .reduce((n, e) => n + entryHours(e, now), 0);
-    const cents = Math.round(round2(hours) * p.hourly_cents);
-    return { ...p, hours: round2(hours), cents, needs1099: !p.employee && cents >= line };
+    const mine = entries.filter((e) => e.crew_member_id === p.id && entryDay(e).startsWith(`${year}-`) && e.clock_out);
+    const hours = mine.reduce((n, e) => n + entryHours(e, now), 0);
+    const days = new Set(mine.map(entryDay)).size;
+    const cents = isDaily(p) ? days * Number(p.day_cents ?? 0) : Math.round(round2(hours) * p.hourly_cents);
+    return { ...p, hours: round2(hours), days, cents, needs1099: !p.employee && cents >= line };
   }).sort((a, b) => b.cents - a.cents);
 }
 
@@ -73,10 +73,12 @@ const cell = (v: string | number) => {
 
 /** The 1099 file for the accountant. */
 export function csv1099(rows: Total1099[], year: number): string {
-  const out: (string | number)[][] = [["Name", "Year", "Type", "Hours", "Hourly rate", "Paid (from time clock)", "Needs 1099-NEC", "W-9 on file"]];
+  const out: (string | number)[][] = [["Name", "Year", "Type", "Hours", "Hourly rate", "Paid (from time clock)", "Needs 1099-NEC", "W-9 on file", "Pay type", "Day rate", "Days worked"]];
   for (const r of rows) {
-    out.push([r.name, year, r.employee ? "Employee (W-2)" : "Contractor", r.hours.toFixed(2), (r.hourly_cents / 100).toFixed(2),
-      (r.cents / 100).toFixed(2), r.needs1099 ? "Yes" : "No", r.employee ? "" : r.w9_on_file ? "Yes" : "No"]);
+    const daily = isDaily(r);
+    out.push([r.name, year, r.employee ? "Employee (W-2)" : "Contractor", r.hours.toFixed(2), daily ? "" : (r.hourly_cents / 100).toFixed(2),
+      (r.cents / 100).toFixed(2), r.needs1099 ? "Yes" : "No", r.employee ? "" : r.w9_on_file ? "Yes" : "No",
+      daily ? "Daily" : "Hourly", daily ? (Number(r.day_cents ?? 0) / 100).toFixed(2) : "", r.days]);
   }
   return out.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }

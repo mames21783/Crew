@@ -57,7 +57,7 @@ function nyCounty(zip: string): string | null {
   return zipCounty.get(zip) ?? zip3County!.get(zip.slice(0, 3)) ?? null;
 }
 
-function stateOf(zip: string): string | null {
+export function stateOf(zip: string): string | null {
   const i = ZIP3_STATE.indexOf(zip.slice(0, 3));
   return i >= 0 && i % 6 === 0 ? ZIP3_STATE.slice(i + 3, i + 5) : null;
 }

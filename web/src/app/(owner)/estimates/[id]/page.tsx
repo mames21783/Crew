@@ -59,7 +59,8 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   ]);
   const canEditPhotos = role === "owner" || role === "office";
   // Price check (owner and office only, before the customer answers). Extra: never blocks the page.
-  const flags = canEditPhotos && !answered ? await priceCheck(estimate.id).catch(() => null) : null;
+  const check = canEditPhotos && !answered ? await priceCheck(estimate.id).catch(() => null) : null;
+  const flags = check?.flags ?? null;
   const photoWords = Object.fromEntries(
     Object.entries(t).filter(([k]) => k.startsWith("photo")),
   ) as PhotoWords;
@@ -185,7 +186,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
             <ul className="mt-2 space-y-1.5 text-sm text-amber-900">
               {flags.map((f, i) => (
                 <li key={i}>⚠️ {
-                  f.kind === "below_typical" ? t.priceCheckTypical.replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{typical}", formatMoney(f.typical, lang)).replace("{pct}", String(f.pct))
+                  f.kind === "below_typical" ? (f.local ? t.priceCheckTypicalLocal : t.priceCheckTypical).replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{typical}", formatMoney(f.typical, lang)).replace("{pct}", String(f.pct))
                     : f.kind === "below_usual" ? t.priceCheckUsual.replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{usual}", formatMoney(f.usual, lang)).replace("{pct}", String(f.pct))
                       : f.kind === "zero" ? t.priceCheckZero.replace("{line}", f.line)
                         : t.priceCheckWins.replace("{won}", String(f.won)).replace("{decided}", String(f.decided))
@@ -194,6 +195,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
             </ul>
           )}
           {flags.length > 0 && !locked && <Link href={`/estimates/${estimate.id}/edit`} className="mt-2 block text-sm font-semibold text-brand">{t.priceCheckFix} →</Link>}
+          {check?.area && <p className="mt-2 text-xs text-muted" data-testid="price-check-area">📍 {t.priceCheckArea.replace("{area}", check.area.name)}</p>}
           <p className="mt-2 text-xs text-muted">{t.priceCheckOnlyYou}</p>
         </section>
       )}

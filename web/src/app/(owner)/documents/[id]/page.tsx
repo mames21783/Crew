@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { FileButton } from "@/components/FileButton";
+import { fileLabels } from "@/lib/shopping-labels";
 import { notFound } from "next/navigation";
 import { readDb, requireBusiness } from "@/lib/data";
 import { customerText } from "@/lib/estimate-text";
@@ -55,7 +57,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
       </section>
 
       {doc.signed_at && (
-        <a href={`/documents/${doc.id}/pdf`} target="_blank" className="btn-primary mx-4 flex items-center justify-center gap-2 !w-auto">📄 {t.agreementDownload}</a>
+        <div className="mx-4"><FileButton href={`/documents/${doc.id}/pdf`} fallbackName="signed.pdf" labels={fileLabels(t)} testId="document-pdf" className="btn-primary flex w-full items-center justify-center gap-2">📄 {t.agreementDownload}</FileButton></div>
       )}
 
       <article className="card mx-4 space-y-3 text-[15px] leading-relaxed">

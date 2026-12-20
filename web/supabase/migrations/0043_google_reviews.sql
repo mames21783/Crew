@@ -1,5 +1,5 @@
 -- ============================================================
--- 0042: answer Google reviews from Cuadrix (Michael, Dec 20 2026).
+-- 0043: answer Google reviews from Cuadrix (Michael, Dec 20 2026).
 --
 -- The owner connects their Google Business Profile once (Google sign-in),
 -- then reads their reviews in Spanish and replies in Spanish; Cuadrix posts

@@ -14,6 +14,7 @@ const schema = z.object({
   phone: z.string().trim().max(40).default(""),
   role: z.enum(["worker", "crew_lead", "office"]).catch("worker"),
   hourly: z.string().trim().max(10).default(""),
+  pay_type: z.enum(["hourly", "daily"]).catch("hourly"),
 });
 
 async function manager() {
@@ -22,10 +23,15 @@ async function manager() {
   return { business, role, supabase: await createClient() };
 }
 
-const cents = (text: string) => {
+const cents = (text: string, max = 100000) => {
   const n = Math.round(Number(text.replace(/[$,\s]/g, "")) * 100);
-  return Number.isFinite(n) && n > 0 ? Math.min(n, 100000) : 0;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
 };
+
+/** Hourly ($/h, up to $1,000) or daily ($/day, up to $5,000): the columns to save. */
+const payColumns = (type: string, amount: string) => type === "daily"
+  ? { pay_type: "daily", day_cents: cents(amount, 500000) }
+  : { pay_type: "hourly", hourly_cents: cents(amount) };
 
 export async function addCrewMember(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await manager();
@@ -36,7 +42,7 @@ export async function addCrewMember(_prev: FormState, formData: FormData): Promi
   // Only the owner can add office staff (they see the money).
   const role = parsed.data.role === "office" && ctx.role !== "owner" ? "worker" : parsed.data.role;
   const { error } = await ctx.supabase.from("crew_members").insert({
-    business_id: ctx.business.id, name: parsed.data.name, phone: parsed.data.phone, role, hourly_cents: cents(parsed.data.hourly),
+    business_id: ctx.business.id, name: parsed.data.name, phone: parsed.data.phone, role, ...payColumns(parsed.data.pay_type, parsed.data.hourly),
   });
   if (error) {
     console.error("addCrewMember failed", error);
@@ -50,7 +56,7 @@ export async function updateCrewPay(formData: FormData) {
   const ctx = await manager();
   if (!ctx) return;
   const id = String(formData.get("id") ?? "");
-  const { error } = await ctx.supabase.from("crew_members").update({ hourly_cents: cents(String(formData.get("hourly") ?? "")) })
+  const { error } = await ctx.supabase.from("crew_members").update(payColumns(String(formData.get("pay_type") ?? "hourly"), String(formData.get("hourly") ?? "")))
     .eq("id", id).eq("business_id", ctx.business.id);
   if (error) console.error("updateCrewPay failed", error);
   revalidatePath("/team");

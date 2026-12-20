@@ -33,3 +33,14 @@ test("a picked suggestion drives the sales-tax lookup", () => {
   assert.ok(s);
   assert.equal(taxForAddress(s)?.rate, 8.875);
 });
+
+test("drops 'City of' and 'Village of' from place names", () => {
+  assert.equal(
+    formatSuggestion({ housenumber: "25", street: "Midland Avenue", city: "City of Yonkers", state_code: "NY", postcode: "10705" }, "25"),
+    "25 Midland Avenue, Yonkers, NY 10705",
+  );
+  assert.equal(
+    formatSuggestion({ housenumber: "25", street: "Midland Avenue", village: "Village of Tuckahoe", state_code: "NY", postcode: "10707" }, "25"),
+    "25 Midland Avenue, Tuckahoe, NY 10707",
+  );
+});

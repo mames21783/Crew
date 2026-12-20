@@ -5,7 +5,7 @@ import { isDemoViewer } from "@/lib/demo-server";
 import { googleConfigured } from "@/lib/google";
 import type { Review } from "@/lib/google-reviews-rules";
 
-/** The founder's switch (HQ → Settings). False until 0042 runs and Michael turns it on. */
+/** The founder's switch (HQ → Settings). False until 0043 runs and Michael turns it on. */
 export async function googleReviewsOpen(): Promise<boolean> {
   const db = adminClient();
   if (!db) return false;

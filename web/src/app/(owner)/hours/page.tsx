@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { FileButton } from "@/components/FileButton";
+import { fileLabels } from "@/lib/shopping-labels";
 import { requireBusiness } from "@/lib/data";
 import { listCrew, listJobs } from "@/lib/jobs";
 import { listEntries, openEntries } from "@/lib/timeclock";
@@ -6,7 +8,7 @@ import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { addDays, isIsoDay, jobsForDay, mondayOf, todayIso, weekOf } from "@/lib/schedule";
-import { entryDay, entryHours, formatHours, nyTime, nyToIso, summarizeWeek } from "@/lib/hours";
+import { entryDay, entryHours, formatHours, nyTime, nyToIso, rateCents, summarizeWeek } from "@/lib/hours";
 import { formatDay, formatDayTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { SupportLocked } from "../SupportLocked";
@@ -29,7 +31,7 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
   ]);
   const jobTitle = (id: string | null) => (id ? jobs.find((j) => j.id === id)?.title ?? "" : "");
   const todayJobs = jobsForDay(jobs, today);
-  const summaries = crew.map((c) => ({ c, s: summarizeWeek(c.id, entries, c.hourly_cents) }));
+  const summaries = crew.map((c) => ({ c, s: summarizeWeek(c.id, entries, c) }));
   const totalPay = summaries.reduce((n, x) => n + x.s.pay, 0);
   const totalHours = summaries.reduce((n, x) => n + x.s.hours, 0);
   const money = (cents: number) => formatMoney(cents, lang);
@@ -99,7 +101,7 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
                   <div className="flex items-baseline gap-2">
                     <span className="flex-1 font-semibold">{c.name}</span>
                     <span className="font-bold tabular-nums">{formatHours(s.hours, lang)}</span>
-                    <span className="w-24 text-right font-bold tabular-nums text-brand">{c.hourly_cents ? money(s.pay) : "—"}</span>
+                    <span className="w-24 text-right font-bold tabular-nums text-brand">{rateCents(c) ? money(s.pay) : "—"}</span>
                   </div>
                   <ol className="mt-1 grid grid-cols-7 gap-1 text-center text-[11px]">
                     {week.map((d) => (
@@ -109,12 +111,13 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
                       </li>
                     ))}
                   </ol>
-                  {s.overtime > 0 && <p className="mt-1 text-xs font-semibold text-amber-700">⚠️ {t.hoursOvertime.replace("{h}", formatHours(s.overtime, lang))}</p>}
-                  {!c.hourly_cents && <p className="mt-1 text-xs text-muted">{t.hoursNoRate} <Link href="/team" className="font-semibold text-brand">{t.teamTitle}</Link></p>}
+                  {s.daily && rateCents(c) > 0 && <p className="mt-1 text-xs text-muted" data-testid="hours-daily">{t.hoursDays.replace("{d}", String(s.days)).replace("{rate}", money(rateCents(c)))}</p>}
+                  {s.overtime > 0 && <p className="mt-1 text-xs font-semibold text-amber-700">⚠️ {t.hoursOvertime.replace("{h}", formatHours(s.overtime, lang))}{s.daily ? ` ${t.crewDailyNote}` : ""}</p>}
+                  {!rateCents(c) && <p className="mt-1 text-xs text-muted">{t.hoursNoRate} <Link href="/team" className="font-semibold text-brand">{t.teamTitle}</Link></p>}
                 </li>
               ))}
             </ul>
-            <a href={`/hours/csv?semana=${monday}`} download data-testid="hours-csv" className="btn-secondary mt-3">⬇️ {t.hoursExport}</a>
+            <div className="mt-3"><FileButton href={`/hours/csv?semana=${monday}`} fallbackName={`horas-${monday}.csv`} labels={fileLabels(t)} testId="hours-csv" className="btn-secondary w-full">⬇️ {t.hoursExport}</FileButton></div>
             <p className="mt-1 text-xs text-muted">{t.hoursExportHelp}</p>
           </section>
         )}
