@@ -41,7 +41,22 @@ function reply(body) {
   };
 }
 
+// Stand-in for Geoapify address autocomplete (GET /v1/geocode/autocomplete?text=...).
+function addresses(text) {
+  const all = [
+    { housenumber: "12", street: "Main Street", city: "White Plains", state_code: "NY", postcode: "10601", country_code: "us" },
+    { housenumber: "12", street: "Main Street", city: "New Rochelle", state_code: "NY", postcode: "10801", country_code: "us" },
+  ];
+  return /main/i.test(text) ? all : [];
+}
+
 http.createServer((req, res) => {
+  if (req.method === "GET" && req.url?.startsWith("/v1/geocode/autocomplete")) {
+    const text = new URL(req.url, "http://x").searchParams.get("text") ?? "";
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ results: addresses(text) }));
+    return;
+  }
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {

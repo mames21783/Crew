@@ -190,7 +190,10 @@ await step("add-customer-1", async () => {
   await go("/customers/new");
   await page.fill("#name", "Jane Testcustomer");
   await page.fill("#phone", "(914) 555-0111");
-  await page.fill("#address", "12 Main St, White Plains, NY 10601");
+  // Address suggestions: type part of it, tap the full address with ZIP.
+  await page.locator("#address").pressSequentially("12 Main", { delay: 30 });
+  await page.getByRole("option", { name: "12 Main Street, White Plains, NY 10601" }).click();
+  if ((await page.inputValue("#address")) !== "12 Main Street, White Plains, NY 10601") throw new Error("address suggestion not filled in");
   await page.fill("#email", "jane@example.com");
   await page.locator('label:has(input[name="source"][value="referral"])').click();
   await page.fill("#notes", "Prefers mornings");

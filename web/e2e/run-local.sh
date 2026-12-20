@@ -47,6 +47,7 @@ node e2e/mock-ai.mjs >/tmp/mock-ai.log 2>&1 & MOCK=$!
 # Explicit env wins over .env.local and over any ANTHROPIC_BASE_URL already set.
 NEXT_PUBLIC_SUPABASE_URL="$SB_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" \
 NEXT_PUBLIC_LOGIN_METHODS="$LOGIN_METHODS" ANTHROPIC_API_KEY=mock-key ANTHROPIC_BASE_URL=http://127.0.0.1:4010 \
+GEOAPIFY_API_KEY=mock-key GEOAPIFY_BASE_URL=http://127.0.0.1:4010/v1/geocode/autocomplete \
 STRIPE_SECRET_KEY= FOUNDER_EMAILS=founder@cuadrix-test.local \
 TWILIO_ACCOUNT_SID=ACtest TWILIO_AUTH_TOKEN=test-token TWILIO_API_BASE=http://127.0.0.1:4020 TWILIO_CONTENT_BASE=http://127.0.0.1:4020 \
   npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
