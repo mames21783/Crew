@@ -26,15 +26,17 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
     items: [
       f("🧾", "Facturas", "Invoices", "Del estimado a la factura en un toque.", "From estimate to invoice in one tap.", true),
       f("💳", "Pagos con tarjeta y banco", "Card and bank payments", "El dinero va directo a tu banco. Solo 0.5% de Cuadrix con tarjeta.", "Money goes straight to your bank. Just 0.5% from Cuadrix on cards.", true),
-      f("⏰", "Recordatorios automáticos", "Automatic reminders", "Por WhatsApp o texto, incluidos en tu plan.", "By WhatsApp or text, included in your plan."),
+      f("⏰", "Recordatorios automáticos", "Automatic reminders", "Para estimados sin respuesta y facturas sin pagar.", "For unanswered estimates and unpaid invoices."),
     ],
   },
   {
     es: "Trabajos y cuadrilla", en: "Jobs and crew",
     items: [
+      f("📅", "Agenda de trabajos", "Job schedule", "Tu cuadrilla sabe adónde ir cada día.", "Your crew knows where to go each day."),
       f("📸", "Fotos de antes y después", "Before and after photos", "Guardadas en cada cliente.", "Filed on each customer."),
       f("🛒", "Lista de materiales para la tienda", "Shopping list for the store", "Directo de la calculadora.", "Straight from the calculator."),
       f("⏱️", "Reloj de la cuadrilla", "Crew time clock", "Horas listas para la nómina.", "Hours ready for payroll."),
+      f("📎", "Gastos y recibos", "Expenses and receipts", "Toma foto del recibo y queda en el trabajo.", "Snap the receipt and it goes on the job."),
       f("💰", "Ganancia por trabajo", "Profit per job", "Sabe qué trabajos te dejan dinero.", "Learn which jobs make you money."),
     ],
   },
@@ -46,6 +48,7 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("📊", "Reporte de tu negocio", "Business report", "Cuánto cobraste, cuánto te deben y de dónde vienen tus clientes.", "What you collected, what's owed and where customers come from.", true),
       f("⭐", "Reseñas de Google", "Google reviews", "Pídelas y contéstalas desde la app.", "Ask for them and answer from the app."),
       f("📋", "Recordatorios de papeles", "Paperwork reminders", "Licencias, seguros, permisos y 1099.", "Licenses, insurance, permits and 1099s."),
+      f("📤", "Exportar a QuickBooks", "QuickBooks export", "Todo listo para tu contador.", "Everything ready for your accountant."),
     ],
   },
 ];
