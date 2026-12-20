@@ -135,3 +135,64 @@ create policy "managers remove job crew" on public.job_crew
 revoke all on public.crew_members, public.jobs, public.job_crew from anon;
 grant select, insert, update, delete on public.crew_members, public.jobs, public.job_crew to authenticated;
 grant all on public.crew_members, public.jobs, public.job_crew to service_role;
+
+-- ------------------------------------------------------------
+-- Crew members are now members of the business, so every "any member can
+-- read" rule is narrowed to owners and office (is_manager). Crew still see
+-- the customers of the jobs they are on (name, phone, address for Mi día).
+-- Their business's name comes through the server, not this table.
+-- ------------------------------------------------------------
+drop policy if exists "members read business" on public.businesses;
+create policy "members read business" on public.businesses
+  for select to authenticated using (public.is_manager(id));
+
+drop policy if exists "members read customers" on public.customers;
+create policy "members read customers" on public.customers
+  for select to authenticated using (
+    public.is_manager(business_id)
+    or exists (select 1 from public.jobs j where j.customer_id = customers.id and public.on_job_crew(j.id))
+  );
+
+drop policy if exists "members read plan" on public.subscriptions;
+create policy "members read plan" on public.subscriptions
+  for select to authenticated using (public.is_manager(business_id));
+
+drop policy if exists "members read own tickets" on public.support_tickets;
+create policy "members read own tickets" on public.support_tickets
+  for select to authenticated using (public.is_manager(business_id));
+
+drop policy if exists "members write tickets" on public.support_tickets;
+create policy "members write tickets" on public.support_tickets
+  for insert to authenticated with check (
+    public.is_manager(business_id) and created_by = (select auth.uid())
+  );
+
+do $$ begin
+  if to_regclass('public.referral_codes') is not null then
+    drop policy if exists "members refer friends" on public.referrals;
+    create policy "members refer friends" on public.referrals
+      for insert to authenticated with check (
+        public.is_manager(referrer_business_id) and created_by = (select auth.uid()) and source = 'form'
+      );
+    drop policy if exists "members read own code" on public.referral_codes;
+    create policy "members read own code" on public.referral_codes
+      for select to authenticated using (public.is_manager(business_id));
+    drop policy if exists "members read own referrals" on public.referrals;
+    create policy "members read own referrals" on public.referrals
+      for select to authenticated using (public.is_manager(referrer_business_id));
+    drop policy if exists "members read own credits" on public.referral_credits;
+    create policy "members read own credits" on public.referral_credits
+      for select to authenticated using (public.is_manager(business_id));
+  end if;
+  -- 0035 (problem reports) may already be run in production; narrow it too if so.
+  if to_regclass('public.problem_reports') is not null then
+    drop policy if exists "members read own problem reports" on public.problem_reports;
+    create policy "members read own problem reports" on public.problem_reports
+      for select to authenticated using (business_id is not null and public.is_manager(business_id));
+  end if;
+  if to_regclass('public.switch_offers') is not null then
+    drop policy if exists "members read own switch offer" on public.switch_offers;
+    create policy "members read own switch offer" on public.switch_offers
+      for select to authenticated using (public.is_manager(business_id));
+  end if;
+end $$;

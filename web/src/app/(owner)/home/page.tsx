@@ -17,6 +17,8 @@ import { HomeSide } from "./HomeSide";
 import { listJobs } from "@/lib/jobs";
 import { jobsForDay, todayIso } from "@/lib/schedule";
 import { JobCard } from "../schedule/JobCard";
+import { HelpButton } from "@/components/HelpButton";
+import { voiceConfigured } from "@/lib/voice";
 
 /** What the pilot agreement card on Home should say: sign it, Cuadrix just signed, or nothing. */
 async function agreementCard(businessId: string, role: string): Promise<"sign" | "done" | null> {
@@ -169,6 +171,7 @@ export default async function HomePage() {
           <ChevronRightIcon className="h-4 w-4 text-gray-400" />
         </Link>
       )}
+      <HelpButton t={t} lang={lang} variant="home" serverVoice={voiceConfigured} />
 
       {followups.length > 0 && (
         <section className="mt-4">

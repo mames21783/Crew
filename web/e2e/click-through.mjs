@@ -511,6 +511,25 @@ await step("crew-member-joins-from-invite", async () => {
   await p.getByTestId("clock-out").waitFor();
   await p.getByRole("button", { name: /Empecé/ }).click();
   await see("Terminé", p);
+  // Straight from the database with the crew member's own sign-in: only the customer of their job,
+  // no business row (prices), no estimates, no plan.
+  if (process.env.SUPABASE_PUBLISHABLE_KEY) {
+    const parts = (await crewCtx.cookies()).filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const raw = parts.map((c) => c.value).join("");
+    const session = JSON.parse(raw.startsWith("base64-") ? Buffer.from(raw.slice(7), "base64url").toString() : decodeURIComponent(raw));
+    const rest = async (table) => {
+      const r = await fetch(`${SB_URL}/rest/v1/${table}?select=*`, { headers: { apikey: process.env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${session.access_token}` } });
+      return r.json();
+    };
+    const customers = await rest("customers");
+    if (!Array.isArray(customers) || customers.length !== 1 || customers[0].name !== "Jane Testcustomer") throw new Error(`crew can read customers: ${JSON.stringify(customers).slice(0, 200)}`);
+    for (const table of ["businesses", "estimates", "invoices", "subscriptions", "support_tickets", "crew_members"]) {
+      const rows = await rest(table);
+      const own = table === "crew_members" && rows.length === 1 && rows[0].name === "Pedro Crew TEST";
+      if (Array.isArray(rows) && rows.length && !own) throw new Error(`crew can read ${table}`);
+    }
+  }
   await p.goto(`${BASE}/dia`, { waitUntil: "networkidle" });
   await see("Trabajando desde", p);
   // The crew never reaches the owner's screens: money, estimates, customers.
@@ -903,6 +922,36 @@ await step("settings-prices", async () => { await go("/settings/prices"); });
 await step("plan", async () => { await go("/plan"); await see("Te cambiaste de Jobber"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
 
+// ---------- Report a problem (the ❓ button) ----------
+await step("home-help-card", async () => {
+  await go("/home");
+  await page.getByTestId("home-help").click();
+  await see("¿En qué te ayudamos?");
+  await see("Llamar");
+  await shot("help-sheet-open");
+  await page.locator("dialog[open]").getByRole("button", { name: /Cancelar/ }).click();
+  if (await page.locator("dialog[open]").count()) throw new Error("help sheet did not close");
+});
+await step("report-a-problem-with-screenshot", async () => {
+  await go(`/customers/${customerA}`);
+  await page.getByTestId("help-button").click();
+  await page.locator("dialog[open]").getByTestId("help-report").click();
+  await page.locator("dialog[open]").getByTestId("problem-shot").waitFor({ timeout: 20000 });
+  await page.locator("dialog[open]").getByTestId("problem-note").fill("PRUEBA: el total no cambió después de editar el precio");
+  await shot("report-form-filled");
+  await page.locator("dialog[open]").getByTestId("problem-send").click();
+  await page.locator("dialog[open]").getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  const rows = await admin(`problem_reports?select=page_path,screenshot_path,device,note,status&note=like.PRUEBA*&order=created_at.desc&limit=1`, { rest: true });
+  const r = rows[0];
+  if (!r || r.page_path !== `/customers/${customerA}` || !r.screenshot_path || !r.device || r.status !== "new") throw new Error(`report not saved right: ${JSON.stringify(rows)}`);
+});
+await step("help-lists-my-problem", async () => {
+  await go("/help");
+  await see("Problemas que reportaste");
+  await see("el total no cambió");
+  await see("Recibido");
+});
+
 // ---------- Referrals ----------
 let referralCode = "", betoBusinessId = "";
 await step("refer-a-friend-form", async () => {
@@ -1231,6 +1280,20 @@ if (FOUNDER_EMAIL) {
     if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
     fs.writeFileSync(path.join(OUT, "agreement-both-signed.pdf"), body);
   });
+  await step("hq-problems-list-and-fix", async () => {
+    await go("/founder/problems");
+    await see("el total no cambió");
+    const item = page.getByTestId("problem-item").filter({ hasText: "el total no cambió" }).first();
+    if (!(await item.getByAltText("Screenshot").count())) throw new Error("no screenshot in HQ");
+    const src = await item.getByAltText("Screenshot").getAttribute("src");
+    const img = await page.request.get(src);
+    if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
+    await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
+    await item.getByRole("button", { name: /Fixed/ }).click();
+    await page.waitForLoadState("networkidle");
+    await go("/founder/problems?status=fixed");
+    await see("el total no cambió");
+  });
   await step("hq-referrals-link-counts-and-credits", async () => {
     await go("/founder/referrals");
     await see("Beto Link TEST");
@@ -1255,6 +1318,11 @@ if (FOUNDER_EMAIL) {
     await see("Amigos que cuentan: 1");
     await see("Crédito ganado: $477.00");
     await see("¡Contó!");
+  });
+  await step("owner-sees-problem-fixed", async () => {
+    await go("/help");
+    await see("Arreglado");
+    await see("¡Ya quedó, gracias!");
   });
 }
 

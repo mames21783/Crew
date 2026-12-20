@@ -129,8 +129,19 @@ export const getMembership = cache(
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (!data?.businesses) return null;
-    const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
+    if (!data) return null;
+    let business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
+    // Crew leads and workers can't read the business row (prices live there, 0021):
+    // the server gives them only its name, language and logo.
+    if (!business && (data.role === "crew_lead" || data.role === "worker")) {
+      const { data: row } = await supabase.from("business_members").select("business_id").eq("user_id", viewer.id).limit(1).maybeSingle();
+      const admin = adminClient();
+      const { data: basic } = row && admin
+        ? await admin.from("businesses").select("id, name, owner_name, owner_language, logo_path").eq("id", row.business_id).maybeSingle()
+        : { data: null };
+      if (basic) business = { ...basic, phone: "", trade: "both", trades: [], price_book: {}, calc_settings: {} };
+    }
+    if (!business) return null;
     return { business: toBusiness(business as Business), role: data.role as Role };
   },
 );
