@@ -78,6 +78,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
         gets: "Su grabación de voz para esa sola solicitud. No se guarda para entrenamiento.",
       },
       {
+        name: "Geoapify",
+        does: "Sugiere direcciones completas mientras usted escribe la dirección de un cliente",
+        gets: "Las letras que escribe en el campo de dirección, y la zona aproximada de su conexión para mostrar primero direcciones cercanas. No recibe el nombre ni el teléfono de su cliente.",
+      },
+      {
         name: "Stripe",
         does: "Procesa los pagos con tarjeta y banco, deposita el dinero en su cuenta y cobra su plan mensual",
         gets: "Sus datos para abrir su cuenta de Stripe, el total de cada factura y el correo de su cliente. Su cliente escribe su tarjeta o banco directo en Stripe.",
@@ -164,6 +169,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
         name: "Deepgram",
         does: "Turns your voice into text",
         gets: "Your voice recording for that one request. It is not kept for training.",
+      },
+      {
+        name: "Geoapify",
+        does: "Suggests full addresses while you type a customer's address",
+        gets: "What you type in the address box, and the rough area of your connection so nearby addresses come first. It does not get your customer's name or phone.",
       },
       {
         name: "Stripe",
