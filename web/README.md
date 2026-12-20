@@ -166,3 +166,13 @@ Send an owner `https://YOUR-APP-ADDRESS/demo?negocio=Luis%20Family%20Constructio
 - Opening the link again on the same phone returns to the same demo; add `&nuevo=1` for a fresh one. "Salir" deletes it, and every demo deletes itself after 30 days.
 - Demo businesses never show in Cuadrix HQ, except what their AI use cost.
 - Needs `SUPABASE_SECRET_KEY` (already set for payments). No new setup file to run.
+
+### 13. Referral rewards
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0019_referrals.sql` once (after 0018), in the real project and in **cuadrix-test**.
+
+- **Owners** refer a friend from **Ajustes → Invita a un amigo y gana**: a form (name, cell, business, trade, notes) or their own share link (`cuadrix.app/r/CODE`, WhatsApp button).
+- **You** see every referral in **Cuadrix HQ → Referrals** (badge = new ones), with call/WhatsApp links. Mark them Contacted or Close them.
+- When the friend signs up with the same cell or email (or opened the share link), the referral moves to **Joined** by itself. Signed up under another name? Pick their business in the card and tap **Link**.
+- The friend's first month is free (a 30-day trial in Stripe Checkout).
+- After the friend's **3rd paid month** the referral **counts** and the owner earns credit at the friend's plan price: 1 = 3 months, 3 = 6 months, 5 = 12 months (average price of those referrals), each one after 5 = 2 months. The credit goes on the owner's Stripe customer balance and comes off their next plan bills. Owners who aren't paying yet get it when they pick a plan.

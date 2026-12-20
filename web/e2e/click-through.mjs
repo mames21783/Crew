@@ -762,6 +762,70 @@ if (PHONE_LOGIN) {
 await step("settings-prices", async () => { await go("/settings/prices"); });
 await step("plan", async () => { await go("/plan"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
+
+// ---------- Referrals ----------
+let referralCode = "", betoBusinessId = "";
+await step("refer-a-friend-form", async () => {
+  // The home screen card opens the form (Michael couldn't find it in Ajustes).
+  await go("/home");
+  await page.getByTestId("home-refer").click();
+  await page.waitForURL(/\/referrals/);
+  await see("1 amigo = 3 meses gratis");
+  for (const [name, phone] of [["Ana Amiga TEST", "(914) 555-0177"], ["Beto Link TEST", "(914) 555-0188"]]) {
+    await page.fill('input[name="friend_name"]', name);
+    await page.fill('input[name="friend_phone"]', phone);
+    await tap(/Enviar a Cuadrix/);
+    await see("Lo vamos a contactar pronto");
+  }
+  await see("Ana Amiga TEST");
+  await see("Beto Link TEST");
+  const shared = (await page.getByTestId("referral-link").innerText()).trim();
+  if (!/\/r\/[A-Z2-9]{8}$/.test(shared)) throw new Error(`share link looks wrong: ${shared}`);
+  referralCode = shared.split("/r/")[1];
+});
+await step("refer-a-friend-needs-a-phone-or-email", async () => {
+  await page.fill('input[name="friend_name"]', "Sin Contacto TEST");
+  await tap(/Enviar a Cuadrix/);
+  await see("Escribe el nombre y un celular o correo");
+});
+await step("referred-friend-signs-up-and-is-linked", async () => {
+  const friendCtx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" });
+  const phone = page;
+  page = await friendCtx.newPage();
+  watch(page);
+  try {
+    // Opens the owner's share link first, then signs up with the phone the owner typed.
+    await go(`/r/${referralCode}`);
+    await page.waitForURL(/\/login/);
+    const email = `friend-${run}@cuadrix-test.local`;
+    await admin("users", { method: "POST", body: { email, email_confirm: true } });
+    await go(`/auth/callback?token_hash=${await signInToken(email)}&type=magiclink`);
+    await page.waitForURL(/onboarding/);
+    await page.fill("#name", "Ana Cleaning TEST");
+    await page.fill("#owner_name", "Ana");
+    await page.fill("#phone", "914-555-0177");
+    await tap(/Guardar y seguir/);
+    await page.waitForURL(/\/home/);
+    const rows = await admin(`referrals?select=status,referred_business_id,source&friend_name=eq.Ana%20Amiga%20TEST`, { rest: true });
+    if (rows.length !== 1 || rows[0].status !== "joined" || !rows[0].referred_business_id) throw new Error(`friend not linked: ${JSON.stringify(rows)}`);
+    await go("/plan");
+    await see("Te invitó un amigo: tu primer mes es gratis");
+  } finally {
+    await friendCtx.close();
+    page = phone;
+  }
+});
+await step("owner-sees-friend-joined", async () => {
+  await go("/referrals");
+  await see("Se unió. Cuenta cuando lleve 3 meses pagando");
+  // Beto signs up under another name and phone, picks Empresa and pays 3 months (Stripe's part is faked here).
+  const [biz] = await admin("businesses", { method: "POST", rest: true, body: { name: "Beto Builders TEST", phone: "(212) 555-0101" } });
+  betoBusinessId = biz.id;
+  await admin("subscriptions", { method: "POST", rest: true, body: { business_id: betoBusinessId, plan: "empresa", status: "active", price_cents: 15900 } });
+  for (const n of [1, 2, 3]) {
+    await admin("billing_payments", { method: "POST", rest: true, body: { stripe_invoice_id: `in_test_${run}_${n}`, business_id: betoBusinessId, plan: "empresa", amount_cents: 15900, paid_at: new Date().toISOString() } });
+  }
+});
 await step("privacy", async () => { await go("/privacy"); });
 await step("pilot-agreement-card-on-home", async () => {
   await go("/home");
@@ -1015,6 +1079,31 @@ if (FOUNDER_EMAIL) {
     const body = await res.body();
     if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
     fs.writeFileSync(path.join(OUT, "agreement-both-signed.pdf"), body);
+  });
+  await step("hq-referrals-link-counts-and-credits", async () => {
+    await go("/founder/referrals");
+    await see("Beto Link TEST");
+    const card = page.getByTestId("founder-referral").filter({ hasText: "Beto Link TEST" });
+    await card.locator('select[name="business_id"]').selectOption(betoBusinessId);
+    await card.getByRole("button", { name: "Link" }).click();
+    let rows = [];
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(500)) {
+      rows = await admin(`referrals?select=status,paid_months&friend_name=eq.Beto%20Link%20TEST`, { rest: true });
+      if (rows[0]?.status === "counted") break;
+    }
+    if (rows[0]?.status !== "counted" || rows[0]?.paid_months !== 3) throw new Error(`referral not counted: ${JSON.stringify(rows)}`);
+    // One Empresa referral = 3 months of Empresa = $477.
+    const credits = await admin(`referral_credits?select=amount_cents&business_id=eq.${businessId}`, { rest: true });
+    if (credits.length !== 1 || credits[0].amount_cents !== 47700) throw new Error(`wrong credit: ${JSON.stringify(credits)}`);
+    await go("/founder/referrals?status=counted");
+    await see("paid 3 of 3 months");
+  });
+  await step("owner-sees-referral-credit", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+    await go("/referrals");
+    await see("Amigos que cuentan: 1");
+    await see("Crédito ganado: $477.00");
+    await see("¡Contó!");
   });
 }
 

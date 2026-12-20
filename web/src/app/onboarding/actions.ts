@@ -1,11 +1,13 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getViewer } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
 import { TRADES } from "@/config/trades";
+import { REF_COOKIE, linkNewBusiness } from "@/lib/referrals";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -15,7 +17,7 @@ const schema = z.object({
 });
 
 export async function createBusiness(_prev: FormState, formData: FormData): Promise<FormState> {
-  await getViewer(); // must be signed in
+  const viewer = await getViewer(); // must be signed in
   const values = formValues(formData);
   const trades = formData.getAll("trades").map(String);
   values.trades = trades.join(",");
@@ -40,6 +42,19 @@ export async function createBusiness(_prev: FormState, formData: FormData): Prom
   if (error && error.code !== "23505") {
     console.error("create_business failed", error);
     return { error: "errorGeneric", values };
+  }
+  // Was this owner referred by a friend? Link them so the friend earns credit.
+  const { data: member } = await supabase.from("business_members").select("business_id").eq("user_id", viewer.id).limit(1).maybeSingle();
+  if (member?.business_id) {
+    const jar = await cookies();
+    await linkNewBusiness({
+      businessId: member.business_id as string,
+      businessName: parsed.data.name,
+      businessPhone: parsed.data.phone,
+      viewer,
+      refCode: jar.get(REF_COOKIE)?.value ?? null,
+    });
+    jar.delete(REF_COOKIE);
   }
   redirect("/home");
 }
