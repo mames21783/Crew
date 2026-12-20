@@ -893,6 +893,36 @@ await step("settings-prices", async () => { await go("/settings/prices"); });
 await step("plan", async () => { await go("/plan"); await see("Te cambiaste de Jobber"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
 
+// ---------- Report a problem (the ❓ button) ----------
+await step("home-help-card", async () => {
+  await go("/home");
+  await page.getByTestId("home-help").click();
+  await see("¿En qué te ayudamos?");
+  await see("Llamar");
+  await shot("help-sheet-open");
+  await page.locator("dialog[open]").getByRole("button", { name: /Cancelar/ }).click();
+  if (await page.locator("dialog[open]").count()) throw new Error("help sheet did not close");
+});
+await step("report-a-problem-with-screenshot", async () => {
+  await go(`/customers/${customerA}`);
+  await page.getByTestId("help-button").click();
+  await page.locator("dialog[open]").getByTestId("help-report").click();
+  await page.locator("dialog[open]").getByTestId("problem-shot").waitFor({ timeout: 20000 });
+  await page.locator("dialog[open]").getByTestId("problem-note").fill("PRUEBA: el total no cambió después de editar el precio");
+  await shot("report-form-filled");
+  await page.locator("dialog[open]").getByTestId("problem-send").click();
+  await page.locator("dialog[open]").getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  const rows = await admin(`problem_reports?select=page_path,screenshot_path,device,note,status&note=like.PRUEBA*&order=created_at.desc&limit=1`, { rest: true });
+  const r = rows[0];
+  if (!r || r.page_path !== `/customers/${customerA}` || !r.screenshot_path || !r.device || r.status !== "new") throw new Error(`report not saved right: ${JSON.stringify(rows)}`);
+});
+await step("help-lists-my-problem", async () => {
+  await go("/help");
+  await see("Problemas que reportaste");
+  await see("el total no cambió");
+  await see("Recibido");
+});
+
 // ---------- Referrals ----------
 let referralCode = "", betoBusinessId = "";
 await step("refer-a-friend-form", async () => {
@@ -1221,6 +1251,20 @@ if (FOUNDER_EMAIL) {
     if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
     fs.writeFileSync(path.join(OUT, "agreement-both-signed.pdf"), body);
   });
+  await step("hq-problems-list-and-fix", async () => {
+    await go("/founder/problems");
+    await see("el total no cambió");
+    const item = page.getByTestId("problem-item").filter({ hasText: "el total no cambió" }).first();
+    if (!(await item.getByAltText("Screenshot").count())) throw new Error("no screenshot in HQ");
+    const src = await item.getByAltText("Screenshot").getAttribute("src");
+    const img = await page.request.get(src);
+    if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
+    await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
+    await item.getByRole("button", { name: /Fixed/ }).click();
+    await page.waitForLoadState("networkidle");
+    await go("/founder/problems?status=fixed");
+    await see("el total no cambió");
+  });
   await step("hq-referrals-link-counts-and-credits", async () => {
     await go("/founder/referrals");
     await see("Beto Link TEST");
@@ -1245,6 +1289,11 @@ if (FOUNDER_EMAIL) {
     await see("Amigos que cuentan: 1");
     await see("Crédito ganado: $477.00");
     await see("¡Contó!");
+  });
+  await step("owner-sees-problem-fixed", async () => {
+    await go("/help");
+    await see("Arreglado");
+    await see("¡Ya quedó, gracias!");
   });
 }
 

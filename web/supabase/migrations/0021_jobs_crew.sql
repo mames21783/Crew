@@ -184,6 +184,12 @@ do $$ begin
     create policy "members read own credits" on public.referral_credits
       for select to authenticated using (public.is_manager(business_id));
   end if;
+  -- 0035 (problem reports) may already be run in production; narrow it too if so.
+  if to_regclass('public.problem_reports') is not null then
+    drop policy if exists "members read own problem reports" on public.problem_reports;
+    create policy "members read own problem reports" on public.problem_reports
+      for select to authenticated using (business_id is not null and public.is_manager(business_id));
+  end if;
   if to_regclass('public.switch_offers') is not null then
     drop policy if exists "members read own switch offer" on public.switch_offers;
     create policy "members read own switch offer" on public.switch_offers

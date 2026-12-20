@@ -1,0 +1,168 @@
+import Link from "next/link";
+import { requireFounder } from "@/lib/founder";
+import { updateProblem } from "../actions";
+import { Notice, dateTime } from "../ui";
+
+// Every "Report a problem" from the app, oldest new one first, so Michael can
+// work down the list. Screenshots are private: signed links that last an hour.
+
+type Report = {
+  id: string;
+  business_id: string | null;
+  business_name: string;
+  reporter: string;
+  role: string;
+  is_demo: boolean;
+  note: string;
+  page_path: string;
+  page_title: string;
+  device: string;
+  user_agent: string;
+  app_lang: string;
+  local_time: string;
+  errors: string;
+  screenshot_path: string;
+  photo_path: string;
+  status: string;
+  reply: string;
+  whatsapp_sent: boolean;
+  created_at: string;
+};
+
+const TABS = [
+  { key: "new", label: "New" },
+  { key: "fixing", label: "Fixing" },
+  { key: "fixed", label: "Fixed" },
+  { key: "wont_fix", label: "Not a bug" },
+  { key: "all", label: "All" },
+];
+
+const STATUS_BUTTONS = [
+  { key: "fixing", label: "🔧 Working on it" },
+  { key: "fixed", label: "✅ Fixed" },
+  { key: "wont_fix", label: "Not a bug" },
+  { key: "new", label: "Back to New" },
+];
+
+const BADGE: Record<string, string> = {
+  new: "bg-red-600 text-white",
+  fixing: "bg-amber-500 text-white",
+  fixed: "bg-brand text-white",
+  wont_fix: "bg-gray-300 text-ink",
+};
+
+export default async function ProblemsPage({ searchParams }: PageProps<"/founder/problems">) {
+  const { db } = await requireFounder();
+  if (!db) return null;
+  const { status: raw } = await searchParams;
+  const status = TABS.some((t) => t.key === raw) ? (raw as string) : "new";
+  let query = db
+    .from("problem_reports")
+    .select("id, business_id, business_name, reporter, role, is_demo, note, page_path, page_title, device, user_agent, app_lang, local_time, errors, screenshot_path, photo_path, status, reply, whatsapp_sent, created_at")
+    .order("created_at", { ascending: status === "new" || status === "fixing" })
+    .limit(200);
+  if (status !== "all") query = query.eq("status", status);
+  const { data, error } = await query;
+  const reports = (data ?? []) as Report[];
+
+  // One signed link per picture, all at once.
+  const paths = reports.flatMap((r) => [r.screenshot_path, r.photo_path]).filter(Boolean);
+  const links = new Map<string, string>();
+  if (paths.length) {
+    const { data: signed } = await db.storage.from("problem-reports").createSignedUrls(paths, 3600);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) links.set(s.path, s.signedUrl);
+  }
+
+  return (
+    <main className="space-y-4">
+      <div className="flex flex-wrap gap-1.5">
+        {TABS.map((t) => (
+          <Link key={t.key} href={`/founder/problems?status=${t.key}`}
+            className={`rounded-full px-3 py-1 text-sm font-semibold ${t.key === status ? "bg-ink text-white" : "bg-white text-ink"}`}>
+            {t.label}
+          </Link>
+        ))}
+      </div>
+      {error && <Notice>Problem reports appear after you run 0035_problem_reports.sql in Supabase.</Notice>}
+      <p className="text-xs text-muted">
+        From the ? Help button in the app (top bar, Home, laptop menu). Your answer shows to them in Help, with the status. Times are New York time.
+      </p>
+      {reports.length === 0 ? (
+        <p className="card text-sm text-muted">{status === "new" ? "No new problems. 🎉" : "Nothing here."}</p>
+      ) : (
+        <ul className="space-y-3" data-testid="problem-list">
+          {reports.map((r) => {
+            const shot = links.get(r.screenshot_path);
+            const photo = links.get(r.photo_path);
+            return (
+              <li key={r.id} className="card space-y-2.5" data-testid="problem-item">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${BADGE[r.status] ?? ""}`}>{TABS.find((t) => t.key === r.status)?.label ?? r.status}</span>
+                  {r.business_id ? (
+                    <Link href={`/founder/owners/${r.business_id}`} className="font-bold text-brand">{r.business_name || "Business"}</Link>
+                  ) : (
+                    <span className="font-bold">{r.business_name || "No business"}</span>
+                  )}
+                  {r.is_demo && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">demo</span>}
+                  <span className="text-xs text-muted">
+                    {r.reporter}{r.role ? ` · ${r.role}` : ""} · {dateTime(r.created_at)}{r.whatsapp_sent ? " · 📲 WhatsApp sent" : ""}
+                  </span>
+                </div>
+
+                <div className="lg:flex lg:gap-4">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="text-[15px] whitespace-pre-wrap">{r.note || <span className="text-muted">(no note, picture only)</span>}</p>
+                    <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
+                      <dt className="text-muted">Screen</dt>
+                      <dd className="break-words font-mono">{r.page_path || "—"}{r.page_title ? <span className="font-sans text-muted"> · {r.page_title}</span> : null}</dd>
+                      <dt className="text-muted">Device</dt>
+                      <dd className="break-words" title={r.user_agent}>{r.device || "—"}</dd>
+                      <dt className="text-muted">Their time</dt>
+                      <dd>{r.local_time || "—"}</dd>
+                      <dt className="text-muted">App language</dt>
+                      <dd>{r.app_lang === "en" ? "English" : r.app_lang === "es" ? "Spanish" : "—"}</dd>
+                    </dl>
+                    {r.errors && (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer font-semibold text-red-700">Errors the browser saw</summary>
+                        <pre className="mt-1 overflow-x-auto rounded-lg bg-gray-50 p-2 whitespace-pre-wrap">{r.errors}</pre>
+                      </details>
+                    )}
+                  </div>
+                  {(shot || photo) && (
+                    <div className="mt-2 flex shrink-0 gap-2 lg:mt-0">
+                      {shot && (
+                        <a href={shot} target="_blank" rel="noopener" title="Open the screenshot">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={shot} alt="Screenshot" className="h-44 w-28 rounded-lg border border-line object-cover object-top" />
+                        </a>
+                      )}
+                      {photo && (
+                        <a href={photo} target="_blank" rel="noopener" title="Open their photo">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={photo} alt="Their photo" className="h-44 w-28 rounded-lg border border-line object-cover" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <form action={updateProblem} className="space-y-2">
+                  <input type="hidden" name="$id" value={r.id} />
+                  <textarea name="reply" rows={2} maxLength={4000} defaultValue={r.reply} className="f-input"
+                    placeholder={r.app_lang === "en" ? "Answer them (optional): Fixed, thanks!" : "Respuesta (opcional): ¡Ya quedó, gracias!"} />
+                  <div className="flex flex-wrap gap-2">
+                    {STATUS_BUTTONS.filter((b) => b.key !== r.status).map((b) => (
+                      <button key={b.key} name="status" value={b.key} className={b.key === "fixed" ? "f-btn" : "f-btn-light"}>{b.label}</button>
+                    ))}
+                    <button className="f-btn-light">Save answer</button>
+                  </div>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </main>
+  );
+}

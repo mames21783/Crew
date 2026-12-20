@@ -45,6 +45,24 @@ export async function setTicketStatus(form: FormData) {
   revalidatePath("/founder", "layout");
 }
 
+// ---------------- Problem reports ----------------
+
+/** Move a "Report a problem" along (new -> fixing -> fixed), and/or answer the person. */
+export async function updateProblem(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const status = text(form, "status", 20);
+  if (!isUuid(id)) return;
+  const patch: Record<string, string> = {};
+  if (["new", "fixing", "fixed", "wont_fix"].includes(status)) patch.status = status;
+  if (form.has("reply")) patch.reply = text(form, "reply", 4000);
+  if (!Object.keys(patch).length) return;
+  const { error } = await client.from("problem_reports").update(patch).eq("id", id);
+  if (error) console.error("updateProblem failed", error.message);
+  revalidatePath("/founder/problems");
+  revalidatePath("/founder", "layout");
+}
+
 // ---------------- Owners ----------------
 
 export async function addOwnerNote(form: FormData) {
