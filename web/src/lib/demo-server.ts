@@ -134,6 +134,16 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
   const { error: remindError } = await db.from("reminder_settings").insert({ business_id: businessId, estimates: true, invoices: true, appointments: true, reviews: true, review_link: "https://g.page/r/cuadrix-demo/review" });
   if (remindError) console.error("demo reminders failed", remindError.message);
 
+  // Paperwork (0026): one insurance expiring soon, so Home and Papeles show the warning. Extra.
+  const inDays = (d: number) => new Date(now.getTime() + d * DAY).toISOString().slice(0, 10);
+  const { error: papersError } = await db.from("business_papers").insert([
+    { business_id: businessId, kind: "insurance", name: "Seguro de responsabilidad general", number: "GL-448120", expires_on: inDays(18) },
+    { business_id: businessId, kind: "workers_comp", name: "Workers' comp (o exención CE-200)", number: "", expires_on: inDays(210) },
+    { business_id: businessId, kind: "license", name: "Licencia de Home Improvement del condado", number: "WC-31877-H", expires_on: inDays(320) },
+    { business_id: businessId, kind: "certification", name: "Certificado EPA RRP (pintura con plomo)", number: "", expires_on: inDays(900) },
+  ]);
+  if (papersError) console.error("demo papers failed", papersError.message);
+
   // The crew and the job calendar. Extra: a demo still opens if 0021 isn't run yet.
   await seedDemoJobs(db, businessId, customerIds, estimates, now).catch((e) => console.error("demo jobs failed", e?.message ?? e));
 

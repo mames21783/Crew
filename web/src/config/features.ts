@@ -50,7 +50,7 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
       f("📊", "Reporte de tu negocio", "Business report", "Cuánto cobraste, cuánto te deben y de dónde vienen tus clientes.", "What you collected, what's owed and where customers come from.", true),
       f("⭐", "Pedir reseñas en Google", "Google review requests", "Cuadrix se las pide a tu cliente por WhatsApp al terminar el trabajo.", "Cuadrix asks your customer on WhatsApp when the job is done.", true),
       f("💬", "Contestar reseñas desde la app", "Answer reviews from the app", "Lee tus reseñas en español y contesta en inglés.", "Read your reviews in Spanish and reply in English."),
-      f("📋", "Recordatorios de papeles", "Paperwork reminders", "Licencias, seguros, permisos y 1099.", "Licenses, insurance, permits and 1099s."),
+      f("📋", "Recordatorios de papeles", "Paperwork reminders", "Licencias, seguros y permisos: te avisa por WhatsApp antes de que se venzan. Y los totales para los 1099.", "Licenses, insurance and permits: a WhatsApp warning before they expire. Plus your 1099 totals.", true),
       f("📤", "Exportar a QuickBooks", "QuickBooks export", "Todo listo para tu contador.", "Everything ready for your accountant."),
     ],
   },

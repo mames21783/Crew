@@ -837,6 +837,72 @@ await step("review-ask-button-on-finished-job", async () => {
   if (log.length !== 1 || !log[0].ok) throw new Error(`manual review log wrong: ${JSON.stringify(log)}`);
 });
 
+await step("papers-add-and-home-warning", async () => {
+  await go("/settings");
+  await page.getByTestId("settings-papers").click();
+  await page.waitForURL(/\/papers$/);
+  await page.getByRole("link", { name: /Seguro de responsabilidad general/ }).click();
+  await page.waitForURL(/\/papers\/new/);
+  if ((await page.inputValue("#name")) !== "Seguro de responsabilidad general") throw new Error("suggestion didn't fill the name");
+  const soon = new Date(Date.now() + 20 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  await page.fill("#number", "GL-TEST-1");
+  await page.fill("#expires_on", soon);
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/papers\?saved=1/);
+  await see("Vence en 20 días");
+  await go("/home");
+  await page.getByTestId("home-papers").waitFor();
+  await see("Papeles por vencer · 1");
+});
+
+await step("papers-whatsapp-warning-once-and-reset-on-new-date", async () => {
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.papers?.ok || first.papers.sent !== 1) throw new Error(`paperwork warning not sent once: ${JSON.stringify(first.papers)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.papers?.sent !== 0) throw new Error(`warned twice: ${JSON.stringify(second.papers)}`);
+  if (MOCK_TWILIO) {
+    const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
+    if (!sent.some((m) => m.To === "whatsapp:+19145550100")) throw new Error("owner got no paperwork WhatsApp");
+  }
+  // Renewed: a new date clears the old warnings, and Home stops warning.
+  const [paper] = await admin("business_papers?select=id&number=eq.GL-TEST-1", { rest: true });
+  await go(`/papers/${paper.id}`);
+  await page.fill("#expires_on", new Date(Date.now() + 365 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/papers\?saved=1/);
+  await see("Al día");
+  const log = await admin(`reminder_log?select=id&kind=eq.paperwork&ref_id=eq.${paper.id}`, { rest: true });
+  if (log.length) throw new Error("old warnings kept after renewing");
+  await go("/home");
+  if (await page.getByTestId("home-papers").count()) throw new Error("home still warns after renewing");
+});
+
+await step("t1099-totals-w9-and-file", async () => {
+  const [pedro] = await admin("crew_members?select=id,business_id&name=eq.Pedro%20Crew%20TEST", { rest: true });
+  // 90 hours at $25 = $2,250: over the $2,000 line for 2026.
+  const end = Date.now() - 3600_000;
+  await admin("time_entries", { method: "POST", rest: true, body: {
+    business_id: pedro.business_id, crew_member_id: pedro.id, clock_in: new Date(end - 90 * 3600_000).toISOString(), clock_out: new Date(end).toISOString(), source: "manager",
+  } });
+  await go("/papers");
+  await page.getByTestId("papers-1099").click();
+  await page.waitForURL(/\/papers\/1099/);
+  const list = page.getByTestId("t1099-list");
+  await list.getByText("Pedro Crew TEST").waitFor();
+  await see("Necesita 1099");
+  await see("Pídele el W-9");
+  const card = list.locator("li", { hasText: "Pedro Crew TEST" });
+  await card.getByLabel("Tengo su W-9").check();
+  await card.getByRole("button", { name: /Guardar/ }).click();
+  await page.waitForFunction(() => !document.body.innerText.includes("Pídele el W-9"), null, { timeout: 8000 })
+    .catch(() => { throw new Error("W-9 not saved"); });
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  const res = await page.request.get(`${BASE}/papers/1099/csv?year=${year}`);
+  const csv = await res.text();
+  if (!res.ok() || !csv.startsWith("Name,Year,Type") || !new RegExp(`Pedro Crew TEST,${year},Contractor,.*,Yes,Yes`).test(csv)) throw new Error(`bad 1099 file: ${csv.slice(0, 300)}`);
+});
+
 await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");
