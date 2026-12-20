@@ -6,7 +6,9 @@ import { formatDay, formatDayTime } from "@/lib/dates";
 import { formatTime, lastDay, mapsLink } from "@/lib/schedule";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { statusLabel } from "../../../(owner)/schedule/JobCard";
-import { crewSetStatus } from "../actions";
+import { crewClock, crewSetStatus } from "../actions";
+import { ClockButton } from "@/components/ClockButton";
+import { myClock } from "@/lib/timeclock";
 
 /** One job for the crew: where, when, the customer's phone, notes, and Empecé / Terminé. */
 export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
@@ -14,6 +16,8 @@ export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
   const { t, lang } = await getT();
   const job = await crewJob(id);
   if (!job) notFound();
+  const clock = await myClock(0).catch(() => null);
+  const labels = { clockIn: t.clockInHere, clockOut: t.clockOut, locating: t.clockLocating, failed: t.errorGeneric };
   const address = job.address || job.customer?.address || "";
   const button = (status: "started" | "done", label: string) => (
     <form action={crewSetStatus}>
@@ -50,6 +54,9 @@ export default async function CrewJobPage({ params }: PageProps<"/dia/[id]">) {
           <p className="mt-1 whitespace-pre-line">{job.notes}</p>
         </section>
       )}
+      {clock && job.status !== "done" && (clock.open
+        ? <ClockButton action={crewClock} mode="out" labels={labels} />
+        : <ClockButton action={crewClock} mode="in" job={job.id} labels={labels} />)}
       {job.status === "scheduled" && button("started", `▶️ ${t.crewStart}`)}
       {job.status === "started" && button("done", `✅ ${t.crewFinish}`)}
       {job.status === "done" && <p className="rounded-xl bg-brand-light px-4 py-3 text-center font-semibold text-brand-dark">✅ {t.crewJobDone}</p>}

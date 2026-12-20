@@ -64,6 +64,14 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
             dayJobs.map((job) => <JobCard key={job.id} job={job} day={day} t={t} lang={lang} href={`/schedule/${job.id}`} />)
           )}
         </div>
+        <Link href="/hours" className="card mt-4 flex items-center gap-3 active:bg-gray-50">
+          <span className="text-xl" aria-hidden="true">⏱️</span>
+          <span className="flex-1">
+            <span className="block font-semibold">{t.hoursTitle}</span>
+            <span className="block text-sm text-muted">{t.hoursSub}</span>
+          </span>
+          <ChevronRightIcon className="h-5 w-5 text-gray-400" />
+        </Link>
         <Link href="/team" className="card mt-4 flex items-center gap-3 active:bg-gray-50">
           <span className="text-xl" aria-hidden="true">👷</span>
           <span className="flex-1">
