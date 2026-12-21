@@ -123,7 +123,7 @@ Owners add their logo in **Ajustes → Tu logo** (photos or camera). It shows in
 
 ### 11. Translated WhatsApp inbox
 
-Estimates, invoices and messages go from the Cuadrix WhatsApp number (+1 914-647-6987). Customer replies come back into **Mensajes**, translated for the owner, and the owner's answers are translated for the customer. Texting (SMS) comes later, after the 10DLC registration.
+Estimates, invoices and messages go from the Cuadrix WhatsApp number (+1 914-647-6987). Customer replies come back into **Mensajes**, translated for the owner, and the owner's answers are translated for the customer. Texting (SMS) works the same way once the 10DLC campaign is approved: see **Texting (SMS)** below.
 
 1. In Supabase → SQL Editor, run `web/supabase/migrations/0016_whatsapp_inbox.sql` once. Run it in the **cuadrix-test** project too.
 2. In Twilio Console → **Account Info** (home page), copy the **Account SID** and the **Auth Token**. In Vercel → Settings → Environment Variables add `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (all environments). Then **Deployments → ⋯ → Redeploy**.
@@ -131,6 +131,21 @@ Estimates, invoices and messages go from the Cuadrix WhatsApp number (+1 914-647
 4. Open Cuadrix HQ → **Settings** → **WhatsApp inbox** and tap **Send templates to Meta for approval**. Meta must approve these before Cuadrix can write to a customer first (estimates, invoices, a message after 24 hours of silence). It usually takes minutes to a day; the list shows each one's status.
 
 Until a template is approved, sending an estimate by "WhatsApp, traducido" shows a message to use the owner's own WhatsApp instead. Owners also get a WhatsApp alert on the phone number in their business settings when a customer replies (at most every 15 minutes per customer).
+
+#### Texting (SMS)
+
+US carriers only deliver business texts from a number registered for A2P 10DLC (a brand and a campaign in Twilio), and only to people who agreed. So:
+
+- Customers agree on their own estimate or invoice page: **"Text me about this job"** (unchecked to start, with the rates/STOP/HELP wording and links to `/privacy` and `/terms`). That's the opt-in the campaign describes. The owner can't tick it for them. Each yes is saved in `sms_consents` (migration `0053_sms_texting.sql`) with the time, page, IP and browser. A customer who texts the Cuadrix number first also counts as a yes to an answer.
+- They get one confirmation text. Every automatic text says "<Business> via Cuadrix" and ends with "Reply STOP to opt out". STOP (Twilio blocks the number itself) is also saved, so reminders skip that number.
+- A customer's text arrives in **Mensajes** like a WhatsApp, translated, marked "📱 Texto", and the owner's answer goes back by text. When the customer writes on WhatsApp again, answers go by WhatsApp again.
+- Reminders sent by text show in Mensajes too, so the customer's answer lands in the right chat.
+
+To turn it on, after Twilio shows the campaign as **Approved**:
+
+1. Twilio → **Messaging → Services** → the service made for the campaign → **Integration** → **Send a webhook**, Request URL `https://cuadrix.app/api/twilio/sms` (POST). Save.
+2. Check that +1 914-647-6987 is in that service's **Sender Pool**.
+3. Vercel → Settings → Environment Variables: `TWILIO_SMS_READY` = `1` (Production). Redeploy.
 
 ### 12. Customers sign on the phone
 

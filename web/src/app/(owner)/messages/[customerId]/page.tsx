@@ -5,7 +5,7 @@ import { getCustomer, readDb, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import type { Dict, Lang } from "@/lib/dictionary";
 import { isDemoViewer } from "@/lib/demo-server";
-import { whatsappConfigured } from "@/lib/whatsapp";
+import { smsReady, whatsappConfigured } from "@/lib/whatsapp";
 import { adminClient } from "@/lib/supabase/admin";
 import { translateIncoming, type ChatMessage } from "@/lib/inbox";
 import { formatDay } from "@/lib/dates";
@@ -41,11 +41,11 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
   if (!customer) notFound();
   const ownerLang = business.owner_language === "en" ? "en" : "es";
   const db = await readDb();
-  const { data: conv } = await db.from("conversations").select("id, unread")
+  const { data: conv } = await db.from("conversations").select("*")
     .eq("business_id", business.id).eq("customer_id", customer.id).maybeSingle();
   const now = new Date().toISOString();
   const { data } = conv
-    ? await db.from("messages").select("id, direction, body, body_lang, translation, translation_lang, kind, status, error, created_at")
+    ? await db.from("messages").select("*")
       .eq("conversation_id", conv.id).lte("created_at", now).order("created_at", { ascending: true }).limit(300)
     : { data: [] };
   const messages = (data ?? []) as ChatMessage[];
@@ -71,7 +71,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
       <PageHeader title={customer.name} backHref="/messages" backLabel={t.back}
         action={<Link href={`/customers/${customer.id}`} className="rounded-full px-3 py-1.5 text-sm font-semibold text-brand active:bg-black/5">{t.customer}</Link>} />
       <p className="-mt-2 px-4 pb-2 text-xs text-muted">
-        {customer.phone ? formatPhone(customer.phone) : ""} · {t.chatViaCuadrix.replace("{business}", business.name)}
+        {customer.phone ? formatPhone(customer.phone) : ""} · {(conv?.channel === "sms" && smsReady ? t.chatViaText : t.chatViaCuadrix).replace("{business}", business.name)}
       </p>
       {!ready && <p className="mx-4 mb-3 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{t.inboxNotReady}</p>}
 
@@ -93,6 +93,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
                   </div>
                 )}
                 <p className="mt-1 text-right text-[11px] text-gray-500">
+                  {m.channel === "sms" && <>{t.chatByText} · </>}
                   {stamp(m.created_at, lang)}
                   {status && <> · <span className={m.status === "failed" ? "font-semibold text-red-600" : m.status === "read" ? "text-sky-600" : ""}>{String(t[status])}</span></>}
                 </p>

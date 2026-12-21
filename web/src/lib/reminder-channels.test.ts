@@ -34,7 +34,8 @@ test("email addresses", () => {
 });
 
 test("text and email say who it's from, in the customer's language", () => {
-  assert.equal(smsBody("Rivera Painting", "Hi Sarah", "en"), "Rivera Painting: Hi Sarah Reply STOP to opt out.");
+  assert.equal(smsBody("Rivera Painting", "Hi Sarah", "en"), "Rivera Painting via Cuadrix: Hi Sarah Reply STOP to opt out.");
+  assert.equal(smsBody("Rivera Painting", "See you at 9", "en", false), "Rivera Painting via Cuadrix: See you at 9");
   assert.match(smsBody("Rivera", "Hola", "es"), /Responda STOP/);
   assert.equal(emailSubject("invoice", "Rivera Painting", "en", 12), "Reminder: invoice #12 from Rivera Painting");
   assert.equal(emailSubject("estimate", "Rivera", "es", 3), "Su presupuesto #3 de Rivera");

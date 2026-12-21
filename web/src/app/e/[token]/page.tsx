@@ -11,6 +11,8 @@ import { PrintButton } from "./PrintButton";
 import { formatDay } from "@/lib/dates";
 import { getPublicLogo } from "@/lib/branding";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
+import { TextOptIn } from "@/components/TextOptIn";
+import { optInState } from "@/lib/text-optin";
 import { esignConsent, stampET } from "@/lib/esign/common";
 import { adminClient } from "@/lib/supabase/admin";
 import { publicEstimatePhotos } from "@/lib/estimate-photos";
@@ -60,6 +62,8 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
   const formLocked = estimate.preview && !(await isDemoToken("estimates", token));
   const signature = estimate.status === "accepted" ? await estimateSignature(token) : null;
   const photos = await publicEstimatePhotos(token);
+  // Customers can ask for texts here (the 10DLC opt-in). The owner sees it, but can't tick it for them.
+  const textOptIn = await optInState("estimate", token);
 
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
@@ -186,6 +190,11 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
 
       {formLocked && !answered && !fromApp && (
         <p className="mt-2 text-center font-sans text-xs text-muted print:hidden">{t.ownerSignedInNote}</p>
+      )}
+
+      {textOptIn && (
+        <TextOptIn kind="estimate" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on}
+          disabled={formLocked} />
       )}
 
       {business.phone && (

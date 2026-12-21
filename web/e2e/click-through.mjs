@@ -482,6 +482,74 @@ if (MOCK_TWILIO) {
     await page.waitForURL(new RegExp(`/messages/${customerB}$`));
     await see("Cuadrix se lo manda a José en español");
   });
+
+  // ---------- Texting (SMS, 0053): opt-in on the customer's page, replies in Mensajes ----------
+  /** A customer's text (SMS), signed the way Twilio signs it. */
+  async function customerTexts(from, body, sid) {
+    const url = `${BASE}/api/twilio/sms`;
+    const params = { From: from, To: "+19146476987", Body: body, MessageSid: sid, NumMedia: "0" };
+    const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
+    const signature = createHmac("sha1", process.env.TWILIO_AUTH_TOKEN || "test-token").update(data).digest("base64");
+    return fetch(url, { method: "POST", headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
+  }
+  await step("sms-owner-cannot-opt-in-for-customer", async () => {
+    await go(`/e/${estimateToken}`);
+    await page.getByTestId("text-optin").waitFor();
+    if (!(await page.getByTestId("text-optin").locator('input[name="agree"]').isDisabled())) throw new Error("the owner can tick the customer's text box");
+  });
+  await step("sms-customer-opts-in-on-estimate-page", async () => {
+    const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+    const p = await customer.newPage();
+    await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+    const box = p.getByTestId("text-optin");
+    if (await box.locator('input[name="agree"]').isChecked()) throw new Error("the text box starts checked");
+    await see("Msg & data rates may apply", p);
+    await box.getByText("Text me about this job").click();
+    if ((await p.inputValue("#optin-phone")) !== "(914) 555-0111") throw new Error("the customer's number isn't filled in");
+    // The opt-in as carriers see it (10DLC campaign "proof of consent"): public/legal/text-opt-in.png comes from this.
+    await box.screenshot({ path: path.join(OUT, "text-opt-in-form.png") });
+    await box.getByRole("button", { name: "Save" }).click();
+    await see("You're signed up for texts about this job", p);
+    await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-text-optin.png`), fullPage: true });
+    await p.reload({ waitUntil: "networkidle" });
+    await see("You get texts about this job at (914) 555-0111", p);
+    await customer.close();
+    const welcome = (await twilioSent()).filter((m) => m.To === "+19145550111" && /You're signed up for texts/.test(m.Body ?? ""));
+    if (welcome.length !== 1) throw new Error(`expected 1 confirmation text, got ${welcome.length}`);
+  });
+  await step("sms-forged-text-refused", async () => {
+    const res = await fetch(`${BASE}/api/twilio/sms`, { method: "POST", body: new URLSearchParams({ From: "+19145550111", Body: "fake", MessageSid: "SMfake2" }) });
+    if (res.status !== 403) throw new Error(`a text without Twilio's signature got ${res.status}`);
+  });
+  await step("sms-customer-text-arrives-translated", async () => {
+    const res = await customerTexts("+19145550111", "Can you text me the start time?", `SMtext${run}`);
+    if (!res.ok) throw new Error(`webhook answered ${res.status}`);
+    await go(`/messages/${customerA}`);
+    await see("[ES] Can you text me the start time?");
+    await see("Te escribió por texto");
+    await see("📱 Texto");
+  });
+  await step("sms-owner-answers-by-text", async () => {
+    await go(`/messages/${customerA}`);
+    await page.fill('textarea[name="text"]', "Empezamos a las 8");
+    await tap(/^Enviar$/);
+    await see("[EN] Empezamos a las 8");
+    const last = (await twilioSent()).at(-1);
+    if (last?.To !== "+19145550111" || !/via Cuadrix: \[EN\] Empezamos a las 8/.test(last.Body ?? "")) throw new Error(`expected a text, got ${JSON.stringify(last)}`);
+    await page.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-sms-chat.png`), fullPage: true });
+  });
+  await step("sms-stop-means-no-more-texts", async () => {
+    await customerTexts("+19145550111", "STOP", `SMstop${run}`);
+    await go(`/messages/${customerA}`);
+    await page.fill('textarea[name="text"]', "Gracias");
+    await tap(/^Enviar$/);
+    await see("[EN] Gracias");
+    const last = (await twilioSent()).at(-1);
+    if (last?.To === "+19145550111") throw new Error("texted after STOP");
+    // Back on, so the rest of the run is unchanged.
+    await customerTexts("+19145550111", "START", `SMstart${run}`);
+    await customerWrites("+19145550111", "ok", `SMwa${run}`);
+  });
 }
 
 await step("estimate-customer-view-bar", async () => {

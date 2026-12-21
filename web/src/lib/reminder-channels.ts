@@ -48,9 +48,17 @@ export function textInstead(s: ChannelSettings, whatsappProblem: string): boolea
 type Lang = "es" | "en";
 
 /** A text message: who it's from, the words, and how to stop them (US carriers expect it). */
-export function smsBody(business: string, text: string, lang: Lang): string {
-  const stop = lang === "es" ? "Responda STOP para no recibir más." : "Reply STOP to opt out.";
-  return `${business.trim()}: ${text.trim()} ${stop}`.slice(0, 640);
+export function smsBody(business: string, text: string, lang: Lang, withStop = true): string {
+  const stop = !withStop ? "" : lang === "es" ? " Responda STOP para no recibir más." : " Reply STOP to opt out.";
+  const via = lang === "es" ? "vía Cuadrix" : "via Cuadrix";
+  return `${business.trim()} ${via}: ${text.trim()}${stop}`.slice(0, 640);
+}
+
+/** The first text after a customer checks "Text me about this job". Also pasted into the 10DLC campaign form. */
+export function smsWelcome(business: string, lang: Lang): string {
+  return lang === "es"
+    ? `Cuadrix: Ya está inscrito para recibir textos de ${business.trim()} sobre su trabajo. La cantidad varía. Pueden aplicar tarifas de mensajes y datos. Responda HELP para ayuda, STOP para cancelar.`
+    : `Cuadrix: You're signed up for texts from ${business.trim()} about your job. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.`;
 }
 
 const SUBJECT: Record<Lang, Record<string, (b: string, n?: number) => string>> = {
