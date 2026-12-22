@@ -25,8 +25,8 @@ export default async function CallPage({ searchParams }: PageProps<"/call">) {
   const other = lang === "es" ? "en" : "es";
   const customerLang = customer && customer.language !== lang ? customer.language : other;
   const tel = customer?.phone.replace(/[^\d+]/g, "") ?? "";
-  // Same language: a normal call is better. In admin mode nobody can call the owner's customers.
-  const onePhone = Boolean(customer && customer.language !== business.owner_language)
+  // The owner talks in the language they use the app in. Same language as the customer: a normal call is better. In admin mode nobody can call the owner's customers.
+  const onePhone = Boolean(customer && customer.language !== lang)
     && (role === "owner" || role === "office") && (callsConfigured || await isDemoViewer());
   const ownPhone = callablePhone(business.phone);
   const backHref = customer ? `/customers/${customer.id}` : "/home";

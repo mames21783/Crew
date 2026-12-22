@@ -3,6 +3,7 @@
 import { getCustomer, getViewer, requireBusiness } from "@/lib/data";
 import { startCall, type StartProblem } from "@/lib/calls";
 import { isDemoViewer } from "@/lib/demo-server";
+import { getT } from "@/lib/i18n";
 import { siteOrigin } from "@/lib/origin";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -17,7 +18,7 @@ export async function startTranslatedCall(_prev: CallState, form: FormData): Pro
   const customer = await getCustomer(String(form.get("$customer") ?? ""));
   if (!db || !customer || customer.archived) return { problem: "other", ringing: false };
   try {
-    const out = await startCall(db, { business, customer, userId: (await getViewer()).id, origin: await siteOrigin() });
+    const out = await startCall(db, { business, customer, userId: (await getViewer()).id, origin: await siteOrigin(), ownerLang: (await getT()).lang });
     return out.ok ? { problem: null, ringing: true } : { problem: out.problem, ringing: false };
   } catch (error) {
     console.error("startTranslatedCall failed", error);

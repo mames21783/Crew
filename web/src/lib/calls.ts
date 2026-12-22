@@ -40,7 +40,7 @@ export type PhoneCall = {
 export type CallWithNames = PhoneCall & { business: string; customer: string };
 
 export type StartProblem = "config" | "nophone" | "ownphone" | "busy" | "other";
-type CallBusiness = { id: string; name: string; phone: string; owner_language: CallLang };
+type CallBusiness = { id: string; name: string; phone: string };
 type CallCustomer = { id: string; name: string; phone: string; language: CallLang };
 
 const lang = (v: unknown): CallLang => (v === "en" ? "en" : "es");
@@ -130,7 +130,7 @@ async function createCall(db: SupabaseClient, row: Omit<Partial<PhoneCall>, "id"
 }
 
 /** The owner taps "Call with translator": their own phone rings first. */
-export async function startCall(db: SupabaseClient, opts: { business: CallBusiness; customer: CallCustomer; userId: string; origin: string }): Promise<{ ok: true } | { ok: false; problem: StartProblem }> {
+export async function startCall(db: SupabaseClient, opts: { business: CallBusiness; customer: CallCustomer; userId: string; origin: string; ownerLang: CallLang }): Promise<{ ok: true } | { ok: false; problem: StartProblem }> {
   const { business, customer } = opts;
   if (!callsConfigured) return { ok: false, problem: "config" };
   const ownerPhone = callablePhone(business.phone);
@@ -141,7 +141,7 @@ export async function startCall(db: SupabaseClient, opts: { business: CallBusine
   if (await spendCeilingReached(business.id)) return { ok: false, problem: "other" };
   const call = await createCall(db, {
     business_id: business.id, customer_id: customer.id, started_by: opts.userId, direction: "out",
-    owner_phone: ownerPhone, customer_phone: customerPhone, owner_lang: lang(business.owner_language), customer_lang: customer.language === "es" ? "es" : "en",
+    owner_phone: ownerPhone, customer_phone: customerPhone, owner_lang: opts.ownerLang, customer_lang: customer.language === "es" ? "es" : "en",
   });
   if (call === "busy") return { ok: false, problem: "busy" };
   if (!call) return { ok: false, problem: "other" };
@@ -245,12 +245,15 @@ export async function incomingPick(db: SupabaseClient, from: string, sid: string
 }
 
 async function connectIncoming(db: SupabaseClient, contact: Contact, phone: string, sid: string, origin: string): Promise<string> {
-  const [{ data: business }, { data: customer }] = await Promise.all([
+  const [{ data: business }, { data: customer }, { data: lastOut }] = await Promise.all([
     db.from("businesses").select("id, name, phone, owner_language").eq("id", contact.business_id).maybeSingle(),
     db.from("customers").select("id, name, language").eq("id", contact.customer_id).maybeSingle(),
+    db.from("phone_calls").select("owner_lang").eq("business_id", contact.business_id).eq("direction", "out")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!business || !customer) return unknownCaller();
-  const ownerLang = lang(business.owner_language);
+  // The language they last used the app in to call, else the one they signed up with.
+  const ownerLang = lang(lastOut?.owner_lang ?? business.owner_language);
   const customerLang: CallLang = customer.language === "es" ? "es" : "en";
   const names = { business: business.name as string, customer: customer.name as string };
   const away = async () => {
