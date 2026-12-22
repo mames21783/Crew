@@ -6,7 +6,8 @@
 -- * call_lines: a translated sentence on its way from one side of the call
 --   to the other. Deleted the moment it is spoken, and all of a call's
 --   lines are deleted when it ends.
--- * usage_events gets the kind 'call' (what a call cost Cuadrix).
+-- * usage_events gets the kind 'call' (what a call cost Cuadrix). 'tts' (read-aloud)
+--   belongs to 0054; it is listed here too so either file can run last.
 -- Server only (the secret key); nobody signed in can read these directly.
 -- Runs by itself on merge (test, then live). Safe to run more than once.
 -- ============================================================
@@ -54,4 +55,4 @@ grant all on public.phone_calls, public.call_lines to service_role;
 
 alter table public.usage_events drop constraint if exists usage_events_kind_check;
 alter table public.usage_events add constraint usage_events_kind_check
-  check (kind in ('ai_draft', 'ai_translate', 'ai_other', 'voice', 'sms', 'whatsapp', 'email', 'call'));
+  check (kind in ('ai_draft', 'ai_translate', 'ai_other', 'voice', 'sms', 'whatsapp', 'email', 'call', 'tts'));
