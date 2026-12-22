@@ -60,3 +60,10 @@ export const loginMethods: LoginMethod[] = (() => {
 
 /** True when codes can go to a cell phone (by text or WhatsApp). */
 export const phoneLoginOn = loginMethods.some((m) => m !== "email");
+
+/**
+ * Cloudflare Turnstile site key (public) for the robot check on sign-in. Empty = no check.
+ * Set it, and see the check work, before turning on CAPTCHA protection in Supabase:
+ * once that's on, Supabase refuses every code request without a token.
+ */
+export const robotCheckKey = clean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY, "NEXT_PUBLIC_TURNSTILE_SITE_KEY");
