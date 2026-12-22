@@ -265,6 +265,28 @@ await step("customer-note", async () => {
   await see("Llamó, quiere empezar en enero");
 });
 
+await step("estimate-tax-from-zip", async () => {
+  const tax = (want) => page.waitForFunction((w) => document.querySelector("#tax_percent")?.value === w, want, { timeout: 5000 });
+  await go("/estimates/new");
+  await page.selectOption("#customer_id", customerA);
+  await tax("8.375");
+  // José has no address: blank with a ZIP box, not Jane's tax.
+  await page.selectOption("#customer_id", customerB);
+  await tax("");
+  await see("Aún no hay impuesto");
+  await page.locator("#job_zip").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: new URL("./shots/tax-no-zip.png", import.meta.url).pathname });
+  await page.fill("#job_zip", "10701");
+  await tax("8.875");
+  await see("Yonkers, NY");
+  await page.screenshot({ path: new URL("./shots/tax-job-zip.png", import.meta.url).pathname });
+  // A tax the owner typed is kept.
+  await page.fill("#tax_percent", "5");
+  await page.fill("#job_zip", "10601");
+  await see("Usar 8.375%");
+  await tax("5");
+});
+
 await step("own-item-add", async () => {
   await go("/settings/prices");
   const box = page.locator("#pack-painting");
