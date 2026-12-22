@@ -759,6 +759,15 @@ if (MOCK_TWILIO) {
     const welcome = (await twilioSent()).filter((m) => m.To === "+19145550111" && /You're signed up for texts/.test(m.Body ?? ""));
     if (welcome.length !== 1) throw new Error(`expected 1 confirmation text, got ${welcome.length}`);
   });
+  await step("twilio-webhooks-refuse-non-form-posts-quietly", async () => {
+    // A bot or scanner posting JSON or nothing must get a quiet 403, not a crash (and no error alert).
+    for (const route of ["sms", "whatsapp", "status"]) {
+      for (const init of [{ body: JSON.stringify({ From: "+19145550111" }), headers: { "content-type": "application/json" } }, {}]) {
+        const res = await fetch(`${BASE}/api/twilio/${route}`, { method: "POST", ...init });
+        if (res.status !== 403) throw new Error(`/api/twilio/${route} answered ${res.status} to a non-form post`);
+      }
+    }
+  });
   await step("sms-forged-text-refused", async () => {
     const res = await fetch(`${BASE}/api/twilio/sms`, { method: "POST", body: new URLSearchParams({ From: "+19145550111", Body: "fake", MessageSid: "SMfake2" }) });
     if (res.status !== 403) throw new Error(`a text without Twilio's signature got ${res.status}`);

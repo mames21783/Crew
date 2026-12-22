@@ -16,7 +16,11 @@ export function requestOrigin(request: Request): string {
  */
 export async function readTwilioForm(request: Request): Promise<Record<string, string> | null> {
   if (!whatsappConfigured) return null;
-  const form = await request.formData();
+  // Twilio always posts a form. Anything else (a bot, a scanner, a wrong setting) is
+  // refused quietly here, before the signature check, instead of crashing the route.
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().includes("application/x-www-form-urlencoded")) return null;
+  const form = await request.formData().catch(() => null);
+  if (!form) return null;
   const params: Record<string, string> = {};
   for (const [k, v] of form.entries()) if (typeof v === "string") params[k] = v;
   const url = new URL(request.url);
