@@ -92,7 +92,7 @@ export default async function RemindersPage({ searchParams }: PageProps<"/settin
             {next.length === 0 ? <p className="mt-1 text-sm text-muted">{t.remindNoneDue}</p> : (
               <ul className="mt-2 space-y-2 text-sm">
                 {next.map((r) => (
-                  <li key={`${r.kind}-${r.refId}`} className="rounded-xl bg-page px-3 py-2">
+                  <li key={`${r.kind}-${r.refId}`} className="rounded-xl bg-page px-3 py-2 wrap-anywhere">
                     <span className="block text-xs font-semibold text-muted">{kindLabel[r.kind]}{r.step > 1 ? ` · #${r.step}` : ""} · {r.via.map((c) => viaLabel[c]).join(" + ")}</span>
                     {r.text}
                   </li>

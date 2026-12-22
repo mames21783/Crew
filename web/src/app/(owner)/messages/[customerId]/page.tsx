@@ -84,12 +84,12 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
           return (
             <li key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[85%] min-w-0 rounded-2xl px-3.5 py-2 shadow-sm [overflow-wrap:anywhere] ${out ? "rounded-br-md bg-[#d9fdd3]" : "rounded-bl-md bg-white"}`}>
-                <p className="text-[15px] whitespace-pre-wrap">{m.kind === "media" ? t.chatMedia : main}</p>
+                <p className="text-[15px] whitespace-pre-wrap wrap-anywhere">{m.kind === "media" ? t.chatMedia : main}</p>
                 {pending && <p className="mt-1 text-xs text-muted italic">{t.chatTranslating}</p>}
                 {other && m.kind !== "media" && (
                   <div className="mt-1.5 border-t border-black/10 pt-1.5 text-[13px] text-gray-600">
                     <p className="text-[11px] font-semibold tracking-wide uppercase text-gray-500">🌎 {out ? t.chatTheyRead : t.chatOriginal}</p>
-                    <p className="whitespace-pre-wrap">{other}</p>
+                    <p className="whitespace-pre-wrap wrap-anywhere">{other}</p>
                   </div>
                 )}
                 <p className="mt-1 text-right text-[11px] text-gray-500">
