@@ -2123,6 +2123,33 @@ await step("demo-translated-chat", async () => {
     await page.waitForTimeout(500);
   }
 });
+await step("demo-hear-it-matches-its-label", async () => {
+  // Taps the first "Hear it" and returns what was read, and by which voice.
+  const heard = async (label) => {
+    const button = page.getByRole("button", { name: label }).first();
+    const [request] = await Promise.all([page.waitForRequest(/part=speech/), button.click()]);
+    const res = await page.request.get(request.url());
+    if (!res.ok()) throw new Error(`"${label}" answered ${res.status()}`);
+    return (await res.body()).toString();
+  };
+  const chat = page.url();
+  const spanish = await heard("Escuchar en español");
+  if (!/-es: .*(gracias|Quedaron)/i.test(spanish)) throw new Error(`"Escuchar en español" read: ${spanish}`);
+  // Same message with the app in English: its English words, not the Spanish made a moment ago.
+  await go("/home");
+  await page.getByRole("button", { name: "EN" }).first().click();
+  await see("Customers");
+  await page.goto(chat, { waitUntil: "networkidle" });
+  await see("Hear it in English");
+  const english = await heard("Hear it in English");
+  if (!/-en: .*thank/i.test(english)) throw new Error(`"Hear it in English" read: ${english}`);
+  const bubble = await page.locator("li", { has: page.getByTestId("chat-hear") }).first().innerText();
+  if (bubble.indexOf("thank") > bubble.indexOf("Hear it")) throw new Error("the English isn't on top");
+  await shot("demo-chat-english");
+  await go("/home");
+  await page.getByRole("button", { name: "ES" }).first().click();
+  await see("Clientes");
+});
 await step("demo-back-to-owner", async () => {
   await tap(/Volver a mi cuenta/);
   await page.waitForURL(/\/home/);

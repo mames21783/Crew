@@ -51,7 +51,6 @@ export type ChatMessage = {
   media_url?: string;
   media_path?: string;
   media_type?: string;
-  speech_path?: string;
 };
 
 /** Private bucket for what customers send in Messages, one folder per business. */

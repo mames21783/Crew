@@ -9,6 +9,7 @@ import { smsReady, whatsappConfigured } from "@/lib/whatsapp";
 import { adminClient } from "@/lib/supabase/admin";
 import { NO_WORDS, saveIncomingMedia, translateIncoming, VOICE_BY_TEXT, VOICE_FAILED, VOICE_LATER, type ChatMessage } from "@/lib/inbox";
 import { voiceConfigured } from "@/lib/voice";
+import { incomingView } from "@/lib/chat-view";
 import { mediaKind, type MediaKind } from "@/lib/whatsapp-rules";
 import { formatDay } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
@@ -29,8 +30,8 @@ function stamp(iso: string, lang: Lang) {
   return Date.now() - d.getTime() < 20 * 3600 * 1000 ? time : `${formatDay(iso, lang)} · ${time}`;
 }
 
-/** The owner reads their own language first; the other version sits underneath, smaller. */
-function views(m: ChatMessage, ownerLang: string) {
+/** What the owner sent: their own language first; the other version sits underneath, smaller. */
+function sentView(m: ChatMessage, ownerLang: string) {
   if (m.kind === "estimate" || m.kind === "invoice") return { main: m.translation || m.body, other: m.translation ? m.body : "" };
   if (m.body_lang && m.body_lang !== ownerLang && m.translation) return { main: m.translation, other: m.body };
   return { main: m.body, other: m.translation };
@@ -119,7 +120,8 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
       <ol className="space-y-2 px-3">
         {messages.map((m) => {
           const out = m.direction === "out";
-          const { main, other } = views(m, ownerLang);
+          const incoming = out ? null : incomingView(m, lang);
+          const { main, other } = incoming ?? sentView(m, ownerLang);
           const media = m.kind === "media";
           const voice = media && mediaKind(m.media_type) === "voice";
           const waiting = !out && !m.body_lang && !(media && m.media_url);
@@ -135,8 +137,9 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
                 {transcribing && <p className="mt-1 text-xs text-muted italic">{t.chatTranscribing}</p>}
                 {voice && m.media_path && m.body_lang === NO_WORDS && !m.body && <p className="mt-1 text-xs text-gray-600">{t.chatNoWords}</p>}
                 {pending && <p className="mt-1 text-xs text-muted italic">{t.chatTranslating}</p>}
-                {!out && words && !pending && canSend && (
-                  <HearButton messageId={m.id} label={t.chatHear} busyLabel={t.chatHearBusy} failedLabel={t.chatHearFailed} />
+                {incoming && words && !pending && canSend && (
+                  <HearButton key={incoming.lang} messageId={m.id} lang={incoming.lang} label={incoming.lang === "en" ? t.chatHearEn : t.chatHearEs}
+                    busyLabel={t.chatHearBusy} failedLabel={t.chatHearFailed} />
                 )}
                 {other && (
                   <div className="mt-1.5 border-t border-black/10 pt-1.5 text-[13px] text-gray-600">

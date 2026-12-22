@@ -3,17 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Reads the customer's message out loud in the owner's language, so nobody has to
- * read to understand. The voice is made once on the server and kept.
+ * Reads the customer's message out loud in the language its label says, so nobody has to
+ * read to understand. The voice is made once per language on the server and kept.
  */
-export function HearButton({ messageId, label, busyLabel, failedLabel }: { messageId: string; label: string; busyLabel: string; failedLabel: string }) {
+export function HearButton({ messageId, lang, label, busyLabel, failedLabel }: { messageId: string; lang: "es" | "en"; label: string; busyLabel: string; failedLabel: string }) {
   const [state, setState] = useState<"idle" | "loading" | "playing" | "failed">("idle");
   const audio = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => audio.current?.pause(), []);
 
   function player(): HTMLAudioElement {
     if (audio.current) return audio.current;
-    const el = new Audio(`/api/chat-media/${messageId}?part=speech`);
+    const el = new Audio(`/api/chat-media/${messageId}?part=speech&lang=${lang}`);
     el.addEventListener("playing", () => setState("playing"));
     el.addEventListener("ended", () => setState("idle"));
     el.addEventListener("error", () => setState("failed"));
