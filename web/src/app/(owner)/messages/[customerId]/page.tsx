@@ -143,7 +143,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
                 )}
                 {other && (
                   <div className="mt-1.5 border-t border-black/10 pt-1.5 text-[13px] text-gray-600">
-                    <p className="text-[11px] font-semibold tracking-wide uppercase text-gray-500">🌎 {out ? t.chatTheyRead : voice ? t.chatOriginalSaid : t.chatOriginal}</p>
+                    <p className="text-[11px] font-semibold tracking-wide uppercase text-gray-500">🌎 {out ? t.chatTheyRead : !incoming?.translated ? (m.translation_lang === "en" ? t.chatInEn : t.chatInEs) : voice ? t.chatOriginalSaid : t.chatOriginal}</p>
                     <p className="whitespace-pre-wrap wrap-anywhere">{other}</p>
                   </div>
                 )}
