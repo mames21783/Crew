@@ -4,6 +4,7 @@ import { useActionState, useRef, useState, useTransition } from "react";
 import type { Dict } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import { EXPENSE_CATEGORIES } from "@/lib/profit";
+import { KeptSelect } from "@/components/KeptSelect";
 
 type Scan = (formData: FormData) => Promise<{ ok: false } | { ok: true; path: string; vendor: string; amountDollars: string; date: string; category: string; read: boolean }>;
 type Save = (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -117,10 +118,10 @@ export function ExpenseForm({ t, scan, save, jobs, jobId, today, cancelHref }: {
       {jobs && (
         <div>
           <label htmlFor="job_id" className="field-label">{t.expenseJob}</label>
-          <select id="job_id" name="job_id" className="field-input" defaultValue={(state.values?.job_id as string) ?? ""}>
+          <KeptSelect id="job_id" name="job_id" className="field-input" defaultValue={(state.values?.job_id as string) ?? ""}>
             <option value="">{t.expenseNoJob}</option>
             {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}
-          </select>
+          </KeptSelect>
         </div>
       )}
       <div>

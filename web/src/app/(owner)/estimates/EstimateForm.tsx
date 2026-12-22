@@ -14,6 +14,7 @@ import { Calculator, lineName } from "./Calculator";
 import { customLabel, findCustom, type CustomItem } from "@/lib/custom-items";
 import { AiDraft } from "./AiDraft";
 import { VoiceCommand, type VoiceAnswer } from "@/components/VoiceCommand";
+import { KeptSelect } from "@/components/KeptSelect";
 import { applyLineChanges } from "@/lib/voice-forms";
 import { spokenMoney } from "@/lib/speakable";
 import { hearEstimateChange } from "../voice-actions";
@@ -332,14 +333,14 @@ export function EstimateForm({
 
       <div>
         <label htmlFor="customer_id" className="field-label">{t.customer}</label>
-        {/* Controlled, so it keeps the choice when the form comes back with an error. */}
-        <select id="customer_id" name="customer_id" className="field-input" value={selectedCustomer}
+        {/* Keeps the choice when the form comes back with an error. */}
+        <KeptSelect id="customer_id" name="customer_id" className="field-input" value={selectedCustomer}
           required aria-invalid={bad.customer_id} onChange={(e) => chooseCustomer(e.target.value)}>
           <option value="" disabled>{t.chooseCustomer}</option>
           {customers.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
-        </select>
+        </KeptSelect>
         {bad.customer_id && <p className="mt-1 text-sm text-red-600">{t.required}</p>}
       </div>
 
@@ -402,13 +403,13 @@ export function EstimateForm({
               <div className="grid grid-cols-[1fr_4.5rem_6rem] gap-2">
                 <div>
                   <label htmlFor={`k-${row.key}`} className="text-xs font-semibold text-gray-500">&nbsp;</label>
-                  <select id={`k-${row.key}`} aria-label={t.lines} className="field-input px-2 py-2 text-sm"
+                  <KeptSelect id={`k-${row.key}`} aria-label={t.lines} className="field-input px-2 py-2 text-sm"
                     value={row.kind}
                     onChange={(e) => update(row.key, { kind: e.target.value as ItemInput["kind"] })}>
                     {kinds.map(([value, label]) => (
                       <option key={value} value={value}>{label}</option>
                     ))}
-                  </select>
+                  </KeptSelect>
                 </div>
                 <div>
                   <label htmlFor={`q-${row.key}`} className="text-xs font-semibold text-gray-500">{t.quantity}</label>

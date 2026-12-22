@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Dict } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import { AddressInput } from "@/components/AddressInput";
+import { KeptSelect } from "@/components/KeptSelect";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
@@ -46,10 +47,10 @@ export function JobForm({ t, action, job, customers, crew, cancelHref }: {
       </div>
       <div>
         <label htmlFor="customer_id" className="field-label">{t.customer}</label>
-        <select id="customer_id" name="customer_id" className="field-input" defaultValue={String(v.customer_id ?? "")}>
+        <KeptSelect id="customer_id" name="customer_id" className="field-input" defaultValue={String(v.customer_id ?? "")}>
           <option value="">{t.jobNoCustomer}</option>
           {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        </KeptSelect>
       </div>
       <div>
         <label htmlFor="address" className="field-label">{t.address}</label>
