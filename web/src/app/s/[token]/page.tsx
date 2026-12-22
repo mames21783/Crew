@@ -7,6 +7,8 @@ import { formatPhone } from "@/lib/phone";
 import { adminClient } from "@/lib/supabase/admin";
 import { businessContact, docByToken, docEvents, initialParts, signedMoney, type CustomerDoc } from "@/lib/customer-docs";
 import { SignDoc } from "./SignDoc";
+import { ListenButton } from "@/components/ListenButton";
+import { docSpeech } from "@/lib/page-speech";
 
 export const metadata: Metadata = { title: "Sign", robots: { index: false, follow: false } };
 
@@ -54,6 +56,13 @@ export default async function SignPage({ params, searchParams }: PageProps<"/s/[
       {doc.status === "void" ? (
         <p className="card">{w.docVoid}</p>
       ) : doc.status === "sent" ? (
+        <>
+        <ListenButton lang={lang} label={w.listenDoc} stopLabel={w.stopListening}
+          sentences={docSpeech({
+            kind: doc.kind, title: doc.title, body: doc.body, amount_cents: doc.amount_cents, new_total_cents: doc.new_total_cents,
+            initials: initialParts(doc).length, business: { name: business?.name ?? "", phone: business?.phone ?? "" },
+            customer: doc.customers?.name ?? "", lang,
+          })} />
         <SignDoc token={token} kind={doc.kind} parts={parts} wants={initialParts(doc)}
           priceChange={doc.amount_cents !== null ? signedMoney(doc.amount_cents, lang) : null}
           newTotal={doc.new_total_cents !== null ? formatMoney(doc.new_total_cents, lang) : null}
@@ -64,7 +73,9 @@ export default async function SignPage({ params, searchParams }: PageProps<"/s/[
             nameNeeded: w.nameNeeded, tryAgain: w.tryAgain, signDoc: w.signDoc, signing: w.signing, declineDoc: w.declineDoc,
             docThanks: w.docThanks.replace("{business}", business?.name ?? ""), docDeclined: w.docDeclined, approveChange: w.approveChange,
             priceChange: w.priceChange, newTotal: w.newTotal,
-          }} />
+            iAm: w.iAm, listenTerms: w.listenTerms, listenPart: w.listenPart, stopListening: w.stopListening,
+          }} customer={doc.customers?.name ?? ""} lang={lang} />
+        </>
       ) : (
         <>
           <p className={`card font-semibold ${doc.status === "declined" ? "text-gray-700" : "text-brand-dark"}`}>

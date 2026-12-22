@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estimateSpeech, invoiceSpeech } from "./page-speech.ts";
+import { docSpeech, estimateSpeech, invoiceSpeech, sentencesOf } from "./page-speech.ts";
 import { speakable, spokenMoney } from "./speakable.ts";
 
 const business = { name: "Pinturas Luis", phone: "9145550101" };
@@ -54,8 +54,8 @@ test("a long list is cut and the rest counted", () => {
 });
 
 test("an answered estimate doesn't ask to sign again", () => {
-  assert.doesNotMatch(estimateSpeech(estimate({ status: "accepted" })).join(" "), /check the box/);
-  assert.doesNotMatch(estimateSpeech(estimate({ status: "declined" })).join(" "), /check the box/);
+  assert.doesNotMatch(estimateSpeech(estimate({ status: "accepted" })).join(" "), /check the box/i);
+  assert.doesNotMatch(estimateSpeech(estimate({ status: "declined" })).join(" "), /check the box/i);
 });
 
 test("an invoice only mentions the ways to pay that are on the page", () => {
@@ -73,4 +73,31 @@ test("a final invoice says the deposit is off; paid and cancelled ones ask for n
   for (const status of ["paid", "void", "processing"]) {
     assert.doesNotMatch(invoiceSpeech(invoice({ status }), { card: true, bank: true }).join(" "), /To pay|amount to pay/);
   }
+});
+
+const doc = (more = {}) => ({
+  kind: "change_order" as "change_order" | "agreement", title: "Extra closet", body: "Paint the closet too.\n\nSame color.", amount_cents: 20000 as number | null,
+  new_total_cents: 145050 as number | null, initials: 1, business, customer: "Jane", lang: "en" as "en" | "es", ...more,
+});
+
+test("long text is cut into sentences without breaking prices", () => {
+  assert.deepEqual(sentencesOf("Pay $1,200.50 now. Then: the rest\nLater."), ["Pay $1,200.50 now.", "Then:", "the rest", "Later."]);
+});
+
+test("a change order is read in full, with which way the price goes", () => {
+  const up = docSpeech(doc()).join(" ");
+  assert.match(up, /sent you a change order to sign\. Extra closet\. Paint the closet too\. Same color\. The price goes up by 200 dollars\. The new job total is 1450 dollars and 50 cents\./);
+  assert.match(up, /tap the yellow box to put your initials/);
+  assert.match(docSpeech(doc({ amount_cents: -5000 })).join(" "), /goes down by 50 dollars/);
+  assert.match(docSpeech(doc({ amount_cents: 0 })).join(" "), /price doesn't change/);
+});
+
+test("an agreement in Spanish reads every part and says how to say no", () => {
+  const body = Array.from({ length: 9 }, (_, n) => `Parte ${n + 1}.`).join("\n\n");
+  const said = docSpeech(doc({ kind: "agreement", body, lang: "es", initials: 9, amount_cents: null, new_total_cents: null })).join(" ");
+  assert.match(said, /un acuerdo para firmar/);
+  assert.match(said, /Parte 9\./);
+  assert.match(said, /las 9 cajas amarillas/);
+  assert.match(said, /No estoy de acuerdo/);
+  assert.doesNotMatch(said, /precio|The /);
 });

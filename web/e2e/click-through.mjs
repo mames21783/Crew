@@ -696,8 +696,19 @@ await step("customer-accepts-from-link", async () => {
   const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
   const p = await customer.newPage();
   p.on("pageerror", (e) => problems.push(`customer page error: ${e.message}`));
+  await fakeVoice(p);
+  await p.addInitScript(() => { window.__voiceMs = 30; });
   await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
-  await p.fill("#name", "Jane Testcustomer");
+  // Nothing to type: her name goes in with one tap, and the terms can be heard.
+  await p.getByTestId("listen-part").click();
+  await said(p, "My electronic signature counts the same");
+  await p.getByTestId("name-tap").click();
+  if ((await p.inputValue("#name")) !== "Jane Testcustomer") throw new Error("name not filled in with a tap");
+  // The tap only fills the name: without her own check mark, nothing is accepted.
+  await p.getByRole("button", { name: /Accept and sign/ }).click();
+  await p.waitForTimeout(1000);
+  const [unsigned] = await admin(`estimates?select=status&id=eq.${estimateId}`, { rest: true });
+  if (unsigned.status === "accepted") throw new Error("accepted without consent");
   await p.getByLabel("I agree to sign electronically").check();
   await p.getByRole("button", { name: /Accept|Aceptar/ }).first().click();
   await see("We'll be in touch to schedule the work", p);
@@ -1327,13 +1338,23 @@ await step("change-order-signed-in-person", async () => {
   await page.waitForURL(/\/s\//);
   await see("+$150.00");
   if (!(await page.getByRole("button", { name: /^✍️ Sign$/ }).isDisabled())) throw new Error("sign should wait for initials");
-  await page.fill("#sign_name", "Jane Testcustomer");
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  await page.getByTestId("listen").click();
+  await said(page, "sent you a change order to sign");
+  await said(page, "The price goes up by 150 dollars");
+  await said(page, "Last, tap the green button, Sign");
+  await page.getByTestId("name-tap").click();
+  if ((await page.inputValue("#initials")) !== "JT") throw new Error("initials not filled in with the name");
+  if (!(await page.getByRole("button", { name: /^✍️ Sign$/ }).isDisabled())) throw new Error("the name tap must not be enough to sign");
   await page.getByTestId("initial-0").click();
   await page.getByLabel("I agree to sign electronically").check();
   await tap(/^✍️ Sign$/);
   await see("Thank you!");
   const rows = await admin(`customer_documents?select=status,in_person,signer_initials,body_sha256&id=eq.${changeOrderId}`, { rest: true });
   if (rows[0]?.status !== "signed" || !rows[0].in_person || rows[0].signer_initials !== "JT" || rows[0].body_sha256.length !== 64) throw new Error(`not signed right: ${JSON.stringify(rows[0])}`);
+  // The signing record says how the name got there.
+  const [signed] = await admin(`customer_document_events?select=detail&event=eq.signed&actor=eq.customer&document_id=eq.${changeOrderId}`, { rest: true });
+  if (signed?.detail !== "name filled in with a tap") throw new Error(`signing record: ${signed?.detail}`);
 });
 await step("change-order-owner-countersigns", async () => {
   await go(`/documents/${changeOrderId}`);
@@ -1367,8 +1388,15 @@ await step("agreement-customer-signs-from-link", async () => {
   const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
   const p = await customer.newPage();
   p.on("pageerror", (e) => problems.push(`customer page error: ${e.message}`));
+  await fakeVoice(p);
   await p.goto(`${BASE}/s/${token}`, { waitUntil: "networkidle" });
   await see("Acuerdo de servicio", p);
+  // Hear all of it, or one part; starting one stops the other.
+  await p.getByTestId("listen").click();
+  await said(p, "un acuerdo para firmar");
+  await p.getByTestId("listen-part").first().click();
+  if ((await p.getByTestId("listen").getAttribute("aria-pressed")) !== "false") throw new Error("two voices at once");
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-agreement-listen.png`), fullPage: true });
   await p.fill("#sign_name", "José Prueba");
   const boxes = p.locator('[data-testid^="initial-"]');
   const n = await boxes.count();
