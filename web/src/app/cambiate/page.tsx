@@ -108,7 +108,7 @@ export default async function SwitchPage({ searchParams }: PageProps<"/cambiate"
           {guides.map((g) => (
             <details key={g.id} className="card group" open={g === from || undefined}>
               <summary className="cursor-pointer list-none font-semibold">
-                <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span> {g.name}
+                <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span> {(lang === "es" && g.nameEs) || g.name}
               </summary>
               <p className="mt-2 text-xs font-bold text-muted uppercase">{s.customersLabel}</p>
               <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">{g.customers.map((x, i) => <li key={i}>{x[lang]}</li>)}</ol>

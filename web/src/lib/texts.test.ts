@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { builtInName, ownerLine, ownerWords, readTexts } from "./texts.ts";
+import { builtInName, jobTitle, ownerLine, ownerWords, readTexts, withoutLines } from "./texts.ts";
 
 test("built-in names switch language both ways", () => {
   assert.equal(builtInName("Panel de cerca de madera", "en"), "Wood fence panel");
@@ -25,4 +25,23 @@ test("the owner reads lines in the app's language", () => {
   assert.equal(ownerLine(typed, {}, "es", "en"), "Limpieza");
   assert.deepEqual(ownerWords({ title: "Cerca", message: "Gracias" }, texts, "en"), { title: "Fence", message: "Thanks" });
   assert.deepEqual(ownerWords({ title: "Cerca", message: "Gracias" }, texts, "es"), { title: "Cerca", message: "Gracias" });
+});
+
+test("a deposit's line is never swapped for the estimate's first line", () => {
+  const texts = readTexts({
+    es: { title: "Cerca", message: "", lines: ["Panel de aluminio ornamental"] },
+    en: { title: "200 ft Aluminum Fence", message: "", lines: ["Ornamental aluminum panel"] },
+  });
+  const deposit = { position: 0, description: "Depósito para empezar el trabajo (total del trabajo: $12,454.61)", description_customer: "" };
+  assert.equal(ownerLine(deposit, withoutLines(texts), "en", "es"), "Deposit to start the job (job total: $12,454.61)");
+  assert.equal(ownerLine(deposit, withoutLines(texts), "es", "es"), deposit.description);
+  assert.equal(ownerWords({ title: "Cerca" }, withoutLines(texts), "en").title, "200 ft Aluminum Fence");
+});
+
+test("a job's title follows the app's language unless the owner changed it", () => {
+  const texts = readTexts({ es: { title: "Cerca de aluminio", message: "", lines: [] }, en: { title: "Aluminum fence", message: "", lines: [] } });
+  assert.equal(jobTitle("Cerca de aluminio", texts, "en"), "Aluminum fence");
+  assert.equal(jobTitle("aluminum fence ", texts, "es"), "Cerca de aluminio");
+  assert.equal(jobTitle("Cerca de Heidi", texts, "en"), "Cerca de Heidi");
+  assert.equal(jobTitle("Cerca de aluminio", {}, "en"), "Cerca de aluminio");
 });

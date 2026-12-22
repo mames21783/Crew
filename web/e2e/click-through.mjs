@@ -2132,6 +2132,63 @@ await step("english-switch", async () => {
   await page.getByRole("button", { name: "ES" }).first().click();
   await page.waitForLoadState("networkidle");
 });
+// A Spanish-speaking customer's deposit, as the app saves it: in English mode the owner reads none of it in Spanish.
+await step("spanish-customer-deposit-follows-app-language", async () => {
+  const rest = (table, body) => admin(table, { method: "POST", body, rest: true });
+  const [{ business_id }] = await admin(`customers?select=business_id&id=eq.${customerB}`, { rest: true });
+  const [est] = await rest("estimates", { business_id, customer_id: customerB, title: "Cerca de aluminio TEST", message: "", subtotal_cents: 1245461, total_cents: 1245461, status: "accepted" });
+  await rest("estimate_items", { estimate_id: est.id, business_id, position: 0, kind: "material", description: "Ornamental aluminum panel", description_customer: "Panel de aluminio ornamental", quantity: 1, unit_price_cents: 1245461 });
+  await rest("estimate_texts", { estimate_id: est.id, business_id, texts: {
+    es: { title: "Cerca de aluminio TEST", message: "", lines: ["Panel de aluminio ornamental"] },
+    en: { title: "Aluminum Fence TEST", message: "", lines: ["Ornamental aluminum panel"] },
+  } });
+  const [inv] = await rest("invoices", { business_id, customer_id: customerB, estimate_id: est.id, kind: "deposit", title: "Cerca de aluminio TEST", subtotal_cents: 311365, total_cents: 311365 });
+  await rest("invoice_items", { invoice_id: inv.id, business_id, position: 0, kind: "other", description: "Depósito para empezar el trabajo (total del trabajo: $12,454.61)", description_customer: "", quantity: 1, unit_price_cents: 311365 });
+  const [job] = await rest("jobs", { business_id, customer_id: customerB, estimate_id: est.id, title: "Cerca de aluminio TEST", day: new Date().toISOString().slice(0, 10) });
+  const [doc] = await rest("customer_documents", { business_id, customer_id: customerB, estimate_id: est.id, kind: "change_order", title: `Orden de cambio 1 · Presupuesto #${est.number}`, body: "Agregar una puerta TEST", initial_each: false, amount_cents: 15000, new_total_cents: 1260461, language: "es" });
+  const never = async (...words) => {
+    const text = await page.innerText("main");
+    for (const w of words) if (text.toLowerCase().includes(w.toLowerCase())) throw new Error(`"${w}" on ${page.url()}`);
+  };
+
+  await go("/home");
+  await page.getByRole("button", { name: "EN" }).first().click();
+  await see("Customers");
+  await go(`/invoices/${inv.id}`);
+  await see("Deposit to start the job (job total: $12,454.61)");
+  await see("Aluminum Fence TEST");
+  await never("Depósito", "Ornamental aluminum panel", "Cerca");
+  await shot("deposit-in-english");
+  await go(`/estimates/${est.id}`);
+  await see("Ornamental aluminum panel");
+  await see(`Change order 1 · Estimate #${est.number}`);
+  await never("Panel de aluminio", "Cerca", "Orden de cambio");
+  await go(`/schedule/${job.id}`);
+  await see("Aluminum Fence TEST");
+  await never("Cerca");
+  await go(`/documents/${doc.id}`);
+  await see("New job total");
+  await never("Orden de cambio", "Nuevo total");
+  await page.getByTestId("doc-read").click();
+  await see("[EN] Agregar una puerta TEST");
+  await see("Your customer signs the text below");
+  await shot("document-in-english");
+
+  // The customer still gets theirs in Spanish, and so does the owner in Spanish mode.
+  await go(`/i/${inv.public_token}`);
+  await see("Depósito para empezar el trabajo");
+  await go("/home");
+  await page.getByRole("button", { name: "ES" }).first().click();
+  await see("Clientes");
+  await go(`/invoices/${inv.id}`);
+  await see("Depósito para empezar el trabajo");
+  await never("Deposit to start", "Aluminum");
+  await go(`/schedule/${job.id}`);
+  await see("Cerca de aluminio TEST");
+  await go(`/documents/${doc.id}`);
+  await see("Orden de cambio");
+  await never("Change order", "Aluminum");
+});
 await step("owner-opens-demo", async () => {
   await go("/demo");
   await page.waitForURL(/\/home/);

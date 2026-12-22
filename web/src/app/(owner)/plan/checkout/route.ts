@@ -2,6 +2,7 @@ import { isPaidPlan } from "@/config/plans";
 import { billingConfigured, ensureCustomer, getPlatformSettings, planPrice, syncSubscription } from "@/lib/billing";
 import { getMembership, getViewer } from "@/lib/data";
 import { isDemoViewer } from "@/lib/demo-server";
+import { getLang } from "@/lib/i18n";
 import { siteOrigin } from "@/lib/origin";
 import { stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
         metadata: { cuadrix_business_id: business.id, cuadrix_plan: plan },
         ...(trialDays ? { trial_period_days: trialDays } : {}),
       },
-      locale: business.owner_language === "en" ? "en" : "es",
+      locale: await getLang(),
       allow_promotion_codes: true,
       success_url: `${origin}/plan?billing=done&session={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/plan`,

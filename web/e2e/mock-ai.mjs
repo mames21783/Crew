@@ -53,6 +53,11 @@ function reply(body) {
     if (toSpanish && /[¿¡]/.test(msg)) return { language: "es", translation: msg }; // already Spanish
     return { language: toSpanish ? "en" : "es", translation: `${toSpanish ? "[ES]" : "[EN]"} ${msg}` };
   }
+  if (system.includes("You translate a trade business's change order")) {
+    const input = JSON.parse(body.messages[0].content);
+    const tag = input.target_language === "Spanish" ? "[ES]" : "[EN]";
+    return { title: `${tag} ${input.title}`, body: `${tag} ${input.body}` };
+  }
   if (system.includes("You translate estimate text")) {
     const input = JSON.parse(body.messages[0].content);
     return { lines: input.lines.map((l) => (l ? `[EN] ${l}` : "")), message: input.message ? `[EN] ${input.message}` : "" };

@@ -59,7 +59,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   ]);
   const canEditPhotos = role === "owner" || role === "office";
   // Price check (owner and office only, before the customer answers). Extra: never blocks the page.
-  const check = canEditPhotos && !answered ? await priceCheck(estimate.id).catch(() => null) : null;
+  const check = canEditPhotos && !answered ? await priceCheck(estimate.id, new Map(estimate.estimate_items.map((i) => [i.position, i.description]))).catch(() => null) : null;
   const flags = check?.flags ?? null;
   const photoWords = Object.fromEntries(
     Object.entries(t).filter(([k]) => k.startsWith("photo")),
@@ -137,9 +137,6 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           <li key={item.id} className="flex gap-3 py-2.5">
             <div className="min-w-0 flex-1">
               <p className="whitespace-pre-wrap">{item.description}</p>
-              {item.description_customer && item.description_customer !== item.description && (
-                <p className="text-sm text-gray-500">{item.description_customer}</p>
-              )}
               {item.quantity !== 1 && (
                 <p className="text-sm text-gray-500 tabular-nums">
                   {item.quantity} × {formatMoney(item.unit_price_cents, lang)}
@@ -231,7 +228,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
         )}
         {estimate.status === "accepted" && (
           <div className="mb-4 space-y-2">
-            <DocList docs={docs} t={t} />
+            <DocList docs={docs} t={t} lang={lang} />
             {jobs.map((job) => (
               <Link key={job.id} href={`/schedule/${job.id}`} className="flex items-center gap-3 rounded-[14px] border border-line bg-white p-3 active:bg-[#f8faf9]">
                 <span className="text-lg" aria-hidden="true">📅</span>

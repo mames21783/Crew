@@ -8,6 +8,8 @@ export type SeedCustomer = {
 };
 export type SeedEstimate = {
   key: string; customer: string; title: string; message: string; lines: SeedLine[];
+  /** The title in the language the customer doesn't use, so the demo reads right in both. */
+  otherTitle: string;
   /** Days ago it was sent. */
   sentDays: number;
   status: "sent" | "accepted" | "declined";
@@ -41,10 +43,21 @@ export const DEMO_CUSTOMERS: SeedCustomer[] = [
 ];
 
 const msgEn = "Thank you for the opportunity. This includes all prep, materials and cleanup. Let us know if you have any questions.";
+const msgEs = "Gracias por la oportunidad. Incluye materiales, mano de obra y limpieza.";
+
+/** Both language versions of a sample estimate, like the ones kept for a real one. */
+export function demoTexts(e: SeedEstimate, customerLang: "en" | "es") {
+  const side = (lang: "en" | "es") => ({
+    title: lang === customerLang ? e.title : e.otherTitle,
+    message: lang === "es" ? msgEs : msgEn,
+    lines: e.lines.map((l) => l[lang]),
+  });
+  return { es: side("es"), en: side("en") };
+}
 
 export const DEMO_ESTIMATES: SeedEstimate[] = [
   {
-    key: "emily_ext", customer: "emily", title: "Exterior painting, 2-story house", message: msgEn,
+    key: "emily_ext", customer: "emily", title: "Exterior painting, 2-story house", otherTitle: "Pintura exterior, casa de 2 pisos", message: msgEn,
     lines: [
       L("labor", "Lavar a presión la casa", "Pressure wash house exterior", 1, 450),
       L("labor", "Raspar, resanar y calafatear", "Scrape, patch and caulk", 1, 650),
@@ -56,7 +69,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 4, status: "sent", viewed: true,
   },
   {
-    key: "david_int", customer: "david", title: "Living room, dining room and hallway", message: msgEn,
+    key: "david_int", customer: "david", title: "Living room, dining room and hallway", otherTitle: "Sala, comedor y pasillo", message: msgEn,
     lines: [
       L("material", "Pintura (galón)", "Paint (gallon)", 6, 50),
       L("material", "Cinta, lonas y rodillos", "Tape, drop cloths and rollers", 1, 75),
@@ -66,7 +79,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 6, status: "sent", viewed: false,
   },
   {
-    key: "rosa_bath", customer: "rosa", title: "Baño: azulejo y pintura", message: "Gracias por la oportunidad. Incluye materiales, mano de obra y limpieza.",
+    key: "rosa_bath", customer: "rosa", title: "Baño: azulejo y pintura", otherTitle: "Bathroom: tile and paint", message: msgEs,
     lines: [
       L("labor", "Quitar azulejo viejo", "Remove old tile", 60, 3),
       L("material", "Azulejo (pie²)", "Tile (sq ft)", 66, 6),
@@ -76,7 +89,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 2, status: "sent", viewed: true,
   },
   {
-    key: "linda_cab", customer: "linda", title: "Kitchen cabinets", message: msgEn,
+    key: "linda_cab", customer: "linda", title: "Kitchen cabinets", otherTitle: "Gabinetes de cocina", message: msgEn,
     lines: [
       L("labor", "Quitar puertas, lijar y desengrasar", "Remove doors, sand and degrease", 1, 900),
       L("material", "Primer y esmalte para gabinetes", "Cabinet primer and enamel", 1, 300),
@@ -85,7 +98,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 7, status: "accepted", viewed: true, answeredDays: 5,
   },
   {
-    key: "sarah_rooms", customer: "sarah", title: "3 bedrooms with ceilings", message: msgEn,
+    key: "sarah_rooms", customer: "sarah", title: "3 bedrooms with ceilings", otherTitle: "3 cuartos con techos", message: msgEn,
     lines: [
       L("material", "Pintura (galón)", "Paint (gallon)", 9, 50),
       L("material", "Cinta, lonas, rodillos y masilla", "Tape, drop cloths, rollers and patching", 1, 120),
@@ -95,7 +108,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 12, status: "accepted", viewed: true, answeredDays: 10,
   },
   {
-    key: "karen_rooms", customer: "karen", title: "2 bedrooms and trim", message: msgEn,
+    key: "karen_rooms", customer: "karen", title: "2 bedrooms and trim", otherTitle: "2 cuartos y molduras", message: msgEn,
     lines: [
       L("material", "Pintura (galón)", "Paint (gallon)", 5, 50),
       L("labor", "Pintura, mano de obra (pie²)", "Painting labor (sq ft)", 300, 2),
@@ -104,7 +117,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 27, status: "accepted", viewed: true, answeredDays: 25,
   },
   {
-    key: "james_ext", customer: "james", title: "Exterior painting and trim", message: msgEn,
+    key: "james_ext", customer: "james", title: "Exterior painting and trim", otherTitle: "Pintura exterior y molduras", message: msgEn,
     lines: [
       L("labor", "Lavar, raspar y resanar", "Wash, scrape and patch", 1, 900),
       L("material", "Pintura exterior (galón)", "Exterior paint (gallon)", 18, 55),
@@ -114,7 +127,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 22, status: "accepted", viewed: true, answeredDays: 20,
   },
   {
-    key: "david_deck", customer: "david", title: "New wood deck, 12 x 16 ft", message: msgEn,
+    key: "david_deck", customer: "david", title: "New wood deck, 12 x 16 ft", otherTitle: "Deck de madera nuevo, 12 x 16 pies", message: msgEn,
     lines: [
       L("material", "Madera tratada, tornillería y concreto", "Pressure-treated lumber, hardware and concrete", 1, 3200),
       L("labor", "Construir deck (pie²)", "Deck construction (sq ft)", 192, 16),
@@ -122,7 +135,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 19, status: "declined", viewed: true, answeredDays: 15,
   },
   {
-    key: "david_stain", customer: "david", title: "Deck wash and stain", message: msgEn,
+    key: "david_stain", customer: "david", title: "Deck wash and stain", otherTitle: "Lavar y teñir el deck", message: msgEn,
     lines: [
       L("labor", "Lavar deck a presión (pie²)", "Deck pressure wash (sq ft)", 300, 1),
       L("material", "Sellador para deck (galón)", "Deck stain (gallon)", 5, 45),
@@ -131,7 +144,7 @@ export const DEMO_ESTIMATES: SeedEstimate[] = [
     sentDays: 18, status: "accepted", viewed: true, answeredDays: 17,
   },
   {
-    key: "james_drywall", customer: "james", title: "Drywall patch and repaint", message: msgEn,
+    key: "james_drywall", customer: "james", title: "Drywall patch and repaint", otherTitle: "Reparar drywall y pintar", message: msgEn,
     lines: [
       L("labor", "Resanar drywall", "Drywall patch and repair", 1, 180),
       L("labor", "Pintar la pared", "Repaint wall", 1, 120),
