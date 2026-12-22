@@ -1777,6 +1777,20 @@ await step("switch-page-public", async () => {
   await see("Switch to Cuadrix");
 });
 
+await step("booking-page-public", async () => {
+  // Opened from social posts by people with no account, so check it signed out.
+  const stranger = await browser.newContext({ ...devices["iPhone 13"] });
+  const p = await stranger.newPage();
+  await p.goto(`${BASE}/cita`, { waitUntil: "networkidle" });
+  await see("Agenda 15 minutos", p);
+  // Google Calendar once brand.bookingUrl is set, WhatsApp until then.
+  const href = await p.getByTestId("booking-main").getAttribute("href");
+  if (!/^https:\/\/(wa\.me|calendar\.app\.google|calendar\.google\.com)\//.test(href ?? "")) throw new Error(`booking button goes to ${href}`);
+  await p.goto(`${BASE}/book`, { waitUntil: "networkidle" });
+  await see("Book 15 minutes", p);
+  await stranger.close();
+});
+
 await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
 await step("settings", async () => { await go("/settings"); await see("Ajustes"); });
 
