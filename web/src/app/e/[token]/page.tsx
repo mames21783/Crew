@@ -8,6 +8,8 @@ import { getPublicEstimate } from "./data";
 import { isDemoToken } from "@/lib/demo-server";
 import { ResponseForm } from "./ResponseForm";
 import { PrintButton } from "./PrintButton";
+import { ListenButton } from "@/components/ListenButton";
+import { estimateSpeech } from "@/lib/page-speech";
 import { formatDay } from "@/lib/dates";
 import { getPublicLogo } from "@/lib/branding";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
@@ -70,6 +72,8 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
       {estimate.preview && fromApp && (
         <CustomerViewBar title={t.customerView} back={t.back} fallback="/estimates" />
       )}
+
+      <ListenButton sentences={estimateSpeech(estimate)} lang={lang} label={words.listenEstimate} stopLabel={words.stopListening} />
 
       <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">
         {estimate.status === "accepted" && (
