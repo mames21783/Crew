@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { ConversationSummary, Speaker } from "@/lib/conversation";
+import { canSpeak, unlockVoice } from "@/lib/device-voice";
+import { useVoiceQueue } from "@/components/useVoiceQueue";
 import { summarizeVisit, translateHeard } from "./conversation-actions";
 
 // The site-visit translator. The phone sits between the owner and the customer:
 // it listens, cuts the talk into short pieces at natural pauses, and shows each
-// piece in both languages. At the end it lists everything the customer asked
+// piece in both languages and says the translation out loud, so nobody has to
+// read. At the end it lists everything the customer asked
 // for, so nothing is left out of the estimate.
 //
 // Two ways to listen, like the voice estimate:
@@ -63,15 +66,20 @@ const STORE = "cuadrix-visit-conversation";
 /** After the phone stops talking, wait this long before listening again (room echo). */
 const AFTER_SPEAK_MS = 400;
 
-/** The best voice the device has for a language: a US or Mexican one first. */
-function voiceFor(target: Lang): SpeechSynthesisVoice | null {
-  if (typeof window === "undefined" || !window.speechSynthesis) return null;
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(target));
-  const prefer = target === "es" ? ["es-us", "es-mx", "es-419"] : ["en-us"];
-  return voices.find((v) => prefer.includes(v.lang.toLowerCase()) && v.localService)
-    ?? voices.find((v) => prefer.includes(v.lang.toLowerCase()))
-    ?? voices[0] ?? null;
+/** The owner turned the voice off on this phone. */
+const VOICE_OFF = "cuadrix-translator-voice-off";
+
+/**
+ * iPhones and iPads: while the microphone is open the voice comes out quiet, and on
+ * iOS 27 talking mutes the microphone for good (WebKit bug 218815). There we close
+ * the microphone while the phone talks and open it again after.
+ */
+function closesMicToTalk(): boolean {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
+
+/** A microphone the phone took away (muted or ended) this long gets opened again. */
+const LOST_MIC_MS = 700;
 
 export function Conversation({
   t,
@@ -91,7 +99,8 @@ export function Conversation({
   /**
    * Phone or video call: the other person is heard from a speaker, so the mic
    * keeps everything (no echo cancelling), and what the owner says is spoken
-   * out loud in the customer's language, for the call to carry.
+   * out loud in the customer's language, for the call to carry. The customer's
+   * words are only shown (saying them would send them back into the call).
    */
   call?: boolean;
   /** Where the conversation is kept until cleared (so a reload doesn't lose it). */
@@ -110,42 +119,43 @@ export function Conversation({
   const endRef = useRef<HTMLDivElement | null>(null);
   const otherLang: Lang = lang === "es" ? "en" : "es";
   // While the phone is talking, the mic would hear it: listening pauses until then.
-  const speaking = useRef(0);
+  const speaking = useRef(false);
   const quietUntil = useRef(0);
-  const [talking, setTalking] = useState(false);
+  const { setMic, say, pump, hush, talking } = useVoiceQueue();
+  const [hasVoice, setHasVoice] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const voiceOnNow = useRef(true);
 
-  const say = (text: string) => {
-    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    if (!synth || !text) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = otherLang === "es" ? "es-US" : "en-US";
-    const v = voiceFor(otherLang);
-    if (v) u.voice = v;
-    u.rate = 0.95;
-    speaking.current += 1;
-    setTalking(true);
-    let finished = false;
-    const done = () => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(guard);
-      speaking.current = Math.max(0, speaking.current - 1);
-      if (speaking.current === 0) {
-        quietUntil.current = performance.now() + AFTER_SPEAK_MS;
-        setTalking(false);
-      }
-    };
-    // Some browsers never say they finished; don't stay deaf if that happens.
-    const guard = setTimeout(done, 4000 + text.length * 120);
-    u.onend = done;
-    u.onerror = done;
-    synth.speak(u);
+  const saidAloud = (l: Pick<Line, "who" | "translation">) => Boolean(l.translation) && (!call || l.who === "owner");
+  const sayLine = (l: Pick<Line, "who" | "translation">) => say(l.translation, l.who === "owner" ? otherLang : lang);
+  /** A new translation: said by itself unless the owner turned the voice off. */
+  const announce = (l: Pick<Line, "who" | "translation">) => {
+    if (saidAloud(l) && voiceOnNow.current) sayLine(l);
+  };
+  const switchVoice = () => {
+    const on = !voiceOn;
+    setVoiceOn(on);
+    voiceOnNow.current = on;
+    if (on) unlockVoice();
+    else hush();
+    try {
+      if (on) localStorage.removeItem(VOICE_OFF);
+      else localStorage.setItem(VOICE_OFF, "1");
+    } catch {}
   };
 
   // Only known in the browser. Keep the conversation if the page reloads.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMode(serverVoice && canRecord() ? "server" : recognitionCtor() ? "browser" : null);
+    setHasVoice(canSpeak());
+    try {
+      // A call only works out loud, so it has no off switch.
+      if (!call && localStorage.getItem(VOICE_OFF)) {
+        setVoiceOn(false);
+        voiceOnNow.current = false;
+      }
+    } catch {}
     try {
       const saved = JSON.parse(sessionStorage.getItem(store) ?? "null") as { lines?: Line[]; summary?: ConversationSummary } | null;
       if (saved?.lines?.length) {
@@ -155,21 +165,18 @@ export function Conversation({
       }
       if (saved?.summary) setSummary(saved.summary);
     } catch {}
-  }, [serverVoice, store]);
+  }, [serverVoice, store, call]);
   useEffect(() => {
     try {
       if (lines.length || summary) sessionStorage.setItem(store, JSON.stringify({ lines, summary }));
       else sessionStorage.removeItem(store);
     } catch {}
   }, [lines, summary, store]);
-  useEffect(() => () => {
-    stopAll.current?.();
-    if (call) window.speechSynthesis?.cancel();
-  }, [call]);
+  useEffect(() => () => stopAll.current?.(), []);
   useEffect(() => {
     // Some browsers load their voices late; asking once makes them ready for the first line.
-    if (call) window.speechSynthesis?.getVoices();
-  }, [call]);
+    if (canSpeak()) window.speechSynthesis.getVoices();
+  }, []);
   useEffect(() => {
     if (listening) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [lines.length, listening]);
@@ -192,30 +199,42 @@ export function Conversation({
         return;
       }
       update(id, { text: data.text, translation: data.translation ?? "", who: data.who ?? "customer", state: data.translation ? "done" : "failed" });
-      if (call && data.who === "owner" && data.translation) say(data.translation);
+      announce({ who: data.who ?? "customer", translation: data.translation ?? "" });
     } catch {
       update(id, { state: "failed" });
     }
   };
 
   const startServer = async () => {
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
+    type Mic = { stream: MediaStream; ctx: AudioContext; analyser: AnalyserNode; lostSince: number };
+    const openMic = async (): Promise<Mic> => {
+      const stream = await navigator.mediaDevices.getUserMedia({
         // On a call the customer's voice comes out of a speaker; echo cancelling would erase it.
         audio: { echoCancellation: !call, noiseSuppression: true, autoGainControl: true },
       });
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctx();
+      void ctx.resume();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      return { stream, ctx, analyser, lostSince: 0 };
+    };
+    const closeMic = (m: Mic | null) => {
+      m?.stream.getTracks().forEach((tr) => tr.stop());
+      void m?.ctx.close();
+    };
+    let open: Mic | null;
+    try {
+      open = await openMic();
     } catch {
       setNote({ kind: "error", text: t.aiMicBlocked });
       return;
     }
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    void ctx.resume();
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 2048;
-    ctx.createMediaStreamSource(stream).connect(analyser);
-    const buf = new Float32Array(analyser.fftSize);
+    // Anything still being said would end up in the first recording.
+    hush();
+    const closeToTalk = closesMicToTalk();
+    const buf = new Float32Array(open.analyser.fftSize);
     const type = recordingType();
 
     let recorder: MediaRecorder | null = null;
@@ -225,8 +244,11 @@ export function Conversation({
     let noise = 0.01;
     let stopped = false;
     let wasMuted = false;
+    // Goes up whenever the microphone closes, so a slow opening that's no longer wanted is dropped.
+    let turn = 0;
 
     const begin = () => {
+      const { stream } = open!;
       const r = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
       const chunks: Blob[] = [];
       const talked = { ms: 0, heardPhone: false };
@@ -253,15 +275,64 @@ export function Conversation({
       if (old?.state === "recording") old.stop();
     };
 
+    /** Send what was heard so far and let go of the microphone. */
+    const release = () => {
+      turn += 1;
+      talked.ms = speech;
+      speech = 0;
+      if (recorder?.state === "recording") recorder.stop();
+      closeMic(open);
+      open = null;
+    };
+    const reopen = async () => {
+      if (open) release();
+      const mine = ++turn;
+      for (const wait of [0, 800]) {
+        await new Promise((ok) => setTimeout(ok, wait));
+        if (stopped || mine !== turn) return;
+        const m = await openMic().catch(() => null);
+        if (stopped || mine !== turn) return closeMic(m);
+        if (m) {
+          open = m;
+          talked = begin();
+          return;
+        }
+      }
+      stopAll.current?.();
+      setNote({ kind: "error", text: t.convMicLost });
+    };
+    setMic({
+      someoneTalking: () => open !== null && !speaking.current && speech > 0 && performance.now() - lastVoice < 500,
+      pause: () => {
+        speaking.current = true;
+        if (closeToTalk) release();
+      },
+      resume: () => {
+        speaking.current = false;
+        quietUntil.current = performance.now() + AFTER_SPEAK_MS;
+        if (closeToTalk) void reopen();
+      },
+    });
+
     const tick = setInterval(() => {
-      analyser.getFloatTimeDomainData(buf);
+      pump();
+      if (!open) return;
+      const [track] = open.stream.getAudioTracks();
+      if (speaking.current || (track && !track.muted && track.readyState === "live")) open.lostSince = 0;
+      else if (!open.lostSince) open.lostSince = performance.now();
+      else if (performance.now() - open.lostSince > LOST_MIC_MS) {
+        release();
+        void reopen();
+        return;
+      }
+      open.analyser.getFloatTimeDomainData(buf);
       let sum = 0;
       for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
       const level = Math.sqrt(sum / buf.length);
       // Follow the background noise slowly, so a loud yard or a quiet kitchen both work.
       noise = level < noise ? level : noise * 0.995 + level * 0.005;
       const now = performance.now();
-      const muted = speaking.current > 0 || now < quietUntil.current;
+      const muted = speaking.current || now < quietUntil.current;
       if (muted) {
         // Send what came before the phone started talking, then throw away what it hears.
         if (!wasMuted) cut();
@@ -294,10 +365,9 @@ export function Conversation({
       stopped = true;
       clearInterval(tick);
       clearTimeout(limit);
-      talked.ms = speech;
-      if (recorder?.state === "recording") recorder.stop();
-      stream.getTracks().forEach((tr) => tr.stop());
-      void ctx.close();
+      if (open) release();
+      setMic(null);
+      speaking.current = false;
       stopAll.current = null;
       setListening(false);
     };
@@ -316,6 +386,16 @@ export function Conversation({
     r.continuous = true;
     r.interimResults = true;
     let ended = false;
+    // While the phone talks, dictation stops, or it would write down the phone's own words.
+    let held = false;
+    const listenAgain = () => {
+      try {
+        r.start();
+        return true;
+      } catch {
+        return false;
+      }
+    };
     r.onresult = (e) => {
       let live = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -326,7 +406,10 @@ export function Conversation({
           const id = nextId.current++;
           setLines((ls) => [...ls, { id, who: speaker, text: said, translation: "", state: "working" }]);
           void translateHeard(said).then(
-            (out) => update(id, out ? { translation: out.translation, state: "done" } : { state: "failed" }),
+            (out) => {
+              update(id, out ? { translation: out.translation, state: "done" } : { state: "failed" });
+              if (out) announce({ who: speaker, translation: out.translation });
+            },
             () => update(id, { state: "failed" }),
           );
         } else live += res[0].transcript;
@@ -335,12 +418,7 @@ export function Conversation({
     };
     r.onend = () => {
       // Phones stop dictation after a quiet moment; keep going until the owner taps Terminar.
-      if (!ended) {
-        try {
-          r.start();
-          return;
-        } catch {}
-      }
+      if (!ended && (held || listenAgain())) return;
       setListening(false);
       setInterim("");
     };
@@ -354,20 +432,33 @@ export function Conversation({
     stopAll.current = () => {
       ended = true;
       r.stop();
+      setMic(null);
       stopAll.current = null;
       setListening(false);
       setInterim("");
     };
-    try {
-      r.start();
-      setListening(true);
-    } catch {
-      setNote({ kind: "error", text: t.aiNoMic });
-    }
+    setMic({
+      someoneTalking: () => false,
+      pause: () => {
+        held = true;
+        r.stop();
+      },
+      resume: () => {
+        setTimeout(() => {
+          held = false;
+          // If it's still stopping, its own onend starts it again.
+          if (!ended) listenAgain();
+        }, AFTER_SPEAK_MS);
+      },
+    });
+    if (listenAgain()) setListening(true);
+    else setNote({ kind: "error", text: t.aiNoMic });
   };
 
   const start = () => {
     setNote(null);
+    // iPhones only talk by themselves after they've talked once from a tap.
+    unlockVoice();
     if (mode === "server") void startServer();
     else startBrowser(who);
   };
@@ -384,13 +475,19 @@ export function Conversation({
     if (!line.text) return;
     update(line.id, { state: "working" });
     void translateHeard(line.text).then(
-      (out) => update(line.id, out ? { translation: out.translation, who: mode === "server" ? out.who : line.who, state: "done" } : { state: "failed" }),
+      (out) => {
+        if (!out) return update(line.id, { state: "failed" });
+        const heardFrom = mode === "server" ? out.who : line.who;
+        update(line.id, { translation: out.translation, who: heardFrom, state: "done" });
+        announce({ who: heardFrom, translation: out.translation });
+      },
       () => update(line.id, { state: "failed" }),
     );
   };
 
   const makeList = () => {
     stopAll.current?.();
+    hush();
     setNote(null);
     startTransition(async () => {
       const res = await summarizeVisit(lines.filter((l) => l.text).map(({ who: w, text, translation }) => ({ who: w, text, translation })));
@@ -404,6 +501,7 @@ export function Conversation({
 
   const clear = () => {
     stopAll.current?.();
+    hush();
     setLines([]);
     setSummary(null);
     setNote(null);
@@ -415,6 +513,7 @@ export function Conversation({
   const heard = lines.filter((l) => l.text || l.state === "working");
   const working = lines.some((l) => l.state === "working");
   const lastId = heard.at(-1)?.id;
+  const lastSaid = heard.findLast(saidAloud);
   const langName = (l: Lang) => (l === "es" ? "Español" : "English");
 
   return (
@@ -440,7 +539,13 @@ export function Conversation({
         <div className="max-h-[55vh] space-y-2 overflow-y-auto rounded-xl bg-white p-2" aria-live="polite" data-testid="conversation-lines">
           {heard.map((l) => (
             <div key={l.id} className={`rounded-xl px-3 py-2 ${l.who === "owner" ? "ml-6 bg-gray-100" : "mr-6 bg-brand-light"}`}>
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{l.who === "owner" ? t.convYou : t.convCustomer}</p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{l.who === "owner" ? t.convYou : t.convCustomer}</p>
+                {hasVoice && saidAloud(l) && l.id !== lastSaid?.id && (
+                  <button type="button" onClick={() => sayLine(l)} aria-label={t.convSayLine}
+                    className="-my-2 -mr-2 grid h-11 w-11 place-items-center rounded-full text-xl active:bg-black/5">🔊</button>
+                )}
+              </div>
               {l.state === "working" && !l.text ? (
                 <p className="text-sm text-gray-500">{t.convWorking}</p>
               ) : (
@@ -461,10 +566,24 @@ export function Conversation({
           <div ref={endRef} />
         </div>
       )}
-      {listening && (talking
+      {(listening || talking) && (talking
         ? <p className="text-sm font-semibold text-brand-dark">🔊 {t.callSpeaking}</p>
         : <p className="text-sm font-semibold text-brand-dark">● {t.convListening}</p>)}
       {!listening && heard.length === 0 && <p className="text-xs text-gray-500">{t.convTell}</p>}
+
+      {hasVoice && !call && (
+        <div className="grid grid-cols-[1fr_auto] gap-2.5">
+          <button type="button" onClick={() => lastSaid && sayLine(lastSaid)} disabled={!lastSaid || talking} data-testid="say-again"
+            className="rounded-xl bg-brand px-4 py-4 text-lg font-bold text-white active:bg-brand-dark disabled:opacity-40">
+            🔁 {t.convSayAgain}
+          </button>
+          <button type="button" role="switch" aria-checked={voiceOn} aria-label={t.convVoice} onClick={switchVoice} data-testid="voice-switch"
+            className={`rounded-xl border px-4 py-3 text-sm font-bold ${voiceOn ? "border-brand/40 bg-white text-brand-dark" : "border-line bg-gray-100 text-gray-600"}`}>
+            <span className="block text-2xl leading-none" aria-hidden="true">{voiceOn ? "🔊" : "🔇"}</span>
+            {voiceOn ? t.convVoiceOn : t.convVoiceOff}
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2.5">
         <button type="button" onClick={listening ? () => stopAll.current?.() : start} aria-pressed={listening}
