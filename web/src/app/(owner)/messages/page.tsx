@@ -2,6 +2,7 @@ import { requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { isDemoViewer } from "@/lib/demo-server";
 import { whatsappConfigured } from "@/lib/whatsapp";
+import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { after } from "next/server";
@@ -21,7 +22,8 @@ export default async function MessagesPage() {
     <main className="pb-6">
       <AutoRefresh seconds={8} />
       <div className="lg:hidden">
-        <PageHeader title={t.inboxTitle} />
+        <PageHeader title={t.inboxTitle}
+          action={<Link href="/messages/new" className="rounded-full bg-[#25d366] px-3.5 py-2 text-sm font-bold text-white active:bg-[#1da851]">✏️ {t.newMessage}</Link>} />
       </div>
       {!whatsappConfigured && !demo && (
         <p className="mx-4 mb-3 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900 lg:mx-0 lg:mt-16">{t.inboxNotReady}</p>

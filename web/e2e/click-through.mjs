@@ -498,6 +498,29 @@ if (MOCK_TWILIO) {
     await go(`/customers/${customerA}`);
     await see("Resumen TEST: el cliente quiere empezar el lunes");
   });
+  await step("whatsapp-new-message-picks-customer", async () => {
+    await go("/messages");
+    await link(/New message|Mensaje nuevo/);
+    await page.waitForURL(/\/messages\/new/);
+    await page.fill('input[name="q"]', "José");
+    await page.press('input[name="q"]', "Enter");
+    await page.waitForURL(/q=/);
+    await link(/José Prueba/);
+    await page.waitForURL(new RegExp(`/messages/${customerB}$`));
+  });
+  await step("whatsapp-new-message-asks-for-phone", async () => {
+    const [m] = await admin(`business_members?select=business_id&user_id=eq.${ownerId}`, { rest: true });
+    const [c] = await admin("customers", { method: "POST", rest: true, body: { business_id: m.business_id, name: "Nophone Testcustomer", language: "en" } });
+    await go("/messages/new?q=Nophone");
+    await link(/Nophone Testcustomer/);
+    await page.waitForURL(/customer=/);
+    await page.fill("#phone", "123");
+    await tap(/Guardar y abrir el chat|Save and open the chat/);
+    await page.waitForURL(/error=phone/);
+    await page.fill("#phone", "(914) 555-0177");
+    await tap(/Guardar y abrir el chat|Save and open the chat/);
+    await page.waitForURL(new RegExp(`/messages/${c.id}$`));
+  });
   await step("whatsapp-from-customer-page", async () => {
     await go(`/customers/${customerB}`);
     await link(/^WhatsApp$/);
@@ -1417,7 +1440,7 @@ const appears = async (testId) => page.getByTestId(testId).first().waitFor({ sta
     await go("/messages");
     if (!(await appears("inbox-pane"))) throw new Error("no inbox pane on a laptop");
     await see("Elige una conversación");
-    const chat = page.getByTestId("inbox-pane").getByRole("link").first();
+    const chat = page.getByTestId("inbox-pane").locator('a[href^="/messages/"]:not([href="/messages/new"])').first();
     if (await chat.count()) {
       await chat.click();
       await page.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
