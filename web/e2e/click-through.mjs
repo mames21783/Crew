@@ -418,10 +418,19 @@ await step("voice-estimate-ai-draft", async () => {
 });
 
 await step("manual-estimate", async () => {
-  await go(`/estimates/new?customer=${customerB}`);
+  // The customer is picked by hand, not opened from their page.
+  await go("/estimates/new");
   await page.fill("#title", "Cerca TEST manual");
   await page.locator('[id^="d-"]').first().fill("Pintar cerca de madera");
   await page.locator('input[id^="q-"]').first().fill("1");
+  // Saved with the price missing: the customer and the line's kind must stay as picked
+  // (they used to jump back to "Escoge un cliente" and "Trabajo").
+  await page.selectOption("#customer_id", customerB);
+  await page.locator('select[id^="k-"]').first().selectOption("material");
+  await tap(/^Guardar$/);
+  await see("Revisa el precio");
+  if ((await page.inputValue("#customer_id")) !== customerB) throw new Error("the customer was cleared after a missing price");
+  if ((await page.locator('select[id^="k-"]').first().inputValue()) !== "material") throw new Error("the line's kind changed after a missing price");
   await page.locator('input[id^="p-"]').first().fill("800");
   await tap(/^Guardar$/);
   await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
@@ -1216,6 +1225,13 @@ await step("owner-snaps-receipt-and-sees-job-profit", async () => {
 });
 
 await step("expenses-page", async () => {
+  // A total that isn't a number is refused; the job picked for the expense must stay picked.
+  await go("/expenses/new");
+  await page.selectOption("#job_id", jobId);
+  await page.fill("#amount", "abc");
+  await tap(/^Guardar$/);
+  await see("Escribe el total.");
+  if ((await page.inputValue("#job_id")) !== jobId) throw new Error("the job was cleared after a wrong total");
   await go("/expenses");
   await page.getByTestId("expenses-month").waitFor();
   await see("$374.86");
