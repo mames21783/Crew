@@ -122,7 +122,13 @@ export function businessContact(doc: CustomerDoc) {
   return b ? `${b.name}${b.phone ? ` (${formatPhone(b.phone)})` : ""}` : "";
 }
 
-const EVENT_WORDS: Record<"en" | "es", Record<string, string>> = {
+/** A document's title as the owner reads it. Change orders are titled by Cuadrix; an agreement's title is what they typed. */
+export function ownerDocTitle(doc: Pick<CustomerDoc, "kind" | "title">, lang: "en" | "es") {
+  const m = doc.kind === "change_order" && doc.title.match(/^\D+ (\d+) · \D+ #(\d+)$/);
+  return m ? `${customerText[lang].changeOrder} ${m[1]} · ${customerText[lang].estimate} #${m[2]}` : doc.title;
+}
+
+export const EVENT_WORDS: Record<"en" | "es", Record<string, string>> = {
   es: {
     created: "creó el documento", opened: "abrió el documento", consented: "aceptó firmar de forma electrónica",
     initialed: "puso sus iniciales", signed: "firmó", declined: "no lo aceptó", countersigned: "firmó (contrafirma)",

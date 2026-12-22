@@ -6,7 +6,7 @@ import { getViewer } from "@/lib/data";
 import { adminClient } from "@/lib/supabase/admin";
 import { cuadrixFee, stripeFee } from "@/lib/fees";
 import { DEMO_AI_LIMIT, DEMO_DAYS, isDemoEmail } from "@/lib/demo";
-import { DEMO_CHATS, DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_INVOICES, DEMO_JOBS, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
+import { DEMO_CHATS, DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_INVOICES, DEMO_JOBS, DEMO_NOTES, demoTexts, fitDays, lineTotal } from "@/lib/demo-seed";
 import { waPhone } from "@/lib/whatsapp-rules";
 import { spendCeilingReached } from "@/lib/safety";
 import { addDays, todayIso } from "@/lib/schedule";
@@ -84,6 +84,11 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
       description: l.es, description_customer: l.en, quantity: l.qty, unit_price_cents: l.cents,
     })));
     if (itemsError) throw itemsError;
+    // Both languages, so the demo switches with ES/EN. Extra: a demo still opens without it.
+    const { error: textsError } = await db.from("estimate_texts").insert({
+      estimate_id: data.id, business_id: businessId, texts: demoTexts(e, DEMO_CUSTOMERS.find((c) => c.key === e.customer)!.language),
+    });
+    if (textsError) console.error("demo texts failed", textsError.message);
   }
 
   for (const inv of [...DEMO_INVOICES].sort((a, b) => b.createdDays - a.createdDays)) {

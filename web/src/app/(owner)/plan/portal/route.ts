@@ -1,6 +1,7 @@
 import { billingConfigured } from "@/lib/billing";
 import { getMembership } from "@/lib/data";
 import { isDemoViewer } from "@/lib/demo-server";
+import { getLang } from "@/lib/i18n";
 import { siteOrigin } from "@/lib/origin";
 import { stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
@@ -24,7 +25,7 @@ export async function POST() {
     const session = await stripe().billingPortal.sessions.create({
       customer: data.stripe_customer_id,
       return_url: `${origin}/plan`,
-      locale: membership.business.owner_language === "en" ? "en" : "es",
+      locale: await getLang(),
     });
     return Response.redirect(session.url, 303);
   } catch (error) {

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanDemoText, isDemoEmail } from "./demo.ts";
-import { DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_JOBS, DEMO_INVOICES, DEMO_NOTES, DEMO_TRADES, fitDays, lineTotal } from "./demo-seed.ts";
+import { DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_JOBS, DEMO_INVOICES, DEMO_NOTES, DEMO_TRADES, demoTexts, fitDays, lineTotal } from "./demo-seed.ts";
 import { CUSTOMER_SOURCES } from "../config/sources.ts";
 
 test("only demo logins count as demo", () => {
@@ -66,4 +66,21 @@ test("this month's money stays inside the month", () => {
   assert.equal(fitDays(10, new Date(2027, 0, 1)), 0);
   assert.equal(fitDays(10, new Date(2027, 0, 25)), 10);
   assert.equal(fitDays(40, new Date(2027, 0, 3)), 40);
+});
+
+test("every sample estimate reads in both languages", () => {
+  for (const e of DEMO_ESTIMATES) {
+    const customerLang = DEMO_CUSTOMERS.find((c) => c.key === e.customer)!.language;
+    const texts = demoTexts(e, customerLang);
+    assert.equal(texts[customerLang].title, e.title);
+    assert.equal(texts[customerLang].message, e.message);
+    assert.notEqual(texts.es.title, texts.en.title);
+    assert.equal(texts.es.lines.length, e.lines.length);
+    assert.equal(texts.en.lines.length, e.lines.length);
+  }
+  // A job made from an estimate carries its Spanish title, so it switches with the app.
+  for (const j of DEMO_JOBS) {
+    const e = j.estimate && DEMO_ESTIMATES.find((x) => x.key === j.estimate);
+    if (e) assert.equal(j.title, demoTexts(e, "en").es.title);
+  }
 });

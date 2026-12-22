@@ -22,6 +22,7 @@ function builtInNames() {
   };
   Object.values(MATERIALS).forEach(add);
   Object.values(LINE_TEMPLATES).flat().forEach(add);
+  add({ es: "Depósito", en: "Deposit" });
   return names;
 }
 
@@ -48,6 +49,22 @@ export function ownerLine(item: LineLike, texts: EstimateTexts | null | undefine
   if (known) return known;
   if (customerLang === lang && item.description_customer.trim()) return item.description_customer;
   return item.description;
+}
+
+/** An estimate's texts without its lines: for a deposit invoice, whose one line isn't the estimate's first line. */
+export function withoutLines(texts: EstimateTexts | null | undefined): EstimateTexts {
+  const out: EstimateTexts = {};
+  for (const lang of ["es", "en"] as const) if (texts?.[lang]) out[lang] = { ...texts[lang]!, lines: [] };
+  return out;
+}
+
+/**
+ * A job's title in the app's language. A job made from an estimate keeps a copy of its title;
+ * a title the owner changed afterwards stays as they wrote it.
+ */
+export function jobTitle(title: string, texts: EstimateTexts | null | undefined, lang: Lang): string {
+  const copied = (["es", "en"] as const).some((l) => texts?.[l]?.title && norm(texts[l]!.title) === norm(title));
+  return (copied && texts?.[lang]?.title.trim()) || title;
 }
 
 /** What the customer reads for a line. */

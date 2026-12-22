@@ -175,7 +175,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
 
       <section className="mx-4 mt-6 space-y-2">
         <h2 className="text-lg font-bold">{t.docList}</h2>
-        <DocList docs={docs} t={t} />
+        <DocList docs={docs} t={t} lang={lang} />
         {role !== "support" && (
           <Link href={`/documents/new?kind=agreement&customer=${customer.id}`}
             className="flex items-center gap-3 rounded-[14px] border border-dashed border-brand bg-white p-3 active:bg-[#f8faf9]">

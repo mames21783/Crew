@@ -11,7 +11,7 @@ import { readCustomItems, type CustomItem } from "@/lib/custom-items";
 import type { ReportCustomer, ReportEstimate, ReportInvoice } from "@/lib/report";
 import { fillMissingTexts, loadTexts } from "@/lib/bilingual";
 import { isDemoEmail } from "@/lib/demo";
-import { customerLine, ownerLine, ownerWords, readTexts, type EstimateTexts, type Lang } from "@/lib/texts";
+import { customerLine, ownerLine, ownerWords, readTexts, withoutLines, type EstimateTexts, type Lang } from "@/lib/texts";
 import { getLang } from "@/lib/i18n";
 
 /**
@@ -322,19 +322,20 @@ async function localize<T extends Words>(rows: T[], estimateOf: (r: T) => string
   return rows.map((r) => inLang(r, texts.get(estimateOf(r) ?? ""), lang));
 }
 
-/** One estimate or invoice and its lines in the app's language. */
-async function localizeOne<T extends Words, I extends Line>(row: T, estimateId: string | null, items: I[]): Promise<{ row: T; items: I[] }> {
+/** One estimate or invoice and its lines in the app's language. `ownLines`: the lines aren't the estimate's (a deposit). */
+async function localizeOne<T extends Words, I extends Line>(row: T, estimateId: string | null, items: I[], ownLines = false): Promise<{ row: T; items: I[] }> {
   // An estimate saved before both languages were kept gets them the first time the owner opens it.
   const { business, role } = await requireBusiness();
   if ((role === "owner" || role === "office") && !isDemoEmail((await getViewer()).email)) {
     await fillMissingTexts(await createClient(), business.id, estimateId).catch((e) => console.error("fillMissingTexts failed", e));
   }
   const [lang, db] = await Promise.all([getLang(), readDb()]);
-  const texts = estimateId ? (await loadTexts(db, [estimateId])).get(estimateId) : undefined;
+  const saved = estimateId ? (await loadTexts(db, [estimateId])).get(estimateId) : undefined;
+  const texts = ownLines ? withoutLines(saved) : saved;
   const customerLang = row.customers?.language ?? "en";
   return {
     row: inLang(row, texts, lang),
-    // The customer's copy is filled in with what they read, so it can be shown beside the owner's.
+    // The customer's copy is filled in with what they read (the edit form shows it beside the owner's).
     items: items.map((i) => ({ ...i, description: ownerLine(i, texts, lang, customerLang), description_customer: customerLine(i) })),
   };
 }
@@ -520,7 +521,7 @@ export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
     unit_price_cents: Number(i.unit_price_cents),
   })) as InvoiceItem[];
   const invoice = toInvoice<Invoice>(row);
-  const local = await localizeOne(invoice, invoice.estimate_id, items);
+  const local = await localizeOne(invoice, invoice.estimate_id, items, invoice.kind === "deposit");
   return { ...local.row, invoice_items: local.items };
 }
 

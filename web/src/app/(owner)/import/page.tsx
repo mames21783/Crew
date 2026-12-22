@@ -26,7 +26,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/import">)
           {EXPORT_GUIDES.map((g) => (
             <details key={g.id} className="card group">
               <summary className="cursor-pointer list-none font-semibold">
-                <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span> {g.name}
+                <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span> {(lang === "es" && g.nameEs) || g.name}
               </summary>
               <p className="mt-2 text-xs font-bold text-muted uppercase">{t.importHowCustomers}</p>
               <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">

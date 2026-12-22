@@ -9,7 +9,7 @@ import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
-import { businessContact, DOC_FIELDS, docEvents, initialParts, signedMoney, toDoc } from "@/lib/customer-docs";
+import { businessContact, DOC_FIELDS, docEvents, EVENT_WORDS, initialParts, ownerDocTitle, signedMoney, toDoc } from "@/lib/customer-docs";
 import { PageHeader } from "@/components/PageHeader";
 import { SignaturePad } from "@/components/SignaturePad";
 import { DocShare } from "./DocShare";
@@ -26,7 +26,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   if (!data) notFound();
   const doc = toDoc(data);
   const events = await docEvents(db, doc.id);
+  // The message goes out in the customer's language; the screen around the document is in the owner's.
   const w = customerText[doc.language];
+  const mine = customerText[lang];
   const url = `${await siteOrigin()}/s/${doc.public_token}`;
   const customer = doc.customers;
   const firstName = customer?.name.trim().split(/\s+/)[0] ?? "";
@@ -43,7 +45,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
 
   return (
     <main className="space-y-3 pb-6">
-      <PageHeader title={doc.kind === "change_order" ? w.changeOrder : w.agreement}
+      <PageHeader title={doc.kind === "change_order" ? mine.changeOrder : mine.agreement}
         backHref={doc.estimate_id ? `/estimates/${doc.estimate_id}` : `/customers/${doc.customer_id}`} backLabel={t.back} />
 
       <section className={`mx-4 rounded-2xl px-4 py-3 font-semibold ${doc.status === "complete" ? "bg-brand-light text-brand-dark" : doc.status === "signed" || doc.status === "sent" ? "bg-amber-50 text-amber-900" : "bg-gray-100 text-gray-700"}`}>
@@ -61,8 +63,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
       )}
 
       <article className="card mx-4 space-y-3 text-[15px] leading-relaxed">
-        <h2 className="text-lg font-bold">{doc.title}</h2>
+        <h2 className="text-lg font-bold">{ownerDocTitle(doc, lang)}</h2>
         <p className="text-sm text-muted">{customer?.name}{doc.estimates ? ` · ${t.estimateNo}${doc.estimates.number}` : ""}</p>
+        {doc.language !== lang && <p className="rounded-xl bg-page px-3 py-2 text-sm text-muted" data-testid="doc-their-language">🌎 {t.docTheirLanguage}</p>}
         {parts.map((p, i) => (
           <div key={i}>
             <p className="whitespace-pre-wrap">{p}</p>
@@ -75,9 +78,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
         ))}
         {doc.kind === "change_order" && doc.amount_cents !== null && (
           <div className="rounded-xl bg-page p-3">
-            <p className="flex justify-between font-semibold"><span>{w.priceChange}</span><span className="tabular-nums">{signedMoney(doc.amount_cents, doc.language)}</span></p>
+            <p className="flex justify-between font-semibold"><span>{mine.priceChange}</span><span className="tabular-nums">{signedMoney(doc.amount_cents, lang)}</span></p>
             {doc.new_total_cents !== null && (
-              <p className="flex justify-between"><span>{w.newTotal}</span><span className="tabular-nums">{formatMoney(doc.new_total_cents, doc.language)}</span></p>
+              <p className="flex justify-between"><span>{mine.newTotal}</span><span className="tabular-nums">{formatMoney(doc.new_total_cents, lang)}</span></p>
             )}
             {wants.has(0) && (
               <span className={`mt-1 inline-block rounded-lg border px-2 py-0.5 font-serif text-sm italic ${initialed.has(0) ? "border-brand text-brand-dark" : "border-dashed border-amber-400 text-amber-800"}`}>
@@ -129,7 +132,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
         <ul className="mt-2 divide-y divide-line">
           {events.map((e) => (
             <li key={e.id} className="py-1">
-              <span className="text-muted">{stampET(e.created_at, lang)}</span> · {e.actor === "customer" ? customer?.name : business.name}: {e.event}
+              <span className="text-muted">{stampET(e.created_at, lang)}</span> · {e.actor === "customer" ? customer?.name : business.name}: {EVENT_WORDS[lang][e.event] ?? e.event}
               {e.detail ? ` (${e.detail})` : ""} · {deviceLabel(e.user_agent)}
             </li>
           ))}

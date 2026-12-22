@@ -10,6 +10,8 @@ export type ExportGuide = {
   /** Used in links like /cambiate?de=jobber */
   id: string;
   name: string;
+  /** The name in Spanish, when it isn't an app's name. */
+  nameEs?: string;
   customers: Words[];
   prices?: Words[];
 };
@@ -77,7 +79,8 @@ export const EXPORT_GUIDES: ExportGuide[] = [
   },
   {
     id: "contactos",
-    name: "Contactos del teléfono / Phone contacts",
+    name: "Phone contacts",
+    nameEs: "Contactos del teléfono",
     customers: [
       w("Google: entra a contacts.google.com, toca Exportar y elige CSV de Google o vCard.", "Google: go to contacts.google.com, tap Export and pick Google CSV or vCard."),
       w("iPhone: entra a icloud.com/contacts, elige tus clientes y toca Exportar vCard.", "iPhone: go to icloud.com/contacts, pick your customers and tap Export vCard."),
