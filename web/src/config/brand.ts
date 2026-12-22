@@ -19,4 +19,7 @@ export const brand = {
   // Leave empty to show only the email. Michael's cell for the pilot (Dec 20 2026);
   // swap for a Cuadrix business line later.
   contactPhone: "(914) 469-1769",
+  // Michael's Google Calendar booking page, opened from cuadrix.app/cita.
+  // While empty, that page offers WhatsApp instead, so the link always works.
+  bookingUrl: "",
 } as const;
