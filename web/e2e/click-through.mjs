@@ -311,7 +311,27 @@ await step("own-item-in-calculator", async () => {
   if (!lines.includes("Masilla TEST (tubo)")) throw new Error("own item not on the estimate");
 });
 
+// Stand-in for the phone's own voice: keeps what it was asked to say and "finishes" after a while.
+// The silent word that unlocks the voice on iPhones (volume 0) isn't counted.
+const fakeVoice = (on) => on.addInitScript(() => {
+  window.__said = [];
+  let timer = 0;
+  const fake = {
+    speak(u) {
+      if (u.volume === 0) return;
+      window.__said.push(u.text);
+      timer = setTimeout(() => u.onend?.(), window.__voiceMs ?? 1500);
+    },
+    cancel() { clearTimeout(timer); window.__cut = (window.__cut ?? 0) + 1; },
+    getVoices: () => [], speaking: false, pending: false,
+  };
+  Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+});
+const said = (on, text, ms = 15000) => on.waitForFunction((t) => window.__said?.some((s) => s.includes(t)), text, { timeout: ms })
+  .catch(() => { throw new Error(`never said out loud: "${text}"`); });
+
 await step("customer-translator-at-visit", async () => {
+  await fakeVoice(page);
   await go(`/estimates/new?customer=${customerA}`);
   const box = page.getByTestId("conversation");
   await box.getByRole("button", { name: /Empezar/ }).click();
@@ -319,7 +339,28 @@ await step("customer-translator-at-visit", async () => {
   // Its short, regular beeps never pause long enough, so each piece runs the full 10 seconds.
   await see("[ES] I want the living room", page, 30000);
   await see("[EN] Sí, también", page, 30000);
+  // Both sides are said out loud: the customer's words for the owner and the owner's for the customer.
+  await said(page, "[ES] I want the living room");
+  await said(page, "[EN] Sí, también");
+  // The test phone is an iPhone, which closes the microphone to talk: it must be listening again after.
+  const before = await box.getByTestId("conversation-lines").locator("> div").count();
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="conversation-lines"] > div').length > n, before, { timeout: 40000 })
+    .catch(() => { throw new Error("stopped listening after speaking"); });
   await box.getByRole("button", { name: /Pausar/ }).click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="conversation-lines"]')?.innerText.includes("Traduciendo"), null, { timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector('[data-testid="say-again"]').disabled, null, { timeout: 15000 });
+  const count = await page.evaluate(() => window.__said.length);
+  await page.getByTestId("say-again").click();
+  if ((await page.evaluate(() => window.__said.length)) !== count + 1) throw new Error("Repetir didn't say it again");
+  await shot("translator-voice-on");
+  // Voice off: cuts what's being said, and stays off after a reload.
+  await page.getByTestId("voice-switch").click();
+  await see("Sin voz");
+  if (!(await page.evaluate(() => window.__cut))) throw new Error("voice off didn't cut the voice");
+  await page.reload({ waitUntil: "networkidle" });
+  await see("Sin voz");
+  await page.getByTestId("voice-switch").click();
+  await see("Con voz");
   await box.getByRole("button", { name: /Hacer la lista/ }).click();
   await see("Sala en gris claro TEST");
   await see("¿Cuántos pies mide la sala?");
@@ -336,15 +377,6 @@ await step("customer-translator-at-visit", async () => {
 });
 
 await step("translated-call", async () => {
-  // Stand-in for the device's voice: keeps what it was asked to say and "finishes" after 1.5 s.
-  await page.addInitScript(() => {
-    window.__said = [];
-    const fake = {
-      speak(u) { window.__said.push(u.text); setTimeout(() => u.onend?.(), 1500); },
-      cancel() {}, getVoices: () => [], speaking: false, pending: false,
-    };
-    Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
-  });
   await go(`/customers/${customerA}`);
   await page.getByTestId("translated-call").click();
   const twoDevices = page.getByTestId("call-two-devices");
@@ -356,8 +388,7 @@ await step("translated-call", async () => {
   await see("[ES] I want the living room", page, 30000);
   await see("[EN] Sí, también", page, 30000);
   // The owner's words are said out loud in the customer's language…
-  await page.waitForFunction(() => window.__said?.some((t) => t.includes("[EN] Sí, también")), null, { timeout: 10000 })
-    .catch(() => { throw new Error("owner's line wasn't spoken"); });
+  await said(page, "[EN] Sí, también");
   // …the customer's aren't (the call would carry them back), and listening goes on afterwards.
   if (await page.evaluate(() => window.__said.some((t) => t.includes("[ES]")))) throw new Error("customer's line was spoken");
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="conversation-lines"] > div').length >= 4, null, { timeout: 40000 })
@@ -458,6 +489,29 @@ await step("estimate-photo-note", async () => {
   if ((await page.getByPlaceholder(/Nota o medida/).first().inputValue()) !== "Pared del fondo 12 ft 4 in") throw new Error("photo note not saved");
 });
 
+await step("customer-listens-to-estimate", async () => {
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+  const p = await customer.newPage();
+  await fakeVoice(p);
+  await p.addInitScript(() => { window.__voiceMs = 30; });
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await p.getByTestId("listen").click();
+  await said(p, "This is an estimate from");
+  await said(p, "The total is");
+  await said(p, "Accept and sign");
+  // Stop cuts it, and it doesn't go on with the next sentence.
+  await p.evaluate(() => { window.__voiceMs = 5000; });
+  await p.waitForFunction(() => document.querySelector('[data-testid="listen"]').getAttribute("aria-pressed") === "false");
+  await p.getByTestId("listen").click();
+  const count = await p.evaluate(() => window.__said.length);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-listening.png`), fullPage: true });
+  await p.getByTestId("listen").click();
+  await p.waitForTimeout(400);
+  if ((await p.evaluate(() => window.__said.length)) !== count) throw new Error("kept talking after Stop");
+  if ((await p.getByTestId("listen").getAttribute("aria-pressed")) !== "false") throw new Error("still shows Stop");
+  await customer.close();
+});
+
 await step("estimate-photo-on-customer-link", async () => {
   const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
   const p = await customer.newPage();
@@ -525,6 +579,29 @@ if (MOCK_TWILIO) {
     await see("el resumen quedó en las notas");
     await go(`/customers/${customerA}`);
     await see("Resumen TEST: el cliente quiere empezar el lunes");
+  });
+  await step("whatsapp-new-message-picks-customer", async () => {
+    await go("/messages");
+    await link(/New message|Mensaje nuevo/);
+    await page.waitForURL(/\/messages\/new/);
+    await page.fill('input[name="q"]', "José");
+    await page.press('input[name="q"]', "Enter");
+    await page.waitForURL(/q=/);
+    await link(/José Prueba/);
+    await page.waitForURL(new RegExp(`/messages/${customerB}$`));
+  });
+  await step("whatsapp-new-message-asks-for-phone", async () => {
+    const [m] = await admin(`business_members?select=business_id&user_id=eq.${ownerId}`, { rest: true });
+    const [c] = await admin("customers", { method: "POST", rest: true, body: { business_id: m.business_id, name: "Nophone Testcustomer", language: "en" } });
+    await go("/messages/new?q=Nophone");
+    await link(/Nophone Testcustomer/);
+    await page.waitForURL(/customer=/);
+    await page.fill("#phone", "123");
+    await tap(/Guardar y abrir el chat|Save and open the chat/);
+    await page.waitForURL(/error=phone/);
+    await page.fill("#phone", "(914) 555-0177");
+    await tap(/Guardar y abrir el chat|Save and open the chat/);
+    await page.waitForURL(new RegExp(`/messages/${c.id}$`));
   });
   await step("whatsapp-from-customer-page", async () => {
     await go(`/customers/${customerB}`);
@@ -1021,6 +1098,10 @@ await step("final-invoice-shows-before-after", async () => {
   const final = invoices.find((r) => r.kind === "balance");
   if (!final) throw new Error("no final invoice");
   await go(`/i/${final.public_token}`);
+  await page.getByTestId("listen").click();
+  await said(page, "This is the final invoice from");
+  await said(page, "is already taken off", 30000);
+  await page.getByTestId("listen").click();
   const box = page.getByTestId("invoice-job-photos");
   await box.waitFor();
   await see("Before and after"); // Jane reads English
@@ -1560,7 +1641,7 @@ const appears = async (testId) => page.getByTestId(testId).first().waitFor({ sta
     await go("/messages");
     if (!(await appears("inbox-pane"))) throw new Error("no inbox pane on a laptop");
     await see("Elige una conversación");
-    const chat = page.getByTestId("inbox-pane").getByRole("link").first();
+    const chat = page.getByTestId("inbox-pane").locator('a[href^="/messages/"]:not([href="/messages/new"])').first();
     if (await chat.count()) {
       await chat.click();
       await page.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
