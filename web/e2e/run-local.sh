@@ -44,7 +44,7 @@ fi
 
 # A server left over from an earlier run would be tested instead of this code, with its old
 # settings (for example no Twilio stand-in). Stop instead of silently reusing it.
-for port in 3000 4010 4020; do
+for port in 3000 4010 4020 4040; do
   if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then
     echo "Port $port is already in use, probably by an earlier run. Stop it first:"
     echo "  pkill -f 'next dev'; pkill -f e2e/mock-ai.mjs"
@@ -60,7 +60,7 @@ NEXT_PUBLIC_LOGIN_METHODS="$LOGIN_METHODS" ANTHROPIC_API_KEY=mock-key ANTHROPIC_
 GEOAPIFY_API_KEY=mock-key GEOAPIFY_BASE_URL=http://127.0.0.1:4010/v1/geocode/autocomplete \
 DEEPGRAM_API_KEY=mock-key DEEPGRAM_BASE_URL=http://127.0.0.1:4010/v1/listen \
 STRIPE_SECRET_KEY= FOUNDER_EMAILS=founder@cuadrix-test.local CRON_SECRET=e2e-cron-secret \
-TWILIO_ACCOUNT_SID=ACtest TWILIO_AUTH_TOKEN=test-token TWILIO_SMS_READY=1 TWILIO_API_BASE=http://127.0.0.1:4020 TWILIO_CONTENT_BASE=http://127.0.0.1:4020 \
+TWILIO_ACCOUNT_SID=ACtest TWILIO_AUTH_TOKEN=test-token TWILIO_SMS_READY=1 TWILIO_RELAY_URL=ws://127.0.0.1:4040 CALL_RELAY_TEST_PORT=4040 TWILIO_API_BASE=http://127.0.0.1:4020 TWILIO_CONTENT_BASE=http://127.0.0.1:4020 \
 RESEND_API_KEY=re_test RESEND_API_BASE=http://127.0.0.1:4020 \
   setsid npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
 # "npx" starts next-server as a child; stop the whole group, or it keeps serving

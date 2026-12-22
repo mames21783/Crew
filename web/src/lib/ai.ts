@@ -5,6 +5,9 @@ import { clean } from "./env";
 /** The Claude model Cuadrix uses. */
 export const AI_MODEL = "claude-opus-5-5";
 
+/** Live phone calls: the quickest Claude model, because every second of silence counts. */
+export const AI_CALL_MODEL = "claude-haiku-5-5";
+
 const apiKey = clean(process.env.ANTHROPIC_API_KEY, "ANTHROPIC_API_KEY");
 
 /** True when the Claude key is set in the environment (it may still be wrong). */

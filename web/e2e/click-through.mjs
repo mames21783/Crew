@@ -379,6 +379,8 @@ await step("customer-translator-at-visit", async () => {
 await step("translated-call", async () => {
   await go(`/customers/${customerA}`);
   await page.getByTestId("translated-call").click();
+  const twoDevices = page.getByTestId("call-two-devices");
+  if (!(await twoDevices.evaluate((d) => d.open))) await twoDevices.locator("summary").click();
   await see("Cómo se prepara");
   await see("Llamar");
   const box = page.getByTestId("conversation");
@@ -609,6 +611,121 @@ if (MOCK_TWILIO) {
   });
 
   // ---------- Texting (SMS, 0053): opt-in on the customer's page, replies in Mensajes ----------
+  // ---------- Translated phone calls on one phone (Twilio's side is played here) ----------
+  const voice = async (url, params) => {
+    const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
+    const signature = createHmac("sha1", process.env.TWILIO_AUTH_TOKEN || "test-token").update(data).digest("base64");
+    const res = await fetch(url, { method: "POST", headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
+    if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+    return (await res.text()).replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  };
+  const attr = (xml, name) => (xml.match(new RegExp(`${name}="([^"]*)"`)) ?? [])[1];
+  const callsMade = async (kind) => (await twilioSent()).filter((m) => m.call === kind);
+  const until = async (what, fn, ms = 10000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = await fn();
+      if (v) return v;
+      if (Date.now() > end) throw new Error(`waited too long for ${what}`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  };
+  /** One side's live connection, as Twilio opens it from the call's instructions. */
+  const relaySide = async (xml, sid, token) => {
+    const heard = [];
+    const ws = new WebSocket(attr(xml, "url"));
+    let closed = false;
+    ws.onclose = () => { closed = true; };
+    ws.onmessage = (m) => heard.push(JSON.parse(m.data).token);
+    await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error("live connection refused")); });
+    const param = (n) => (xml.match(new RegExp(`<Parameter name="${n}" value="([^"]*)"`)) ?? [])[1];
+    ws.send(JSON.stringify({ type: "setup", callSid: sid, customParameters: { call: param("call"), side: param("side"), token: token ?? param("token") } }));
+    return { heard, ws, isClosed: () => closed, talk: (voicePrompt) => ws.send(JSON.stringify({ type: "prompt", voicePrompt, lang: "x", last: true })), hears: (text) => until(`"${text}"`, () => heard.some((h) => h.includes(text))) };
+  };
+
+  await step("call-one-phone", async () => {
+    await go(`/customers/${customerA}`);
+    await page.getByTestId("translated-call").click();
+    await see("Con un solo teléfono");
+    await page.getByRole("button", { name: "Llamar con traductor" }).click();
+    await see("Tu teléfono está sonando");
+    await shot("call-one-phone-ringing");
+    // 1. The owner's own phone rings, from the Cuadrix number, and asks for a key press.
+    const own = (await callsMade("start")).at(-1);
+    if (own.From !== "+19146476987" || own.To === "+19145550111") throw new Error(`rang ${own.To} first`);
+    const ask = await voice(own.Url, { CallSid: own.sid, CallStatus: "in-progress" });
+    if (!/<Gather/.test(ask) || !ask.includes("marca uno")) throw new Error(ask);
+    // Tapping again while a call is going doesn't start a second one.
+    await page.getByRole("button", { name: "Llamar con traductor" }).click();
+    await see("Ya tienes una llamada");
+    // 2. The key press rings the customer.
+    const ownerXml = await voice(attr(ask, "action"), { CallSid: own.sid, Digits: "1", CallStatus: "in-progress" });
+    const theirs = (await callsMade("start")).at(-1);
+    if (theirs.To !== "+19145550111") throw new Error(`rang ${theirs.To}, not the customer`);
+    const owner = await relaySide(ownerXml, own.sid);
+    owner.talk("bueno bueno"); // still ringing: must not reach the customer
+    // 3. The customer hears the notice first, in their language.
+    const customerXml = await voice(theirs.Url, { CallSid: theirs.sid, CallStatus: "in-progress" });
+    if (!/calling through Cuadrix.*not recorded.*hang up/.test(attr(customerXml, "welcomeGreeting") ?? "") || attr(customerXml, "language") !== "en-US") throw new Error(customerXml);
+    const customer = await relaySide(customerXml, theirs.sid);
+    await owner.hears("contestó");
+    // 4. Each one hears the other, translated, in order.
+    owner.talk("Podemos empezar el lunes a las ocho. El total es $1,200.50 con materiales.");
+    await customer.hears("[EN] Podemos empezar el lunes a las ocho.");
+    await customer.hears("El total es $1,200.50 con materiales.");
+    customer.talk("Monday works for me");
+    await owner.hears("[ES] Monday works for me");
+    if (customer.heard.some((h) => h.includes("bueno"))) throw new Error("heard the owner before answering");
+    if (owner.heard.some((h) => h.includes("[EN]"))) throw new Error("the owner heard their own words");
+    // Someone without the right pass can't listen in.
+    const spy = await relaySide(customerXml, theirs.sid, "0".repeat(64));
+    await until("the stranger to be cut off", spy.isClosed);
+    // 5. The customer hangs up: the owner is told, the call ends, nothing said is kept.
+    await voice(theirs.StatusCallback, { CallSid: theirs.sid, CallStatus: "completed" });
+    const bye = (await callsMade("change")).at(-1);
+    if (bye.sid !== own.sid || !bye.Twiml.includes("colgó")) throw new Error(JSON.stringify(bye));
+    const rows = await admin("phone_calls?customer_phone=eq.%2B19145550111&select=*", { rest: true });
+    if (rows?.length !== 1 || rows[0].status !== "ended" || !rows[0].customer_answered_at) throw new Error(JSON.stringify(rows));
+    const lines = await admin(`call_lines?call_id=eq.${rows[0].id}&select=id`, { rest: true });
+    if (lines.length) throw new Error("words from the call were kept");
+    const cost = await admin(`usage_events?business_id=eq.${rows[0].business_id}&kind=eq.call&select=cost_micros`, { rest: true });
+    if (cost?.length !== 1 || Number(cost[0].cost_micros) !== 168000) throw new Error(`cost ${JSON.stringify(cost)}`);
+    owner.ws.close(); customer.ws.close();
+  });
+
+  await step("call-customer-calls-back", async () => {
+    const incoming = `${BASE}/api/twilio/voice/incoming`;
+    const stranger = await voice(incoming, { From: "+19145550999", To: "+19146476987", CallSid: "CAstranger", CallStatus: "ringing" });
+    if (!stranger.includes("don't have a business") || !stranger.includes("Hangup")) throw new Error(stranger);
+    if ((await fetch(incoming, { method: "POST", body: new URLSearchParams({ From: "+19145550111" }) })).status !== 403) throw new Error("took a call without Twilio's signature");
+    const customerXml = await voice(incoming, { From: "+19145550111", To: "+19146476987", CallSid: "CAcallback1", CallStatus: "ringing" });
+    if (!/Thanks for calling/.test(attr(customerXml, "welcomeGreeting") ?? "")) throw new Error(customerXml);
+    const customer = await relaySide(customerXml, "CAcallback1");
+    const own = (await callsMade("start")).at(-1);
+    const ask = await voice(own.Url, { CallSid: own.sid, CallStatus: "in-progress" });
+    if (!ask.includes("te está llamando")) throw new Error(ask);
+    const owner = await relaySide(await voice(attr(ask, "action"), { CallSid: own.sid, Digits: "1", CallStatus: "in-progress" }), own.sid);
+    await customer.hears("is on the line");
+    customer.talk("Can you come earlier");
+    await owner.hears("[ES] Can you come earlier");
+    await voice(own.StatusCallback, { CallSid: own.sid, CallStatus: "completed" });
+    if (!(await callsMade("change")).some((c) => c.sid === "CAcallback1" && c.Twiml.includes("has ended"))) throw new Error("the customer was left on the line");
+    owner.ws.close(); customer.ws.close();
+    // The customer hangs up while the owner's phone still rings: it stops ringing.
+    await voice(incoming, { From: "+19145550111", To: "+19146476987", CallSid: "CAcallback3", CallStatus: "ringing" });
+    const ringing = (await callsMade("start")).at(-1);
+    const statusRes = await fetch(`${BASE}/api/twilio/voice/status`, { method: "POST", body: new URLSearchParams({ CallSid: "CAcallback3", CallStatus: "completed" }) });
+    if (statusRes.status !== 403) throw new Error("ended a call without Twilio's signature");
+    await voice(`${BASE}/api/twilio/voice/status`, { CallSid: "CAcallback3", CallStatus: "completed" });
+    if (!(await callsMade("change")).some((c) => c.sid === ringing.sid && c.Status === "completed")) throw new Error("the owner's phone kept ringing");
+    // The owner doesn't pick up: the customer is told, and the owner gets a WhatsApp.
+    await voice(incoming, { From: "+19145550111", To: "+19146476987", CallSid: "CAcallback2", CallStatus: "ringing" });
+    const second = (await callsMade("start")).at(-1);
+    await voice(second.StatusCallback, { CallSid: second.sid, CallStatus: "no-answer" });
+    if (!(await callsMade("change")).some((c) => c.sid === "CAcallback2" && c.Twiml.includes("answer right now"))) throw new Error("no answer wasn't told");
+    if (!(await twilioSent()).some((m) => String(m.ContentVariables ?? "").includes("no contestaste"))) throw new Error("the owner wasn't told about the missed call");
+  });
+
   /** A customer's text (SMS), signed the way Twilio signs it. */
   async function customerTexts(from, body, sid) {
     const url = `${BASE}/api/twilio/sms`;

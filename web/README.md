@@ -147,6 +147,22 @@ To turn it on, after Twilio shows the campaign as **Approved**:
 2. Check that +1 914-647-6987 is in that service's **Sender Pool**.
 3. Vercel → Settings → Environment Variables: `TWILIO_SMS_READY` = `1` (Production). Redeploy.
 
+#### Translated phone calls (one phone)
+
+On a customer who speaks the other language: **Llamada con traductor** → **Llamar con traductor**. Cuadrix rings the owner's own cell (the phone in Ajustes) from +1 914-647-6987, they press 1, and Cuadrix calls the customer. Each side talks and hears their own language (Twilio ConversationRelay for the voices, Claude Haiku for the translation). A customer who calls the number back is connected to the owner who was last in touch with them, or picks from a short menu if there are several. If the owner doesn't answer, they get a WhatsApp.
+
+Setup, once:
+
+1. Twilio → **Voice → Settings → Privacy & Security**: accept the **predictive and generative AI/ML features addendum** and save. ConversationRelay doesn't work without it.
+2. Twilio → the number **+1 914-647-6987** → **Voice**: "A call comes in" = Webhook `https://cuadrix.app/api/twilio/voice/incoming` (POST), and "Call status changes" = `https://cuadrix.app/api/twilio/voice/status` (POST). Save.
+
+Good to know:
+
+- Every call starts with a notice in the customer's language: who is calling, that a computer turns the call into text to translate it, that it isn't recorded, and that they can hang up. Don't remove it: some states need everyone's consent.
+- Nothing that was said is kept. `phone_calls` has who, when and how long; `call_lines` holds each sentence only until it's spoken (migration `0055_translated_calls.sql`).
+- It costs about 17¢ a minute (two calls at 1.4¢ and two live translators at 7¢, plus Claude). It counts toward the hidden safety ceiling. Calls stop at 25 minutes.
+- The live connection uses Vercel's WebSockets (Fluid compute, on by default) and lasts 5 minutes at a time; Twilio reconnects by itself.
+
 ### 12. Customers sign on the phone
 
 In Supabase → SQL Editor, run `web/supabase/migrations/0018_customer_signatures.sql` once (after 0017), in the real project and in **cuadrix-test**.

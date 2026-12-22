@@ -11,6 +11,9 @@ export const AI_PRICE_PER_MTOK = {
   cacheWrite: 5.0,
 };
 
+/** Claude Haiku 5.5, used for live phone calls (list price for short prompts, Dec 2026). */
+export const AI_CALL_PRICE_PER_MTOK: typeof AI_PRICE_PER_MTOK = { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 };
+
 /** Deepgram Nova-3 multilingual, pay as you go, per minute of audio. */
 export const VOICE_PRICE_PER_MINUTE = 0.0092;
 
@@ -22,14 +25,14 @@ export type AiUsage = {
 };
 
 /** What one Claude call cost, in micros. */
-export function aiCostMicros(usage: AiUsage): number {
+export function aiCostMicros(usage: AiUsage, price = AI_PRICE_PER_MTOK): number {
   const n = (v: number | null | undefined) => Math.max(0, Number(v ?? 0) || 0);
   // Price per token in micros = $/MTok (1e6 micros per dollar / 1e6 tokens).
   return Math.round(
-    n(usage.input_tokens) * AI_PRICE_PER_MTOK.input +
-      n(usage.output_tokens) * AI_PRICE_PER_MTOK.output +
-      n(usage.cache_read_input_tokens) * AI_PRICE_PER_MTOK.cacheRead +
-      n(usage.cache_creation_input_tokens) * AI_PRICE_PER_MTOK.cacheWrite,
+    n(usage.input_tokens) * price.input +
+      n(usage.output_tokens) * price.output +
+      n(usage.cache_read_input_tokens) * price.cacheRead +
+      n(usage.cache_creation_input_tokens) * price.cacheWrite,
   );
 }
 
