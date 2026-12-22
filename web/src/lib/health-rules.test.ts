@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { digestLine, errorFingerprint, isNoise, newlyQuiet, normalizeMessage, topFrame, weekOf, weeklyValues, worthSending } from "./health-rules.ts";
+import { backupTrouble, digestLine, errorFingerprint, isNoise, newlyQuiet, normalizeMessage, topFrame, weekOf, weeklyValues, worthSending } from "./health-rules.ts";
 
 test("noise is not an app bug", () => {
   assert.ok(isNoise("ResizeObserver loop completed with undelivered notifications."));
@@ -38,6 +38,21 @@ test("the daily note to Michael", () => {
     digestLine({ quiet: [{ name: "Rivera Painting", days: 6 }], newProblems: 2, newErrors: 1 }),
     "1 owner quiet 5+ days: Rivera Painting (6 days) · 2 new problem reports · 1 app error to look at",
   );
+});
+
+test("a missing or untested backup reaches Michael", () => {
+  const now = new Date("2026-12-24T14:00:00Z");
+  const ok = { saved_at: "2026-12-24T07:30:00Z", restore_tested_at: "2026-12-24T07:36:00Z", warning: "" };
+  const before = { saved_at: "2026-12-23T07:30:00Z", restore_tested_at: "2026-12-23T07:36:00Z", warning: "" };
+  assert.equal(backupTrouble([], now), ""); // not set up yet
+  assert.equal(backupTrouble([before, ok], now), "");
+  assert.equal(backupTrouble([before], now), "Last night's backup is missing. The newest copy is from Dec 23");
+  // GitHub started the night before's job hours late: last night's is still noticed.
+  assert.match(backupTrouble([{ ...before, saved_at: "2026-12-23T13:00:00Z" }], now), /missing/);
+  assert.equal(backupTrouble([before, { ...ok, restore_tested_at: null }], now), ""); // one bad practice night
+  assert.match(backupTrouble([{ ...ok, restore_tested_at: null }], now), /practice restore/);
+  assert.equal(backupTrouble([{ ...ok, warning: "Old copies are not being erased." }], now), "Old copies are not being erased.");
+  assert.equal(digestLine({ quiet: [], newProblems: 0, newErrors: 1, backup: "Backup missing" }), "Backup missing · 1 app error to look at");
 });
 
 test("Monday summary", () => {

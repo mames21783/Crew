@@ -44,7 +44,7 @@ export async function requestDeletion(_prev: DeleteState, form: FormData): Promi
     }
     await db.from("push_devices").delete().eq("user_id", viewer.id);
     const who = `${membership?.business.name || viewer.email || viewer.phone || viewer.id} (${membership?.role ?? "no business"})`;
-    await sendFounderAlert(`Account deletion requested: ${who}. Delete within 30 days.`, `${publicOrigin()}/founder`).catch(() => false);
+    await sendFounderAlert(`Account deletion requested: ${who}. Delete within 3 days, so the backup copies are gone within 30.`, `${publicOrigin()}/founder`).catch(() => false);
   }
 
   await forgetThisPhone();

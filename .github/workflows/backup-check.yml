@@ -1,0 +1,26 @@
+name: Backup check
+
+# On pull requests that touch the backup or the database structure: back up a throwaway
+# database, erase it, restore it and compare. Uses no secrets and no real data.
+on:
+  pull_request:
+    paths: ["web/supabase/**", ".github/workflows/backup-check.yml", ".github/workflows/nightly-backup.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bash web/supabase/backup/install-pg17.sh
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - run: pipx install 'moto[server]==5.*'
+      - run: bash web/supabase/backup/check.sh

@@ -1,0 +1,102 @@
+name: Nightly backup
+
+# Every night: save an encrypted copy of the live database, photos and files to a private
+# Cloudflare R2 bucket, then open that copy in a throwaway database on this machine to prove
+# it can be restored. Setup and how to restore: web/supabase/backup/README.md.
+#
+# This repo is public, so its logs and artifacts are too. Never upload an artifact here and
+# never print data.
+on:
+  schedule:
+    - cron: "23 7 * * *" # 2:23 AM New York in winter, 3:23 AM in summer
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BACKUP_BUCKET: cuadrix-backups
+
+jobs:
+  ready:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      # Before the one-time setup there is nothing to run at night. If the password disappears
+      # later, the app's morning check reports the missing copy.
+      - id: check
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -n "$PASS" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then echo "::notice::Backups are not set up yet. See web/supabase/backup/README.md."
+          else echo "::error::BACKUP_PASSPHRASE is missing. See web/supabase/backup/README.md."; exit 1; fi
+
+  backup:
+    needs: ready
+    # Only the reviewed code on main may touch the live database.
+    if: needs.ready.outputs.go == 'yes' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the database tools (same version as the live database)
+        run: bash web/supabase/backup/install-pg17.sh
+
+      - name: Save an encrypted copy
+        id: copy
+        env:
+          LIVE_DATABASE_URL: ${{ secrets.LIVE_DATABASE_URL }}
+          BACKUP_SUPABASE_KEY: ${{ secrets.BACKUP_SUPABASE_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_KEY_ID: ${{ secrets.BACKUP_S3_KEY_ID }}
+          BACKUP_S3_SECRET: ${{ secrets.BACKUP_S3_SECRET }}
+        run: node web/supabase/backup/backup.mjs
+
+      - name: Note that the copy is saved
+        env:
+          DB_URL: ${{ secrets.LIVE_DATABASE_URL }}
+          NAME: ${{ steps.copy.outputs.name }}
+          WARNING: ${{ steps.copy.outputs.warning }}
+        run: |
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v name="$NAME" -v warning="$WARNING" <<'SQL'
+          insert into public.backup_runs (name, warning) values (:'name', :'warning');
+          delete from public.backup_runs where saved_at < now() - interval '90 days';
+          SQL
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Start an empty throwaway database
+        run: bash web/supabase/backup/throwaway.sh
+
+      - name: Restore the copy there and check it
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_KEY_ID: ${{ secrets.BACKUP_S3_KEY_ID }}
+          BACKUP_S3_SECRET: ${{ secrets.BACKUP_S3_SECRET }}
+          NAME: ${{ steps.copy.outputs.name }}
+        run: |
+          source /tmp/throwaway.env
+          node web/supabase/backup/restore.mjs "$NAME"
+
+      - name: Note that the restore works
+        env:
+          DB_URL: ${{ secrets.LIVE_DATABASE_URL }}
+          NAME: ${{ steps.copy.outputs.name }}
+        run: |
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v name="$NAME" <<'SQL'
+          update public.backup_runs set restore_tested_at = now() where name = :'name';
+          SQL
