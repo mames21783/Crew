@@ -1,5 +1,8 @@
 import { readDb, requireBusiness } from "@/lib/data";
 import type { Dict, Lang } from "@/lib/dictionary";
+import { previewLine } from "@/lib/chat-view";
+import type { ChatMessage } from "@/lib/inbox";
+import { MEDIA_LABEL, mediaKind } from "@/lib/whatsapp-rules";
 import { formatDay } from "@/lib/dates";
 import { ChevronRightIcon } from "@/components/Icons";
 import Link from "next/link";
@@ -8,7 +11,17 @@ import { ChatLink } from "./ChatLink";
 type Row = {
   id: string; customer_id: string; preview: string; unread: number; last_message_at: string | null;
   customers: { name: string } | { name: string }[] | null;
+  /** Only the last one. */
+  messages: ChatMessage[] | null;
 };
+
+/** The last message in the app's language; the saved preview is in the language the business signed up with. */
+function lastLine(r: Row, lang: Lang) {
+  const m = r.messages?.[0];
+  if (!m) return r.preview;
+  const words = previewLine(m, lang);
+  return words || (m.kind === "media" && m.media_type ? MEDIA_LABEL[lang][mediaKind(m.media_type)] : r.preview);
+}
 
 function when(iso: string | null, lang: Lang) {
   if (!iso) return "";
@@ -26,9 +39,10 @@ function when(iso: string | null, lang: Lang) {
 export async function InboxList({ t, lang, className = "" }: { t: Dict; lang: Lang; className?: string }) {
   const { business } = await requireBusiness();
   const db = await readDb();
-  const { data, error } = await db.from("conversations").select("id, customer_id, preview, unread, last_message_at, customers (name)")
+  const { data, error } = await db.from("conversations").select("id, customer_id, preview, unread, last_message_at, customers (name), messages (*)")
     .eq("business_id", business.id).not("last_message_at", "is", null)
-    .order("last_message_at", { ascending: false }).limit(200);
+    .order("last_message_at", { ascending: false }).limit(200)
+    .order("created_at", { referencedTable: "messages", ascending: false }).limit(1, { referencedTable: "messages" });
   if (error && error.code !== "42P01" && error.code !== "PGRST205") console.error("conversations failed", error.message);
   const rows = (data ?? []) as Row[];
 
@@ -56,7 +70,7 @@ export async function InboxList({ t, lang, className = "" }: { t: Dict; lang: La
                   <span className={`flex-1 truncate ${r.unread > 0 ? "font-bold" : "font-semibold"}`}>{name}</span>
                   <span className="shrink-0 text-xs text-muted">{when(r.last_message_at, lang)}</span>
                 </span>
-                <span className={`block truncate text-sm ${r.unread > 0 ? "font-semibold text-gray-900" : "text-muted"}`}>{r.preview}</span>
+                <span className={`block truncate text-sm ${r.unread > 0 ? "font-semibold text-gray-900" : "text-muted"}`} data-testid="chat-preview">{lastLine(r, lang)}</span>
               </span>
               {r.unread > 0 ? (
                 <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#25d366] px-1.5 text-xs font-bold text-white">{r.unread}</span>

@@ -2123,6 +2123,43 @@ await step("demo-translated-chat", async () => {
     await page.waitForTimeout(500);
   }
 });
+await step("demo-hear-it-matches-its-label", async () => {
+  // Taps the first "Hear it" and returns what was read, and by which voice.
+  const heard = async (label) => {
+    const button = page.getByRole("button", { name: label }).first();
+    const [request] = await Promise.all([page.waitForRequest(/part=speech/), button.click()]);
+    const res = await page.request.get(request.url());
+    if (!res.ok()) throw new Error(`"${label}" answered ${res.status()}`);
+    return (await res.body()).toString();
+  };
+  const chat = page.url();
+  const spanish = await heard("Escuchar en español");
+  if (!/-es: .*(gracias|Quedaron)/i.test(spanish)) throw new Error(`"Escuchar en español" read: ${spanish}`);
+  // Same message with the app in English: its English words, not the Spanish made a moment ago.
+  await go("/home");
+  await page.getByRole("button", { name: "EN" }).first().click();
+  await see("Customers");
+  await page.goto(chat, { waitUntil: "networkidle" });
+  await see("Hear it in English");
+  const english = await heard("Hear it in English");
+  if (!/-en: .*thank/i.test(english)) throw new Error(`"Hear it in English" read: ${english}`);
+  const bubble = await page.locator("li", { has: page.getByTestId("chat-hear") }).first().innerText();
+  // The button may still say "Getting it ready…", so compare with the Spanish text instead.
+  if (!bubble.includes("thank you") || bubble.indexOf("thank you") > bubble.indexOf("gracias")) throw new Error(`the English isn't on top: ${bubble}`);
+  // Sarah wrote in English: the Spanish underneath is the translation, not "what they wrote".
+  if (!/in spanish/i.test(bubble) || /what they wrote/i.test(bubble)) throw new Error(`wrong label under the message: ${bubble}`);
+  // What the owner sent is in English on top too, with their own words underneath.
+  const sent = await page.locator("li", { hasText: "Le mando el precio" }).first().innerText();
+  if (!/^I'll send you the price[\s\S]*you wrote[\s\S]*Le mando el precio/i.test(sent.trim())) throw new Error(`sent message isn't in English first: ${sent}`);
+  await shot("demo-chat-english");
+  await go("/messages");
+  const previews = await page.getByTestId("chat-preview").allInnerTexts();
+  if (previews.length < 2 || previews.some((p) => /[¿¡áéíóúñ]/.test(p))) throw new Error(`list previews not in English: ${previews.join(" | ")}`);
+  await shot("demo-list-english");
+  await go("/home");
+  await page.getByRole("button", { name: "ES" }).first().click();
+  await see("Clientes");
+});
 await step("demo-back-to-owner", async () => {
   await tap(/Volver a mi cuenta/);
   await page.waitForURL(/\/home/);

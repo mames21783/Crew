@@ -102,12 +102,15 @@ http.createServer((req, res) => {
     return;
   }
   // Stand-in for Deepgram speech-to-text: the customer and the owner take turns.
-  // Stand-in for Deepgram text-to-speech (a message read out loud): a few bytes of "mp3".
+  // Stand-in for Deepgram text-to-speech (a message read out loud): a few bytes of "mp3"
+  // that say which voice read which words.
   if (req.method === "POST" && req.url?.startsWith("/v1/speak")) {
-    req.resume();
+    const parts = [];
+    req.on("data", (c) => parts.push(c));
     req.on("end", () => {
+      const voice = new URL(req.url, "http://x").searchParams.get("model");
       res.writeHead(200, { "content-type": "audio/mpeg" });
-      res.end(Buffer.from("ID3 mock speech"));
+      res.end(Buffer.from(`ID3 mock speech ${voice}: ${JSON.parse(Buffer.concat(parts).toString()).text}`));
     });
     return;
   }
