@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireFounder } from "@/lib/founder";
+import { KeepList } from "../KeepList";
 import { updateProblem } from "../actions";
 import { Notice, dateTime } from "../ui";
 
@@ -90,12 +91,12 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
       {reports.length === 0 ? (
         <p className="card text-sm text-muted">{status === "new" ? "No new problems. 🎉" : "Nothing here."}</p>
       ) : (
-        <ul className="space-y-3" data-testid="problem-list">
-          {reports.map((r) => {
+        <KeepList key={status} testId="problem-list" items={reports.map((r) => {
             const shot = links.get(r.screenshot_path);
             const photo = links.get(r.photo_path);
-            return (
-              <li key={r.id} className="card space-y-2.5" data-testid="problem-item">
+            return {
+              id: r.id, testId: "problem-item", className: "card space-y-2.5", node: (
+              <>
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${BADGE[r.status] ?? ""}`}>{TABS.find((t) => t.key === r.status)?.label ?? r.status}</span>
                   {r.business_id ? (
@@ -158,10 +159,10 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
                     <button className="f-btn-light">Save answer</button>
                   </div>
                 </form>
-              </li>
-            );
-          })}
-        </ul>
+              </>
+              ),
+            };
+          })} />
       )}
     </main>
   );

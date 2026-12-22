@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireFounder } from "@/lib/founder";
+import { KeepList } from "../KeepList";
 import { setErrorStatus } from "../actions";
 import { Notice, ago, dateTime } from "../ui";
 
@@ -60,9 +61,9 @@ export default async function ErrorsPage({ searchParams }: PageProps<"/founder/e
       {errors.length === 0 ? (
         <p className="card text-sm text-muted">{status === "new" ? "No new errors. 🎉" : "Nothing here."}</p>
       ) : (
-        <ul className="space-y-3" data-testid="error-list">
-          {errors.map((e) => (
-            <li key={e.id} className="card space-y-2" data-testid="error-item">
+        <KeepList key={status} testId="error-list" items={errors.map((e) => ({
+          id: e.id, testId: "error-item", className: "card space-y-2", node: (
+            <>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${e.source === "server" ? "bg-purple-100 text-purple-900" : "bg-sky-100 text-sky-900"}`}>
                   {e.source === "server" ? "Server" : "Phone"}
@@ -92,9 +93,9 @@ export default async function ErrorsPage({ searchParams }: PageProps<"/founder/e
                 {e.status !== "ignored" && <button name="status" value="ignored" className="f-btn-light">Ignore (not a bug)</button>}
                 {e.status !== "new" && <button name="status" value="new" className="f-btn-light">Back to New</button>}
               </form>
-            </li>
-          ))}
-        </ul>
+            </>
+          ),
+        }))} />
       )}
     </main>
   );

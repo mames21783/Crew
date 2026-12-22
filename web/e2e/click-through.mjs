@@ -2417,6 +2417,23 @@ if (FOUNDER_EMAIL) {
     await go("/founder/errors?status=fixed");
     await see("PRUEBA crash");
   });
+  // A second tap in the same spot must not close the next card.
+  await step("hq-fixed-twice-closes-one-error", async () => {
+    const soon = Date.now() + 60_000; // newest, so they are the top two cards
+    await admin("app_errors", { method: "POST", rest: true, body: [1, 2].map((n) => ({
+      fingerprint: `double-tap-${run}-${n}`, source: "phone", message: `DOUBLE ${run} card ${n}`, last_seen: new Date(soon - n * 1000).toISOString(),
+    })) });
+    await go("/founder/errors");
+    const card = page.getByTestId("error-item").filter({ hasText: `DOUBLE ${run} card 1` });
+    const button = await card.getByRole("button", { name: /Fixed/ }).boundingBox();
+    const tapSpot = () => page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+    await tapSpot();
+    await card.getByText("Done, moved to its tab").waitFor();
+    await tapSpot();
+    await page.waitForTimeout(1500);
+    const rows = await admin(`app_errors?select=message,status&fingerprint=like.double-tap-${run}*&order=message`, { rest: true });
+    if (rows.map((r) => r.status).join() !== "fixed,new") throw new Error(`expected fixed,new but got ${rows.map((r) => r.status).join()}`);
+  });
 }
 
 // ---------- Store app (App Store / Google Play shell) and "Delete my account" ----------

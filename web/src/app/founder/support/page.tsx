@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireFounder } from "@/lib/founder";
+import { KeepList } from "../KeepList";
 import { replyToTicket, setTicketStatus } from "../actions";
 import { Notice, dateTime } from "../ui";
 
@@ -50,9 +51,9 @@ export default async function SupportPage({ searchParams }: PageProps<"/founder/
       {tickets.length === 0 ? (
         <p className="card text-sm text-muted">{status === "open" ? "No one is waiting. 🎉" : "Nothing here."}</p>
       ) : (
-        <ul className="space-y-3">
-          {tickets.map((t) => (
-            <li key={t.id} className="card space-y-2">
+        <KeepList key={status} items={tickets.map((t) => ({
+          id: t.id, className: "card space-y-2", node: (
+            <>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <Link href={`/founder/owners/${t.business_id}`} className="font-bold text-brand">{t.businesses?.name ?? "Deleted business"}</Link>
                 <span className="text-xs text-muted">
@@ -79,9 +80,9 @@ export default async function SupportPage({ searchParams }: PageProps<"/founder/
                   )}
                 </div>
               </form>
-            </li>
-          ))}
-        </ul>
+            </>
+          ),
+        }))} />
       )}
     </main>
   );
