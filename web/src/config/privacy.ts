@@ -78,7 +78,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Anthropic (Claude)",
         does: "IA que prepara borradores de presupuestos y traduce los mensajes y las conversaciones con sus clientes",
-        gets: "Lo que usted escribe o dice para ese presupuesto, cada mensaje que hay que traducir y, si usa el traductor en la visita o en una llamada, el texto de lo que dicen usted y su cliente. No se usa para entrenar su IA.",
+        gets: "Lo que usted escribe o dice para ese presupuesto o para llenar los datos de un cliente (como su nombre, teléfono y dirección), cada mensaje que hay que traducir y, si usa el traductor en la visita o en una llamada, el texto de lo que dicen usted y su cliente. No se usa para entrenar su IA.",
       },
       {
         name: "Deepgram",
@@ -192,7 +192,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Anthropic (Claude)",
         does: "AI that drafts estimates and translates messages and conversations with your customers",
-        gets: "What you type or say for that estimate, each message that needs translating and, if you use the translator at a visit or on a call, the text of what you and your customer say. It is not used to train their AI.",
+        gets: "What you type or say for that estimate or to fill in a customer's details (like their name, phone and address), each message that needs translating and, if you use the translator at a visit or on a call, the text of what you and your customer say. It is not used to train their AI.",
       },
       {
         name: "Deepgram",

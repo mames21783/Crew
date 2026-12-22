@@ -428,6 +428,70 @@ await step("manual-estimate", async () => {
   await see("$800");
 });
 
+// Tap Talk, let the fake microphone beep for a second, tap again.
+const sayIt = async (box) => {
+  await box.getByRole("button", { name: "Hablar" }).click();
+  await page.waitForTimeout(1200);
+  await box.getByRole("button", { name: "Listo, ya lo dije" }).click();
+};
+
+await step("add-customer-by-voice", async () => {
+  await go("/customers/new");
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  const box = page.getByTestId("voice-customer");
+  await sayIt(box);
+  await said(page, "Nombre: Marta Voz TEST");
+  await said(page, "9 1 4, 5 5 5, 0 1 6 6");
+  await said(page, "toca Guardar");
+  if ((await page.inputValue("#name")) !== "Marta Voz TEST" || (await page.inputValue("#phone")) !== "(914) 555-0166") throw new Error("form not filled in");
+  if (!(await page.locator('input[name="language"][value="es"]').isChecked()) || !(await page.locator('input[name="source"][value="facebook"]').isChecked())) throw new Error("language or source not chosen");
+  // Half an address: the full ones it could be are offered.
+  await page.getByRole("option", { name: "12 Main Street, White Plains, NY 10601" }).click();
+  await shot("voice-customer-filled");
+  // Fix only the phone, by voice.
+  await sayIt(box);
+  await said(page, "0 1 7 7");
+  if ((await page.inputValue("#phone")) !== "(914) 555-0177" || (await page.inputValue("#name")) !== "Marta Voz TEST" || !(await page.inputValue("#address")).includes("10601")) throw new Error("the fix changed something else");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+  await see("Marta Voz TEST");
+  await admin(`customers?id=eq.${page.url().split("/").pop()}`, { method: "DELETE", rest: true });
+});
+
+await step("change-estimate-by-voice", async () => {
+  await go(`/estimates/new?customer=${customerB}`);
+  if (await page.getByTestId("voice-change").count()) throw new Error("nothing to change yet");
+  await page.fill("#title", "Cerca VOZ TEST");
+  await page.locator('[id^="d-"]').first().fill("Pintar cerca");
+  await page.locator('input[id^="p-"]').first().fill("800");
+  await page.fill("#tax_percent", "0");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop();
+  await go(`/estimates/${id}/edit`);
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  const box = page.getByTestId("voice-change");
+  await sayIt(box);
+  await said(page, "precio 900 dólares");
+  await said(page, "Agregué Pintar la puerta TEST");
+  await said(page, "Descuento: 10 por ciento");
+  await said(page, "El nuevo total es 900 dólares"); // (900 + 2 x 50) less 10%
+  await shot("voice-change-applied");
+  await box.getByRole("button", { name: /Deshacer/ }).click();
+  await said(page, "Quedó como estaba antes");
+  if ((await page.locator('input[id^="p-"]').first().inputValue()) !== "800.00" || (await page.inputValue("#discount_value")) !== "" || (await page.locator('[id^="d-"]').count()) !== 1) throw new Error("undo didn't bring it back");
+  await sayIt(box);
+  await page.waitForFunction(() => document.querySelectorAll('[id^="d-"]').length === 2);
+  // Nothing is saved until the owner taps Save.
+  const [untouched] = await admin(`estimates?select=total_cents&id=eq.${id}`, { rest: true });
+  if (untouched.total_cents !== 80000) throw new Error("saved without tapping Guardar");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  const [after] = await admin(`estimates?select=total_cents&id=eq.${id}`, { rest: true });
+  if (after.total_cents !== 90000) throw new Error(`total ${after.total_cents}`);
+  await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
+});
+
 // Too few details for the voice draft, then the owner types the lines: the customer must still get
 // a title that names the work and a note that doesn't promise an estimate later.
 await step("vague-draft-still-reads-right", async () => {

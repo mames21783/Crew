@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { canSpeak, playOutLoud, speakOnDevice } from "@/lib/device-voice";
+import { canSpeak, micAllowed, playOutLoud, speakOnDevice } from "@/lib/device-voice";
 
 const never = () => () => {};
 /** Only one button on the page talks at a time. */
@@ -33,6 +33,7 @@ export function ListenButton({ sentences, lang, label, stopLabel, small = false 
       cut.current = null;
       c?.();
       setPlaying(false);
+      micAllowed();
     };
     window.addEventListener("pagehide", quiet);
     return () => {
@@ -51,6 +52,7 @@ export function ListenButton({ sentences, lang, label, stopLabel, small = false 
       if (n > 0 && !cut.current) return; // stopped
       if (n >= sentences.length) {
         cut.current = null;
+        micAllowed();
         setPlaying(false);
         return;
       }

@@ -14,6 +14,7 @@ export function AddressInput({
   placeholder,
   maxLength,
   describedBy,
+  fill,
 }: {
   id: string;
   name: string;
@@ -21,6 +22,8 @@ export function AddressInput({
   placeholder?: string;
   maxLength?: number;
   describedBy?: string;
+  /** An address the owner said out loud: goes in the box, with the full addresses it could be. */
+  fill?: { text: string; n: number };
 }) {
   const [value, setValue] = useState(defaultValue ?? "");
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -58,6 +61,16 @@ export function AddressInput({
       ctrl.abort();
     };
   }, [value]);
+
+  const filled = useRef(0);
+  useEffect(() => {
+    if (!fill || fill.n === filled.current) return;
+    filled.current = fill.n;
+    // Already complete with its ZIP: nothing to suggest.
+    typed.current = !/\b\d{5}(-\d{4})?$/.test(fill.text.trim());
+    setValue(fill.text);
+    setOpen(typed.current);
+  }, [fill]);
 
   function pick(s: string) {
     typed.current = false;

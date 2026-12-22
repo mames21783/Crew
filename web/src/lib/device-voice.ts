@@ -50,6 +50,15 @@ export function playOutLoud() {
   } catch {}
 }
 
+/** Before opening the microphone, and once a page is done talking: "playback" above would keep the microphone closed. */
+export function micAllowed() {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (!session) return;
+  try {
+    session.type = "auto";
+  } catch {}
+}
+
 // Chrome can drop an utterance nobody holds, and then never says it finished.
 const holding = new Set<SpeechSynthesisUtterance>();
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
@@ -13,11 +13,15 @@ import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/li
 import { Calculator, lineName } from "./Calculator";
 import { customLabel, findCustom, type CustomItem } from "@/lib/custom-items";
 import { AiDraft } from "./AiDraft";
+import { VoiceCommand, type VoiceAnswer } from "@/components/VoiceCommand";
+import { applyLineChanges } from "@/lib/voice-forms";
+import { spokenMoney } from "@/lib/speakable";
+import { hearEstimateChange } from "../voice-actions";
 import { Conversation } from "./Conversation";
 import type { ConversationSummary } from "@/lib/conversation";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
-import { builtInLine, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
+import { builtInLine, isEmptyRow, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type Row = ItemInput & { key: number; pack?: string; fromDraft?: boolean };
@@ -252,12 +256,67 @@ export function EstimateForm({
   const remove = (key: number) =>
     setRows((all) => (all.length > 1 ? all.filter((r) => r.key !== key) : [emptyRow()]));
 
-  const priced = rows.map((r) => ({
+  const priceRows = (list: Row[]) => list.map((r) => ({
     quantity: parseQuantity(r.quantity || "1") ?? 0,
     unit_price_cents: parseMoney(r.price) ?? 0,
   }));
-  const discountNumber = Number(discount.replace(/[$,\s%]/g, "")) || 0;
-  const sum = totals(priced, Number(tax.replace(",", ".")) || 0, { kind: discountKind, value: discountNumber });
+  const toNumber = (text: string) => Number(text.replace(/[$,\s%]/g, "")) || 0;
+  const taxNumber = (text: string) => Number(text.replace(",", ".")) || 0;
+  const priced = priceRows(rows);
+  const sum = totals(priced, taxNumber(tax), { kind: discountKind, value: toNumber(discount) });
+
+  // "Say what to change": the lines can change while the owner's words are being read, so use the newest ones.
+  const now = { rows, title, discountKind, discount, tax, taxTouched };
+  const latest = useRef(now);
+  useEffect(() => {
+    latest.current = now;
+  });
+  const [before, setBefore] = useState<typeof now | null>(null);
+  const put = (e: typeof now) => {
+    setRows(e.rows);
+    setTitle(e.title);
+    setDiscountKind(e.discountKind);
+    setDiscount(e.discount);
+    setTax(e.tax);
+    setTaxTouched(e.taxTouched);
+  };
+  const changeBySaying = async (text: string): Promise<VoiceAnswer> => {
+    const seen = latest.current.rows.filter((r) => !isEmptyRow(r));
+    const res = await hearEstimateChange(text, {
+      lines: seen.map((r) => ({ description: r.description, customer: r.description_customer, kind: r.kind, quantity: r.quantity, price: r.price })),
+      title, discount: discount.trim() ? `${discount}${discountKind === "percent" ? "%" : " dollars"}` : "none", tax_percent: tax,
+    });
+    if (!res.ok) return { ok: false, said: [res.problem === "tooShort" ? t.voiceNothing : res.problem === "busy" ? t.aiErrBusy : t.errorGeneric] };
+    const c = res.change;
+    const old = latest.current;
+    const next = { ...old };
+    const lines = applyLineChanges(old.rows, seen.map((r) => r.key), c.lines, { lang, customerLang, customItems, make: () => emptyRow() });
+    const said = [...lines.said];
+    if (said.length) next.rows = lines.rows;
+    if (c.title?.trim() && c.title.trim() !== old.title) {
+      next.title = c.title.trim().slice(0, 160);
+      said.push(t.voiceNewTitle.replace("{title}", () => next.title));
+    }
+    if (c.discount && c.discount.value >= 0 && (c.discount.kind === "amount" || c.discount.value <= 100)) {
+      const value = Math.round(c.discount.value * 100) / 100;
+      next.discountKind = c.discount.kind;
+      next.discount = value ? String(value) : "";
+      if (value) said.push(t.voiceNewDiscount.replace("{discount}", c.discount.kind === "percent" ? `${value} ${lang === "es" ? "por ciento" : "percent"}` : spokenMoney(value * 100, lang)));
+      else if (toNumber(old.discount)) said.push(t.voiceNoDiscount);
+    }
+    if (c.tax_percent !== null && c.tax_percent >= 0 && c.tax_percent <= 30 && c.tax_percent !== taxNumber(old.tax)) {
+      next.tax = String(c.tax_percent);
+      next.taxTouched = true;
+      said.push(t.voiceNewTax.replace("{tax}", next.tax));
+    }
+    if (!said.length) return { ok: false, said: [c.unclear.trim().slice(0, 300) || t.voiceChangeUnclear] };
+    setBefore(old);
+    put(next);
+    const total = totals(priceRows(next.rows), taxNumber(next.tax), { kind: next.discountKind, value: toNumber(next.discount) }).total;
+    said.push(t.voiceNewTotal.replace("{total}", spokenMoney(total, lang)));
+    if (c.unclear.trim()) said.push(c.unclear.trim().slice(0, 300));
+    return { ok: true, said: [...said, t.voiceSaveNow] };
+  };
   const fill = (text: string, hint: TaxHint) => text.replace("{place}", hint.place).replace("{rate}", String(hint.rate));
   const kinds = [
     ["labor", t.kindLabor],
@@ -296,6 +355,16 @@ export function EstimateForm({
         <input id="title" name="title" className="field-input" value={title} onChange={(e) => setTitle(e.target.value)}
           placeholder={t.estimateTitlePh} maxLength={160} autoComplete="off" />
       </div>
+
+      {/* On a new estimate it shows once there's something to change. */}
+      {(before || rows.some((r) => !isEmptyRow(r))) && (
+        <VoiceCommand t={t} lang={lang} serverVoice={serverVoice} title={t.voiceChangeTitle} help={t.voiceChangeHelp}
+          onWords={changeBySaying} testId="voice-change"
+          onUndo={before && (() => {
+            put(before);
+            setBefore(null);
+          })} />
+      )}
 
       <fieldset className="space-y-3">
         <legend className="field-label">{t.lines}</legend>
