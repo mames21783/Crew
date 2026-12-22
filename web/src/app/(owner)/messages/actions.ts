@@ -7,6 +7,8 @@ import { isDemoViewer } from "@/lib/demo-server";
 import { sendFromOwner, type SendOutcome } from "@/lib/inbox";
 import { summarizeConversation } from "@/lib/chat-summary";
 import { siteOrigin } from "@/lib/origin";
+import { normalizePhone } from "@/lib/phone";
+import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { whatsappConfigured } from "@/lib/whatsapp";
 import { markEstimateSent } from "../estimates/actions";
@@ -121,5 +123,25 @@ export async function sendReviewRequest(form: FormData) {
     redirect(`${back}?review=${out.problem}`);
   }
   revalidatePath(back);
+  redirect(`/messages/${customer.id}`);
+}
+
+/** "New message": a customer with no cell number gets one, then the chat opens. */
+export async function addPhoneAndChat(form: FormData) {
+  const { business, role } = await requireBusiness();
+  const id = String(form.get("$customer") ?? "");
+  const raw = String(form.get("phone") ?? "").trim().slice(0, 40);
+  const back = `/messages/new?customer=${encodeURIComponent(id)}`;
+  if (role !== "owner" && role !== "office") redirect("/messages");
+  if (!normalizePhone(raw)) redirect(`${back}&error=phone`);
+  const customer = await getCustomer(id);
+  if (!customer) redirect("/messages/new");
+  const db = await createClient();
+  const { error } = await db.from("customers").update({ phone: raw }).eq("id", customer.id).eq("business_id", business.id);
+  if (error) {
+    console.error("addPhoneAndChat failed", error.message);
+    redirect(`${back}&error=save`);
+  }
+  revalidatePath(`/customers/${customer.id}`);
   redirect(`/messages/${customer.id}`);
 }

@@ -2,6 +2,7 @@ import { readDb, requireBusiness } from "@/lib/data";
 import type { Dict, Lang } from "@/lib/dictionary";
 import { formatDay } from "@/lib/dates";
 import { ChevronRightIcon } from "@/components/Icons";
+import Link from "next/link";
 import { ChatLink } from "./ChatLink";
 
 type Row = {
@@ -36,6 +37,7 @@ export async function InboxList({ t, lang, className = "" }: { t: Dict; lang: La
       <div className={`card text-center ${className}`}>
         <p className="text-3xl" aria-hidden="true">💬</p>
         <p className="mt-2 text-sm text-muted">{t.inboxEmpty}</p>
+        <Link href="/messages/new" className="mt-3 inline-block rounded-full bg-[#25d366] px-5 py-2.5 font-bold text-white active:bg-[#1da851]">✏️ {t.newMessage}</Link>
       </div>
     );
   }
