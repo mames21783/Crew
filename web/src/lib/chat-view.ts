@@ -45,3 +45,12 @@ export function sentView(m: ChatWords & { kind: string }, appLang: Lang): { main
 export function previewLine(m: ChatWords & { kind: string; direction: string }, appLang: Lang): string {
   return (m.direction === "out" ? sentView(m, appLang) : incomingView(m, appLang)).main;
 }
+
+/**
+ * A customer's message with no version in the app's language: they wrote in the language the
+ * business signed up with, so it was never translated, and the app is now in the other one.
+ */
+export function needsAppLanguage(m: ChatWords & { kind: string; direction: string }, appLang: Lang): boolean {
+  return m.direction === "in" && (m.kind === "text" || m.kind === "media") && !!m.body && !m.translation
+    && (m.body_lang === "es" || m.body_lang === "en") && m.body_lang !== appLang;
+}

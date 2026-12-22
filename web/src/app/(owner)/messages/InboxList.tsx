@@ -6,6 +6,9 @@ import { MEDIA_LABEL, mediaKind } from "@/lib/whatsapp-rules";
 import { formatDay } from "@/lib/dates";
 import { ChevronRightIcon } from "@/components/Icons";
 import Link from "next/link";
+import { after } from "next/server";
+import { adminClient } from "@/lib/supabase/admin";
+import { fillAppLanguage, missingAppLanguage } from "@/lib/chat-fill";
 import { ChatLink } from "./ChatLink";
 
 type Row = {
@@ -37,7 +40,7 @@ function when(iso: string | null, lang: Lang) {
  * screen; a laptop shows it beside the open conversation.
  */
 export async function InboxList({ t, lang, className = "" }: { t: Dict; lang: Lang; className?: string }) {
-  const { business } = await requireBusiness();
+  const { business, role } = await requireBusiness();
   const db = await readDb();
   const { data, error } = await db.from("conversations").select("id, customer_id, preview, unread, last_message_at, customers (name), messages (*)")
     .eq("business_id", business.id).not("last_message_at", "is", null)
@@ -45,6 +48,12 @@ export async function InboxList({ t, lang, className = "" }: { t: Dict; lang: La
     .order("created_at", { referencedTable: "messages", ascending: false }).limit(1, { referencedTable: "messages" });
   if (error && error.code !== "42P01" && error.code !== "PGRST205") console.error("conversations failed", error.message);
   const rows = (data ?? []) as Row[];
+  // Last messages with no version in the app's language yet; the list shows them at its next refresh.
+  const admin = adminClient();
+  const missing = rows.flatMap((r) => missingAppLanguage(r.messages ?? [], lang));
+  if (admin && role !== "support" && missing.length) {
+    after(() => fillAppLanguage(admin, business.id, missing, lang).catch((e) => console.error("app language failed", e)));
+  }
 
   if (rows.length === 0) {
     return (
