@@ -7,16 +7,16 @@ test("tiers: 1 = 3 months, 3 = 6, 5 = 12", () => {
 });
 
 test("credit matches the referred plans (Michael's example)", () => {
-  // 3 Solo, 1 Cuadrilla, 1 Empresa: average $65, 12 months = $780.
-  assert.equal(totalCreditCents([2900, 2900, 2900, 7900, 15900]), 78000);
+  // 3 Solo, 1 Cuadrilla, 1 Empresa: average $83, 12 months = $996.
+  assert.equal(totalCreditCents([3900, 3900, 3900, 9900, 19900]), 99600);
 });
 
 test("one Empresa referral earns 3 months of Empresa", () => {
-  assert.equal(totalCreditCents([15900]), 47700);
+  assert.equal(totalCreditCents([19900]), 59700);
 });
 
 test("each referral after 5 adds 2 months of its own plan", () => {
-  assert.equal(totalCreditCents([2900, 2900, 2900, 2900, 2900, 15900]), 12 * 2900 + 2 * 15900);
+  assert.equal(totalCreditCents([3900, 3900, 3900, 3900, 3900, 19900]), 12 * 3900 + 2 * 19900);
 });
 
 test("no referrals, no credit", () => {

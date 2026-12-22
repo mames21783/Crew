@@ -1,5 +1,6 @@
 import "server-only";
 import { LOGO_BUCKET } from "@/lib/branding";
+import { PLANS } from "@/config/plans";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getViewer } from "@/lib/data";
 import { adminClient } from "@/lib/supabase/admin";
@@ -118,7 +119,7 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
   });
   if (payError) console.error("demo payments setup failed", payError.message);
   const { error: planError } = await db.from("subscriptions").upsert({
-    business_id: businessId, plan: "solo", status: "active", price_cents: 2900,
+    business_id: businessId, plan: "solo", status: "active", price_cents: PLANS.solo.priceCents,
     started_at: at(30), current_period_end: new Date(now.getTime() + 14 * DAY).toISOString(),
   }, { onConflict: "business_id" });
   if (planError) console.error("demo plan failed", planError.message);

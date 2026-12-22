@@ -48,13 +48,13 @@ Every plan includes everything, so the price is justified. But a crew owner shou
 
 ## Pricing (decided)
 
-All-inclusive monthly plans (approved Dec 15, 2026):
+All-inclusive monthly plans (updated Dec 22, 2026):
 
 | Plan | Price | Users |
 | --- | --- | --- |
-| Solo | $29/month | 1 |
-| Cuadrilla | $79/month | up to 5 |
-| Empresa | $159/month | up to 15, then $5 per extra user |
+| Solo | $39/month | 1 |
+| Cuadrilla | $99/month | up to 5 |
+| Empresa | $199/month | up to 15, then $5 per extra user |
 
 - Everything is included: WhatsApp and text messages, AI, photos and storage. Cuadrix pays those costs, with no per-message or setup fees and no surprise charges.
 - **Small, transparent card fee.** Cuadrix adds 0.5% on card payments, on top of Stripe's processing fee (passed through at cost). Both are shown upfront before the customer pays.
