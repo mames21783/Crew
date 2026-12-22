@@ -3,23 +3,29 @@
 import { useActionState, useEffect, useState } from "react";
 import { initialsOf } from "@/lib/esign/common";
 import { SignaturePad } from "@/components/SignaturePad";
+import { NameTap } from "@/components/NameTap";
+import { ListenButton } from "@/components/ListenButton";
+import { sentencesOf } from "@/lib/page-speech";
 import { declineDocument, signDocument, type DocSignState } from "./actions";
 
 type Words = Record<"tapToInitial" | "initialed" | "needInitials" | "yourName" | "yourInitials" | "drawSignature" | "drawHint" | "clear"
   | "consentCheck" | "consentNeeded" | "nameNeeded" | "tryAgain" | "signDoc" | "signing" | "declineDoc" | "docThanks" | "docDeclined"
-  | "approveChange" | "priceChange" | "newTotal", string>;
+  | "approveChange" | "priceChange" | "newTotal" | "iAm" | "listenTerms" | "listenPart" | "stopListening", string>;
 
-export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, consent, inPerson, words }: {
+export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, consent, inPerson, words, customer, lang }: {
   token: string; kind: "change_order" | "agreement"; parts: string[]; wants: number[];
   priceChange: string | null; newTotal: string | null; consent: string; inPerson: boolean; words: Words;
+  customer: string; lang: "es" | "en";
 }) {
   const [state, action, pending] = useActionState<DocSignState, FormData>(signDocument, {});
   const [declined, declineAction, declining] = useActionState<DocSignState, FormData>(declineDocument, {});
   // The half-filled form waits in this tab, so leaving and coming back loses nothing.
   const key = `cuadrix:sign:${token}`;
-  const [draft, setDraft] = useState({ name: "", initials: "", touched: false, tapped: {} as Record<number, string>, consent: false });
+  const [draft, setDraft] = useState({ name: "", initials: "", touched: false, tapped: {} as Record<number, string>, consent: false, nameTapped: false });
   const [ready, setReady] = useState(false);
   const { name, initials, touched, tapped } = draft;
+  // For the signing record: the name was filled with the "I am ..." button, not typed.
+  const nameTapped = draft.nameTapped === true && name.trim() === customer.trim();
   const set = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }));
   const setTapped = (f: (t: Record<number, string>) => Record<number, string>) => setDraft((d) => ({ ...d, tapped: f(d.tapped) }));
   useEffect(() => {
@@ -67,6 +73,7 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
       try { sessionStorage.removeItem(key); sessionStorage.removeItem(`${key}:drawn`); } catch { /* fine */ }
     }}>
       <input type="hidden" name="token" value={token} />
+      <input type="hidden" name="name_tapped" value={nameTapped ? "1" : "0"} />
       <input type="hidden" name="in_person" value={inPerson ? "1" : "0"} />
       <input type="hidden" name="initialed" value={JSON.stringify(Object.entries(tapped).map(([part, at]) => ({ part: Number(part), at })))} />
 
@@ -74,6 +81,11 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
         {parts.map((p, i) => (
           <div key={i}>
             <p className="whitespace-pre-wrap">{p}</p>
+            {kind === "agreement" && (
+              <div className="mt-1.5">
+                <ListenButton small sentences={sentencesOf(p)} lang={lang} label={words.listenPart} stopLabel={words.stopListening} />
+              </div>
+            )}
             {kind === "agreement" && wants.includes(i + 1) && initialBox(i + 1, words.tapToInitial)}
           </div>
         ))}
@@ -87,11 +99,18 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
       </article>
 
       <section className="card space-y-3">
+        <NameTap name={customer} label={words.iAm} value={name} onPick={(v) => {
+          onName(v);
+          set({ nameTapped: true });
+        }} />
         <div className="grid grid-cols-[1fr_5.5rem] gap-2">
           <div>
             <label htmlFor="sign_name" className="field-label">{words.yourName}</label>
             <input id="sign_name" name="sign_name" className="field-input" required maxLength={120} autoComplete="name"
-              value={name} onChange={(e) => onName(e.target.value)} />
+              value={name} onChange={(e) => {
+                onName(e.target.value);
+                set({ nameTapped: false });
+              }} />
           </div>
           <div>
             <label htmlFor="initials" className="field-label">{words.yourInitials}</label>
@@ -102,6 +121,7 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
         {name.trim() && <p className="rounded-xl bg-white px-3 py-1 font-serif text-2xl italic" aria-hidden="true">{name}</p>}
         <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} storageKey={`${key}:drawn`} />
         <p className="text-xs leading-relaxed text-muted">{consent}</p>
+        <ListenButton small sentences={sentencesOf(consent)} lang={lang} label={words.listenTerms} stopLabel={words.stopListening} />
         <label className="flex items-start gap-3 text-[15px] font-medium">
           <input type="checkbox" name="consent" required className="mt-1 h-5 w-5 accent-[var(--color-brand)]"
             checked={draft.consent} onChange={(e) => set({ consent: e.target.checked })} />

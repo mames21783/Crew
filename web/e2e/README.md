@@ -25,6 +25,7 @@ It ends with "150 of 150 steps passed" in local mode (fewer in test mode, which 
 - **Listen button.** The customer's estimate and invoice pages, with the same stand-in voice: who it's from, the total and how to accept are said, and Stop stops.
 - **Not covered:** the real voice on a real iPhone (check by hand), real card or bank payments (Stripe), the real microphone and real speech, real WhatsApp delivery, texting/email from the owner's own apps.
 - Each run makes a new owner (`owner-<random>@cuadrix-test.local`), so runs don't collide. Never point it at the real database or the live app; the script refuses `crew-jet-nine`.
+- **Accepting and signing by voice.** The name goes in with one tap, the terms and documents are read out loud, and nothing is signed without the customer's own check mark and initials.
 
 ## Adding a step
 

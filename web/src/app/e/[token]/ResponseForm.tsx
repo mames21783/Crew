@@ -1,16 +1,22 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { respondToEstimate, type RespondState } from "./actions";
 import { SignaturePad } from "@/components/SignaturePad";
+import { NameTap } from "@/components/NameTap";
+import { ListenButton } from "@/components/ListenButton";
+import { sentencesOf } from "@/lib/page-speech";
 
 type Words = Record<
   "acceptTitle" | "yourName" | "accept" | "decline" | "thanksAccepted" | "thanksDeclined" | "nameNeeded" | "tryAgain"
-  | "consentNeeded" | "consentCheck" | "drawSignature" | "drawHint" | "clear",
+  | "consentNeeded" | "consentCheck" | "drawSignature" | "drawHint" | "clear" | "iAm" | "listenTerms" | "stopListening",
   string
 >;
 
-export function ResponseForm({ token, words, disabled, consent }: { token: string; words: Words; disabled: boolean; consent: string }) {
+export function ResponseForm({ token, words, disabled, consent, customer, lang }: {
+  token: string; words: Words; disabled: boolean; consent: string; customer: string; lang: "es" | "en";
+}) {
+  const [name, setName] = useState("");
   const [state, action, pending] = useActionState<RespondState, FormData>(respondToEstimate, {});
   if (state.done) {
     return (
@@ -25,11 +31,14 @@ export function ResponseForm({ token, words, disabled, consent }: { token: strin
       <input type="hidden" name="token" value={token} />
       <div>
         <label htmlFor="name" className="field-label">{words.yourName}</label>
+        <NameTap name={customer} label={words.iAm} value={name} onPick={setName} disabled={disabled} />
         <input id="name" name="name" className="field-input" required maxLength={120}
+          value={name} onChange={(e) => setName(e.target.value)}
           autoComplete="name" disabled={disabled} />
       </div>
       <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} storageKey={`cuadrix:estimate:${token}:drawn`} />
       <p className="text-xs leading-relaxed text-muted">{consent}</p>
+      <ListenButton small sentences={sentencesOf(consent)} lang={lang} label={words.listenTerms} stopLabel={words.stopListening} />
       <label className="flex items-start gap-3 text-[15px] font-medium">
         <input type="checkbox" name="consent" required disabled={disabled} className="mt-1 h-5 w-5 accent-[var(--color-brand)]" />
         <span>{words.consentCheck}</span>

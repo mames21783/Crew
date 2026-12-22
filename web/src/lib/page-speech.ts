@@ -1,4 +1,5 @@
 import { formatDay } from "./dates.ts";
+import { sections } from "./esign/common.ts";
 import { spokenMoney } from "./speakable.ts";
 
 // What the "Listen" button says on the customer's estimate and invoice pages, in
@@ -92,18 +93,83 @@ export function estimateSpeech(e: EstimateFacts): string[] {
       out.push(es ? `Es válido hasta el ${day}.` : `It's good until ${day}.`);
     }
     out.push(...(es ? [
-      "Si quiere seguir adelante, baje en la página, escriba su nombre y marque la casilla.",
+      "Si quiere seguir adelante, baje en la página y toque el botón que tiene su nombre.",
+      "Marque la casilla.",
       "Marcar la casilla quiere decir que acepta firmar de forma electrónica.",
       "Después toque el botón verde, Aceptar y firmar.",
       "Si no lo quiere, toque No, gracias.",
     ] : [
-      "If you want to go ahead, scroll down, type your name and check the box.",
+      "If you want to go ahead, scroll down and tap the button with your name on it.",
+      "Check the box.",
       "Checking the box means you agree to sign electronically.",
       "Then tap the green button, Accept and sign.",
       "If you don't want it, tap Decline.",
     ]));
   }
   return [...out, ...callUs(e.business, lang)];
+}
+
+/** Longer text (terms, an agreement) cut into sentences, so "Stop" works at once and no browser cuts it short. */
+export const sentencesOf = (text: string): string[] =>
+  text.replace(/([.!?;:])\s+/g, "$1\n").split("\n").map((s) => s.trim()).filter(Boolean);
+
+type DocFacts = {
+  kind: "change_order" | "agreement";
+  title: string;
+  body: string;
+  amount_cents: number | null;
+  new_total_cents: number | null;
+  /** How many boxes the customer has to initial. */
+  initials: number;
+  business: { name: string; phone: string };
+  customer: string;
+  lang: Lang;
+};
+
+/** A change order or agreement, read in full (it's what they sign), then how to sign it. */
+export function docSpeech(d: DocFacts): string[] {
+  const es = d.lang === "es";
+  const what = es
+    ? { change_order: "una orden de cambio", agreement: "un acuerdo" }[d.kind]
+    : { change_order: "a change order", agreement: "an agreement" }[d.kind];
+  const out = [
+    ...(d.customer ? [hello(d.customer, d.lang)] : []),
+    es ? `${d.business.name} le envió ${what} para firmar.` : `${d.business.name} sent you ${what} to sign.`,
+    `${short(d.title)}.`,
+    ...sections(d.body).flatMap(sentencesOf),
+  ];
+  if (d.kind === "change_order" && d.amount_cents !== null) {
+    const amount = spokenMoney(d.amount_cents, d.lang);
+    if (d.amount_cents > 0) out.push(es ? `El precio sube ${amount}.` : `The price goes up by ${amount}.`);
+    else if (d.amount_cents < 0) out.push(es ? `El precio baja ${amount}.` : `The price goes down by ${amount}.`);
+    else out.push(es ? "El precio no cambia." : "The price doesn't change.");
+    if (d.new_total_cents !== null) {
+      const total = spokenMoney(d.new_total_cents, d.lang);
+      out.push(es ? `El nuevo total del trabajo es ${total}.` : `The new job total is ${total}.`);
+    }
+  }
+  if (d.initials > 0) {
+    out.push(es
+      ? `Para firmar, primero toque ${d.initials === 1 ? "la caja amarilla" : `las ${d.initials} cajas amarillas`} para poner sus iniciales.`
+      : `To sign, first tap the ${d.initials === 1 ? "yellow box" : `${d.initials} yellow boxes`} to put your initials.`);
+  }
+  out.push(...(es ? [
+    "Después toque el botón que tiene su nombre.",
+    "Marque la casilla. Eso quiere decir que acepta firmar de forma electrónica.",
+    "Al final toque el botón verde, Firmar.",
+    "Si no está de acuerdo, no firme. Toque No estoy de acuerdo.",
+  ] : [
+    "Then tap the button with your name on it.",
+    "Check the box. That means you agree to sign electronically.",
+    "Last, tap the green button, Sign.",
+    "If you don't agree, don't sign. Tap I don't agree.",
+  ]));
+  if (d.business.phone) {
+    out.push(es
+      ? `Si tiene preguntas, toque el número de teléfono al principio de la página para llamar a ${d.business.name}.`
+      : `If you have questions, tap the phone number at the top of the page to call ${d.business.name}.`);
+  }
+  return out;
 }
 
 /** `pay` says which buttons the page shows right now. */

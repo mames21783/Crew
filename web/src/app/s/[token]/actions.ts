@@ -62,10 +62,13 @@ export async function signDocument(_prev: DocSignState, form: FormData): Promise
   }
   const base = { document_id: doc.id, business_id: doc.business_id, actor: "customer", ip, user_agent: userAgent };
   const es = doc.language === "es";
+  // Only changes the wording of the record: either way it's the name they put on it.
+  const tappedName = form.get("name_tapped") === "1" && name === doc.customers?.name.trim().replace(/\s+/g, " ");
+  const nameHow = tappedName ? (es ? "nombre puesto con un toque" : "name filled in with a tap") : (es ? "nombre escrito" : "typed name");
   await db.from("customer_document_events").insert([
     { ...base, event: "consented", detail: inPerson ? (es ? "en persona" : "in person") : "" },
     ...initialed.map((i) => ({ ...base, event: "initialed", detail: `${i.part === 0 ? (es ? "cambio de precio" : "price change") : `${es ? "sección" : "section"} ${i.part}`}, ${initials}` })),
-    { ...base, event: "signed", detail: es ? (png ? "firma dibujada y nombre escrito" : "nombre escrito") : (png ? "drawn signature and typed name" : "typed name") },
+    { ...base, event: "signed", detail: png ? `${es ? "firma dibujada y" : "drawn signature and"} ${nameHow}` : nameHow },
   ]);
   revalidatePath(`/s/${token}`);
   revalidatePath(`/documents/${doc.id}`);

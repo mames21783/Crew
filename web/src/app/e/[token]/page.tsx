@@ -181,11 +181,11 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
             )}
           </>
         ) : (
-          <ResponseForm token={token} disabled={formLocked}
+          <ResponseForm token={token} disabled={formLocked} customer={customer.name} lang={lang}
             consent={esignConsent(lang, `${business.name}${business.phone ? ` (${formatPhone(business.phone)})` : ""}`)} words={{
             acceptTitle: words.acceptTitle, yourName: words.yourName, accept: words.signAndAccept,
             consentNeeded: words.consentNeeded, consentCheck: words.consentCheck, drawSignature: words.drawSignature,
-            drawHint: words.drawHint, clear: words.clear,
+            drawHint: words.drawHint, clear: words.clear, iAm: words.iAm, listenTerms: words.listenTerms, stopListening: words.stopListening,
             decline: words.decline, thanksAccepted: words.thanksAccepted,
             thanksDeclined: words.thanksDeclined, nameNeeded: words.nameNeeded, tryAgain: words.tryAgain,
           }} />
