@@ -2148,7 +2148,14 @@ await step("demo-hear-it-matches-its-label", async () => {
   if (!bubble.includes("thank you") || bubble.indexOf("thank you") > bubble.indexOf("gracias")) throw new Error(`the English isn't on top: ${bubble}`);
   // Sarah wrote in English: the Spanish underneath is the translation, not "what they wrote".
   if (!/in spanish/i.test(bubble) || /what they wrote/i.test(bubble)) throw new Error(`wrong label under the message: ${bubble}`);
+  // What the owner sent is in English on top too, with their own words underneath.
+  const sent = await page.locator("li", { hasText: "Le mando el precio" }).first().innerText();
+  if (!/^I'll send you the price[\s\S]*you wrote[\s\S]*Le mando el precio/i.test(sent.trim())) throw new Error(`sent message isn't in English first: ${sent}`);
   await shot("demo-chat-english");
+  await go("/messages");
+  const previews = await page.getByTestId("chat-preview").allInnerTexts();
+  if (previews.length < 2 || previews.some((p) => /[¿¡áéíóúñ]/.test(p))) throw new Error(`list previews not in English: ${previews.join(" | ")}`);
+  await shot("demo-list-english");
   await go("/home");
   await page.getByRole("button", { name: "ES" }).first().click();
   await see("Clientes");

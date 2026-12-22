@@ -9,7 +9,7 @@ import { smsReady, whatsappConfigured } from "@/lib/whatsapp";
 import { adminClient } from "@/lib/supabase/admin";
 import { NO_WORDS, saveIncomingMedia, translateIncoming, VOICE_BY_TEXT, VOICE_FAILED, VOICE_LATER, type ChatMessage } from "@/lib/inbox";
 import { voiceConfigured } from "@/lib/voice";
-import { incomingView } from "@/lib/chat-view";
+import { incomingView, sentView } from "@/lib/chat-view";
 import { mediaKind, type MediaKind } from "@/lib/whatsapp-rules";
 import { formatDay } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
@@ -28,13 +28,6 @@ function stamp(iso: string, lang: Lang) {
   const d = new Date(iso);
   const time = d.toLocaleTimeString(lang === "es" ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
   return Date.now() - d.getTime() < 20 * 3600 * 1000 ? time : `${formatDay(iso, lang)} · ${time}`;
-}
-
-/** What the owner sent: their own language first; the other version sits underneath, smaller. */
-function sentView(m: ChatMessage, ownerLang: string) {
-  if (m.kind === "estimate" || m.kind === "invoice") return { main: m.translation || m.body, other: m.translation ? m.body : "" };
-  if (m.body_lang && m.body_lang !== ownerLang && m.translation) return { main: m.translation, other: m.body };
-  return { main: m.body, other: m.translation };
 }
 
 /** Why a sent message has no voice note (the owner asked for one). */
@@ -121,7 +114,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
         {messages.map((m) => {
           const out = m.direction === "out";
           const incoming = out ? null : incomingView(m, lang);
-          const { main, other } = incoming ?? sentView(m, ownerLang);
+          const { main, other, translated } = incoming ?? sentView(m, lang);
           const media = m.kind === "media";
           const voice = media && mediaKind(m.media_type) === "voice";
           const waiting = !out && !m.body_lang && !(media && m.media_url);
@@ -143,7 +136,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
                 )}
                 {other && (
                   <div className="mt-1.5 border-t border-black/10 pt-1.5 text-[13px] text-gray-600">
-                    <p className="text-[11px] font-semibold tracking-wide uppercase text-gray-500">🌎 {out ? t.chatTheyRead : !incoming?.translated ? (m.translation_lang === "en" ? t.chatInEn : t.chatInEs) : voice ? t.chatOriginalSaid : t.chatOriginal}</p>
+                    <p className="text-[11px] font-semibold tracking-wide uppercase text-gray-500">🌎 {out ? (translated ? t.chatYouWrote : t.chatTheyRead) : !translated ? (m.translation_lang === "en" ? t.chatInEn : t.chatInEs) : voice ? t.chatOriginalSaid : t.chatOriginal}</p>
                     <p className="whitespace-pre-wrap wrap-anywhere">{other}</p>
                   </div>
                 )}

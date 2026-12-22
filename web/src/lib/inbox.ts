@@ -6,6 +6,7 @@ import { logSpeechUsage, logUsage, logVoiceUsage } from "./usage";
 import { deleteTwilioMedia, fetchTwilioMedia, sendSms, sendWhatsApp, smsReady } from "./whatsapp";
 import { MAX_AUDIO_BYTES, transcribe } from "./voice";
 import { synthesize } from "./speech";
+import { docLine } from "./chat-view";
 import { smsBody } from "./reminder-channels";
 import { smsCostMicros } from "./costs";
 import { textablePhone } from "./sms-consent";
@@ -64,12 +65,6 @@ type OwnerBusiness = { id: string; name: string; owner_language: Lang };
 type ChatCustomer = { id: string; name: string; phone: string; language: Lang };
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name.trim();
-
-/** What the owner's own copy of a sent estimate or invoice says. */
-const docLine = {
-  es: { estimate: (n: number) => `📝 Le mandaste el presupuesto #${n}`, invoice: (n: number) => `🧾 Le mandaste la factura #${n}` },
-  en: { estimate: (n: number) => `📝 You sent estimate #${n}`, invoice: (n: number) => `🧾 You sent invoice #${n}` },
-};
 
 export async function ensureConversation(db: SupabaseClient, businessId: string, customer: ChatCustomer, phone: string): Promise<Conversation> {
   const { data, error } = await db.from("conversations")
