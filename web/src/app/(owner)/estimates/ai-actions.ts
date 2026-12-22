@@ -49,8 +49,8 @@ Rules:
 3. extra_lines are only for work or items that no chosen calculator already covers. Never repeat something a calculator adds. "es" is a short, clean Spanish description for the owner; "en" is a clear, professional English description for a US homeowner. quantity defaults to 1.
 4. Never invent prices. Set unit_price_dollars only when the owner said a price for that line; otherwise null, and the owner fills it in.
 5. to_confirm: up to 4 short questions for the owner about missing details that would change the price, written in the owner's app language given with the job (Spanish in tú form, or English). Empty if nothing important is missing.
-6. title: a short job title (max 8 words) in the owner's app language. Cuadrix puts it in the customer's language when the estimate is saved.
-7. message: one or two friendly, professional sentences from the business to the customer, in the owner's app language (Cuadrix puts it in the customer's language when saved). No prices, no dates and no promises the owner didn't make.
+6. title: a short job title (max 8 words) in the owner's app language. Cuadrix puts it in the customer's language when the estimate is saved. Name the work itself, never something like "New estimate". If you can't tell what the work is, return an empty title.
+7. message: one or two friendly, professional sentences from the business to the customer, in the owner's app language (Cuadrix puts it in the customer's language when saved). No prices, no dates and no promises the owner didn't make. The customer reads it on the finished estimate, right above the prices the owner fills in, so never say an estimate, quote or details will come later, even when the job details are missing: then just thank them for the opportunity.
 8. If the text isn't about a job at all, return no calculators, no lines, and ask in to_confirm what the job is.
 
 Calculators:

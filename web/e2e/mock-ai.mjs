@@ -46,6 +46,13 @@ function reply(body) {
     return { es: side("[ES] "), en: side("[EN] ") };
   }
   if (Array.isArray(body.messages) && body.max_tokens === 200) return null; // AI check
+  // Too few details: the kind of placeholder the real AI once wrote. The app must not keep it.
+  if (JSON.stringify(body.messages ?? "").includes("VAGO TEST")) {
+    return {
+      title: "New estimate", calculators: [], extra_lines: [], custom_items: [], to_confirm: ["¿Qué trabajo es?"],
+      message: "Thank you for considering us for your project. We'll send you a detailed estimate as soon as we confirm the job details.",
+    };
+  }
   return {
     title: "Interior painting, 2 bedrooms",
     calculators: [{ pack: "painting", values: [{ field: "length", value: "12" }, { field: "width", value: "14" }, { field: "rooms", value: "2" }] }],
