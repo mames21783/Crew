@@ -15,6 +15,8 @@ import { isDemoToken } from "@/lib/demo-server";
 import { formatDay } from "@/lib/dates";
 import { getPublicLogo } from "@/lib/branding";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
+import { TextOptIn } from "@/components/TextOptIn";
+import { optInState } from "@/lib/text-optin";
 
 export async function generateMetadata({ params }: PageProps<"/i/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -56,6 +58,8 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const payError = query.pay === "error";
   const demo = invoice.status === "open" && (await isDemoToken("invoices", token));
   const jobShots = await publicInvoiceJobPhotos(token);
+  // Customers can ask for texts here (the 10DLC opt-in). The owner sees it, but can't tick it for them.
+  const textOptIn = await optInState("invoice", token);
   const phoneHref = business.phone ? `tel:${business.phone.replace(/[^\d+]/g, "")}` : null;
 
   const payButton = (method: "card" | "bank", label: string, sub: string, icon: string, primary: boolean) => (
@@ -223,6 +227,11 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
 
       {invoice.preview && invoice.status === "open" && !demo && query.vista !== "1" && (
         <p className="mt-2 text-center font-sans text-xs text-muted print:hidden">{t.ownerSignedInNote}</p>
+      )}
+
+      {textOptIn && (
+        <TextOptIn kind="invoice" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on}
+          disabled={invoice.preview && !(await isDemoToken("invoices", token))} />
       )}
 
       {phoneHref && (

@@ -3,7 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { translateChat } from "./chat-translate";
 import { whatsappCostMicros } from "./costs";
 import { logUsage } from "./usage";
-import { sendWhatsApp } from "./whatsapp";
+import { sendSms, sendWhatsApp, smsReady } from "./whatsapp";
+import { smsBody } from "./reminder-channels";
+import { smsCostMicros } from "./costs";
+import { textablePhone } from "./sms-consent";
 import { notifyBusiness } from "./push";
 import { newChatCeilingReached, spendCeilingReached } from "./safety";
 import {
@@ -26,6 +29,8 @@ export type Conversation = {
   last_inbound_at: string | null;
   last_outbound_at: string | null;
   last_alert_at: string | null;
+  /** How the customer last wrote: the owner's answer goes back the same way (0053). */
+  channel?: "whatsapp" | "sms";
 };
 
 export type ChatMessage = {
@@ -39,6 +44,7 @@ export type ChatMessage = {
   status: MessageStatus;
   error: string;
   created_at: string;
+  channel?: "whatsapp" | "sms";
 };
 
 type Lang = "es" | "en";
@@ -117,7 +123,20 @@ export async function sendFromOwner(db: SupabaseClient, opts: {
 
   const now = new Date();
   let failed: SendOutcome | null = null;
-  if (!opts.demo) {
+  // The customer last wrote by text: answer by text, to the number that agreed to texts.
+  const smsTo = !opts.demo && conv.channel === "sms" && smsReady ? await textablePhone(db, business.id, customer.id) : null;
+  if (smsTo) {
+    await db.from("messages").update({ channel: "sms" }).eq("id", inserted.id);
+    const body = smsBody(business.name, customerReads, custLang, message.kind !== "text");
+    const sent = await sendSms(smsTo, body, opts.origin.startsWith("https://") ? `${opts.origin}/api/twilio/status` : undefined);
+    if (sent.ok) {
+      await db.from("messages").update({ twilio_sid: sent.sid || null, status: sent.status === "sent" ? "sent" : "queued" }).eq("id", inserted.id);
+      await logUsage(business.id, "sms", 1, smsCostMicros(body));
+    } else {
+      await db.from("messages").update({ status: "failed", error: sent.error }).eq("id", inserted.id);
+      failed = { ok: false, problem: sent.problem };
+    }
+  } else if (!opts.demo) {
     const free = windowOpen(conv.last_inbound_at, now);
     const callback = opts.origin.startsWith("https://") ? `${opts.origin}/api/twilio/status` : undefined;
     const sent = free
@@ -165,13 +184,13 @@ async function demoReply(db: SupabaseClient, business: OwnerBusiness, customer: 
  * A customer wrote to the Cuadrix number. Saves it in the conversation of the
  * business that wrote to them last. Returns null for an unknown number or a repeat.
  */
-export async function receiveFromCustomer(db: SupabaseClient, input: { from: string; body: string; sid: string; numMedia: number }) {
+export async function receiveFromCustomer(db: SupabaseClient, input: { from: string; body: string; sid: string; numMedia: number; channel?: "whatsapp" | "sms" }) {
   const phone = fromWaAddress(input.from);
   if (!phone || !input.sid) return null;
   const { data: seen } = await db.from("messages").select("id").eq("twilio_sid", input.sid).maybeSingle();
   if (seen) return null; // Twilio sent it twice
   const { data: candidates } = await db.from("conversations")
-    .select("id, business_id, customer_id, unread, last_outbound_at, last_message_at").eq("phone", phone);
+    .select("*").eq("phone", phone);
   const conv = pickConversation((candidates ?? []) as (Conversation & { unread: number })[]);
   if (!conv) return null;
 
@@ -180,6 +199,8 @@ export async function receiveFromCustomer(db: SupabaseClient, input: { from: str
   const { data: inserted, error } = await db.from("messages").insert({
     business_id: conv.business_id, conversation_id: conv.id, direction: "in", status: "received",
     kind: media ? "media" : "text", body: media ? "📎" : body, twilio_sid: input.sid,
+    // Only texts write the column, so WhatsApp keeps working even before 0053 runs.
+    ...(input.channel === "sms" ? { channel: "sms" } : {}),
   }).select("id").single();
   if (error) {
     if (error.code === "23505") return null;
@@ -188,8 +209,9 @@ export async function receiveFromCustomer(db: SupabaseClient, input: { from: str
   const now = new Date().toISOString();
   await db.from("conversations").update({
     unread: (conv.unread ?? 0) + 1, last_inbound_at: now, last_message_at: now, preview: (media ? "📎" : body).slice(0, 300),
+    ...(input.channel === "sms" ? { channel: "sms" } : conv.channel === "sms" ? { channel: "whatsapp" } : {}),
   }).eq("id", conv.id);
-  return { messageId: inserted.id as string, conversationId: conv.id, businessId: conv.business_id };
+  return { messageId: inserted.id as string, conversationId: conv.id, businessId: conv.business_id, customerId: conv.customer_id, phone };
 }
 
 async function loadContext(db: SupabaseClient, conversationId: string) {

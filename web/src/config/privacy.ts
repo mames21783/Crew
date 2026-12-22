@@ -25,7 +25,7 @@ export type PrivacyNote = {
 };
 
 /** Date of the last change, shown on the page (YYYY-MM-DD). */
-export const privacyUpdated = "2026-12-20";
+export const privacyUpdated = "2026-12-21";
 
 export const privacy: Record<Lang, PrivacyNote> = {
   es: {
@@ -46,7 +46,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Sus facturas: partidas, totales y si están pagadas, cuándo y cómo. Nunca guardamos números de tarjeta ni de cuenta de banco.",
           "Su plan de Cuadrix y sus pagos del plan. La tarjeta la guarda Stripe, no nosotros.",
           "Cuando firma su acuerdo con Cuadrix en la app: el texto que firmó, su nombre, sus iniciales, su firma dibujada si la hace, la fecha y hora, su correo o teléfono de entrada, su dirección IP y el tipo de teléfono o navegador. Lo guardamos como prueba de la firma, para usted y para nosotros.",
-          "Los mensajes de WhatsApp entre usted y sus clientes que pasan por el número de Cuadrix: lo que se escribió, su traducción, la hora y si se entregó. No guardamos fotos ni archivos.",
+          "Los mensajes de WhatsApp y de texto (SMS) entre usted y sus clientes que pasan por el número de Cuadrix: lo que se escribió, su traducción, la hora y si se entregó. No guardamos fotos ni archivos.",
+          "Si su cliente acepta recibir textos de Cuadrix: su número, la fecha y hora en que aceptó y la página donde lo hizo, como prueba. Si escribe STOP, la fecha en que pidió no recibir más.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Si usa \"Reportar un problema\": su nota, una foto de la pantalla en ese momento, la página de la app y el tipo de teléfono o computadora. Solo el equipo de Cuadrix la ve, para arreglar el problema.",
           "Cuándo abrió la app por última vez y, si la app falla, el error, la página y el tipo de teléfono o computadora, para arreglarlo.",
@@ -70,7 +71,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Vercel", does: "Aloja la app", gets: "Las páginas que usted abre" },
       {
         name: "Twilio",
-        does: "Envía su código para entrar por texto o WhatsApp, si usted lo elige, y envía y recibe los mensajes de WhatsApp con sus clientes desde el número de Cuadrix",
+        does: "Envía su código para entrar por texto o WhatsApp, si usted lo elige, y envía y recibe los mensajes de WhatsApp y de texto con sus clientes desde el número de Cuadrix",
         gets: "Su número de celular y el código. El número de su cliente y cada mensaje que usted le manda o que su cliente le contesta.",
       },
       {
@@ -105,7 +106,15 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         heading: "Sus clientes",
         paragraphs: [
-          "Usted decide qué clientes agregar y a quién escribir. Escríbale por el WhatsApp de Cuadrix solo a clientes que le dieron su número para hablar del trabajo. Su cliente solo puede ver sus propios presupuestos y documentos, con un enlace privado, y puede descargar su copia firmada. No contactamos a sus clientes por nuestra cuenta.",
+          "Usted decide qué clientes agregar y a quién escribir. Escríbale por el WhatsApp o texto de Cuadrix solo a clientes que le dieron su número para hablar del trabajo. Su cliente solo puede ver sus propios presupuestos y documentos, con un enlace privado, y puede descargar su copia firmada. No contactamos a sus clientes por nuestra cuenta.",
+        ],
+      },
+      {
+        heading: "Mensajes de texto (SMS)",
+        paragraphs: [
+          "Ames Capital Group LLC (Cuadrix) envía mensajes de texto a los clientes de los negocios que usan Cuadrix, solo sobre su trabajo: presupuestos, facturas, recordatorios de pago, citas y respuestas del negocio. Cada texto dice el nombre del negocio, por ejemplo «Pintura López vía Cuadrix». Solo le escribimos por texto a quien lo pidió, marcando «Envíenme textos sobre este trabajo» en la página de su presupuesto o factura, o a quien nos escribe primero por texto.",
+          "La cantidad de mensajes varía según el trabajo. Pueden aplicar tarifas de mensajes y datos. Responda STOP para no recibir más textos, o HELP para recibir ayuda. También puede escribirnos.",
+          "No compartimos ni vendemos números de celular ni el permiso para recibir textos a terceros ni a afiliados para su mercadeo o publicidad. Los datos de aceptación de textos y el permiso no se comparten con nadie, salvo con los servicios que entregan los mensajes (Twilio y las compañías de teléfono).",
         ],
       },
       {
@@ -150,7 +159,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Your invoices: line items, totals, and whether, when and how they were paid. We never keep card or bank account numbers.",
           "Your Cuadrix plan and plan payments. Stripe keeps your card, not us.",
           "When you sign your agreement with Cuadrix in the app: the text you signed, your name, your initials, your drawn signature if you draw one, the date and time, your sign-in email or phone, your IP address and the kind of phone or browser. We keep it as proof of the signature, for you and for us.",
-          "WhatsApp messages between you and your customers that go through the Cuadrix number: what was written, its translation, the time and whether it was delivered. We don't keep photos or files.",
+          "WhatsApp and text (SMS) messages between you and your customers that go through the Cuadrix number: what was written, its translation, the time and whether it was delivered. We don't keep photos or files.",
+          "If your customer agrees to get texts from Cuadrix: their number, the date and time they agreed and the page where they did it, as proof. If they text STOP, the date they asked us to stop.",
           "The messages you send us in Help, and our answers.",
           "If you use \"Report a problem\": your note, a picture of the screen at that moment, the app page and the kind of phone or computer. Only the Cuadrix team sees it, to fix the problem.",
           "When you last opened the app and, if the app crashes, the error, the page and the kind of phone or computer, so we can fix it.",
@@ -174,7 +184,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Vercel", does: "Hosts the app", gets: "Pages you open" },
       {
         name: "Twilio",
-        does: "Sends your sign-in code by text or WhatsApp, if you choose that, and sends and receives WhatsApp messages with your customers from the Cuadrix number",
+        does: "Sends your sign-in code by text or WhatsApp, if you choose that, and sends and receives WhatsApp and text messages with your customers from the Cuadrix number",
         gets: "Your cell number and the code. Your customer's number and each message you send them or they send back.",
       },
       {
@@ -209,7 +219,15 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         heading: "Your customers",
         paragraphs: [
-          "You decide which customers to add and who to message. Only message customers through Cuadrix WhatsApp if they gave you their number to talk about the job. Your customer can see only their own estimates and documents, through a private link, and can download their signed copy. We don't contact your customers for our own reasons.",
+          "You decide which customers to add and who to message. Only message customers through Cuadrix WhatsApp or text if they gave you their number to talk about the job. Your customer can see only their own estimates and documents, through a private link, and can download their signed copy. We don't contact your customers for our own reasons.",
+        ],
+      },
+      {
+        heading: "Text messages (SMS)",
+        paragraphs: [
+          "Ames Capital Group LLC (Cuadrix) sends text messages to the customers of businesses that use Cuadrix, only about their job: estimates, invoices, payment reminders, appointments and replies from the business. Each text names the business, for example \"Lopez Painting via Cuadrix\". We only text people who asked for it by checking \"Text me about this job\" on their estimate or invoice page, or who text us first.",
+          "Message frequency varies by job. Message and data rates may apply. Reply STOP to stop getting texts, or HELP for help. You can also write to us.",
+          "No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. Text messaging opt-in data and consent will not be shared with any third parties, except the services that deliver the messages (Twilio and phone carriers).",
         ],
       },
       {

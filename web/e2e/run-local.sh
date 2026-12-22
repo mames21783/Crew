@@ -60,7 +60,7 @@ NEXT_PUBLIC_LOGIN_METHODS="$LOGIN_METHODS" ANTHROPIC_API_KEY=mock-key ANTHROPIC_
 GEOAPIFY_API_KEY=mock-key GEOAPIFY_BASE_URL=http://127.0.0.1:4010/v1/geocode/autocomplete \
 DEEPGRAM_API_KEY=mock-key DEEPGRAM_BASE_URL=http://127.0.0.1:4010/v1/listen \
 STRIPE_SECRET_KEY= FOUNDER_EMAILS=founder@cuadrix-test.local CRON_SECRET=e2e-cron-secret \
-TWILIO_ACCOUNT_SID=ACtest TWILIO_AUTH_TOKEN=test-token TWILIO_API_BASE=http://127.0.0.1:4020 TWILIO_CONTENT_BASE=http://127.0.0.1:4020 \
+TWILIO_ACCOUNT_SID=ACtest TWILIO_AUTH_TOKEN=test-token TWILIO_SMS_READY=1 TWILIO_API_BASE=http://127.0.0.1:4020 TWILIO_CONTENT_BASE=http://127.0.0.1:4020 \
 RESEND_API_KEY=re_test RESEND_API_BASE=http://127.0.0.1:4020 \
   setsid npx next dev -p 3000 >/tmp/next-dev.log 2>&1 & APP=$!
 # "npx" starts next-server as a child; stop the whole group, or it keeps serving

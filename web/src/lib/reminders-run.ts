@@ -2,11 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dueFollowups, type FollowupSource } from "@/lib/followups";
 import { planAppointmentReminders, planFollowupReminders, planReviewRequests, REVIEW_WINDOW_DAYS, type PlannedReminder, type ReviewMoment, type ReminderSettings, type TomorrowJob } from "@/lib/auto-reminders";
-import { sendFromOwner } from "@/lib/inbox";
+import { ensureConversation, sendFromOwner } from "@/lib/inbox";
 import { channelChoice, emailBody, emailSubject, goodEmail, plannedChannels, smsBody, textInstead, type Channel } from "@/lib/reminder-channels";
 import { translateChat } from "@/lib/chat-translate";
 import { sendEmail } from "@/lib/email";
 import { sendSms } from "@/lib/whatsapp";
+import { textablePhone } from "@/lib/sms-consent";
 import { waPhone } from "@/lib/whatsapp-rules";
 import { logUsage } from "@/lib/usage";
 import { EMAIL_COST, smsCostMicros } from "@/lib/costs";
@@ -79,6 +80,18 @@ async function inCustomerLanguage(businessId: string, text: string, lang: "es" |
   return tr?.text || text;
 }
 
+/** A reminder that went by text shows in Mensajes too, and the customer's answer comes back there. */
+async function keepInChat(db: SupabaseClient, businessId: string, customer: Customer, userId: string, ownerWords: string, customerWords: string, ownerLang: "es" | "en", sid: string) {
+  const conv = await ensureConversation(db, businessId, customer, waPhone(customer.phone)!);
+  const now = new Date().toISOString();
+  await db.from("messages").insert({
+    business_id: businessId, conversation_id: conv.id, direction: "out", kind: "text", channel: "sms", status: "sent", sent_by: userId,
+    body: ownerWords, body_lang: ownerLang, translation: customerWords === ownerWords ? "" : customerWords, translation_lang: customer.language,
+    twilio_sid: sid || null,
+  });
+  await db.from("conversations").update({ channel: "sms", last_outbound_at: now, last_message_at: now, preview: ownerWords.slice(0, 300) }).eq("id", conv.id);
+}
+
 /**
  * One reminder, by every channel the owner chose: WhatsApp first (a text message
  * instead if WhatsApp can't reach the person and texts are allowed, or when
@@ -96,14 +109,18 @@ async function deliver(db: SupabaseClient, v: {
   const customerText = async () => (reads ??= await inCustomerLanguage(business.id, r.text, customer.language, ownerLang));
 
   const text = async () => {
-    const phone = waPhone(customer.phone);
-    if (!phone) return out.failed.push("sms:nophone");
+    if (!waPhone(customer.phone)) return out.failed.push("sms:nophone");
+    // Carriers only allow texts to people who said yes (on their estimate or invoice page, or by texting us).
+    const phone = await textablePhone(db, business.id, customer.id);
+    if (!phone) return out.failed.push("sms:noconsent");
     if (await spendCeilingReached(business.id)) return out.failed.push("sms:other");
-    const body = smsBody(business.name, await customerText(), customer.language);
+    const words = await customerText();
+    const body = smsBody(business.name, words, customer.language);
     const res = await sendSms(phone, body, callback);
     if (res.ok) {
       out.sent.push("sms");
       await logUsage(business.id, "sms", 1, smsCostMicros(body));
+      await keepInChat(db, business.id, customer, v.userId, r.text, words, ownerLang, res.sid).catch((e) => console.error("reminder chat copy failed", e));
     } else out.failed.push(`sms:${res.problem}`);
   };
 
