@@ -25,6 +25,21 @@ function reply(body) {
       job: "pintar la sala gris claro y las molduras blancas TEST",
     };
   }
+  if (system.includes("You fill in a customer's contact card")) {
+    // The second time the card has the name already: only the phone gets fixed.
+    const again = String(body.messages[0].content).includes("Marta Voz TEST");
+    return { name: again ? "" : "Marta Voz TEST", phone: again ? "9145550177" : "9145550166", address: again ? "" : "12 Main", email: "", language: again ? "" : "es", source: again ? "" : "facebook", notes: "" };
+  }
+  if (system.includes("You change an estimate the way its owner asks")) {
+    const none = { own_item: null, kind: null, es: null, en: null, quantity: null, unit_price_dollars: null };
+    return {
+      lines: [
+        { ...none, action: "update", line: 1, unit_price_dollars: 900 },
+        { ...none, action: "add", line: null, kind: "labor", es: "Pintar la puerta TEST", en: "Paint the gate TEST", quantity: 2, unit_price_dollars: 50 },
+      ],
+      title: null, discount: { kind: "percent", value: 10 }, tax_percent: 0, unclear: "",
+    };
+  }
   if (system.includes("You read photos of purchase receipts")) {
     return { is_receipt: true, vendor: "Home Depot TEST", total_dollars: 187.43, date: "", category: "materials" };
   }

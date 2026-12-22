@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { ConversationSummary, Speaker } from "@/lib/conversation";
-import { canSpeak, unlockVoice } from "@/lib/device-voice";
+import { canSpeak, micAllowed, unlockVoice } from "@/lib/device-voice";
 import { useVoiceQueue } from "@/components/useVoiceQueue";
 import { summarizeVisit, translateHeard } from "./conversation-actions";
 
@@ -208,6 +208,7 @@ export function Conversation({
   const startServer = async () => {
     type Mic = { stream: MediaStream; ctx: AudioContext; analyser: AnalyserNode; lostSince: number };
     const openMic = async (): Promise<Mic> => {
+      micAllowed();
       const stream = await navigator.mediaDevices.getUserMedia({
         // On a call the customer's voice comes out of a speaker; echo cancelling would erase it.
         audio: { echoCancellation: !call, noiseSuppression: true, autoGainControl: true },

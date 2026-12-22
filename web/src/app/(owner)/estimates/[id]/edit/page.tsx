@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getEstimate, invoicesForEstimate, listCustomers, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
+import { voiceConfigured } from "@/lib/voice";
 import { taxForAddress } from "@/lib/tax";
 import { PageHeader } from "@/components/PageHeader";
 import { EstimateForm } from "../../EstimateForm";
@@ -32,7 +33,7 @@ export default async function EditEstimatePage({ params }: PageProps<"/estimates
       <PageHeader title={`${t.estimateNo}${estimate.number}`} backHref={`/estimates/${id}`} backLabel={t.back} />
       <EstimateForm t={t} lang={lang} action={saveEstimate} customers={options} trades={business.trades ?? []}
           prices={business.price_book} settings={business.calc_settings} customItems={business.custom_items}
-        estimate={estimate} cancelHref={`/estimates/${id}`} note={note} />
+        estimate={estimate} cancelHref={`/estimates/${id}`} note={note} serverVoice={voiceConfigured} />
     </main>
   );
 }

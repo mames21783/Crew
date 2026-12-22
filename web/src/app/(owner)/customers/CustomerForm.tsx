@@ -1,12 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
-import type { Dict } from "@/lib/dictionary";
+import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import type { Customer } from "@/lib/data";
 import { CUSTOMER_SOURCES } from "@/config/sources";
 import { AddressInput } from "@/components/AddressInput";
+import { VoiceCommand, type VoiceAnswer } from "@/components/VoiceCommand";
+import { customerReadback } from "@/lib/voice-forms";
+import { hearCustomer } from "../voice-actions";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
@@ -15,19 +18,50 @@ export function CustomerForm({
   action,
   customer,
   cancelHref,
+  appLang,
+  serverVoice,
 }: {
   t: Dict;
   action: Action;
   customer?: Customer;
   cancelHref: string;
+  /** The language the owner uses the app in. */
+  appLang: Lang;
+  /** True when recordings can go to the speech-to-text service. */
+  serverVoice: boolean;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const v = state.values ?? (customer as unknown as Record<string, string>) ?? {};
   const bad = state.fieldErrors ?? {};
   const lang = v.language ?? "en";
+  const form = useRef<HTMLFormElement>(null);
+  const [address, setAddress] = useState<{ text: string; n: number } | undefined>();
+
+  /** Puts what the owner said in the boxes; what they didn't mention stays. */
+  const fillIn = async (text: string): Promise<VoiceAnswer> => {
+    const f = form.current;
+    if (!f) return { ok: false, said: [t.errorGeneric] };
+    const box = (name: string) => f.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement;
+    const res = await hearCustomer(text, { name: box("name").value, phone: box("phone").value, address: box("address").value, email: box("email").value });
+    if (!res.ok) return { ok: false, said: [res.problem === "tooShort" ? t.voiceNothing : res.problem === "busy" ? t.aiErrBusy : t.errorGeneric] };
+    const h = res.heard;
+    for (const k of ["name", "phone", "email"] as const) if (h[k]) box(k).value = h[k];
+    if (h.address) setAddress((a) => ({ text: h.address, n: (a?.n ?? 0) + 1 }));
+    if (h.notes) {
+      const notes = box("notes");
+      if (!notes.value.includes(h.notes)) notes.value = [notes.value.trim(), h.notes].filter(Boolean).join("\n").slice(0, 2000);
+    }
+    for (const k of ["language", "source"] as const) {
+      const choice = h[k] && f.querySelector<HTMLInputElement>(`input[name="${k}"][value="${h[k]}"]`);
+      if (choice) choice.checked = true;
+    }
+    return { ok: Object.values(h).some(Boolean), said: customerReadback(h, box("name").value, appLang) };
+  };
 
   return (
-    <form action={formAction} className="space-y-4 px-4">
+    <form ref={form} action={formAction} className="space-y-4 px-4">
+      <VoiceCommand t={t} lang={appLang} serverVoice={serverVoice} title={t.voiceCustomerTitle} help={t.voiceCustomerHelp}
+        onWords={fillIn} testId="voice-customer" />
       {customer && <input type="hidden" name="$id" value={customer.id} />}
       <div>
         <label htmlFor="name" className="field-label">{t.name}</label>
@@ -43,7 +77,7 @@ export function CustomerForm({
       <div>
         <label htmlFor="address" className="field-label">{t.address}</label>
         <AddressInput id="address" name="address" defaultValue={v.address}
-          maxLength={300} placeholder={t.addressPh} describedBy="address-help" />
+          maxLength={300} placeholder={t.addressPh} describedBy="address-help" fill={address} />
         <p id="address-help" className="mt-1 text-xs text-gray-500">{t.addressHelp}</p>
       </div>
       <div>
