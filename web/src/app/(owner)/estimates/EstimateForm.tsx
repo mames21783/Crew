@@ -6,7 +6,7 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import type { EstimateWithItems } from "@/lib/data";
 import { formatMoney, parseMoney, parseQuantity, totals } from "@/lib/money";
-import type { TaxHint } from "@/lib/tax";
+import { taxForAddress, type TaxHint } from "@/lib/tax";
 import type { ItemInput } from "./actions";
 import { LINE_TEMPLATES, tradeLabel, type LineTemplate, type TradeKey } from "@/config/trades";
 import { MATERIALS, type PriceBook, type Settings, type TakeoffLine } from "@/lib/packs";
@@ -123,11 +123,22 @@ export function EstimateForm({
   };
   const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id ?? "");
   const customerLang = customers.find((c) => c.id === selectedCustomer)?.language ?? "en";
-  const taxHint = hintFor(selectedCustomer);
+  // The job's ZIP typed here, for a customer whose address has none.
+  const [jobZip, setJobZip] = useState("");
+  const taxHint = hintFor(selectedCustomer) ?? taxForAddress(jobZip);
   const chooseCustomer = (id: string) => {
     setSelectedCustomer(id);
+    setJobZip("");
     const hint = hintFor(id);
-    if (!taxTouched && hint) setTax(String(hint.rate));
+    // No ZIP for this customer: blank, never the last customer's tax.
+    if (!taxTouched) setTax(hint ? String(hint.rate) : "");
+  };
+  const typeJobZip = (text: string) => {
+    const zip = text.replace(/\D/g, "").slice(0, 5);
+    setJobZip(zip);
+    const hint = taxForAddress(zip);
+    if (!taxTouched) setTax(hint ? String(hint.rate) : "");
+    else if (hint && !tax.trim()) setTax(String(hint.rate));
   };
   const [title, setTitle] = useState(v.title ?? "");
   const [notes, setNotes] = useState(v.notes ?? "");
@@ -441,8 +452,18 @@ export function EstimateForm({
         </div>
       </div>
       {selectedCustomer && (
-        <div className="-mt-1 space-y-2 rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
-          {taxHint ? (
+        <div className={`-mt-1 space-y-2 rounded-xl p-3 text-sm ${taxHint || tax.trim() ? "bg-gray-50 text-gray-700" : "bg-amber-50 text-amber-900"}`}>
+          {!hintFor(selectedCustomer) && (
+            <div>
+              <label htmlFor="job_zip" className="font-medium">{tax.trim() ? t.taxJobZip : t.taxNoAddress}</label>
+              <input id="job_zip" inputMode="numeric" autoComplete="off" className="field-input mt-2" value={jobZip}
+                placeholder={t.taxJobZip} aria-invalid={jobZip.length === 5 && !taxHint}
+                onChange={(e) => typeJobZip(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+              {jobZip.length === 5 && !taxHint && <p role="alert" className="mt-1 text-red-600">{t.taxZipUnknown}</p>}
+            </div>
+          )}
+          {taxHint && (
             <>
               <p>{fill(taxHint.complete ? t.taxHint : t.taxHintPartial, taxHint)}</p>
               <div className="flex flex-wrap gap-2">
@@ -461,8 +482,6 @@ export function EstimateForm({
               </div>
               {taxHint.state === "NY" && <p className="text-xs text-gray-500">{t.taxNy}</p>}
             </>
-          ) : (
-            <p className="text-xs text-gray-500">{t.taxNoAddress}</p>
           )}
         </div>
       )}
