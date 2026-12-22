@@ -52,8 +52,9 @@ export async function optInToTexts(_prev: OptInState, form: FormData): Promise<O
     return { error: "other" };
   }
 
-  // The confirmation text carriers expect. Once a day at most per customer, so the box can't be used to spam a number.
-  const recent = before && !before.opted_out_at && before.phone === phone && Date.now() - new Date(before.opted_in_at as string).getTime() < 86400_000;
+  // The confirmation text carriers expect. Once a day at most per customer, whatever number is typed,
+  // so the box can't be used to make the Cuadrix number text a list of strangers.
+  const recent = before && Date.now() - new Date(before.opted_in_at as string).getTime() < 86400_000;
   if (smsReady && !recent && !(await spendCeilingReached(target.businessId))) {
     const body = smsWelcome(target.businessName, target.lang);
     const sent = await sendSms(phone, body);
