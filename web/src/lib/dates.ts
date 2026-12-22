@@ -20,3 +20,9 @@ export function formatDayTime(iso: string, lang: "es" | "en"): string {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: BUSINESS_TIME_ZONE,
   });
 }
+
+/** How many calendar days ago this was in the business's time zone: 0 today, 1 yesterday. */
+export function calendarDaysAgo(iso: string, now: Date = new Date()): number {
+  const day = (d: Date) => Date.parse(d.toLocaleDateString("en-CA", { timeZone: BUSINESS_TIME_ZONE }));
+  return Math.round((day(now) - day(new Date(iso))) / 86_400_000);
+}

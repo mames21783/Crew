@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   description: brand.tagline.en,
   applicationName: brand.name,
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  // iPhones turn phone numbers and dates in plain text into links before React starts,
+  // which breaks the page's first load (React error 418). Numbers people should tap are real tel: links.
+  formatDetection: { telephone: false, date: false, address: false, email: false, url: false },
   appleWebApp: { capable: true, title: brand.name, statusBarStyle: "default" },
 };
 

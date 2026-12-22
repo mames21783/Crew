@@ -1,3 +1,4 @@
+import { calendarDaysAgo } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { planName, type PlanKey } from "@/config/plans";
 
@@ -26,10 +27,10 @@ export function daysAgoIso(days: number) {
   return new Date(Date.now() - days * 86_400_000).toISOString();
 }
 
-/** "3 days ago" */
+/** "3 days ago", counting New York calendar days: 10 PM last night is "yesterday", not "today". */
 export function ago(iso: string | null | undefined) {
   if (!iso) return "never";
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  const days = calendarDaysAgo(iso);
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
   if (days < 60) return `${days} days ago`;
