@@ -44,13 +44,15 @@ export type SendResult =
  */
 export async function sendWhatsApp(
   to: string,
-  message: { text: string } | { template: TemplateKey; lang: TemplateLang; values: Record<string, string> },
+  message: { text: string; mediaUrl?: string } | { template: TemplateKey; lang: TemplateLang; values: Record<string, string> },
   statusCallback?: string,
 ): Promise<SendResult> {
   if (!whatsappConfigured) return { ok: false, problem: "config", error: "Twilio is not set up" };
   const form: Record<string, string> = { From: `whatsapp:${WHATSAPP_NUMBER}`, To: `whatsapp:${to}` };
   if ("text" in message) {
-    form.Body = message.text.slice(0, 1600);
+    if (message.text) form.Body = message.text.slice(0, 1600);
+    // A voice note: Twilio fetches the file from this (short-lived) link right away.
+    if (message.mediaUrl) form.MediaUrl = message.mediaUrl;
   } else {
     const sid = await approvedTemplateSid(message.template, message.lang);
     if (!sid) return { ok: false, problem: "template", error: "WhatsApp template not approved yet" };

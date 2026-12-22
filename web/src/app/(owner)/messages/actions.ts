@@ -41,7 +41,7 @@ export async function sendChatMessage(_prev: ChatState, form: FormData): Promise
   try {
     const out = await sendFromOwner(s.db, {
       business: s.business, customer, userId: s.viewer.id, origin: await siteOrigin(), demo: s.demo,
-      message: { kind: "text", text },
+      message: { kind: "text", text, voice: form.get("voice") === "1" },
     });
     revalidatePath(`/messages/${customer.id}`);
     return out.ok ? { problem: null, sentAt: Date.now() } : { problem: out.problem, sentAt: 0 };

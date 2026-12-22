@@ -7,7 +7,8 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import { isDemoViewer } from "@/lib/demo-server";
 import { smsReady, whatsappConfigured } from "@/lib/whatsapp";
 import { adminClient } from "@/lib/supabase/admin";
-import { NO_WORDS, saveIncomingMedia, translateIncoming, type ChatMessage } from "@/lib/inbox";
+import { NO_WORDS, saveIncomingMedia, translateIncoming, VOICE_BY_TEXT, VOICE_FAILED, VOICE_LATER, type ChatMessage } from "@/lib/inbox";
+import { voiceConfigured } from "@/lib/voice";
 import { mediaKind, type MediaKind } from "@/lib/whatsapp-rules";
 import { formatDay } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
@@ -34,6 +35,9 @@ function views(m: ChatMessage, ownerLang: string) {
   if (m.body_lang && m.body_lang !== ownerLang && m.translation) return { main: m.translation, other: m.body };
   return { main: m.body, other: m.translation };
 }
+
+/** Why a sent message has no voice note (the owner asked for one). */
+const voiceNote: Record<string, keyof Dict> = { [VOICE_LATER]: "chatVoiceLater", [VOICE_BY_TEXT]: "chatVoiceByText", [VOICE_FAILED]: "chatVoiceFailed" };
 
 const mediaLabelKey: Record<MediaKind, keyof Dict> = { voice: "chatVoiceNote", photo: "chatPhoto", video: "chatVideo", file: "chatFile" };
 
@@ -140,6 +144,13 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
                     <p className="whitespace-pre-wrap wrap-anywhere">{other}</p>
                   </div>
                 )}
+                {out && m.media_path && (
+                  <div className="mt-1.5">
+                    <p className="mb-1 text-[11px] font-semibold tracking-wide uppercase text-gray-500">🔊 {t.chatTheyHear}</p>
+                    <audio controls preload="none" src={`/api/chat-media/${m.id}`} data-testid="chat-sent-voice" className="h-10 w-64 max-w-full" />
+                  </div>
+                )}
+                {out && voiceNote[m.error] && <p className="mt-1 text-xs text-gray-600">{String(t[voiceNote[m.error]])}</p>}
                 <p className="mt-1 text-right text-[11px] text-gray-500">
                   {m.channel === "sms" && <>{t.chatByText} · </>}
                   {stamp(m.created_at, lang)}
@@ -168,7 +179,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
       )}
 
       {canSend ? (
-        ready && <Composer customerId={customer.id} hint={t.chatHint.replace("{name}", first).replace("{lang}", custLangName)} t={t} />
+        ready && <Composer customerId={customer.id} serverVoice={voiceConfigured} hint={t.chatHint.replace("{name}", first).replace("{lang}", custLangName)} t={t} />
       ) : (
         <p className="mx-4 mt-4 text-sm text-muted">{t.chatSupportLocked}</p>
       )}

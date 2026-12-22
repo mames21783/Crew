@@ -13,7 +13,7 @@ const LINK_SECONDS = 50 * 60;
 const KEEP_SECONDS = 45 * 60;
 
 /**
- * A voice note, photo or file a customer sent (?part=file), or its translation read
+ * A voice note, photo or file a customer sent, or the voice note the owner sent (?part=file), or its translation read
  * out loud (?part=speech, made the first time). Only for this business's own team.
  * Answers with a short-lived link to the private copy.
  */
@@ -25,8 +25,10 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/c
   const db = adminClient();
   if (!db) return new NextResponse(null, { status: 503 });
   const { data: msg } = await db.from("messages").select("*")
-    .eq("id", id).eq("business_id", membership.business.id).eq("direction", "in").maybeSingle();
+    .eq("id", id).eq("business_id", membership.business.id).maybeSingle();
   if (!msg) return new NextResponse(null, { status: 404 });
+  // Sent voice notes are already in the customer's language: nothing to read out.
+  if (part === "speech" && msg.direction !== "in") return new NextResponse(null, { status: 404 });
 
   let path: string = part === "file" ? msg.media_path : msg.speech_path;
   if (!path && part === "speech") {

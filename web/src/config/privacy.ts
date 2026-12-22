@@ -82,7 +82,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Deepgram",
         does: "Convierte la voz en texto y lee en voz alta los mensajes traducidos",
-        gets: "Su grabación de voz para esa sola solicitud; si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas; las notas de voz que le mandan sus clientes; y el texto que usted pide escuchar. No se guarda para entrenamiento.",
+        gets: "Su grabación de voz para esa sola solicitud; si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas; las notas de voz que le mandan sus clientes; y el texto que usted pide escuchar o que se manda como nota de voz. No se guarda para entrenamiento.",
       },
       {
         name: "Geoapify",
@@ -195,7 +195,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Deepgram",
         does: "Turns voice into text and reads translated messages out loud",
-        gets: "Your voice recording for that one request; if you use the translator at a visit, your voice and your customer's, in short pieces; the voice notes your customers send you; and the text you ask to hear. It is not kept for training.",
+        gets: "Your voice recording for that one request; if you use the translator at a visit, your voice and your customer's, in short pieces; the voice notes your customers send you; and the text you ask to hear or send as a voice note. It is not kept for training.",
       },
       {
         name: "Geoapify",

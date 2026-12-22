@@ -2,9 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { translateChat } from "./chat-translate";
 import { whatsappCostMicros } from "./costs";
-import { logUsage, logVoiceUsage } from "./usage";
+import { logSpeechUsage, logUsage, logVoiceUsage } from "./usage";
 import { deleteTwilioMedia, fetchTwilioMedia, sendSms, sendWhatsApp, smsReady } from "./whatsapp";
 import { MAX_AUDIO_BYTES, transcribe } from "./voice";
+import { synthesize } from "./speech";
 import { smsBody } from "./reminder-channels";
 import { smsCostMicros } from "./costs";
 import { textablePhone } from "./sms-consent";
@@ -91,7 +92,8 @@ export async function sendFromOwner(db: SupabaseClient, opts: {
   userId: string;
   origin: string;
   demo: boolean;
-  message: { kind: "text"; text: string } | { kind: "estimate" | "invoice"; number: number; link: string };
+  /** voice: the customer also gets the translation as a WhatsApp voice note, for people who'd rather listen than read. */
+  message: { kind: "text"; text: string; voice?: boolean } | { kind: "estimate" | "invoice"; number: number; link: string };
 }): Promise<SendOutcome> {
   const { business, customer, message } = opts;
   const phone = waPhone(customer.phone);
@@ -142,7 +144,10 @@ export async function sendFromOwner(db: SupabaseClient, opts: {
     const body = smsBody(business.name, customerReads, custLang, message.kind !== "text");
     const sent = await sendSms(smsTo, body, opts.origin.startsWith("https://") ? `${opts.origin}/api/twilio/status` : undefined);
     if (sent.ok) {
-      await db.from("messages").update({ twilio_sid: sent.sid || null, status: sent.status === "sent" ? "sent" : "queued" }).eq("id", inserted.id);
+      await db.from("messages").update({
+        twilio_sid: sent.sid || null, status: sent.status === "sent" ? "sent" : "queued",
+        ...(message.kind === "text" && message.voice ? { error: VOICE_BY_TEXT } : {}),
+      }).eq("id", inserted.id);
       await logUsage(business.id, "sms", 1, smsCostMicros(body));
     } else {
       await db.from("messages").update({ status: "failed", error: sent.error }).eq("id", inserted.id);
@@ -160,6 +165,11 @@ export async function sendFromOwner(db: SupabaseClient, opts: {
     if (sent.ok) {
       await db.from("messages").update({ twilio_sid: sent.sid || null, status: sent.status === "sent" ? "sent" : "queued" }).eq("id", inserted.id);
       await logUsage(business.id, "whatsapp", 1, whatsappCostMicros(!free));
+      if (message.kind === "text" && message.voice) {
+        // Voice notes are free-form messages: WhatsApp only allows them inside the 24-hour window.
+        if (free) await sendVoiceNote(db, { businessId: business.id, conversationId: conv.id, messageId: inserted.id, phone, text: customerReads, lang: custLang });
+        else await db.from("messages").update({ error: VOICE_LATER }).eq("id", inserted.id);
+      }
     } else {
       await db.from("messages").update({ status: "failed", error: sent.error }).eq("id", inserted.id);
       failed = { ok: false, problem: sent.problem };
@@ -170,8 +180,43 @@ export async function sendFromOwner(db: SupabaseClient, opts: {
     last_outbound_at: now.toISOString(), last_message_at: now.toISOString(), preview: ownerPreview.slice(0, 300),
   }).eq("id", conv.id);
 
+  if (opts.demo && message.kind === "text" && message.voice) {
+    // Demo: make the voice note so the owner can hear it; nothing is sent.
+    await sendVoiceNote(db, { businessId: business.id, conversationId: conv.id, messageId: inserted.id, phone: null, text: customerReads, lang: custLang });
+  }
   if (opts.demo) await demoReply(db, business, customer, conv.id, message.kind === "text" ? null : DEMO_DOC_REPLY, now);
   return failed ?? { ok: true, conversationId: conv.id };
+}
+
+/** Shown under a sent message when its voice note couldn't go (error column). */
+export const VOICE_LATER = "voice:window";
+export const VOICE_BY_TEXT = "voice:sms";
+export const VOICE_FAILED = "voice:failed";
+
+/**
+ * The owner's (translated) words as a voice note in the customer's language, after
+ * the text. Kept in the business's private folder so the owner can hear what was sent.
+ * phone null = demo: made and kept, not sent.
+ */
+async function sendVoiceNote(db: SupabaseClient, v: { businessId: string; conversationId: string; messageId: string; phone: string | null; text: string; lang: Lang }) {
+  const failed = () => db.from("messages").update({ error: VOICE_FAILED }).eq("id", v.messageId);
+  const spoken = await synthesize(v.text, v.lang, "ogg");
+  if (!spoken.ok) return failed();
+  await logSpeechUsage(v.businessId, spoken.chars);
+  const path = `${v.businessId}/${v.conversationId}/${v.messageId}-voice.ogg`;
+  const { error } = await db.storage.from(CHAT_MEDIA_BUCKET).upload(path, spoken.audio, { contentType: spoken.contentType, upsert: true });
+  if (error) {
+    console.error("voice note upload failed", error.message);
+    return failed();
+  }
+  await db.from("messages").update({ media_path: path, media_type: spoken.contentType }).eq("id", v.messageId);
+  if (!v.phone) return;
+  // Twilio downloads it once, right away; the link expires soon after.
+  const { data: link } = await db.storage.from(CHAT_MEDIA_BUCKET).createSignedUrl(path, 60 * 60);
+  if (!link) return failed();
+  const sent = await sendWhatsApp(v.phone, { text: "", mediaUrl: link.signedUrl });
+  if (!sent.ok) return failed();
+  await logUsage(v.businessId, "whatsapp", 1, whatsappCostMicros(false));
 }
 
 /** Demo mode: the sample customer "answers" a few seconds later, in their own language. */

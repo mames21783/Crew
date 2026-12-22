@@ -608,9 +608,30 @@ if (MOCK_TWILIO) {
     await page.fill('textarea[name="text"]', "Sí, el lunes a las 8 de la mañana");
     await tap(/^Enviar$/);
     await see("[EN] Sí, el lunes a las 8 de la mañana");
-    const last = (await twilioSent()).at(-1);
-    // The customer wrote in the last 24 hours, so it goes as free text with the business name on top.
-    if (!last?.Body?.startsWith("*") || !last.Body.includes("[EN] Sí, el lunes")) throw new Error(`expected translated free text, got ${JSON.stringify(last)}`);
+    const [text, voice] = (await twilioSent()).slice(-2);
+    // The customer wrote in the last 24 hours, so it goes as free text with the business name on top...
+    if (!text?.Body?.startsWith("*") || !text.Body.includes("[EN] Sí, el lunes")) throw new Error(`expected translated free text, got ${JSON.stringify(text)}`);
+    // ...then the same words as a voice note in the customer's language ("Also send as a voice note" starts on).
+    if (voice?.To !== "whatsapp:+19145550111" || !voice.MediaUrl || voice.Body) throw new Error(`expected a voice note, got ${JSON.stringify(voice)}`);
+    const file = await fetch(voice.MediaUrl);
+    if (!file.ok || !(await file.text()).includes("mock speech")) throw new Error(`Twilio can't fetch the voice note (${file.status})`);
+    await see("Lo que escucha");
+    const src = await page.getByTestId("chat-sent-voice").last().getAttribute("src");
+    if (!(await page.request.get(`${BASE}${src}`)).ok()) throw new Error("the owner can't play the voice note they sent");
+  });
+  await step("whatsapp-owner-turns-voice-notes-off", async () => {
+    await go(`/messages/${customerA}`);
+    await page.getByTestId("chat-also-voice").uncheck();
+    const before = (await twilioSent()).length;
+    await page.fill('textarea[name="text"]', "Perfecto, nos vemos");
+    await tap(/^Enviar$/);
+    await see("[EN] Perfecto, nos vemos");
+    const after = await twilioSent();
+    if (after.length !== before + 1 || after.at(-1).MediaUrl) throw new Error(`expected only the text, got ${JSON.stringify(after.slice(before))}`);
+    // The choice is remembered on this phone.
+    await go(`/messages/${customerA}`);
+    if (await page.getByTestId("chat-also-voice").isChecked()) throw new Error("voice notes turned back on by themselves");
+    await page.getByTestId("chat-also-voice").check();
   });
   await step("whatsapp-summary-to-customer-notes", async () => {
     await go(`/messages/${customerA}`);
@@ -700,6 +721,7 @@ if (MOCK_TWILIO) {
     await page.fill('textarea[name="text"]', "Empezamos a las 8");
     await tap(/^Enviar$/);
     await see("[EN] Empezamos a las 8");
+    await see("que no lleva notas de voz");
     const last = (await twilioSent()).at(-1);
     if (last?.To !== "+19145550111" || !/via Cuadrix: \[EN\] Empezamos a las 8/.test(last.Body ?? "")) throw new Error(`expected a text, got ${JSON.stringify(last)}`);
     await page.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-sms-chat.png`), fullPage: true });
