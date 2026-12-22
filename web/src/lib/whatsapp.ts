@@ -19,6 +19,11 @@ export function twilioAuthToken() {
   return authToken;
 }
 
+/** A call to Twilio's phone API (starting, changing or ending a phone call). */
+export function twilioCalls(path: string, form: Record<string, string>) {
+  return twilio(`${apiBase}/2010-04-01/Accounts/${accountSid}/Calls${path}.json`, { form });
+}
+
 async function twilio(url: string, init: { method?: string; form?: Record<string, string>; json?: unknown } = {}) {
   const headers: Record<string, string> = { Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}` };
   let body: string | undefined;

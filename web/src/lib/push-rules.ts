@@ -11,7 +11,8 @@ export type PushEvent =
   | { kind: "estimateDeclined"; customer: string; url: string }
   | { kind: "invoicePaid"; customer: string; amount: string; url: string }
   | { kind: "paymentProcessing"; customer: string; amount: string; url: string }
-  | { kind: "customerMessage"; customer: string; text: string; url: string };
+  | { kind: "customerMessage"; customer: string; text: string; url: string }
+  | { kind: "missedCall"; customer: string; url: string };
 
 export type PushMessage = { title: string; body: string; url: string };
 
@@ -35,6 +36,8 @@ export function pushText(event: PushEvent, lang: PushLang): PushMessage {
       return { title: es ? "🏦 Pago en camino" : "🏦 Payment on the way", body: es ? `${name} pagó ${event.amount} por banco. Llega en unos días.` : `${name} paid ${event.amount} by bank. It clears in a few days.`, url: event.url };
     case "customerMessage":
       return { title: name, body: clip(event.text || "📎", 180), url: event.url };
+    case "missedCall":
+      return { title: es ? "📞 Llamada perdida" : "📞 Missed call", body: es ? `${name} te llamó por Cuadrix.` : `${name} called you through Cuadrix.`, url: event.url };
   }
 }
 

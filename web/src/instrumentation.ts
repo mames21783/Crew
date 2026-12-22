@@ -1,5 +1,16 @@
 import type { Instrumentation } from "next";
 
+/**
+ * Click-through test only: "next dev" can't open WebSockets, so the live side of
+ * translated calls gets its own local port there. Never runs in a deployed app.
+ */
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "development" || !process.env.CALL_RELAY_TEST_PORT) return;
+  const { WebSocketServer } = await import("ws");
+  const { handleRelay } = await import("@/lib/call-relay");
+  new WebSocketServer({ host: "127.0.0.1", port: Number(process.env.CALL_RELAY_TEST_PORT) }).on("connection", (ws) => handleRelay(ws));
+}
+
 // Server crashes (a page or action that threw) go to Cuadrix HQ -> Errors.
 export const onRequestError: Instrumentation.onRequestError = async (err, request, context) => {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;

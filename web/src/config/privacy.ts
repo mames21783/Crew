@@ -47,6 +47,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Su plan de Cuadrix y sus pagos del plan. La tarjeta la guarda Stripe, no nosotros.",
           "Cuando firma su acuerdo con Cuadrix en la app: el texto que firmó, su nombre, sus iniciales, su firma dibujada si la hace, la fecha y hora, su correo o teléfono de entrada, su dirección IP y el tipo de teléfono o navegador. Lo guardamos como prueba de la firma, para usted y para nosotros.",
           "Los mensajes de WhatsApp y de texto (SMS) entre usted y sus clientes que pasan por el número de Cuadrix: lo que se escribió, su traducción, la hora y si se entregó. Si su cliente manda una nota de voz, foto o archivo, guardamos una copia privada que solo ven usted y su equipo, y lo que se dijo en la nota de voz.",
+          "Las llamadas con traductor por el número de Cuadrix: quién llamó a quién, cuándo y cuánto duró. No grabamos la llamada ni guardamos lo que se dijo.",
           "Si su cliente acepta recibir textos de Cuadrix: su número, la fecha y hora en que aceptó y la página donde lo hizo, como prueba. Si escribe STOP, la fecha en que pidió no recibir más.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Si usa \"Reportar un problema\": su nota, una foto de la pantalla en ese momento, la página de la app y el tipo de teléfono o computadora. Solo el equipo de Cuadrix la ve, para arreglar el problema.",
@@ -71,13 +72,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Vercel", does: "Aloja la app", gets: "Las páginas que usted abre" },
       {
         name: "Twilio",
-        does: "Envía su código para entrar por texto o WhatsApp, si usted lo elige, y envía y recibe los mensajes de WhatsApp y de texto con sus clientes desde el número de Cuadrix",
-        gets: "Su número de celular y el código. El número de su cliente y cada mensaje que usted le manda o que su cliente le contesta.",
+        does: "Envía su código para entrar por texto o WhatsApp, si usted lo elige, y envía y recibe los mensajes de WhatsApp y de texto con sus clientes desde el número de Cuadrix. También conecta las llamadas con traductor: convierte la voz en texto y dice la traducción, con sus proveedores de voz (Deepgram y ElevenLabs)",
+        gets: "Su número de celular y el código. El número de su cliente y cada mensaje que usted le manda o que su cliente le contesta. En una llamada con traductor, la voz de los dos mientras dura la llamada y el texto de la traducción.",
       },
       {
         name: "Anthropic (Claude)",
         does: "IA que prepara borradores de presupuestos y traduce los mensajes y las conversaciones con sus clientes",
-        gets: "Lo que usted escribe o dice para ese presupuesto, cada mensaje que hay que traducir y, si usa el traductor en la visita, el texto de lo que dicen usted y su cliente. No se usa para entrenar su IA.",
+        gets: "Lo que usted escribe o dice para ese presupuesto, cada mensaje que hay que traducir y, si usa el traductor en la visita o en una llamada, el texto de lo que dicen usted y su cliente. No se usa para entrenar su IA.",
       },
       {
         name: "Deepgram",
@@ -160,6 +161,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Your Cuadrix plan and plan payments. Stripe keeps your card, not us.",
           "When you sign your agreement with Cuadrix in the app: the text you signed, your name, your initials, your drawn signature if you draw one, the date and time, your sign-in email or phone, your IP address and the kind of phone or browser. We keep it as proof of the signature, for you and for us.",
           "WhatsApp and text (SMS) messages between you and your customers that go through the Cuadrix number: what was written, its translation, the time and whether it was delivered. If your customer sends a voice note, photo or file, we keep a private copy that only you and your team can see, and what was said in the voice note.",
+          "Translated phone calls through the Cuadrix number: who called whom, when and for how long. We don't record the call or keep what was said.",
           "If your customer agrees to get texts from Cuadrix: their number, the date and time they agreed and the page where they did it, as proof. If they text STOP, the date they asked us to stop.",
           "The messages you send us in Help, and our answers.",
           "If you use \"Report a problem\": your note, a picture of the screen at that moment, the app page and the kind of phone or computer. Only the Cuadrix team sees it, to fix the problem.",
@@ -184,13 +186,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Vercel", does: "Hosts the app", gets: "Pages you open" },
       {
         name: "Twilio",
-        does: "Sends your sign-in code by text or WhatsApp, if you choose that, and sends and receives WhatsApp and text messages with your customers from the Cuadrix number",
-        gets: "Your cell number and the code. Your customer's number and each message you send them or they send back.",
+        does: "Sends your sign-in code by text or WhatsApp, if you choose that, and sends and receives WhatsApp and text messages with your customers from the Cuadrix number. It also connects translated calls: it turns speech into text and says the translation, with its voice providers (Deepgram and ElevenLabs)",
+        gets: "Your cell number and the code. Your customer's number and each message you send them or they send back. On a translated call, both voices during the call and the text of the translation.",
       },
       {
         name: "Anthropic (Claude)",
         does: "AI that drafts estimates and translates messages and conversations with your customers",
-        gets: "What you type or say for that estimate, each message that needs translating and, if you use the translator at a visit, the text of what you and your customer say. It is not used to train their AI.",
+        gets: "What you type or say for that estimate, each message that needs translating and, if you use the translator at a visit or on a call, the text of what you and your customer say. It is not used to train their AI.",
       },
       {
         name: "Deepgram",

@@ -7,6 +7,7 @@ import { Bars, PlanBadge, Stat, monthLabel, usd, usdExact } from "../ui";
 const KIND_LABEL: Record<string, { label: string; unit: string }> = {
   ai_draft: { label: "AI estimate drafts", unit: "tokens" },
   ai_translate: { label: "AI translations", unit: "tokens" },
+  call: { label: "Translated phone calls", unit: "seconds" },
   ai_other: { label: "Other AI", unit: "tokens" },
   voice: { label: "Speech to text (Deepgram)", unit: "seconds" },
   tts: { label: "Read out loud (Deepgram)", unit: "characters" },

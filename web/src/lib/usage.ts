@@ -2,7 +2,7 @@ import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import { aiCostMicros, aiTokens, speechCostMicros, voiceCostMicros, type AiUsage } from "@/lib/costs";
 
-export type UsageKind = "ai_draft" | "ai_translate" | "ai_other" | "voice" | "sms" | "whatsapp" | "email" | "tts";
+export type UsageKind = "ai_draft" | "ai_translate" | "ai_other" | "voice" | "sms" | "whatsapp" | "email" | "call" | "tts";
 
 /**
  * Write down what a paid service cost Cuadrix, for the founder dashboard.
