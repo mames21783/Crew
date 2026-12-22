@@ -49,13 +49,15 @@ export type SendResult =
  */
 export async function sendWhatsApp(
   to: string,
-  message: { text: string } | { template: TemplateKey; lang: TemplateLang; values: Record<string, string> },
+  message: { text: string; mediaUrl?: string } | { template: TemplateKey; lang: TemplateLang; values: Record<string, string> },
   statusCallback?: string,
 ): Promise<SendResult> {
   if (!whatsappConfigured) return { ok: false, problem: "config", error: "Twilio is not set up" };
   const form: Record<string, string> = { From: `whatsapp:${WHATSAPP_NUMBER}`, To: `whatsapp:${to}` };
   if ("text" in message) {
-    form.Body = message.text.slice(0, 1600);
+    if (message.text) form.Body = message.text.slice(0, 1600);
+    // A voice note: Twilio fetches the file from this (short-lived) link right away.
+    if (message.mediaUrl) form.MediaUrl = message.mediaUrl;
   } else {
     const sid = await approvedTemplateSid(message.template, message.lang);
     if (!sid) return { ok: false, problem: "template", error: "WhatsApp template not approved yet" };
@@ -180,4 +182,51 @@ export async function submitTemplates(): Promise<{ submitted: number; errors: st
   }
   cached = null;
   return { submitted, errors };
+}
+
+/** Largest file the app copies from a customer's message (WhatsApp's own limit). */
+export const MAX_MEDIA_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Downloads a voice note, photo or file a customer sent. Only follows Twilio's own
+ * links (from a signed webhook), so nobody can make the server fetch other addresses.
+ */
+export async function fetchTwilioMedia(link: string): Promise<{ ok: true; bytes: ArrayBuffer; contentType: string } | { ok: false }> {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return { ok: false };
+  }
+  if (!whatsappConfigured || url.origin !== new URL(apiBase).origin) return { ok: false };
+  const auth = `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`;
+  try {
+    // Twilio answers with a redirect to its file store; the password must not go there.
+    let res = await fetch(url, { headers: { Authorization: auth }, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (next) res = await fetch(new URL(next, url), { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) {
+      console.error("Twilio media download failed", res.status);
+      return { ok: false };
+    }
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_MEDIA_BYTES) return { ok: false };
+    const bytes = await res.arrayBuffer();
+    if (bytes.byteLength === 0 || bytes.byteLength > MAX_MEDIA_BYTES) return { ok: false };
+    return { ok: true, bytes, contentType: (res.headers.get("content-type") ?? "").split(";")[0].trim() };
+  } catch (error) {
+    console.error("Twilio media download error", error);
+    return { ok: false };
+  }
+}
+
+/** Asks Twilio to delete its copy once ours is saved, so the file lives in one private place. */
+export async function deleteTwilioMedia(link: string) {
+  try {
+    const url = new URL(link);
+    if (url.origin !== new URL(apiBase).origin) return;
+    const res = await twilio(`${url.origin}${url.pathname.replace(/\.json$/, "")}.json`, { method: "DELETE" });
+    if (!res.ok && res.status !== 404) console.error("Twilio media delete failed", res.status);
+  } catch (error) {
+    console.error("Twilio media delete error", error);
+  }
 }

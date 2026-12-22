@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  findTemplate, fromWaAddress, nextStatus, pickConversation, renderTemplate, sendProblem, TEMPLATES, templateValue,
+  findTemplate, fromWaAddress, MEDIA_LABEL, mediaExtension, mediaKind, nextStatus, pickConversation, renderTemplate, sendProblem, TEMPLATES, templateValue,
   twilioSignature, validTwilioSignature, waPhone, windowOpen, withBusinessName,
 } from "./whatsapp-rules.ts";
 
@@ -92,4 +92,16 @@ test("Twilio signatures", () => {
   assert.equal(validTwilioSignature("12345", "vNe7KK2kJwCsxc9K3OLkkKB3qqI=", [url], { ...params, Digits: "9" }), false);
   assert.equal(validTwilioSignature("12345", null, [url], params), false);
   assert.equal(validTwilioSignature("", "x", [url], params), false);
+});
+
+test("a voice note is never called a photo", () => {
+  assert.equal(mediaKind("audio/ogg"), "voice");
+  assert.equal(mediaKind("audio/ogg; codecs=opus"), "voice");
+  assert.equal(mediaKind("image/jpeg"), "photo");
+  assert.equal(mediaKind("video/mp4"), "video");
+  assert.equal(mediaKind("application/pdf"), "file");
+  assert.equal(mediaKind(""), "file");
+  assert.match(MEDIA_LABEL.es.voice, /voz/);
+  assert.equal(mediaExtension("audio/ogg; codecs=opus"), "ogg");
+  assert.equal(mediaExtension("application/x-unknown"), "bin");
 });

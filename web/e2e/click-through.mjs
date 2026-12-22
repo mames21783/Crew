@@ -528,9 +528,9 @@ const MOCK_TWILIO = process.env.MOCK_TWILIO || "";
 if (MOCK_TWILIO) {
   const twilioSent = async () => (await fetch(`${MOCK_TWILIO}/sent`)).json();
   /** A customer's WhatsApp reply, signed the way Twilio signs it. */
-  async function customerWrites(from, body, sid) {
+  async function customerWrites(from, body, sid, extra = {}) {
     const url = `${BASE}/api/twilio/whatsapp`;
-    const params = { From: `whatsapp:${from}`, To: "whatsapp:+19146476987", Body: body, MessageSid: sid, NumMedia: "0" };
+    const params = { From: `whatsapp:${from}`, To: "whatsapp:+19146476987", Body: body, MessageSid: sid, NumMedia: "0", ...extra };
     const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
     const signature = createHmac("sha1", process.env.TWILIO_AUTH_TOKEN || "test-token").update(data).digest("base64");
     return fetch(url, { method: "POST", headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
@@ -564,14 +564,76 @@ if (MOCK_TWILIO) {
     const n = (await page.innerText("main")).split("[ES] Looks great!").length - 1;
     if (n !== 1) throw new Error(`the reply shows ${n} times`);
   });
+  /** A voice note or photo, as Twilio announces it: a link to the file on Twilio. */
+  const mediaFrom = (name, type) => ({ NumMedia: "1", MediaContentType0: type, MediaUrl0: `${MOCK_TWILIO}/2010-04-01/Accounts/ACtest/Messages/MM${run}/Media/${name}${run}` });
+  await step("whatsapp-voice-note-plays-with-words-and-translation", async () => {
+    const res = await customerWrites("+19145550111", "", `SMvoice${run}`, mediaFrom("voice", "audio/ogg"));
+    if (!res.ok) throw new Error(`webhook answered ${res.status}`);
+    await go(`/messages/${customerA}`);
+    await see("[ES] Hi, can you come Tuesday to look at the kitchen?", page, 20000);
+    await see("Lo que dijo");
+    await see("Nota de voz");
+    const main = (await page.innerText("main")).toLowerCase();
+    if (main.includes("foto")) throw new Error("a voice note is called a photo");
+    const src = await page.getByTestId("chat-voice").last().getAttribute("src");
+    const audio = await page.request.get(`${BASE}${src}`);
+    if (!audio.ok() || !(await audio.body()).toString().includes("OggS mock voice")) throw new Error(`the voice note doesn't play (${audio.status()})`);
+    // Twilio's copy is deleted once ours is saved.
+    const deleted = await (await fetch(`${MOCK_TWILIO}/deleted`)).json();
+    if (!deleted.some((u) => u.includes(`voice${run}`))) throw new Error("Twilio's copy of the voice note wasn't deleted");
+    // The translation, read out loud.
+    await page.getByTestId("chat-hear").last().waitFor();
+    const spoken = await page.request.get(`${BASE}${src}?part=speech`);
+    if (!spoken.ok() || spoken.headers()["content-type"] !== "audio/mpeg") throw new Error(`hear it answered ${spoken.status()} ${spoken.headers()["content-type"]}`);
+    // Other businesses can't open it.
+    const stranger = await browser.newContext();
+    const refused = await stranger.request.get(`${BASE}${src}`, { maxRedirects: 0 });
+    await stranger.close();
+    const where = refused.headers().location ?? "";
+    if (refused.ok() || where.includes("/storage/v1/")) throw new Error(`someone signed out opened the voice note (${refused.status()} ${where})`);
+  });
+  await step("whatsapp-voice-note-without-clear-words", async () => {
+    await customerWrites("+19145550111", "", `SMsilence${run}`, mediaFrom("silence", "audio/ogg"));
+    await go(`/messages/${customerA}`);
+    await see("No se entendieron las palabras", page, 20000);
+    if ((await page.getByTestId("chat-voice").count()) < 2) throw new Error("the player is missing when no words were heard");
+  });
+  await step("whatsapp-photo-shows-in-chat", async () => {
+    await customerWrites("+19145550111", "", `SMphoto${run}`, mediaFrom("photo", "image/png"));
+    await go(`/messages/${customerA}`);
+    const img = page.getByTestId("chat-photo").last();
+    await img.waitFor({ timeout: 20000 });
+    await page.waitForFunction((el) => el.complete && el.naturalWidth > 0, await img.elementHandle(), { timeout: 10000 });
+  });
   await step("whatsapp-owner-answers-translated", async () => {
     await go(`/messages/${customerA}`);
     await page.fill('textarea[name="text"]', "Sí, el lunes a las 8 de la mañana");
     await tap(/^Enviar$/);
     await see("[EN] Sí, el lunes a las 8 de la mañana");
-    const last = (await twilioSent()).at(-1);
-    // The customer wrote in the last 24 hours, so it goes as free text with the business name on top.
-    if (!last?.Body?.startsWith("*") || !last.Body.includes("[EN] Sí, el lunes")) throw new Error(`expected translated free text, got ${JSON.stringify(last)}`);
+    const [text, voice] = (await twilioSent()).slice(-2);
+    // The customer wrote in the last 24 hours, so it goes as free text with the business name on top...
+    if (!text?.Body?.startsWith("*") || !text.Body.includes("[EN] Sí, el lunes")) throw new Error(`expected translated free text, got ${JSON.stringify(text)}`);
+    // ...then the same words as a voice note in the customer's language ("Also send as a voice note" starts on).
+    if (voice?.To !== "whatsapp:+19145550111" || !voice.MediaUrl || voice.Body) throw new Error(`expected a voice note, got ${JSON.stringify(voice)}`);
+    const file = await fetch(voice.MediaUrl);
+    if (!file.ok || !(await file.text()).includes("mock speech")) throw new Error(`Twilio can't fetch the voice note (${file.status})`);
+    await see("Lo que escucha");
+    const src = await page.getByTestId("chat-sent-voice").last().getAttribute("src");
+    if (!(await page.request.get(`${BASE}${src}`)).ok()) throw new Error("the owner can't play the voice note they sent");
+  });
+  await step("whatsapp-owner-turns-voice-notes-off", async () => {
+    await go(`/messages/${customerA}`);
+    await page.getByTestId("chat-also-voice").uncheck();
+    const before = (await twilioSent()).length;
+    await page.fill('textarea[name="text"]', "Perfecto, nos vemos");
+    await tap(/^Enviar$/);
+    await see("[EN] Perfecto, nos vemos");
+    const after = await twilioSent();
+    if (after.length !== before + 1 || after.at(-1).MediaUrl) throw new Error(`expected only the text, got ${JSON.stringify(after.slice(before))}`);
+    // The choice is remembered on this phone.
+    await go(`/messages/${customerA}`);
+    if (await page.getByTestId("chat-also-voice").isChecked()) throw new Error("voice notes turned back on by themselves");
+    await page.getByTestId("chat-also-voice").check();
   });
   await step("whatsapp-summary-to-customer-notes", async () => {
     await go(`/messages/${customerA}`);
@@ -785,6 +847,7 @@ if (MOCK_TWILIO) {
     await page.fill('textarea[name="text"]', "Empezamos a las 8");
     await tap(/^Enviar$/);
     await see("[EN] Empezamos a las 8");
+    await see("que no lleva notas de voz");
     const last = (await twilioSent()).at(-1);
     if (last?.To !== "+19145550111" || !/via Cuadrix: \[EN\] Empezamos a las 8/.test(last.Body ?? "")) throw new Error(`expected a text, got ${JSON.stringify(last)}`);
     await page.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-sms-chat.png`), fullPage: true });

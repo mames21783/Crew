@@ -1,8 +1,8 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
-import { aiCostMicros, aiTokens, voiceCostMicros, type AiUsage } from "@/lib/costs";
+import { aiCostMicros, aiTokens, speechCostMicros, voiceCostMicros, type AiUsage } from "@/lib/costs";
 
-export type UsageKind = "ai_draft" | "ai_translate" | "ai_other" | "voice" | "sms" | "whatsapp" | "email" | "call";
+export type UsageKind = "ai_draft" | "ai_translate" | "ai_other" | "voice" | "sms" | "whatsapp" | "email" | "call" | "tts";
 
 /**
  * Write down what a paid service cost Cuadrix, for the founder dashboard.
@@ -32,4 +32,8 @@ export function logAiUsage(businessId: string | null, kind: "ai_draft" | "ai_tra
 
 export function logVoiceUsage(businessId: string | null, seconds: number) {
   return logUsage(businessId, "voice", seconds, voiceCostMicros(seconds));
+}
+
+export function logSpeechUsage(businessId: string | null, chars: number) {
+  return logUsage(businessId, "tts", chars, speechCostMicros(chars));
 }

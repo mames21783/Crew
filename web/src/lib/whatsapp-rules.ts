@@ -225,3 +225,32 @@ export const DEMO_REPLIES: { en: string; es: string }[] = [
 ];
 
 export const DEMO_DOC_REPLY = { en: "Thanks! I'll take a look tonight.", es: "¡Gracias! Lo reviso esta noche." };
+
+export type MediaKind = "voice" | "photo" | "video" | "file";
+
+/** What a customer sent, from its file type ("audio/ogg" is a WhatsApp voice note). */
+export function mediaKind(contentType: string | null | undefined): MediaKind {
+  const type = String(contentType ?? "").toLowerCase();
+  if (type.startsWith("audio/")) return "voice";
+  if (type.startsWith("image/")) return "photo";
+  if (type.startsWith("video/")) return "video";
+  return "file";
+}
+
+/** Short name for the owner's alerts and the inbox list, in the owner's language. */
+export const MEDIA_LABEL: Record<"en" | "es", Record<MediaKind, string>> = {
+  en: { voice: "🎤 Voice note", photo: "📷 Photo", video: "🎬 Video", file: "📎 File" },
+  es: { voice: "🎤 Nota de voz", photo: "📷 Foto", video: "🎬 Video", file: "📎 Archivo" },
+};
+
+/** File name ending for a saved copy, so it opens the right way when downloaded. */
+export function mediaExtension(contentType: string): string {
+  const type = contentType.toLowerCase().split(";")[0].trim();
+  const known: Record<string, string> = {
+    "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/amr": "amr", "audio/webm": "webm",
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic",
+    "video/mp4": "mp4", "video/3gpp": "3gp", "video/quicktime": "mov",
+    "application/pdf": "pdf", "text/vcard": "vcf", "text/x-vcard": "vcf",
+  };
+  return known[type] ?? "bin";
+}
