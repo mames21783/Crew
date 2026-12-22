@@ -7,6 +7,9 @@ import { getViewer, readDb, requireBusiness } from "@/lib/data";
 import { validSignaturePng } from "@/lib/esign/common";
 import { requestMeta } from "@/lib/esign/server";
 import { parseMoney } from "@/lib/money";
+import { documentReading } from "@/lib/bilingual";
+import { aiLimitReached } from "@/lib/demo-server";
+import { getLang } from "@/lib/i18n";
 import { adminClient } from "@/lib/supabase/admin";
 
 export type DocFormState = { error?: "docError" | "docNotReady" | "docBrackets" };
@@ -19,6 +22,15 @@ async function manager() {
   if (role !== "owner" && role !== "office") return null;
   const db = adminClient();
   return db ? { business, db } : null;
+}
+
+/** A copy of the document in the app's language, for the owner to read. Nothing is saved: the document itself never changes. */
+export async function readDocument(id: string): Promise<{ title: string; body: string } | null> {
+  const { business, role } = await requireBusiness();
+  if ((role !== "owner" && role !== "office") || !isUuid(id) || await aiLimitReached(business.id)) return null;
+  const db = await readDb();
+  const { data } = await db.from("customer_documents").select("title, body").eq("id", id).eq("business_id", business.id).maybeSingle();
+  return data ? documentReading(business.id, data as { title: string; body: string }, await getLang()) : null;
 }
 
 /** Creates a change order or an agreement, ready for the customer to sign. */

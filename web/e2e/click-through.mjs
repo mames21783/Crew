@@ -2119,7 +2119,7 @@ await step("spanish-customer-deposit-follows-app-language", async () => {
 
   await go("/home");
   await page.getByRole("button", { name: "EN" }).first().click();
-  await page.waitForLoadState("networkidle");
+  await see("Customers");
   await go(`/invoices/${inv.id}`);
   await see("Deposit to start the job (job total: $12,454.61)");
   await see("Aluminum Fence TEST");
@@ -2134,15 +2134,18 @@ await step("spanish-customer-deposit-follows-app-language", async () => {
   await never("Cerca");
   await go(`/documents/${doc.id}`);
   await see("New job total");
-  await see("because it's what your customer reads and signs");
   await never("Orden de cambio", "Nuevo total");
+  await page.getByTestId("doc-read").click();
+  await see("[EN] Agregar una puerta TEST");
+  await see("Your customer signs the text below");
+  await shot("document-in-english");
 
   // The customer still gets theirs in Spanish, and so does the owner in Spanish mode.
   await go(`/i/${inv.public_token}`);
   await see("Depósito para empezar el trabajo");
   await go("/home");
   await page.getByRole("button", { name: "ES" }).first().click();
-  await page.waitForLoadState("networkidle");
+  await see("Clientes");
   await go(`/invoices/${inv.id}`);
   await see("Depósito para empezar el trabajo");
   await never("Deposit to start", "Aluminum");

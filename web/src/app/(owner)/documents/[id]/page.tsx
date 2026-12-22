@@ -13,6 +13,7 @@ import { businessContact, DOC_FIELDS, docEvents, EVENT_WORDS, initialParts, owne
 import { PageHeader } from "@/components/PageHeader";
 import { SignaturePad } from "@/components/SignaturePad";
 import { DocShare } from "./DocShare";
+import { ReadInMyLanguage } from "./ReadInMyLanguage";
 import { countersignDocument, voidDocument } from "../actions";
 
 export default async function DocumentPage({ params, searchParams }: PageProps<"/documents/[id]">) {
@@ -65,7 +66,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
       <article className="card mx-4 space-y-3 text-[15px] leading-relaxed">
         <h2 className="text-lg font-bold">{ownerDocTitle(doc, lang)}</h2>
         <p className="text-sm text-muted">{customer?.name}{doc.estimates ? ` · ${t.estimateNo}${doc.estimates.number}` : ""}</p>
-        {doc.language !== lang && <p className="rounded-xl bg-page px-3 py-2 text-sm text-muted" data-testid="doc-their-language">🌎 {t.docTheirLanguage}</p>}
+        {doc.language !== lang && canAct && (
+          <ReadInMyLanguage id={doc.id} showTitle={doc.kind === "agreement"} words={{ read: t.docRead, reading: t.docReading, note: t.docReadNote, failed: t.docReadFailed }} />
+        )}
         {parts.map((p, i) => (
           <div key={i}>
             <p className="whitespace-pre-wrap">{p}</p>
