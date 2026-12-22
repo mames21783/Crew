@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { incomingView, previewLine, sentView } from "./chat-view.ts";
+import { incomingView, needsAppLanguage, previewLine, sentView } from "./chat-view.ts";
 
 const fromSarah = { body: "Perfect. Could you start after the 5th?", body_lang: "en", translation: "Perfecto. ¿Podrían empezar después del 5?", translation_lang: "es" };
 
@@ -47,4 +47,18 @@ test("the list shows the last message in the app's language", () => {
   assert.equal(previewLine(toSarah, "en"), toSarah.translation);
   assert.equal(previewLine({ ...fromSarah, kind: "text", direction: "in" }, "en"), fromSarah.body);
   assert.equal(previewLine({ ...fromSarah, kind: "text", direction: "in" }, "es"), fromSarah.translation);
+});
+
+test("a Spanish-writing customer needs an English version only while the app is in English", () => {
+  const jose = { kind: "text", direction: "in", body: "¿Pueden venir el lunes?", body_lang: "es", translation: "", translation_lang: "es" };
+  assert.equal(needsAppLanguage(jose, "en"), true);
+  assert.equal(needsAppLanguage(jose, "es"), false);
+  assert.equal(needsAppLanguage({ ...jose, body_lang: "" }, "en"), false); // its first translation is still on the way
+  assert.equal(needsAppLanguage({ ...jose, direction: "out" }, "en"), false);
+  // Once filled in, it works both ways and is never translated again.
+  const filled = { ...jose, translation: "Can you come Monday?", translation_lang: "en" };
+  assert.equal(needsAppLanguage(filled, "en"), false);
+  assert.equal(incomingView(filled, "en").main, "Can you come Monday?");
+  assert.equal(incomingView(filled, "en").lang, "en");
+  assert.equal(incomingView(filled, "es").main, jose.body);
 });

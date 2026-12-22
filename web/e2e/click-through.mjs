@@ -744,6 +744,40 @@ if (MOCK_TWILIO) {
     await page.waitForURL(new RegExp(`/messages/${customerB}$`));
     await see("Cuadrix se lo manda a José en español");
   });
+  await step("spanish-customer-shows-in-english-when-the-app-is", async () => {
+    // A conversation has to exist before José can answer.
+    await page.fill('textarea[name="text"]', "¿Le queda bien el lunes?");
+    await tap(/^Enviar$/);
+    await page.locator("main li", { hasText: "¿Le queda bien el lunes?" }).waitFor();
+    await customerWrites("+19145550122", "¿Pueden venir el martes?", `SMjose${run}`);
+    await see("¿Pueden venir el martes?");
+    const spent = async () => (await admin(`usage_events?select=id&kind=eq.ai_translate`, { rest: true })).length;
+    const chat = page.url();
+    await go("/home");
+    await page.getByRole("button", { name: "EN" }).first().click();
+    await see("Customers");
+    // The list fills in by itself, then the chat has it already.
+    await go("/messages");
+    await see("[EN] ¿Pueden venir el martes?", page, 20000);
+    await page.goto(chat, { waitUntil: "networkidle" });
+    const bubble = page.locator("li", { has: page.getByTestId("chat-hear") }).last();
+    const text = await bubble.innerText();
+    if (!/^\[EN\] ¿Pueden venir[\s\S]*Hear it in English[\s\S]*what they wrote[\s\S]*¿Pueden venir/i.test(text.trim())) throw new Error(`not in English first: ${text}`);
+    const [request] = await Promise.all([page.waitForRequest(/part=speech/), bubble.getByTestId("chat-hear").click()]);
+    const said = (await (await page.request.get(request.url())).body()).toString();
+    if (!/-en: \[EN\]/.test(said)) throw new Error(`"Hear it in English" read: ${said}`);
+    // Kept, so refreshing doesn't pay for it again.
+    const before = await spent();
+    await page.waitForTimeout(9000);
+    if ((await spent()) !== before) throw new Error("it was translated again");
+    await shot("spanish-customer-in-english");
+    await go("/home");
+    await page.getByRole("button", { name: "ES" }).first().click();
+    await see("Clientes");
+    await page.goto(chat, { waitUntil: "networkidle" });
+    await see("Escuchar en español");
+    if (!(await bubble.innerText()).trim().startsWith("¿Pueden venir")) throw new Error("Spanish isn't first with the app in Spanish");
+  });
 
   // ---------- Texting (SMS, 0053): opt-in on the customer's page, replies in Mensajes ----------
   // ---------- Translated phone calls on one phone (Twilio's side is played here) ----------

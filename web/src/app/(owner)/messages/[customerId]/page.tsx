@@ -10,6 +10,8 @@ import { adminClient } from "@/lib/supabase/admin";
 import { NO_WORDS, saveIncomingMedia, translateIncoming, VOICE_BY_TEXT, VOICE_FAILED, VOICE_LATER, type ChatMessage } from "@/lib/inbox";
 import { voiceConfigured } from "@/lib/voice";
 import { incomingView, sentView } from "@/lib/chat-view";
+import { fillAppLanguage, missingAppLanguage } from "@/lib/chat-fill";
+import { aiConfigured } from "@/lib/ai";
 import { mediaKind, type MediaKind } from "@/lib/whatsapp-rules";
 import { formatDay } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
@@ -86,6 +88,8 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
     // Mark as read, and translate anything the first try missed.
     const late = (m: ChatMessage) => new Date(now).getTime() - new Date(m.created_at).getTime() > 20_000;
     const stuck = messages.filter((m) => m.direction === "in" && (m.kind === "text" || m.kind === "media") && !m.body_lang && late(m));
+    const missing = missingAppLanguage(messages, lang);
+    if (missing.length) after(() => fillAppLanguage(admin, business.id, missing, lang).catch((e) => console.error("app language failed", e)));
     after(async () => {
       if (conv.unread > 0) await admin.from("conversations").update({ unread: 0 }).eq("id", conv.id);
       for (const m of stuck.slice(0, 5)) {
@@ -98,6 +102,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
   const custLangName = customer.language === "es" ? t.chatLangEs : t.chatLangEn;
   const first = customer.name.trim().split(/\s+/)[0] ?? customer.name;
   const canSend = role === "owner" || role === "office";
+  const missingIds = new Set(missingAppLanguage(messages, lang).map((m) => m.id));
   const ready = demo || whatsappConfigured;
 
   return (
@@ -120,6 +125,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
           const waiting = !out && !m.body_lang && !(media && m.media_url);
           const pending = waiting && (m.kind === "text" || (media && !!m.body));
           const transcribing = waiting && voice && !!m.media_path && !m.body;
+          const translatingNow = aiConfigured && canSend && missingIds.has(m.id);
           const words = !!main && main !== "📎";
           const status = out ? statusKey[m.status] : null;
           return (
@@ -129,7 +135,7 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
                 {words && <p className={`text-[15px] whitespace-pre-wrap wrap-anywhere ${media ? "mt-1.5" : ""}`}>{main}</p>}
                 {transcribing && <p className="mt-1 text-xs text-muted italic">{t.chatTranscribing}</p>}
                 {voice && m.media_path && m.body_lang === NO_WORDS && !m.body && <p className="mt-1 text-xs text-gray-600">{t.chatNoWords}</p>}
-                {pending && <p className="mt-1 text-xs text-muted italic">{t.chatTranslating}</p>}
+                {(pending || translatingNow) && <p className="mt-1 text-xs text-muted italic">{t.chatTranslating}</p>}
                 {incoming && words && !pending && canSend && (
                   <HearButton key={incoming.lang} messageId={m.id} lang={incoming.lang} label={incoming.lang === "en" ? t.chatHearEn : t.chatHearEs}
                     busyLabel={t.chatHearBusy} failedLabel={t.chatHearFailed} />

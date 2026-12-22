@@ -50,6 +50,7 @@ function reply(body) {
     const content = String(body.messages[0].content);
     const toSpanish = content.includes("Target language: Spanish");
     const msg = (content.match(/<message>\n([\s\S]*)\n<\/message>/) ?? [, ""])[1];
+    if (toSpanish && /[¿¡]/.test(msg)) return { language: "es", translation: msg }; // already Spanish
     return { language: toSpanish ? "en" : "es", translation: `${toSpanish ? "[ES]" : "[EN]"} ${msg}` };
   }
   if (system.includes("You translate estimate text")) {
