@@ -2144,7 +2144,8 @@ await step("demo-hear-it-matches-its-label", async () => {
   const english = await heard("Hear it in English");
   if (!/-en: .*thank/i.test(english)) throw new Error(`"Hear it in English" read: ${english}`);
   const bubble = await page.locator("li", { has: page.getByTestId("chat-hear") }).first().innerText();
-  if (bubble.indexOf("thank") > bubble.indexOf("Hear it")) throw new Error("the English isn't on top");
+  // The button may still say "Getting it ready…", so compare with the Spanish text instead.
+  if (!bubble.includes("thank you") || bubble.indexOf("thank you") > bubble.indexOf("gracias")) throw new Error(`the English isn't on top: ${bubble}`);
   // Sarah wrote in English: the Spanish underneath is the translation, not "what they wrote".
   if (!/in spanish/i.test(bubble) || /what they wrote/i.test(bubble)) throw new Error(`wrong label under the message: ${bubble}`);
   await shot("demo-chat-english");
