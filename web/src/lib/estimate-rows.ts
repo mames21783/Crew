@@ -63,3 +63,16 @@ export function repeatedLines(rows: LineLike[]): number[] {
   });
   return out;
 }
+
+/**
+ * Text for a built-in line (calculator material, quick-add, AI line). The owner reads it in the
+ * app's language; the customer's copy is filled when the customer reads a different language.
+ * English customers always get the English text, so "Translate" never has to redo those lines.
+ */
+export function builtInLine(es: string, en: string, appLang: "en" | "es", customerLang: "en" | "es") {
+  const english = en.trim() || es;
+  return {
+    description: appLang === "en" ? english : es,
+    description_customer: customerLang === "en" ? english : appLang === "en" ? es : "",
+  };
+}

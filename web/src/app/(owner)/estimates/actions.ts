@@ -7,6 +7,10 @@ import { invoicesForEstimate, readDb, requireBusiness, writeDb } from "@/lib/dat
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
 import { parseMoney, parseQuantity } from "@/lib/money";
+import { bothLanguages, saveTexts } from "@/lib/bilingual";
+import { getLang } from "@/lib/i18n";
+import type { EstimateTexts } from "@/lib/texts";
+import { PHOTO_BUCKET } from "@/lib/estimate-photos";
 
 const fields = z.object({
   customer_id: z.uuid(),
@@ -44,8 +48,9 @@ const rawItem = z.object({
 /** The lines as the form sent them (a JSON list), kept so the form can show them again. */
 export type ItemInput = z.infer<typeof rawItem>;
 
+type CheckedItem = { kind: string; description: string; description_customer: string; quantity: number | null; unit_price_cents: number | null };
 type Checked =
-  | { ok: true; data: z.infer<typeof fields>; items: object[] }
+  | { ok: true; data: z.infer<typeof fields>; items: CheckedItem[] }
   | { ok: false; state: FormState };
 
 function check(formData: FormData): Checked {
@@ -63,7 +68,7 @@ function check(formData: FormData): Checked {
   } catch {
     raw = [];
   }
-  const items: object[] = [];
+  const items: CheckedItem[] = [];
   raw.forEach((item, index) => {
     const description = item.description.trim();
     // A line left completely empty is ignored.
@@ -139,18 +144,21 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
     }
   }
 
+  // Every estimate is kept in Spanish and English: the customer gets theirs, the owner reads the app's.
+  const words = await customerWords(supabase, business.id, result.data, result.items);
+
   const { data, error } = await supabase.rpc("save_estimate", {
     p_estimate_id: id,
     p_business_id: business.id,
     p_customer_id: result.data.customer_id,
-    p_title: result.data.title,
-    p_message: result.data.message,
+    p_title: words.title,
+    p_message: words.message,
     p_notes: result.data.notes,
     p_tax_percent: result.data.tax_percent,
     p_discount_kind: result.data.discount_kind,
     p_discount_value: result.data.discount_value,
     p_valid_until: result.data.valid_until || null,
-    p_items: result.items,
+    p_items: words.items,
   });
   if (error || !data) {
     console.error("saveEstimate failed", error);
@@ -170,12 +178,49 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
     if (invoiceError) console.error("remove invoice for changed estimate failed", invoiceError);
     revalidatePath("/money");
   }
+  if (words.texts) await saveTexts(supabase, business.id, data as string, words.texts);
   const resend = Boolean(before && before.status !== "draft");
   if (resend && before?.status === "sent" && before.viewed_at) {
     await supabase.from("estimates").update({ viewed_at: null }).eq("id", data).eq("business_id", business.id);
   }
   revalidatePath("/estimates");
   redirect(resend ? `/estimates/${data}?updated=1` : `/estimates/${data}`);
+}
+
+type Db = NonNullable<Awaited<ReturnType<typeof writeDb>>>;
+
+/**
+ * The title, message and lines in the customer's language, and both language versions for the
+ * owner. What the owner typed stays as typed in the app's language; the customer's copy they
+ * wrote stays as written. Without the AI, everything is saved as typed.
+ */
+async function customerWords(supabase: Db, businessId: string, data: { customer_id: string; title: string; message: string }, items: CheckedItem[]) {
+  const asTyped = { title: data.title, message: data.message, items, texts: null as EstimateTexts | null };
+  const [appLang, customer] = await Promise.all([
+    getLang(),
+    supabase.from("customers").select("language").eq("id", data.customer_id).eq("business_id", businessId).maybeSingle(),
+  ]);
+  const customerLang = customer.data?.language === "es" ? "es" : "en";
+  const texts = await bothLanguages(businessId, {
+    title: data.title,
+    message: data.message,
+    lines: items.map((i) => ({ text: i.description, customer: i.description_customer })),
+  });
+  if (!texts?.es || !texts.en) return asTyped;
+  const theirs = texts[customerLang]!;
+  const mine = texts[appLang]!;
+  const out = items.map((item, i) => {
+    const forCustomer = item.description_customer || theirs.lines[i] || "";
+    theirs.lines[i] = forCustomer || item.description;
+    return { ...item, description_customer: forCustomer === item.description ? "" : forCustomer };
+  });
+  const title = theirs.title || data.title;
+  const message = data.message ? theirs.message || data.message : "";
+  // The owner's own words in the app's language.
+  items.forEach((item, i) => (mine.lines[i] = item.description));
+  mine.title = data.title;
+  mine.message = data.message;
+  return { title, message, items: out, texts };
 }
 
 const keepValues = (formData: FormData) => ({ ...formValues(formData), $items: String(formData.get("$items") ?? "[]") });
@@ -201,8 +246,11 @@ export async function deleteEstimate(formData: FormData) {
   if (role !== "owner" && role !== "office") return;
   const id = String(formData.get("$id") ?? "");
   const supabase = await createClient();
+  // The photo rows go with the estimate; their files are removed here (none before 0027).
+  const { data: photos } = await supabase.from("estimate_photos").select("path").eq("estimate_id", id).eq("business_id", business.id);
   const { error } = await supabase.from("estimates").delete().eq("id", id).eq("business_id", business.id);
   if (error) console.error("deleteEstimate failed", error);
+  else if (photos?.length) await supabase.storage.from(PHOTO_BUCKET).remove(photos.map((p) => (p as { path: string }).path));
   revalidatePath("/estimates");
   redirect("/estimates");
 }

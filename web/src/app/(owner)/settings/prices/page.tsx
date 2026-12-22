@@ -1,6 +1,7 @@
 import { requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { PACKS, materialPrice, ruleValue, type Pack } from "@/lib/packs";
+import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { savePrices } from "./actions";
 
@@ -126,6 +127,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/settings/
         {/* First in the form, so Enter in any box saves, and never "Remove". */}
         <button type="submit" tabIndex={-1} aria-hidden="true" className="absolute h-0 w-0 overflow-hidden opacity-0" />
         <p className="text-sm text-muted">{t.pricesIntro}</p>
+        <Link href="/import?que=precios" className="block text-sm font-semibold text-brand" data-testid="import-prices-link">📥 {t.importLink}</Link>
         {saved && <p role="status" className="rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark">✓ {t.pricesSaved}</p>}
         {error && <p role="alert" className="text-sm font-medium text-red-600">{t.errorGeneric}</p>}
 

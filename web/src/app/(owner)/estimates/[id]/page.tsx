@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { priceCheck } from "@/lib/price-check-server";
 import { notFound } from "next/navigation";
-import { getEstimate, invoicesForEstimate, requireBusiness } from "@/lib/data";
+import { getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
+import { listDocs } from "@/lib/customer-docs";
+import { DocList } from "../../documents/DocList";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
 import { getT } from "@/lib/i18n";
@@ -13,6 +16,11 @@ import { ShareButtons } from "./ShareButtons";
 import { DeleteEstimateButton } from "./DeleteEstimateButton";
 import { createInvoice } from "../../money/actions";
 import { formatDay } from "@/lib/dates";
+import { whatsappConfigured } from "@/lib/whatsapp";
+import { isDemoViewer } from "@/lib/demo-server";
+import { listEstimatePhotos, PHOTO_LIMIT } from "@/lib/estimate-photos";
+import { EstimatePhotos, type PhotoWords } from "./EstimatePhotos";
+import { jobsFor } from "@/lib/jobs";
 
 function formatDate(iso: string, lang: "es" | "en") {
   return formatDay(iso, lang);
@@ -24,6 +32,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const invoiceFailed = query.invoice === "error";
   const depositFailed = query.invoice === "deposit";
   const justUpdated = query.updated === "1";
+  const waProblem = String(query.wa ?? "");
   const { t, lang } = await getT();
   const [{ business, role }, estimate] = await Promise.all([requireBusiness(), getEstimate(id)]);
   if (!estimate) notFound();
@@ -37,7 +46,24 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   // Unpaid (or voided) invoices are removed when the estimate is changed; a paid one locks it.
   const invoices = estimate.status === "accepted" ? await invoicesForEstimate(estimate.id) : { list: [], locked: false };
+  const jobs = estimate.status === "accepted" ? await jobsFor({ estimateId: estimate.id }).catch(() => []) : [];
   const locked = invoices.locked;
+  const db = await readDb();
+  const [docs, signature, photos] = await Promise.all([
+    estimate.status === "accepted" ? listDocs(db, { estimateId: estimate.id }) : Promise.resolve([]),
+    // The customer's drawn signature (0018). Missing column = no signature shown.
+    db.from("estimates").select("signature_png, signature_consent_at").eq("id", estimate.id).maybeSingle()
+      .then(({ data }) => data as { signature_png: string; signature_consent_at: string | null } | null),
+    // Null until 0027_estimate_photos.sql is run: then the photo card stays hidden.
+    listEstimatePhotos(db, [estimate.id]),
+  ]);
+  const canEditPhotos = role === "owner" || role === "office";
+  // Price check (owner and office only, before the customer answers). Extra: never blocks the page.
+  const check = canEditPhotos && !answered ? await priceCheck(estimate.id).catch(() => null) : null;
+  const flags = check?.flags ?? null;
+  const photoWords = Object.fromEntries(
+    Object.entries(t).filter(([k]) => k.startsWith("photo")),
+  ) as PhotoWords;
   const invoiceNumbers = invoices.list.map((i) => `#${i.number}`).join(", ");
   const live = invoices.list.filter((i) => i.status !== "void");
   const full = live.find((i) => i.kind === "full");
@@ -84,6 +110,15 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
             {formatDate(estimate.responded_at, lang)}
           </p>
         )}
+        {estimate.status === "accepted" && signature?.signature_consent_at && (
+          <div className="mt-2 border-t border-line pt-2">
+            <p className="text-xs font-semibold text-muted">✍️ {t.estimateSignature}</p>
+            {signature.signature_png
+              // eslint-disable-next-line @next/next/no-img-element -- a small data URL
+              ? <img src={signature.signature_png} alt={t.estimateSignature} className="h-16" />
+              : <p className="font-serif text-xl italic">{estimate.responder_name}</p>}
+          </div>
+        )}
         {!estimate.responded_at && estimate.viewed_at && (
           <p className="mt-2 text-sm text-gray-600">
             {t.viewedByCustomer} · {formatDate(estimate.viewed_at, lang)}
@@ -102,7 +137,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           <li key={item.id} className="flex gap-3 py-2.5">
             <div className="min-w-0 flex-1">
               <p className="whitespace-pre-wrap">{item.description}</p>
-              {item.description_customer && (
+              {item.description_customer && item.description_customer !== item.description && (
                 <p className="text-sm text-gray-500">{item.description_customer}</p>
               )}
               {item.quantity !== 1 && (
@@ -144,6 +179,31 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
         )}
       </dl>
 
+      {flags && (
+        <section className={`card mx-4 mt-3 ${flags.length ? "border-amber-300 bg-amber-50" : ""}`} data-testid="price-check">
+          <h2 className="font-bold">📊 {t.priceCheckTitle}</h2>
+          {flags.length === 0 ? <p className="mt-1 text-sm text-muted" data-testid="price-check-ok">✓ {t.priceCheckOk}</p> : (
+            <ul className="mt-2 space-y-1.5 text-sm text-amber-900">
+              {flags.map((f, i) => (
+                <li key={i}>⚠️ {
+                  f.kind === "below_typical" ? (f.local ? t.priceCheckTypicalLocal : t.priceCheckTypical).replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{typical}", formatMoney(f.typical, lang)).replace("{pct}", String(f.pct))
+                    : f.kind === "below_usual" ? t.priceCheckUsual.replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{usual}", formatMoney(f.usual, lang)).replace("{pct}", String(f.pct))
+                      : f.kind === "zero" ? t.priceCheckZero.replace("{line}", f.line)
+                        : t.priceCheckWins.replace("{won}", String(f.won)).replace("{decided}", String(f.decided))
+                }</li>
+              ))}
+            </ul>
+          )}
+          {flags.length > 0 && !locked && <Link href={`/estimates/${estimate.id}/edit`} className="mt-2 block text-sm font-semibold text-brand">{t.priceCheckFix} →</Link>}
+          {check?.area && <p className="mt-2 text-xs text-muted" data-testid="price-check-area">📍 {t.priceCheckArea.replace("{area}", check.area.name)}</p>}
+          <p className="mt-2 text-xs text-muted">{t.priceCheckOnlyYou}</p>
+        </section>
+      )}
+
+      {photos && (canEditPhotos || photos.length > 0) && (
+        <EstimatePhotos estimateId={estimate.id} photos={photos} words={photoWords} canEdit={canEditPhotos} limit={PHOTO_LIMIT} />
+      )}
+
       {(estimate.message || estimate.notes) && (
         <dl className="card mx-4 mt-3 space-y-3">
           {estimate.message && (
@@ -162,8 +222,45 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
       )}
 
       <div className="mx-4 mt-4">
+        {estimate.estimate_items.some((i) => i.kind === "material") && (
+          <Link href={`/estimates/${estimate.id}/shopping`} data-testid="estimate-shopping"
+            className="mb-2 flex items-center gap-3 rounded-[14px] border border-line bg-white p-3 active:bg-[#f8faf9]">
+            <span className="text-lg" aria-hidden="true">🛒</span>
+            <span className="min-w-0 flex-1 font-semibold">{t.shopButton}</span>
+          </Link>
+        )}
         {estimate.status === "accepted" && (
           <div className="mb-4 space-y-2">
+            <DocList docs={docs} t={t} />
+            {jobs.map((job) => (
+              <Link key={job.id} href={`/schedule/${job.id}`} className="flex items-center gap-3 rounded-[14px] border border-line bg-white p-3 active:bg-[#f8faf9]">
+                <span className="text-lg" aria-hidden="true">📅</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{t.jobOnSchedule}</span>
+                  <span className="block text-xs text-muted">{formatDay(job.day, lang, "long")}{job.crew.length ? ` · 👷 ${job.crew.map((c) => c.name.split(" ")[0]).join(", ")}` : ""}</span>
+                </span>
+              </Link>
+            ))}
+            {role !== "support" && jobs.length === 0 && (
+              <Link href={`/schedule/new?estimate=${estimate.id}`} data-testid="schedule-job"
+                className="flex items-center gap-3 rounded-[14px] border border-dashed border-brand bg-white p-3 active:bg-[#f8faf9]">
+                <span className="text-lg" aria-hidden="true">📅</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-brand">{t.jobScheduleIt}</span>
+                  <span className="block text-xs text-muted">{t.jobScheduleItSub}</span>
+                </span>
+              </Link>
+            )}
+            {role !== "support" && (
+              <Link href={`/documents/new?kind=change_order&estimate=${estimate.id}`}
+                className="flex items-center gap-3 rounded-[14px] border border-dashed border-brand bg-white p-3 active:bg-[#f8faf9]">
+                <span className="text-lg" aria-hidden="true">🔁</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-brand">{t.docChangeOrderNew}</span>
+                  <span className="block text-xs text-muted">{t.docChangeOrderSub}</span>
+                </span>
+              </Link>
+            )}
             {full ? (
               <Link href={`/invoices/${full.id}`} className="btn-primary">💵 {t.seeInvoice}{full.number}</Link>
             ) : deposit ? (
@@ -229,7 +326,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
                 <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-3">✏️ {t.changeAndResend}</Link>
               </>
             )}
-            <a href={url} className="btn-secondary mt-3">{t.seeAsCustomer}</a>
+            <a href={`${url}?vista=1`} className="btn-secondary mt-3">{t.seeAsCustomer}</a>
           </>
         ) : (
           <>
@@ -241,7 +338,8 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
             {role === "support" ? (
               <p className="text-sm text-muted">🔒 Admin mode can&apos;t send estimates. The owner sends it from their phone.</p>
             ) : (
-              <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t} />
+              <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
+                cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
             )}
             <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-2">✏️ {t.editEstimate}</Link>
           </>

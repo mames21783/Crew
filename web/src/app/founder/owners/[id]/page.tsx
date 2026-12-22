@@ -5,7 +5,8 @@ import { requireFounder } from "@/lib/founder";
 import { loadSnapshot } from "@/lib/founder-data";
 import { microsToCents } from "@/lib/costs";
 import { stripeTestMode } from "@/lib/stripe";
-import { addOwnerNote, deleteOwnerNote, replyToTicket, setComp } from "../../actions";
+import { addOwnerNote, deleteOwnerNote, replyToTicket, setComp, unpauseOwner } from "../../actions";
+import { safetyState } from "@/lib/safety";
 import { Tasks } from "../../Tasks";
 import { Notice, PlanBadge, Stat, ago, dateTime, shortDate, usd } from "../../ui";
 
@@ -18,14 +19,19 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
   const { comp } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  const [snap, notesRes, ticketsRes, estimatesRes, subRes, visitsRes] = await Promise.all([
+  const [snap, notesRes, ticketsRes, estimatesRes, subRes, visitsRes, agreementRes, switchRes] = await Promise.all([
     loadSnapshot(db, 1),
     db.from("founder_notes").select("id, body, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(100),
     db.from("support_tickets").select("id, body, status, reply, created_at, replied_at").eq("business_id", id).order("created_at", { ascending: false }).limit(30),
     db.from("estimates").select("id, number, title, status, total_cents, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(10),
     db.from("subscriptions").select("current_period_end, cancel_at_period_end, started_at, stripe_subscription_id").eq("business_id", id).maybeSingle(),
     db.from("support_access_log").select("id, path, created_at").eq("business_id", id).order("created_at", { ascending: false }).limit(15),
+    db.from("cuadrix_agreements").select("id, status, owner_signed_at").eq("business_id", id).neq("status", "void").maybeSingle(),
+    db.from("switch_offers").select("from_app, customers_imported, created_at").eq("business_id", id).maybeSingle(),
   ]);
+  const safety = await safetyState(db, id);
+  const switched = switchRes.data as { from_app: string; customers_imported: number; created_at: string } | null;
+  const agreement = agreementRes.data as { id: string; status: string; owner_signed_at: string } | null;
   const o = snap.owners.find((x) => x.id === id);
   if (!o) notFound();
   const notes = (notesRes.data ?? []) as { id: string; body: string; created_at: string }[];
@@ -43,6 +49,13 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
   return (
     <main className="space-y-4">
       <Link href="/founder/owners" className="text-sm font-semibold text-brand">← All owners</Link>
+      {safety === "paused" && (
+        <form action={unpauseOwner} data-testid="safety-paused" className="flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 md:flex-row md:items-center">
+          <input type="hidden" name="$business" value={id} />
+          <p className="flex-1"><b>⚠️ Paused by the safety ceiling.</b> AI, voice and WhatsApp stopped on their own for this owner (see the note below). If this is a real owner and not a bot or stolen login, unpause for 24 hours.</p>
+          <button className="f-btn">Unpause</button>
+        </form>
+      )}
       <header className="flex flex-col gap-3 md:flex-row md:items-start">
         <div className="min-w-0 md:flex-1">
           <h2 className="text-2xl font-extrabold tracking-tight break-words">{o.name}</h2>
@@ -57,6 +70,19 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
           {o.email && <a href={`mailto:${o.email}`} className="f-btn-light">✉️ Email</a>}
         </div>
       </header>
+
+      {!agreementRes.error && (
+        <p className="text-sm">
+          📝 Pilot agreement:{" "}
+          {agreement ? (
+            <Link href={`/founder/agreements/${agreement.id}`} className="font-semibold text-brand">
+              {agreement.status === "complete" ? "signed by both" : `they signed ${shortDate(agreement.owner_signed_at)}, your turn to counter-sign`} →
+            </Link>
+          ) : (
+            <span className="font-semibold text-amber-700">not signed yet (they sign in Ajustes → Acuerdo con Cuadrix)</span>
+          )}
+        </p>
+      )}
 
       <section className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
         <Stat label="Customers" value={String(o.customers)} />
@@ -103,6 +129,11 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
             {o.price_cents > 0 && <span className="text-sm">{usd(o.price_cents)}/mo</span>}
             {o.founding_number && <span className="text-sm font-semibold text-brand-dark">⭐ Founding member #{o.founding_number}</span>}
           </p>
+          {switched && (
+            <p className="text-xs font-semibold text-brand-dark">
+              🎁 Switched from {switched.from_app} ({switched.customers_imported} customers, {shortDate(switched.created_at)}): first 2 months free
+            </p>
+          )}
           {sub?.started_at && <p className="text-xs text-muted">Paying since {shortDate(sub.started_at)}</p>}
           {sub?.current_period_end && payingStripe && (
             <p className="text-xs text-muted">{sub.cancel_at_period_end ? "Cancels" : "Renews"} {shortDate(sub.current_period_end)}</p>

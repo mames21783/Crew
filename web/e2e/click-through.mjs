@@ -4,6 +4,7 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
+import { createHmac } from "node:crypto";
 
 // Plain require so a globally installed Playwright is found too (npm i -g playwright).
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
@@ -15,7 +16,7 @@ const OUT = process.env.SHOTS_DIR || path.resolve("e2e/shots");
 const PROD_HINTS = (process.env.PROD_SUPABASE_REFS || "").split(",").filter(Boolean);
 
 if (!SB_SECRET) throw new Error("Set SUPABASE_SECRET_KEY (the TEST project's secret key, or the local one).");
-if (PROD_HINTS.some((ref) => SB_URL.includes(ref)) || /crew-jet-nine/.test(BASE)) {
+if (PROD_HINTS.some((ref) => SB_URL.includes(ref)) || /crew-jet-nine|cuadrix\.app/.test(BASE)) {
   throw new Error("This looks like the real app or database. Use the test project or local Supabase only.");
 }
 fs.mkdirSync(OUT, { recursive: true });
@@ -39,10 +40,14 @@ async function admin(pathname, { method = "GET", body, rest = false } = {}) {
   return text ? JSON.parse(text) : null;
 }
 
-const browser = await chromium.launch();
-const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write"] });
-const page = await ctx.newPage();
+// A fake microphone (it beeps), for the customer translator.
+const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
+// `page` is the phone. The laptop steps swap in a laptop-size page for a while.
+let page = await ctx.newPage();
 let problems = [];
+watch(page);
+function watch(page) {
 page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
 page.on("console", (m) => {
   if (m.type() !== "error") return;
@@ -57,6 +62,7 @@ page.on("console", (m) => {
   problems.push(`console: ${text.slice(0, 300)}`);
 });
 page.on("response", (r) => { if (r.status() >= 500) problems.push(`HTTP ${r.status()} ${r.url()}`); });
+}
 
 async function shot(name) {
   shotNo += 1;
@@ -68,7 +74,7 @@ async function shot(name) {
 async function step(name, fn) {
   problems = [];
   let error = null;
-  try { await fn(); } catch (e) { error = e.message.split("\n")[0]; }
+  try { await fn(); } catch (e) { error = e.message.split("\n").slice(0, process.env.E2E_VERBOSE ? 12 : 1).join("\n      "); }
   await page.waitForTimeout(300);
   const body = await page.innerText("body").catch(() => "");
   if (expectNotFound) { expectNotFound = false; problems = problems.filter((p) => !p.includes("404")); }
@@ -81,8 +87,8 @@ async function step(name, fn) {
 
 const go = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
 /** Wait until the page's visible text contains this. */
-async function see(text, on = page) {
-  const until = Date.now() + 10000;
+async function see(text, on = page, ms = 10000) {
+  const until = Date.now() + ms;
   while (Date.now() < until) {
     // innerText follows CSS uppercase, so compare without case.
     if ((await on.innerText("body").catch(() => "")).toLowerCase().includes(text.toLowerCase())) return;
@@ -99,12 +105,65 @@ async function signInToken(email) {
   return link.hashed_token ?? link.properties?.hashed_token;
 }
 
+// A made-up job-site photo (a colored square with a word), for before/after photos.
+async function fakePhoto(on, color, word) {
+  const dataUrl = await on.evaluate(([c0, w]) => {
+    const c = document.createElement("canvas");
+    c.width = 800; c.height = 600;
+    const x = c.getContext("2d");
+    x.fillStyle = c0; x.fillRect(0, 0, 800, 600);
+    x.fillStyle = "#fff"; x.font = "bold 120px sans-serif"; x.fillText(w, 120, 340);
+    return c.toDataURL("image/png");
+  }, [color, word]);
+  return { name: `${word}.png`, mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1], "base64") };
+}
+
 // ---------- the click-through ----------
 let customerA, customerB, estimateId, estimateToken, invoiceId, ownerId, secondPhone;
 
 await step("sign-in-page", async () => {
   await go("/login");
   await see("Entrar");
+});
+
+// Sign-in codes: Supabase limits how often it sends them. The person must always be
+// able to type a code they already have. Supabase's answer is faked here, so no email goes out.
+const OTP = "**/auth/v1/otp*";
+const fakeOtp = (status, body) => page.route(OTP, (r) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }));
+const typeEmail = (email) => page.getByLabel(/correo/i).fill(email);
+
+await step("sign-in-limit-opens-code-box", async () => {
+  await fakeOtp(429, { code: "over_email_send_rate_limit", message: "email rate limit exceeded" });
+  await typeEmail(`limit-${run}@cuadrix-test.local`);
+  await tap(/Enviar código/);
+  await see("Todavía no podemos enviar otro código");
+  await page.getByLabel("Código").waitFor();
+  await see("Enviar otro código en");
+  if (!(await page.getByRole("button", { name: /Enviar otro código en/ }).isDisabled())) throw new Error("resend button should wait");
+  await page.unroute(OTP);
+  // The browser itself logs the refused (429) request; that's the point of this step.
+  problems = problems.filter((p) => !/429|rate limit/i.test(p));
+});
+
+await step("sign-in-i-already-have-a-code", async () => {
+  await go("/login");
+  await typeEmail(`have-${run}@cuadrix-test.local`);
+  await tap(/Ya tengo un código/);
+  await see("Enviamos un código a");
+  await page.getByLabel("Código").waitFor();
+});
+
+await step("sign-in-second-request-uses-first-code", async () => {
+  await go("/login");
+  await fakeOtp(200, {});
+  await typeEmail(`twice-${run}@cuadrix-test.local`);
+  await tap(/Enviar código/);
+  await see("Enviar otro código en");
+  await tap(/Cambiar/);
+  await tap(/Enviar código/);
+  await see("Ya te enviamos un código hace poco");
+  await page.unroute(OTP);
+  await page.evaluate(() => localStorage.clear());
 });
 
 await step("sign-in-with-code-link", async () => {
@@ -125,11 +184,34 @@ await step("onboarding", async () => {
   await see("Miguel");
 });
 
+await step("logo-upload", async () => {
+  await go("/settings");
+  await see("Tu logo");
+  // A made-up 900×300 logo, like a picture from the phone's photos.
+  const dataUrl = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 900; c.height = 300;
+    const x = c.getContext("2d");
+    x.fillStyle = "#1d4ed8"; x.fillRect(0, 0, 900, 300);
+    x.fillStyle = "#fff"; x.font = "bold 120px sans-serif"; x.fillText("RIVERA", 120, 200);
+    return c.toDataURL("image/png");
+  });
+  await page.locator('[data-testid="logo-input"]').setInputFiles({
+    name: "logo.png", mimeType: "image/png", buffer: Buffer.from(dataUrl.split(",")[1], "base64"),
+  });
+  await see("Logo guardado");
+  await page.locator("header img").first().waitFor({ timeout: 10000 });
+  await see("Rivera Painting TEST");
+});
+
 await step("add-customer-1", async () => {
   await go("/customers/new");
   await page.fill("#name", "Jane Testcustomer");
   await page.fill("#phone", "(914) 555-0111");
-  await page.fill("#address", "12 Main St, White Plains, NY 10601");
+  // Address suggestions: type part of it, tap the full address with ZIP.
+  await page.locator("#address").pressSequentially("12 Main", { delay: 30 });
+  await page.getByRole("option", { name: "12 Main Street, White Plains, NY 10601" }).click();
+  if ((await page.inputValue("#address")) !== "12 Main Street, White Plains, NY 10601") throw new Error("address suggestion not filled in");
   await page.fill("#email", "jane@example.com");
   await page.locator('label:has(input[name="source"][value="referral"])').click();
   await page.fill("#notes", "Prefers mornings");
@@ -152,8 +234,12 @@ await step("add-customer-2-spanish", async () => {
 
 await step("broken-customer-link-shows-not-found", async () => {
   const res = await page.goto(BASE + "/customers/not-a-real-id");
-  if (res.status() !== 404) throw new Error(`expected 404, got ${res.status()}`);
   expectNotFound = true;
+  // Owner screens stream (loading.tsx), so the response may already be 200
+  // when "not found" is known. Then the not-found page is shown inside the app.
+  if (res.status() === 404) return;
+  await page.waitForLoadState("networkidle");
+  if (!/could not be found/i.test(await page.locator("body").innerText())) throw new Error(`expected not-found page, got ${res.status()}`);
 });
 
 await step("customers-list-and-search", async () => {
@@ -203,6 +289,59 @@ await step("own-item-in-calculator", async () => {
   if (!lines.includes("Masilla TEST (tubo)")) throw new Error("own item not on the estimate");
 });
 
+await step("customer-translator-at-visit", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  const box = page.getByTestId("conversation");
+  await box.getByRole("button", { name: /Empezar/ }).click();
+  // The fake microphone beeps; each piece comes back heard and translated.
+  // Its short, regular beeps never pause long enough, so each piece runs the full 10 seconds.
+  await see("[ES] I want the living room", page, 30000);
+  await see("[EN] Sí, también", page, 30000);
+  await box.getByRole("button", { name: /Pausar/ }).click();
+  await box.getByRole("button", { name: /Hacer la lista/ }).click();
+  await see("Sala en gris claro TEST");
+  await see("¿Cuántos pies mide la sala?");
+  await box.getByRole("button", { name: /Usar para armar/ }).click();
+  await page.waitForFunction(() => document.querySelector("#ai-text")?.value.includes("molduras blancas TEST"), null, { timeout: 5000 })
+    .catch(() => { throw new Error("job didn't reach the voice box"); });
+  if (!(await page.inputValue("#notes")).includes("Lo que pidió el cliente:\n• Sala en gris claro TEST")) throw new Error("checklist didn't reach the private notes");
+  // It survives a reload, until the owner clears it.
+  await page.reload({ waitUntil: "networkidle" });
+  await see("Sala en gris claro TEST");
+  await box.getByRole("button", { name: /Borrar conversación/ }).click();
+  await page.reload({ waitUntil: "networkidle" });
+  if ((await page.innerText("body")).includes("Sala en gris claro TEST")) throw new Error("cleared conversation came back");
+});
+
+await step("translated-call", async () => {
+  // Stand-in for the device's voice: keeps what it was asked to say and "finishes" after 1.5 s.
+  await page.addInitScript(() => {
+    window.__said = [];
+    const fake = {
+      speak(u) { window.__said.push(u.text); setTimeout(() => u.onend?.(), 1500); },
+      cancel() {}, getVoices: () => [], speaking: false, pending: false,
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+  });
+  await go(`/customers/${customerA}`);
+  await page.getByTestId("translated-call").click();
+  await see("Cómo se prepara");
+  await see("Llamar");
+  const box = page.getByTestId("conversation");
+  await box.getByRole("button", { name: /Empezar/ }).click();
+  await see("[ES] I want the living room", page, 30000);
+  await see("[EN] Sí, también", page, 30000);
+  // The owner's words are said out loud in the customer's language…
+  await page.waitForFunction(() => window.__said?.some((t) => t.includes("[EN] Sí, también")), null, { timeout: 10000 })
+    .catch(() => { throw new Error("owner's line wasn't spoken"); });
+  // …the customer's aren't (the call would carry them back), and listening goes on afterwards.
+  if (await page.evaluate(() => window.__said.some((t) => t.includes("[ES]")))) throw new Error("customer's line was spoken");
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="conversation-lines"] > div').length >= 4, null, { timeout: 40000 })
+    .catch(() => { throw new Error("stopped listening after speaking"); });
+  await box.getByRole("button", { name: /Pausar/ }).click();
+  await box.getByRole("button", { name: /Borrar conversación/ }).click();
+});
+
 await step("voice-estimate-ai-draft", async () => {
   await go(`/estimates/new?customer=${customerA}`);
   await page.fill("#ai-text", "pintar dos cuartos de 12 por 14, mover muebles 150");
@@ -243,11 +382,189 @@ await step("estimate-send-copy-link", async () => {
   if (!estimateToken) throw new Error("no customer link copied");
 });
 
+await step("estimate-photo-add", async () => {
+  await go(`/estimates/${estimateId}`);
+  await see("Fotos y medidas");
+  // A made-up 3000×2000 phone photo; the app shrinks it before it uploads.
+  const dataUrl = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 3000; c.height = 2000;
+    const x = c.getContext("2d");
+    x.fillStyle = "#b45309"; x.fillRect(0, 0, 3000, 2000);
+    x.fillStyle = "#fff"; x.font = "bold 300px sans-serif"; x.fillText("PARED", 600, 1100);
+    return c.toDataURL("image/jpeg", 0.9);
+  });
+  await page.getByTestId("photo-input").setInputFiles({
+    name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: Buffer.from(dataUrl.split(",")[1], "base64"),
+  });
+  await page.locator('[data-testid="estimate-photo"] img[src*="/storage/v1/object/sign/estimate-photos/"]').first().waitFor({ timeout: 15000 });
+});
+
+await step("estimate-photo-note", async () => {
+  await page.getByPlaceholder(/Nota o medida/).first().fill("Pared del fondo 12 ft 4 in");
+  await tap(/Guardar nota/);
+  await page.waitForTimeout(1500);
+  await page.reload({ waitUntil: "networkidle" });
+  if ((await page.getByPlaceholder(/Nota o medida/).first().inputValue()) !== "Pared del fondo 12 ft 4 in") throw new Error("photo note not saved");
+});
+
+await step("estimate-photo-on-customer-link", async () => {
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+  const p = await customer.newPage();
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await p.getByTestId("customer-photos").waitFor({ timeout: 10000 });
+  await see("Pared del fondo 12 ft 4 in", p);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-photos.png`), fullPage: true });
+  await customer.close();
+});
+
+
+// ---------- Translated WhatsApp inbox (run-local.sh stands in for Twilio) ----------
+const MOCK_TWILIO = process.env.MOCK_TWILIO || "";
+if (MOCK_TWILIO) {
+  const twilioSent = async () => (await fetch(`${MOCK_TWILIO}/sent`)).json();
+  /** A customer's WhatsApp reply, signed the way Twilio signs it. */
+  async function customerWrites(from, body, sid) {
+    const url = `${BASE}/api/twilio/whatsapp`;
+    const params = { From: `whatsapp:${from}`, To: "whatsapp:+19146476987", Body: body, MessageSid: sid, NumMedia: "0" };
+    const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
+    const signature = createHmac("sha1", process.env.TWILIO_AUTH_TOKEN || "test-token").update(data).digest("base64");
+    return fetch(url, { method: "POST", headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
+  }
+  await step("whatsapp-send-estimate-translated", async () => {
+    await go(`/estimates/${estimateId}`);
+    await tap(/Mandar por WhatsApp, traducido/);
+    await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+    await see("Le mandaste el presupuesto");
+    await see("Le llegó así");
+    const last = (await twilioSent()).at(-1);
+    if (last?.To !== "whatsapp:+19145550111" || !last.ContentSid) throw new Error(`expected a template to Jane, got ${JSON.stringify(last)}`);
+    if (!JSON.parse(last.ContentVariables)["3"].includes(`/e/${estimateToken}`)) throw new Error("estimate link missing from the template");
+  });
+  await step("whatsapp-forged-reply-refused", async () => {
+    const res = await fetch(`${BASE}/api/twilio/whatsapp`, { method: "POST", body: new URLSearchParams({ From: "whatsapp:+19145550111", Body: "fake", MessageSid: "SMfake" }) });
+    if (res.status !== 403) throw new Error(`a reply without Twilio's signature got ${res.status}`);
+  });
+  await step("whatsapp-customer-reply-arrives-translated", async () => {
+    const res = await customerWrites("+19145550111", "Looks great! Can you start Monday?", `SMtest${run}`);
+    if (!res.ok) throw new Error(`webhook answered ${res.status}`);
+    // Twilio may send the same message twice: it must show once.
+    await customerWrites("+19145550111", "Looks great! Can you start Monday?", `SMtest${run}`);
+    await go("/home");
+    await see("mensajes nuevos");
+    await go("/messages");
+    await see("Jane Testcustomer");
+    await link(/Jane Testcustomer/);
+    await see("[ES] Looks great! Can you start Monday?");
+    await see("Lo que escribió");
+    const n = (await page.innerText("main")).split("[ES] Looks great!").length - 1;
+    if (n !== 1) throw new Error(`the reply shows ${n} times`);
+  });
+  await step("whatsapp-owner-answers-translated", async () => {
+    await go(`/messages/${customerA}`);
+    await page.fill('textarea[name="text"]', "Sí, el lunes a las 8 de la mañana");
+    await tap(/^Enviar$/);
+    await see("[EN] Sí, el lunes a las 8 de la mañana");
+    const last = (await twilioSent()).at(-1);
+    // The customer wrote in the last 24 hours, so it goes as free text with the business name on top.
+    if (!last?.Body?.startsWith("*") || !last.Body.includes("[EN] Sí, el lunes")) throw new Error(`expected translated free text, got ${JSON.stringify(last)}`);
+  });
+  await step("whatsapp-summary-to-customer-notes", async () => {
+    await go(`/messages/${customerA}`);
+    await tap(/Guardar resumen en notas/);
+    await see("el resumen quedó en las notas");
+    await go(`/customers/${customerA}`);
+    await see("Resumen TEST: el cliente quiere empezar el lunes");
+  });
+  await step("whatsapp-from-customer-page", async () => {
+    await go(`/customers/${customerB}`);
+    await link(/^WhatsApp$/);
+    await page.waitForURL(new RegExp(`/messages/${customerB}$`));
+    await see("Cuadrix se lo manda a José en español");
+  });
+
+  // ---------- Texting (SMS, 0053): opt-in on the customer's page, replies in Mensajes ----------
+  /** A customer's text (SMS), signed the way Twilio signs it. */
+  async function customerTexts(from, body, sid) {
+    const url = `${BASE}/api/twilio/sms`;
+    const params = { From: from, To: "+19146476987", Body: body, MessageSid: sid, NumMedia: "0" };
+    const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
+    const signature = createHmac("sha1", process.env.TWILIO_AUTH_TOKEN || "test-token").update(data).digest("base64");
+    return fetch(url, { method: "POST", headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
+  }
+  await step("sms-owner-cannot-opt-in-for-customer", async () => {
+    await go(`/e/${estimateToken}`);
+    await page.getByTestId("text-optin").waitFor();
+    if (!(await page.getByTestId("text-optin").locator('input[name="agree"]').isDisabled())) throw new Error("the owner can tick the customer's text box");
+  });
+  await step("sms-customer-opts-in-on-estimate-page", async () => {
+    const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+    const p = await customer.newPage();
+    await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+    const box = p.getByTestId("text-optin");
+    if (await box.locator('input[name="agree"]').isChecked()) throw new Error("the text box starts checked");
+    await see("Msg & data rates may apply", p);
+    await box.getByText("Text me about this job").click();
+    if ((await p.inputValue("#optin-phone")) !== "(914) 555-0111") throw new Error("the customer's number isn't filled in");
+    // The opt-in as carriers see it (10DLC campaign "proof of consent"): public/legal/text-opt-in.png comes from this.
+    await box.screenshot({ path: path.join(OUT, "text-opt-in-form.png") });
+    await box.getByRole("button", { name: "Save" }).click();
+    await see("You're signed up for texts about this job", p);
+    await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-text-optin.png`), fullPage: true });
+    await p.reload({ waitUntil: "networkidle" });
+    await see("You get texts about this job at (914) 555-0111", p);
+    await customer.close();
+    const welcome = (await twilioSent()).filter((m) => m.To === "+19145550111" && /You're signed up for texts/.test(m.Body ?? ""));
+    if (welcome.length !== 1) throw new Error(`expected 1 confirmation text, got ${welcome.length}`);
+  });
+  await step("sms-forged-text-refused", async () => {
+    const res = await fetch(`${BASE}/api/twilio/sms`, { method: "POST", body: new URLSearchParams({ From: "+19145550111", Body: "fake", MessageSid: "SMfake2" }) });
+    if (res.status !== 403) throw new Error(`a text without Twilio's signature got ${res.status}`);
+  });
+  await step("sms-customer-text-arrives-translated", async () => {
+    const res = await customerTexts("+19145550111", "Can you text me the start time?", `SMtext${run}`);
+    if (!res.ok) throw new Error(`webhook answered ${res.status}`);
+    await go(`/messages/${customerA}`);
+    await see("[ES] Can you text me the start time?");
+    await see("Te escribió por texto");
+    await see("📱 Texto");
+  });
+  await step("sms-owner-answers-by-text", async () => {
+    await go(`/messages/${customerA}`);
+    await page.fill('textarea[name="text"]', "Empezamos a las 8");
+    await tap(/^Enviar$/);
+    await see("[EN] Empezamos a las 8");
+    const last = (await twilioSent()).at(-1);
+    if (last?.To !== "+19145550111" || !/via Cuadrix: \[EN\] Empezamos a las 8/.test(last.Body ?? "")) throw new Error(`expected a text, got ${JSON.stringify(last)}`);
+    await page.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-sms-chat.png`), fullPage: true });
+  });
+  await step("sms-stop-means-no-more-texts", async () => {
+    await customerTexts("+19145550111", "STOP", `SMstop${run}`);
+    await go(`/messages/${customerA}`);
+    await page.fill('textarea[name="text"]', "Gracias");
+    await tap(/^Enviar$/);
+    await see("[EN] Gracias");
+    const last = (await twilioSent()).at(-1);
+    if (last?.To === "+19145550111") throw new Error("texted after STOP");
+    // Back on, so the rest of the run is unchanged.
+    await customerTexts("+19145550111", "START", `SMstart${run}`);
+    await customerWrites("+19145550111", "ok", `SMwa${run}`);
+  });
+}
+
 await step("estimate-customer-view-bar", async () => {
   await go(`/estimates/${estimateId}`);
   await link(/Vista del cliente/);
   await page.waitForURL(/\/e\//);
   await see("Estimate");
+  await see("Vista del cliente");
+});
+
+await step("owner-opening-customer-link-sees-no-owner-bar", async () => {
+  // Like the owner opening the link from WhatsApp on their own phone: it looks like the customer's page.
+  await go(`/e/${estimateToken}`);
+  await see("Estimate");
+  if ((await page.innerText("body")).includes("Vista del cliente")) throw new Error("owner bar shown outside the app");
 });
 
 await step("customer-accepts-from-link", async () => {
@@ -256,14 +573,246 @@ await step("customer-accepts-from-link", async () => {
   p.on("pageerror", (e) => problems.push(`customer page error: ${e.message}`));
   await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
   await p.fill("#name", "Jane Testcustomer");
+  await p.getByLabel("I agree to sign electronically").check();
   await p.getByRole("button", { name: /Accept|Aceptar/ }).first().click();
   await see("We'll be in touch to schedule the work", p);
+  // The owner's logo is on the customer's estimate, with the small Cuadrix mark below.
+  if (!(await p.locator('article img[src*="/storage/v1/object/public/logos/"]').count())) throw new Error("no logo on the customer's estimate");
+  await see("via Cuadrix", p);
   await p.reload({ waitUntil: "networkidle" });
   await see("Accepted by Jane Testcustomer", p);
+  await see("Signed electronically", p);
   await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-accepted.png`), fullPage: true });
   await customer.close();
   await go(`/estimates/${estimateId}`);
   await see("Aceptado");
+});
+
+// ---------- jobs, schedule and crew (0021) ----------
+let jobId, inviteLink;
+await step("team-add-crew-member", async () => {
+  await go("/team");
+  await see("Tu equipo");
+  await page.fill("#crew-name", "Pedro Crew TEST");
+  await page.fill("#crew-phone", "(914) 555-0177");
+  await page.fill("#crew-hourly", "25");
+  await tap(/Agregar al equipo/);
+  await see("Pedro Crew TEST");
+  await see("Sin app");
+});
+
+await step("team-invite-link", async () => {
+  await tap(/Darle la app/);
+  await page.getByTestId("crew-invite-link").waitFor();
+  inviteLink = await page.getByTestId("crew-invite-link").inputValue();
+  if (!/\/unirse\/[A-Za-z0-9_-]{32}$/.test(inviteLink)) throw new Error(`bad invite link ${inviteLink}`);
+  await see("Invitado");
+});
+
+await step("schedule-job-from-accepted-estimate", async () => {
+  await go(`/estimates/${estimateId}`);
+  await page.getByTestId("schedule-job").click();
+  await page.waitForURL(/\/schedule\/new/);
+  if (!(await page.inputValue("#title"))) throw new Error("title not filled from the estimate");
+  await page.locator('label:has-text("Pedro Crew TEST")').click();
+  await page.fill("#notes", "Llave debajo del tapete TEST");
+  await tap(/Guardar/);
+  await page.waitForURL(/\/schedule\/[0-9a-f-]{36}/);
+  jobId = page.url().split("/").pop().split("?")[0];
+  await see("Trabajo agendado");
+  await see("Pedro Crew TEST");
+  await page.getByTestId("job-notify-crew").waitFor();
+});
+
+await step("shopping-list-from-estimate", async () => {
+  await go(`/estimates/${estimateId}`);
+  await page.getByTestId("estimate-shopping").click();
+  await page.waitForURL(/\/shopping$/);
+  const list = page.getByTestId("shopping-list");
+  await see("Masilla TEST (tubo)");
+  await list.locator('input[type="checkbox"]').first().check();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForFunction(() => document.querySelector('[data-testid="shopping-list"] input[type="checkbox"]')?.checked === true, null, { timeout: 5000 })
+    .catch(() => { throw new Error("checked line not remembered"); });
+  const text = page.getByTestId("shopping-text");
+  if (!(await text.innerText()).startsWith("Materials list from Rivera Painting TEST")) throw new Error("store list isn't in English");
+  await page.getByRole("button", { name: /Para mi gente/ }).click();
+  if (!(await text.innerText()).includes("Lista de materiales de Rivera Painting TEST")) throw new Error("crew list isn't in Spanish");
+  if (!(await text.innerText()).includes("× Masilla TEST (tubo)")) throw new Error("own item missing from the list");
+  const wa = await page.getByRole("link", { name: /WhatsApp/ }).getAttribute("href");
+  if (!wa?.startsWith("https://wa.me/?text=Lista")) throw new Error(`WhatsApp link wrong: ${wa}`);
+  await go(`/schedule/${jobId}`);
+  await page.getByTestId("job-shopping").waitFor();
+});
+
+await step("schedule-week-and-home", async () => {
+  await go("/schedule");
+  await page.getByTestId("week-strip").waitFor();
+  await page.getByTestId("job-card").first().waitFor();
+  await go("/home");
+  await page.getByTestId("home-jobs").waitFor();
+  await see("Trabajos de hoy");
+});
+
+await step("crew-member-joins-from-invite", async () => {
+  const crewCtx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" });
+  const p = await crewCtx.newPage();
+  p.on("pageerror", (e) => problems.push(`crew page error: ${e.message}`));
+  await p.goto(inviteLink, { waitUntil: "networkidle" });
+  await see("Únete al equipo de Rivera Painting TEST", p);
+  await p.getByRole("button", { name: /Entrar para unirme/ }).click();
+  await p.waitForURL(/\/login/);
+  const crewEmail = `crew-${run}@cuadrix-test.local`;
+  await admin("users", { method: "POST", body: { email: crewEmail, email_confirm: true } });
+  await p.goto(`${BASE}/auth/callback?token_hash=${await signInToken(crewEmail)}&type=magiclink`, { waitUntil: "networkidle" });
+  await p.waitForURL(/\/unirse\//);
+  await p.getByRole("button", { name: /Unirme al equipo/ }).click();
+  await p.waitForURL(/\/dia/);
+  await see("Hola Pedro", p);
+  await see("Pintura interior TEST", p);
+  await p.getByTestId("job-card").first().click();
+  await p.waitForURL(/\/dia\/[0-9a-f-]{36}/);
+  await see("Llave debajo del tapete TEST", p);
+  // The store list for the job, with no prices.
+  await p.getByTestId("crew-shopping").click();
+  await p.waitForURL(/\/compras$/);
+  await see("Masilla TEST (tubo)", p);
+  if ((await p.getByTestId("shopping-list").innerText()).includes("$")) throw new Error("crew sees material prices");
+  await p.goBack({ waitUntil: "networkidle" });
+  // Time clock (0022): no location permission in the test browser, so it clocks in without one.
+  await p.getByTestId("clock-in").click();
+  await p.getByTestId("clock-out").waitFor();
+  await p.getByRole("button", { name: /Empecé/ }).click();
+  await see("Terminé", p);
+  // A "before" photo from the crew's phone.
+  await p.getByTestId("job-photo-input-before").setInputFiles(await fakePhoto(p, "#92400e", "ANTES"));
+  await p.getByTestId("job-photos-before").getByTestId("job-photo").first().waitFor({ timeout: 15000 });
+  // Straight from the database with the crew member's own sign-in: only the customer of their job,
+  // no business row (prices), no estimates, no plan.
+  if (process.env.SUPABASE_PUBLISHABLE_KEY) {
+    const parts = (await crewCtx.cookies()).filter((c) => /^sb-.*-auth-token(\.\d+)?$/.test(c.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const raw = parts.map((c) => c.value).join("");
+    const session = JSON.parse(raw.startsWith("base64-") ? Buffer.from(raw.slice(7), "base64url").toString() : decodeURIComponent(raw));
+    const rest = async (table) => {
+      const r = await fetch(`${SB_URL}/rest/v1/${table}?select=*`, { headers: { apikey: process.env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${session.access_token}` } });
+      return r.json();
+    };
+    const customers = await rest("customers");
+    if (!Array.isArray(customers) || customers.length !== 1 || customers[0].name !== "Jane Testcustomer") throw new Error(`crew can read customers: ${JSON.stringify(customers).slice(0, 200)}`);
+    for (const table of ["businesses", "estimates", "invoices", "subscriptions", "support_tickets", "crew_members"]) {
+      const rows = await rest(table);
+      const own = table === "crew_members" && rows.length === 1 && rows[0].name === "Pedro Crew TEST";
+      if (Array.isArray(rows) && rows.length && !own) throw new Error(`crew can read ${table}`);
+    }
+  }
+  // A receipt from the store, read by Cuadrix (mock AI) and filed on the job (0023).
+  await p.getByTestId("crew-add-receipt").click();
+  await p.waitForURL(/\/recibo$/);
+  await p.getByTestId("receipt-photo").setInputFiles({ name: "receipt.jpg", mimeType: "image/jpeg", buffer: await p.screenshot({ type: "jpeg" }) });
+  await see("Cuadrix leyó el recibo", p);
+  await p.getByRole("button", { name: /^Guardar$/ }).click();
+  await see("Gasto guardado", p);
+  await p.goto(`${BASE}/dia`, { waitUntil: "networkidle" });
+  await see("Trabajando desde", p);
+  // The crew never reaches the owner's screens: money, estimates, customers.
+  for (const path of ["/money", "/estimates", "/customers", "/home", "/team"]) {
+    await p.goto(BASE + path, { waitUntil: "networkidle" });
+    if (!/\/dia/.test(p.url())) throw new Error(`crew opened ${path}`);
+  }
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-crew-mi-dia.png`), fullPage: true });
+  await crewCtx.close();
+});
+
+await step("owner-sees-crew-started", async () => {
+  await go(`/schedule/${jobId}`);
+  await see("En curso");
+  await page.getByTestId("job-profit").waitFor();
+  // The owner sees the crew's "before" photo and adds an "after" one.
+  await page.getByTestId("job-photos-before").getByTestId("job-photo").first().waitFor();
+  await page.getByTestId("job-photo-input-after").setInputFiles(await fakePhoto(page, "#047857", "DESPUES"));
+  await page.getByTestId("job-photos-after").getByTestId("job-photo").first().waitFor({ timeout: 15000 });
+  await go("/team");
+  await see("Tiene la app");
+});
+
+await step("hours-who-is-working-and-clock-out", async () => {
+  await go("/hours");
+  await page.getByTestId("hours-now").waitFor();
+  await see("desde");
+  await page.getByTestId("hours-now").getByRole("button", { name: /Marcar salida/ }).click();
+  await page.getByTestId("hours-now").getByRole("button", { name: /Marcar entrada/ }).waitFor();
+});
+
+await step("hours-add-shift-and-payroll-file", async () => {
+  await go("/hours");
+  const form = page.getByTestId("add-shift");
+  await form.locator('input[name="in"]').fill("07:00");
+  await form.locator('input[name="out"]').fill("15:30");
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("8 h 30 min");
+  await see("puesto por ti");
+  const res = await page.request.get(`${BASE}/hours/csv`);
+  const csv = await res.text();
+  if (!res.ok() || !csv.startsWith("Employee,Date,Clock in") || !csv.includes("Pedro Crew TEST TOTAL")) throw new Error(`bad payroll file: ${csv.slice(0, 200)}`);
+  // $25/h on the roster: the total row has the pay.
+  if (!/Pedro Crew TEST TOTAL,.*,25\.00,/.test(csv)) throw new Error("payroll file has no pay rate");
+});
+
+await step("day-rate-worker-pay", async () => {
+  await go("/team");
+  await page.fill("#crew-name", "Rosa Dia TEST");
+  await page.fill("#crew-hourly", "200");
+  await page.getByTestId("crew-pay-type").selectOption("daily");
+  await page.getByRole("button", { name: "Agregar al equipo" }).click();
+  await see("Rosa Dia TEST");
+  await see("$200.00/día");
+  await see("la ley puede exigir horas extra");
+  const [rosa] = await admin("crew_members?select=id,business_id,pay_type,day_cents&name=eq.Rosa%20Dia%20TEST", { rest: true });
+  if (rosa.pay_type !== "daily" || rosa.day_cents !== 20000) throw new Error(`day rate not saved: ${JSON.stringify(rosa)}`);
+  // Two shifts today, one on the job and one off it: one day of pay, half of it on the job.
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const at = (h) => new Date(Date.parse(`${today}T${h}:00:00-05:00`)).toISOString();
+  await admin("time_entries", { method: "POST", rest: true, body: [
+    { business_id: rosa.business_id, crew_member_id: rosa.id, job_id: jobId, clock_in: at("07"), clock_out: at("09"), source: "manager" },
+    { business_id: rosa.business_id, crew_member_id: rosa.id, job_id: null, clock_in: at("10"), clock_out: at("12"), source: "manager" },
+  ] });
+  await go("/hours");
+  await page.getByTestId("hours-daily").filter({ hasText: "1 día(s) × $200.00 por día" }).waitFor();
+  const csv = await (await page.request.get(`${BASE}/hours/csv`)).text();
+  if (!/Rosa Dia TEST TOTAL,.*,200\.00,Daily,200\.00,1/.test(csv)) throw new Error(`day rate missing from payroll file: ${csv.split("\n").filter((l) => l.includes("Rosa")).join(" | ")}`);
+});
+
+await step("owner-snaps-receipt-and-sees-job-profit", async () => {
+  await go(`/schedule/${jobId}`);
+  await page.getByTestId("job-profit").waitFor();
+  await see("Home Depot TEST"); // the crew member's receipt
+  await page.getByTestId("job-add-receipt").click();
+  await page.waitForURL(/\/expenses\/new\?job=/);
+  await page.getByTestId("receipt-photo").setInputFiles({ name: "receipt.jpg", mimeType: "image/jpeg", buffer: await page.screenshot({ type: "jpeg" }) });
+  await see("Cuadrix leyó el recibo");
+  if ((await page.inputValue("#amount")) !== "187.43") throw new Error("receipt total not filled in");
+  await page.fill("#vendor", "Sherwin-Williams TEST");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/schedule\/[0-9a-f-]{36}$/);
+  await see("Sherwin-Williams TEST");
+  await see("Te queda");
+});
+
+await step("expenses-page", async () => {
+  await go("/expenses");
+  await page.getByTestId("expenses-month").waitFor();
+  await see("$374.86");
+  if ((await page.getByTestId("expense-row").count()) < 2) throw new Error("receipts missing");
+});
+
+await step("finished-job-in-profit-report", async () => {
+  await go(`/schedule/${jobId}`);
+  await page.getByRole("button", { name: /✅ Terminado/ }).click();
+  await see("Terminado");
+  await go("/report");
+  await page.getByTestId("report-job-profit").waitFor();
+  await see("Ganancia por trabajo");
 });
 
 await step("deposit-invoice", async () => {
@@ -280,6 +829,7 @@ await step("invoice-customer-view", async () => {
   await go(`/invoices/${invoiceId}`);
   await link(/Vista del cliente/);
   await page.waitForURL(/\/i\//);
+  await page.locator('article img[src*="/logos/"]').first().waitFor({ timeout: 10000 });
 });
 
 await step("mark-deposit-paid-zelle", async () => {
@@ -298,6 +848,23 @@ await step("bill-the-rest", async () => {
   await tap(/Cobrar el resto/);
   await page.waitForURL(/\/invoices\//);
   await see("depósito");
+});
+
+await step("final-invoice-shows-before-after", async () => {
+  const invoices = await admin(`invoices?select=public_token,kind&estimate_id=eq.${estimateId}`, { rest: true });
+  // The final invoice shows them; the deposit one (asked for before the work) never does.
+  const final = invoices.find((r) => r.kind === "balance");
+  if (!final) throw new Error("no final invoice");
+  await go(`/i/${final.public_token}`);
+  const box = page.getByTestId("invoice-job-photos");
+  await box.waitFor();
+  await see("Before and after"); // Jane reads English
+  if ((await box.locator("img").count()) !== 2) throw new Error("expected the before and after photos");
+  const deposit = invoices.find((r) => r.kind === "deposit");
+  if (deposit) {
+    await go(`/i/${deposit.public_token}`);
+    if (await page.getByTestId("invoice-job-photos").count()) throw new Error("photos on the deposit invoice");
+  }
 });
 
 await step("cobros", async () => {
@@ -340,10 +907,267 @@ await step("para-hoy-listo-on-unpaid-invoice", async () => {
   if ((await page.innerText("body")).includes(`Factura sin pagar #${number}`)) throw new Error(`Listo did not hide invoice #${number}`);
 });
 
+await step("auto-reminders-switch-on-and-preview", async () => {
+  // "Listo" above marked them followed up today; make them due again.
+  const old = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const ids = biz.map((b) => b.id).join(",");
+  await admin(`invoices?business_id=in.(${ids})&status=eq.open`, { method: "PATCH", rest: true, body: { followup_at: old } });
+  await admin(`estimates?business_id=in.(${ids})&status=eq.sent`, { method: "PATCH", rest: true, body: { followup_at: old } });
+  const tomorrow = new Date(Date.now() + 24 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  await admin("jobs", { method: "POST", rest: true, body: { business_id: biz[0].id, customer_id: customerB, title: "Pintar la cerca TEST", day: tomorrow, start_time: "09:00" } });
+  await go("/settings");
+  await page.getByTestId("settings-reminders").click();
+  await page.waitForURL(/\/settings\/reminders/);
+  const form = page.getByTestId("reminder-settings");
+  for (const name of ["estimates", "invoices", "appointments"]) await form.locator(`input[name="${name}"]`).check();
+  // How to send: WhatsApp, text and email all start on (0052).
+  for (const name of ["by_whatsapp", "by_sms", "by_email"]) if (!(await form.locator(`input[name="${name}"]`).isChecked())) throw new Error(`${name} not on by default`);
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Los recordatorios salen cada mañana");
+  await page.getByTestId("reminder-next").waitFor();
+  await see("¿pudo ver el presupuesto");
+  await see("vamos mañana a las 9:00");
+});
+
+await step("auto-reminders-morning-run-sends-once", async () => {
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  if ((await page.request.get(`${BASE}/api/cron/reminders`)).status() !== 401) throw new Error("runs without the secret");
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.ok || first.sent < 2) throw new Error(`reminders not sent: ${JSON.stringify(first)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.sent !== 0) throw new Error(`sent twice: ${JSON.stringify(second)}`);
+  if (MOCK_TWILIO) {
+    const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
+    if (!sent.some((m) => m.To === "whatsapp:+19145550122")) throw new Error("José got no WhatsApp reminder");
+    // Jane has an email: she also gets one, from the business via Cuadrix, with the link as a button.
+    const mail = sent.find((m) => m.email && m.to?.[0] === "jane@example.com");
+    if (!mail) throw new Error("Jane got no reminder email");
+    if (!/via Cuadrix" <no-reply@cuadrix\.app>$/.test(mail.from) || !/cuadrix|localhost|127\.0\.0\.1/.test(mail.html)) throw new Error(`email looks wrong: ${mail.from}`);
+  }
+  await go("/settings/reminders");
+  await see("Enviados");
+  await go("/messages");
+  await see("José Prueba");
+});
+
+await step("review-link-required-then-saved", async () => {
+  await go("/settings/reminders");
+  const form = page.getByTestId("reminder-settings");
+  await form.locator('input[name="reviews"]').check();
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("primero pega tu enlace de reseñas");
+  await page.getByTestId("review-link").fill("http://not-https.example");
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Ese enlace no se ve bien");
+  await page.getByTestId("review-link").fill("https://g.page/r/rivera-test/review");
+  await form.locator('input[name="reviews"]').check();
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  await see("Los recordatorios salen cada mañana");
+  if (await form.locator('input[name="estimates"]').isChecked() !== true) throw new Error("other switches were lost");
+});
+
+await step("review-request-morning-after-job", async () => {
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const yesterday = new Date(Date.now() - 20 * 3600 * 1000);
+  await admin("jobs", { method: "POST", rest: true, body: {
+    business_id: biz[0].id, customer_id: customerB, title: "Pintar el garaje TEST", status: "done",
+    day: yesterday.toLocaleDateString("en-CA", { timeZone: "America/New_York" }), finished_at: yesterday.toISOString(),
+  } });
+  await go("/settings/reminders");
+  await see("reseña en Google");
+  await see("https://g.page/r/rivera-test/review");
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.ok || first.sent !== 1) throw new Error(`review not sent once: ${JSON.stringify(first)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.sent !== 0) throw new Error(`asked twice: ${JSON.stringify(second)}`);
+  const log = await admin(`reminder_log?select=ok&kind=eq.review&ref_id=eq.${customerB}`, { rest: true });
+  if (log.length !== 1 || !log[0].ok) throw new Error(`review log wrong: ${JSON.stringify(log)}`);
+});
+
+await step("review-ask-button-on-finished-job", async () => {
+  const biz = await admin(`businesses?select=id&name=eq.Rivera%20Painting%20TEST`, { rest: true });
+  const rows = await admin("jobs", { method: "POST", rest: true, body: {
+    business_id: biz[0].id, customer_id: customerA, title: "Pintar la puerta TEST", status: "done",
+    day: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), finished_at: new Date().toISOString(),
+  } });
+  await go(`/schedule/${rows[0].id}`);
+  await page.getByTestId("job-review-ask").click();
+  await page.waitForURL(new RegExp(`/messages/${customerA}`));
+  await go(`/schedule/${rows[0].id}`);
+  await page.getByTestId("job-review-asked").waitFor();
+  const log = await admin(`reminder_log?select=ok&kind=eq.review&ref_id=eq.${customerA}`, { rest: true });
+  if (log.length !== 1 || !log[0].ok) throw new Error(`manual review log wrong: ${JSON.stringify(log)}`);
+});
+
+await step("papers-add-and-home-warning", async () => {
+  await go("/settings");
+  await page.getByTestId("settings-papers").click();
+  await page.waitForURL(/\/papers$/);
+  await page.getByRole("link", { name: /Seguro de responsabilidad general/ }).click();
+  await page.waitForURL(/\/papers\/new/);
+  if ((await page.inputValue("#name")) !== "Seguro de responsabilidad general") throw new Error("suggestion didn't fill the name");
+  const soon = new Date(Date.now() + 20 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  await page.fill("#number", "GL-TEST-1");
+  await page.fill("#expires_on", soon);
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/papers\?saved=1/);
+  await see("Vence en 20 días");
+  await go("/home");
+  await page.getByTestId("home-papers").waitFor();
+  await see("Papeles por vencer · 1");
+});
+
+await step("papers-whatsapp-warning-once-and-reset-on-new-date", async () => {
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (!first.papers?.ok || first.papers.sent !== 1) throw new Error(`paperwork warning not sent once: ${JSON.stringify(first.papers)}`);
+  const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
+  if (second.papers?.sent !== 0) throw new Error(`warned twice: ${JSON.stringify(second.papers)}`);
+  if (MOCK_TWILIO) {
+    const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
+    if (!sent.some((m) => m.To === "whatsapp:+19145550100")) throw new Error("owner got no paperwork WhatsApp");
+  }
+  // Renewed: a new date clears the old warnings, and Home stops warning.
+  const [paper] = await admin("business_papers?select=id&number=eq.GL-TEST-1", { rest: true });
+  await go(`/papers/${paper.id}`);
+  await page.fill("#expires_on", new Date(Date.now() + 365 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/papers\?saved=1/);
+  await see("Al día");
+  const log = await admin(`reminder_log?select=id&kind=eq.paperwork&ref_id=eq.${paper.id}`, { rest: true });
+  if (log.length) throw new Error("old warnings kept after renewing");
+  await go("/home");
+  if (await page.getByTestId("home-papers").count()) throw new Error("home still warns after renewing");
+});
+
+await step("t1099-totals-w9-and-file", async () => {
+  const [pedro] = await admin("crew_members?select=id,business_id&name=eq.Pedro%20Crew%20TEST", { rest: true });
+  // 90 hours at $25 = $2,250: over the $2,000 line for 2026.
+  const end = Date.now() - 3600_000;
+  await admin("time_entries", { method: "POST", rest: true, body: {
+    business_id: pedro.business_id, crew_member_id: pedro.id, clock_in: new Date(end - 90 * 3600_000).toISOString(), clock_out: new Date(end).toISOString(), source: "manager",
+  } });
+  await go("/papers");
+  await page.getByTestId("papers-1099").click();
+  await page.waitForURL(/\/papers\/1099/);
+  const list = page.getByTestId("t1099-list");
+  await list.getByText("Pedro Crew TEST").waitFor();
+  await see("Necesita 1099");
+  await see("Pídele el W-9");
+  const card = list.locator("li", { hasText: "Pedro Crew TEST" });
+  await card.getByLabel("Tengo su W-9").check();
+  await card.getByRole("button", { name: /Guardar/ }).click();
+  await page.waitForFunction(() => !document.body.innerText.includes("Pídele el W-9"), null, { timeout: 8000 })
+    .catch(() => { throw new Error("W-9 not saved"); });
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  const res = await page.request.get(`${BASE}/papers/1099/csv?year=${year}`);
+  const csv = await res.text();
+  if (!res.ok() || !csv.startsWith("Name,Year,Type") || !new RegExp(`Pedro Crew TEST,${year},Contractor,.*,Yes,Yes`).test(csv)) throw new Error(`bad 1099 file: ${csv.slice(0, 300)}`);
+});
+
+await step("quickbooks-export-files", async () => {
+  await go("/money");
+  await page.getByTestId("money-export").click();
+  await page.waitForURL(/\/settings\/export/);
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  const get = async (file) => {
+    const href = await page.getByTestId(`qb-${file}`).getAttribute("data-href");
+    const res = await page.request.get(BASE + href);
+    if (!res.ok() || !/attachment; filename="cuadrix-/.test(res.headers()["content-disposition"] ?? "")) throw new Error(`${file} file not downloadable`);
+    return res.text();
+  };
+  const customers = await get("customers");
+  if (!customers.startsWith("Name,Email,Phone") || !customers.includes("Jane Testcustomer")) throw new Error(`customers file: ${customers.slice(0, 200)}`);
+  const invoices = await get("invoices");
+  if (!invoices.startsWith("Invoice no,Customer,Invoice date") || !/\n\d+,Jane Testcustomer,\d\d\/\d\d\/\d{4},/.test(invoices)) throw new Error(`invoices file: ${invoices.slice(0, 300)}`);
+  const payments = await get("payments");
+  if (!/Jane Testcustomer,\d+,[\d.]+,Zelle,/.test(payments)) throw new Error(`payments file: ${payments.slice(0, 300)}`);
+  const expenses = await get("expenses");
+  if (!/,Home Depot TEST,-187\.43,Supplies & Materials,/.test(expenses)) throw new Error(`expenses file: ${expenses.slice(0, 300)}`);
+  if (!(await page.getByTestId("qb-invoices").innerText()).includes(year)) throw new Error("year missing");
+  const other = await page.request.get(`${BASE}/settings/export/secrets`);
+  if (other.status() !== 404) throw new Error("unknown export file not refused");
+});
+
+await step("files-open-share-sheet-and-stay-in-app", async () => {
+  // On iPhone (home-screen app) a plain file link opened a full-screen preview with no way back.
+  // Files now go to the share sheet; the app never leaves its page.
+  const stubShare = (mode) => page.evaluate((m) => {
+    window.__shared = [];
+    let calls = 0;
+    navigator.canShare = (d) => Array.isArray(d?.files) && d.files.length > 0;
+    navigator.share = async (d) => {
+      calls++;
+      if (m === "late" && calls === 1) throw new DOMException("no tap", "NotAllowedError");
+      window.__shared.push(...d.files.map((f) => ({ name: f.name, size: f.size, type: f.type })));
+    };
+  }, mode);
+  const shared = () => page.evaluate(() => window.__shared);
+  await go("/settings/export");
+  const year = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  await stubShare("now");
+  await page.getByTestId("qb-invoices").click();
+  await page.waitForFunction(() => window.__shared?.length === 1, null, { timeout: 8000 }).catch(() => { throw new Error("share sheet not opened"); });
+  const [file] = await shared();
+  if (file.name !== `cuadrix-invoices-${year}.csv` || !(file.size > 50)) throw new Error(`wrong file shared: ${JSON.stringify(file)}`);
+  if (!/\/settings\/export/.test(page.url())) throw new Error(`app left its page: ${page.url()}`);
+  // Too slow for Safari's tap rule: one more tap shares the file already fetched.
+  await stubShare("late");
+  await page.getByTestId("qb-customers").click();
+  await page.getByRole("button", { name: /Guardar o compartir el archivo/ }).click();
+  await page.waitForFunction(() => window.__shared?.length === 1, null, { timeout: 8000 }).catch(() => { throw new Error("second tap didn't share"); });
+  // Same on Horas and the signed agreement PDF.
+  await go("/hours");
+  await stubShare("now");
+  await page.getByTestId("hours-csv").click();
+  await page.waitForFunction(() => window.__shared?.[0]?.name?.startsWith("horas-"), null, { timeout: 8000 }).catch(() => { throw new Error("hours file not shared"); });
+  // No share sheet (laptop): it downloads in place.
+  await go("/settings/export");
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), page.getByTestId("qb-expenses").click()]);
+  if (download.suggestedFilename() !== `cuadrix-expenses-${year}.csv`) throw new Error(`download name ${download.suggestedFilename()}`);
+  if (!/\/settings\/export/.test(page.url())) throw new Error("download navigated away");
+});
+
+await step("price-check-warns-before-sending", async () => {
+  await go(`/estimates/new?customer=${customerB}`);
+  await page.fill("#title", "Precio bajo TEST");
+  await page.locator('[id^="d-"]').first().fill("Pintura (galón)");
+  await page.locator('input[id^="q-"]').first().fill("4");
+  await page.locator('input[id^="p-"]').first().fill("30");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await page.getByTestId("price-check").waitFor();
+  await see("el precio típico es $50.00 (40% menos)");
+  await see("Solo tú lo ves");
+  // The customer's page never shows it.
+  const href = await page.locator('a[href*="/e/"]').first().getAttribute("href").catch(() => null);
+  if (href) {
+    await go(new URL(href, BASE).pathname);
+    if ((await page.innerText("body")).includes("precio típico")) throw new Error("customer sees the price check");
+  }
+});
+
+await step("price-check-local-labor-by-zip", async () => {
+  // White Plains (NY metro): deck labor's $20 US price becomes $25 locally; $19 is flagged.
+  await go(`/estimates/new?customer=${customerB}`);
+  await page.fill("#title", "Mano de obra local TEST");
+  await page.locator('[id^="d-"]').first().fill("Construcción de deck (por pie²)");
+  await page.locator('input[id^="q-"]').first().fill("100");
+  await page.locator('input[id^="p-"]').first().fill("19");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await page.getByTestId("price-check").waitFor();
+  await see("el precio típico en tu zona es $25.00 (24% menos)");
+  if (!(await page.getByTestId("price-check-area").innerText()).includes("New York-Newark")) throw new Error("area missing");
+});
+
 await step("customer-history", async () => {
   await go(`/customers/${customerA}`);
   await see("Pintura interior TEST");
   await see("Llamó, quiere empezar en enero");
+  await see("Fotos de sus trabajos");
 });
 
 await step("tu-negocio-report", async () => {
@@ -355,17 +1179,452 @@ await step("tu-negocio-report", async () => {
   }
 });
 
+let changeOrderId = "";
+await step("change-order-signed-in-person", async () => {
+  await go(`/estimates/${estimateId}`);
+  await link(/Orden de cambio para firmar/);
+  await page.waitForURL(/\/documents\/new/);
+  await page.fill("#body", "Pintar también el pasillo TEST, 2 manos");
+  await page.fill("#amount", "150");
+  await tap(/Crear y enviar para firmar/);
+  await page.waitForURL(/\/documents\/[0-9a-f-]{36}$/);
+  changeOrderId = page.url().split("/").pop();
+  await see("Esperando la firma del cliente");
+  // The owner hands the phone to the customer.
+  await link(/Firmar aquí, en mi teléfono/);
+  await page.waitForURL(/\/s\//);
+  await see("+$150.00");
+  if (!(await page.getByRole("button", { name: /^✍️ Sign$/ }).isDisabled())) throw new Error("sign should wait for initials");
+  await page.fill("#sign_name", "Jane Testcustomer");
+  await page.getByTestId("initial-0").click();
+  await page.getByLabel("I agree to sign electronically").check();
+  await tap(/^✍️ Sign$/);
+  await see("Thank you!");
+  const rows = await admin(`customer_documents?select=status,in_person,signer_initials,body_sha256&id=eq.${changeOrderId}`, { rest: true });
+  if (rows[0]?.status !== "signed" || !rows[0].in_person || rows[0].signer_initials !== "JT" || rows[0].body_sha256.length !== 64) throw new Error(`not signed right: ${JSON.stringify(rows[0])}`);
+});
+await step("change-order-owner-countersigns", async () => {
+  await go(`/documents/${changeOrderId}`);
+  await see("Tu cliente firmó");
+  await page.getByLabel("Acepto firmar de forma electrónica").check();
+  await tap(/^Firmar como negocio$/);
+  await see("Firmado por los dos");
+  const res = await page.request.get(`${BASE}/documents/${changeOrderId}/pdf`);
+  const body = await res.body();
+  if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
+  fs.writeFileSync(path.join(OUT, "change-order-both-signed.pdf"), body);
+  await go(`/estimates/${estimateId}`);
+  await see("Firmado por los dos");
+});
+await step("agreement-customer-signs-from-link", async () => {
+  await go(`/customers/${customerB}`);
+  await link(/Acuerdo para firmar/);
+  await page.waitForURL(/\/documents\/new/);
+  // Starts from the plain-language template, in the customer's language.
+  const template = await page.locator("#body").inputValue();
+  if (!template.includes("José Prueba")) throw new Error("template not filled in");
+  // Blanks like [total] must be filled before it can go out.
+  await tap(/Crear y enviar para firmar/);
+  await see("Llena las partes entre [corchetes] antes");
+  await page.fill("#body", template.replace(/\[[^\]]*\]/g, "2,400"));
+  await tap(/Crear y enviar para firmar/);
+  await page.waitForURL(/\/documents\/[0-9a-f-]{36}$/);
+  const docId = page.url().split("/").pop();
+  const href = await page.getByRole("link", { name: /Firmar aquí/ }).getAttribute("href");
+  const token = href.split("/s/")[1].split("?")[0];
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
+  const p = await customer.newPage();
+  p.on("pageerror", (e) => problems.push(`customer page error: ${e.message}`));
+  await p.goto(`${BASE}/s/${token}`, { waitUntil: "networkidle" });
+  await see("Acuerdo de servicio", p);
+  await p.fill("#sign_name", "José Prueba");
+  const boxes = p.locator('[data-testid^="initial-"]');
+  const n = await boxes.count();
+  if (n !== 9) throw new Error(`expected 9 initial boxes, got ${n}`);
+  for (let i = 0; i < n; i++) await boxes.nth(i).click();
+  await p.getByTestId("signature-pad").evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const fire = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 3, pointerType: "touch", isPrimary: true, clientX: r.left + x, clientY: r.top + y }));
+    fire("pointerdown", 30, 60);
+    for (const [x, y] of [[80, 100], [140, 40], [200, 90]]) fire("pointermove", x, y);
+    fire("pointerup", 200, 90);
+  });
+  await p.getByLabel("Acepto firmar de forma electrónica").check();
+  // Leaving and coming back keeps everything filled in.
+  await p.reload({ waitUntil: "networkidle" });
+  await p.waitForTimeout(500);
+  if ((await p.locator('[data-testid^="initial-"][aria-pressed="true"]').count()) !== 9) throw new Error("initials lost after reload");
+  if ((await p.locator("#sign_name").inputValue()) !== "José Prueba") throw new Error("name lost after reload");
+  await p.getByRole("button", { name: "Borrar" }).waitFor();
+  await p.getByRole("button", { name: /^✍️ Firmar$/ }).click();
+  await see("¡Gracias!", p);
+  await p.reload({ waitUntil: "networkidle" });
+  const res = await p.request.get(`${BASE}/s/${token}/pdf`);
+  const body = await res.body();
+  if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`customer can't download PDF (${res.status()})`);
+  fs.writeFileSync(path.join(OUT, "agreement-customer-signed.pdf"), body);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-signed-agreement.png`), fullPage: true });
+  await customer.close();
+  const rows = await admin(`customer_documents?select=status,in_person,initialed,signature_png&id=eq.${docId}`, { rest: true });
+  if (rows[0]?.status !== "signed" || rows[0].in_person || rows[0].initialed.length !== 9 || !rows[0].signature_png) throw new Error(`not signed right: ${JSON.stringify(rows[0]).slice(0, 200)}`);
+});
+
+await step("import-customers-from-jobber-file", async () => {
+  await go("/customers");
+  await page.getByTestId("import-link").first().click();
+  await page.waitForURL(/\/import/);
+  // A Jobber-style export: Jane is already here (same phone), so she must not be added twice.
+  const csv = [
+    "First Name,Last Name,Company Name,Mobile Phone,E-mail,Service Street 1,Service City,Service State,Service Zip code,Lead Source",
+    "Jane,Testcustomer,,914-555-0111,jane@example.com,12 Main Street,White Plains,NY,10601,Referral",
+    "Pedro,Importado,Casa Verde LLC,(914) 555-0133,pedro@example.com,7 Oak Ave,Rye,NY,10580,Facebook",
+    "Ana,Importada,,914.555.0144,,3 Elm St,Harrison,NY,10528,",
+  ].join("\n");
+  await page.getByTestId("import-file").setInputFiles({ name: "jobber_clients.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await see("de Jobber");
+  await see("Pedro Importado");
+  await see("ganas 2 meses gratis");
+  await shot("import-preview");
+  await page.getByTestId("import-go").click();
+  await page.getByTestId("import-done").waitFor();
+  await see("2 agregados");
+  await see("1 ya estaban");
+  // Switching from another app earns 2 free months on the first plan.
+  await page.getByTestId("import-offer").waitFor();
+  await link(/Ver mis clientes/);
+  await page.waitForURL(/\/customers$/);
+  await see("Pedro Importado");
+  await see("Ana Importada");
+  if ((await page.getByText("Jane Testcustomer", { exact: true }).count()) > 1) throw new Error("Jane was imported twice");
+});
+
+await step("import-prices-from-excel-style-file", async () => {
+  await go("/import?que=precios");
+  const csv = "Name,Description,Unit Price,Unit\nPintura premium TEST,,\"$65.00\",galón\nMano de obra TEST,por hora,45,hora\n";
+  await page.getByTestId("import-file").setInputFiles({ name: "products.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await see("Pintura premium TEST");
+  await page.selectOption("#import-pack", "fencing");
+  await page.getByTestId("import-go").click();
+  await page.getByTestId("import-done").waitFor();
+  await see("2 agregados");
+  await go("/settings/prices");
+  if ((await page.locator('#pack-fencing input[value="Pintura premium TEST"]').count()) !== 1) throw new Error("imported price not on the prices screen");
+});
+
+await step("switch-page-public", async () => {
+  await go("/cambiate?de=jobber");
+  await see("¿Usas Jobber?");
+  await page.getByTestId("switch-offer").waitFor();
+  await see("Cómo sacar tus datos");
+  await shot("switch-page-es");
+  await go("/switch");
+  await see("Switch to Cuadrix");
+});
+
 await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
 await step("settings", async () => { await go("/settings"); await see("Ajustes"); });
+
+// ---------- Laptop (office work): side menu, tables, two-pane inbox ----------
+const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" };
+/** True when the element is on screen (not display:none). */
+const shown = async (testId, on = page) => on.getByTestId(testId).first().isVisible();
+/** Waits up to 10 seconds for it to show (screens stream in after loading.tsx). */
+const appears = async (testId) => page.getByTestId(testId).first().waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+{
+  const phone = page;
+  await step("phone-has-no-laptop-menu", async () => {
+    await go("/home");
+    if (await shown("side-nav")) throw new Error("the laptop side menu shows on a phone");
+    if (!(await page.getByRole("link", { name: /Clientes/ }).last().isVisible())) throw new Error("bottom tabs missing on the phone");
+  });
+  const laptopCtx = await browser.newContext(LAPTOP);
+  page = await laptopCtx.newPage();
+  watch(page);
+  await step("laptop-sign-in-side-menu", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+    if (!/\/home/.test(page.url())) throw new Error(`laptop ended on ${page.url()}`);
+    if (!(await appears("side-nav"))) throw new Error("no side menu on a laptop");
+    const menu = await page.getByTestId("side-nav").boundingBox();
+    if (!menu || menu.x > 1 || menu.width > 260) throw new Error("side menu is not down the left side");
+    // The phone's bottom tabs and green top bar are hidden.
+    if (await page.locator("nav.fixed").first().isVisible()) throw new Error("bottom tabs show on a laptop");
+  });
+  await step("laptop-home-calendar-and-report", async () => {
+    if (!(await appears("home-calendar"))) throw new Error("no calendar space on Home");
+    if (!(await appears("home-report"))) throw new Error("no Tu negocio numbers on Home");
+    await see("Tu negocio este mes");
+  });
+  await step("laptop-estimates-table", async () => {
+    await page.getByTestId("side-nav").getByRole("link", { name: "Estimados" }).click();
+    await page.waitForURL(/\/estimates$/);
+    if (!(await appears("estimate-table"))) throw new Error("no estimates table");
+    const table = page.getByTestId("estimate-table");
+    await see("Pintura interior TEST");
+    const search = table.getByRole("searchbox");
+    await search.fill("zzz-nothing");
+    await see("Nada coincide");
+    await search.fill("Jane");
+    await see("Jane Testcustomer");
+    await table.getByRole("button", { name: "Aceptado" }).click();
+    if ((await table.locator("tbody tr").count()) < 1) throw new Error("accepted filter hides the accepted estimate");
+    await table.getByRole("button", { name: /^Total/ }).click();
+    if ((await table.locator('th[aria-sort="ascending"]').count()) !== 1) throw new Error("sorting by Total did nothing");
+    await table.locator("tbody tr").first().click();
+    await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  });
+  await step("laptop-invoices-table", async () => {
+    await go("/money");
+    if (!(await appears("invoice-table"))) throw new Error("no invoices table");
+    const table = page.getByTestId("invoice-table");
+    await table.getByRole("button", { name: "Pagada" }).click();
+    await see("Depósito");
+    await see("Suma de la lista");
+  });
+  await step("laptop-customers-table", async () => {
+    await go("/customers");
+    if (!(await appears("customer-table"))) throw new Error("no customers table");
+    const table = page.getByTestId("customer-table");
+    await table.getByRole("searchbox").fill("José");
+    if ((await table.locator("tbody tr").count()) !== 1) throw new Error("customer search should leave just José");
+    await see("Facebook");
+  });
+  await step("laptop-messages-two-panes", async () => {
+    await go("/messages");
+    if (!(await appears("inbox-pane"))) throw new Error("no inbox pane on a laptop");
+    await see("Elige una conversación");
+    const chat = page.getByTestId("inbox-pane").getByRole("link").first();
+    if (await chat.count()) {
+      await chat.click();
+      await page.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
+      // The inbox stays beside the open conversation.
+      if (!(await appears("inbox-pane"))) throw new Error("inbox pane gone after opening a chat");
+    }
+  });
+  await step("laptop-report", async () => {
+    await page.getByTestId("side-nav").getByRole("link", { name: "Tu negocio" }).click();
+    await page.waitForURL(/\/report/);
+    await see("Cobrado");
+  });
+  await laptopCtx.close();
+  page = phone;
+}
+
+// ---------- Codes by text / WhatsApp (local mode only: fixed test numbers, nothing is sent) ----------
+const PHONE_LOGIN = process.env.PHONE_LOGIN === "1";
+const TEST_CODE = "123456";
+/** Type a cell number on the sign-in page, ask for the code, type the fixed test code. */
+async function signInByPhone(way, number) {
+  await go("/login");
+  await page.getByRole("button", { name: way, exact: true }).click();
+  await page.getByLabel(/celular/i).fill(number);
+  await tap(/Enviar código/);
+  await page.getByLabel("Código").fill(TEST_CODE);
+  await tap(/^Entrar$/);
+}
+if (PHONE_LOGIN) {
+  await step("settings-email-owner-adds-cell-number", async () => {
+    await go("/settings");
+    await see("Cómo entras");
+    await tap(/Agregar celular/);
+    await page.getByLabel("Celular nuevo").fill("(914) 555-0142");
+    await tap(/Enviar código/);
+    await see("Escribe el código que enviamos a");
+    await page.getByLabel("Código").fill(TEST_CODE);
+    await tap(/Confirmar/);
+    await see("Ya puedes entrar con tu celular");
+    await see("(914) 555-0142");
+  });
+}
 await step("settings-prices", async () => { await go("/settings/prices"); });
-await step("plan", async () => { await go("/plan"); });
+await step("plan", async () => { await go("/plan"); await see("Te cambiaste de Jobber"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
+
+// ---------- Report a problem (the ❓ button) ----------
+await step("home-help-card", async () => {
+  await go("/home");
+  await page.getByTestId("home-help").click();
+  await see("¿En qué te ayudamos?");
+  await see("Llamar");
+  await shot("help-sheet-open");
+  await page.locator("dialog[open]").getByRole("button", { name: /Cancelar/ }).click();
+  if (await page.locator("dialog[open]").count()) throw new Error("help sheet did not close");
+});
+await step("report-a-problem-with-screenshot", async () => {
+  await go(`/customers/${customerA}`);
+  await page.getByTestId("help-button").click();
+  await page.locator("dialog[open]").getByTestId("help-report").click();
+  await page.locator("dialog[open]").getByTestId("problem-shot").waitFor({ timeout: 20000 });
+  await page.locator("dialog[open]").getByTestId("problem-note").fill("PRUEBA: el total no cambió después de editar el precio");
+  await shot("report-form-filled");
+  await page.locator("dialog[open]").getByTestId("problem-send").click();
+  await page.locator("dialog[open]").getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  const rows = await admin(`problem_reports?select=page_path,screenshot_path,device,note,status&note=like.PRUEBA*&order=created_at.desc&limit=1`, { rest: true });
+  const r = rows[0];
+  if (!r || r.page_path !== `/customers/${customerA}` || !r.screenshot_path || !r.device || r.status !== "new") throw new Error(`report not saved right: ${JSON.stringify(rows)}`);
+});
+await step("help-lists-my-problem", async () => {
+  await go("/help");
+  await see("Problemas que reportaste");
+  await see("el total no cambió");
+  await see("Recibido");
+});
+
+// ---------- Referrals ----------
+let referralCode = "", betoBusinessId = "";
+await step("refer-a-friend-form", async () => {
+  // The home screen card opens the form (Michael couldn't find it in Ajustes).
+  await go("/home");
+  await page.getByTestId("home-refer").click();
+  await page.waitForURL(/\/referrals/);
+  await see("1 amigo = 3 meses gratis");
+  for (const [name, phone] of [["Ana Amiga TEST", "(914) 555-0177"], ["Beto Link TEST", "(914) 555-0188"]]) {
+    await page.fill('input[name="friend_name"]', name);
+    await page.fill('input[name="friend_phone"]', phone);
+    await tap(/Enviar a Cuadrix/);
+    await see("Lo vamos a contactar pronto");
+  }
+  await see("Ana Amiga TEST");
+  await see("Beto Link TEST");
+  const shared = (await page.getByTestId("referral-link").innerText()).trim();
+  if (!/\/r\/[A-Z2-9]{8}$/.test(shared)) throw new Error(`share link looks wrong: ${shared}`);
+  referralCode = shared.split("/r/")[1];
+});
+await step("refer-same-friend-twice-saves-one", async () => {
+  // Sent but not counting yet shows as pending, so it doesn't look lost.
+  await page.getByTestId("referral-pending").waitFor();
+  await see("2 en espera");
+  // Michael's report: one friend showed up twice. Sending again, or a double tap, keeps one.
+  await page.fill('input[name="friend_name"]', "Ana Amiga TEST");
+  await page.fill('input[name="friend_phone"]', "914-555-0177");
+  await tap(/Enviar a Cuadrix/);
+  await see("Ya nos enviaste a este amigo");
+  await page.fill('input[name="friend_name"]', "Carla Doble TEST");
+  await page.fill('input[name="friend_phone"]', "(914) 555-0199");
+  await page.getByTestId("refer-send").dblclick();
+  await see("Carla Doble TEST");
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1500);
+  for (const [name, n] of [["Ana%20Amiga%20TEST", 1], ["Carla%20Doble%20TEST", 1]]) {
+    const rows = await admin(`referrals?select=id&friend_name=eq.${name}`, { rest: true });
+    if (rows.length !== n) throw new Error(`${decodeURIComponent(name)} saved ${rows.length} times`);
+  }
+  await see("3 en espera");
+});
+await step("refer-a-friend-needs-a-phone-or-email", async () => {
+  await page.fill('input[name="friend_name"]', "Sin Contacto TEST");
+  await tap(/Enviar a Cuadrix/);
+  await see("Escribe el nombre y un celular o correo");
+});
+await step("referred-friend-signs-up-and-is-linked", async () => {
+  const friendCtx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" });
+  const phone = page;
+  page = await friendCtx.newPage();
+  watch(page);
+  try {
+    // Opens the owner's share link first, then signs up with the phone the owner typed.
+    await go(`/r/${referralCode}`);
+    await page.waitForURL(/\/login/);
+    const email = `friend-${run}@cuadrix-test.local`;
+    await admin("users", { method: "POST", body: { email, email_confirm: true } });
+    await go(`/auth/callback?token_hash=${await signInToken(email)}&type=magiclink`);
+    await page.waitForURL(/onboarding/);
+    await page.fill("#name", "Ana Cleaning TEST");
+    await page.fill("#owner_name", "Ana");
+    await page.fill("#phone", "914-555-0177");
+    await tap(/Guardar y seguir/);
+    await page.waitForURL(/\/home/);
+    const rows = await admin(`referrals?select=status,referred_business_id,source&friend_name=eq.Ana%20Amiga%20TEST`, { rest: true });
+    if (rows.length !== 1 || rows[0].status !== "joined" || !rows[0].referred_business_id) throw new Error(`friend not linked: ${JSON.stringify(rows)}`);
+    await go("/plan");
+    await see("Te invitó un amigo: tu primer mes es gratis");
+  } finally {
+    await friendCtx.close();
+    page = phone;
+  }
+});
+await step("owner-sees-friend-joined", async () => {
+  await go("/referrals");
+  await see("Se unió. Cuenta cuando lleve 3 meses pagando");
+  // Beto signs up under another name and phone, picks Empresa and pays 3 months (Stripe's part is faked here).
+  const [biz] = await admin("businesses", { method: "POST", rest: true, body: { name: "Beto Builders TEST", phone: "(212) 555-0101" } });
+  betoBusinessId = biz.id;
+  await admin("subscriptions", { method: "POST", rest: true, body: { business_id: betoBusinessId, plan: "empresa", status: "active", price_cents: 15900 } });
+  for (const n of [1, 2, 3]) {
+    await admin("billing_payments", { method: "POST", rest: true, body: { stripe_invoice_id: `in_test_${run}_${n}`, business_id: betoBusinessId, plan: "empresa", amount_cents: 15900, paid_at: new Date().toISOString() } });
+  }
+});
 await step("privacy", async () => { await go("/privacy"); });
+await step("pilot-agreement-card-on-home", async () => {
+  await go("/home");
+  await see("Firma tu acuerdo de prueba");
+});
+await step("pilot-agreement-sign-on-phone", async () => {
+  await link(/Firma tu acuerdo de prueba/);
+  await page.waitForURL(/\/agreement/);
+  await see("Acuerdo de Prueba Piloto de Cuadrix");
+  if ((await page.locator("#sign_name").inputValue()) !== "Miguel Prueba") throw new Error("owner's name not filled in");
+  if ((await page.locator("#initials").inputValue()) !== "MP") throw new Error("initials not suggested");
+  // Can't sign until every part that needs initials has them.
+  if (!(await page.getByRole("button", { name: /Firmar acuerdo/ }).isDisabled())) throw new Error("sign button should wait for initials");
+  for (const n of [3, 8, 9]) await page.getByTestId(`initial-${n}`).click();
+  // Draw a signature with a finger (touch pointer events, like a phone).
+  await page.getByTestId("signature-pad").evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const fire = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: r.left + x, clientY: r.top + y }));
+    fire("pointerdown", 20, 80);
+    for (const [x, y] of [[60, 30], [110, 90], [160, 40], [220, 100], [280, 50]]) fire("pointermove", x, y);
+    fire("pointerup", 280, 50);
+  });
+  await page.getByRole("button", { name: "Borrar" }).waitFor();
+  await page.getByLabel("Acepto firmar de forma electrónica").check();
+  // Reading the privacy note opens on top and loses nothing.
+  await tap(/Leer el aviso de privacidad/);
+  await see("Qué guardamos");
+  await tap(/Volver al acuerdo/);
+  // Even leaving the page and coming back keeps the initials, name, boxes and drawing.
+  await go("/privacy");
+  await go("/agreement");
+  await page.waitForTimeout(500);
+  for (const n of [3, 8, 9]) {
+    if ((await page.getByTestId(`initial-${n}`).getAttribute("aria-pressed")) !== "true") throw new Error(`initials on part ${n} were lost`);
+  }
+  if (!(await page.getByLabel("Acepto firmar de forma electrónica").isChecked())) throw new Error("consent box was cleared");
+  await page.getByRole("button", { name: "Borrar" }).waitFor();
+  await page.getByLabel(/Leí el aviso de privacidad/).check();
+  await tap(/Firmar acuerdo/);
+  await see("Falta la firma de Cuadrix");
+  const rows = await admin(`cuadrix_agreements?select=owner_initials,owner_initialed,owner_signature_png,owner_ip,status&business_id=not.is.null&owner_sign_name=eq.Miguel%20Prueba&order=created_at.desc&limit=1`, { rest: true });
+  const r = rows[0];
+  if (!r || r.status !== "owner_signed" || r.owner_initials !== "MP" || r.owner_initialed.length !== 3) throw new Error(`agreement not saved right: ${JSON.stringify(r).slice(0, 200)}`);
+  if (!r.owner_signature_png.startsWith("data:image/png;base64,")) throw new Error("drawn signature not saved");
+});
+await step("pilot-agreement-pdf", async () => {
+  const res = await page.request.get(`${BASE}/agreement/pdf`);
+  const body = await res.body();
+  if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
+  fs.writeFileSync(path.join(OUT, "agreement-owner-signed.pdf"), body);
+  // The HQ counter-sign shortcut is for the founder only, never a regular owner.
+  await go("/agreement");
+  if (await page.getByTestId("founder-countersign").count()) throw new Error("owner sees the founder counter-sign button");
+  // The PDF goes to the share sheet on a phone; the app stays on the page.
+  await page.evaluate(() => {
+    window.__shared = [];
+    navigator.canShare = () => true;
+    navigator.share = async (d) => { window.__shared.push(...d.files.map((f) => ({ name: f.name, type: f.type, size: f.size }))); };
+  });
+  await page.getByTestId("agreement-pdf").click();
+  await page.waitForFunction(() => window.__shared?.[0]?.type === "application/pdf", null, { timeout: 8000 }).catch(() => { throw new Error("PDF not shared"); });
+  if (!/\/agreement$/.test(page.url())) throw new Error("PDF navigated away");
+});
 await step("english-switch", async () => {
   await go("/home");
   await page.getByRole("button", { name: "EN" }).first().click();
   await page.waitForLoadState("networkidle");
   await see("Customers");
+  // The owner reads a saved estimate in the app's language (the mock AI tags its English).
+  await go(`/estimates/${estimateId}`);
+  await see("[EN] Pintura interior TEST");
+  await go("/home");
   await page.getByRole("button", { name: "ES" }).first().click();
   await page.waitForLoadState("networkidle");
 });
@@ -373,6 +1632,26 @@ await step("owner-opens-demo", async () => {
   await go("/demo");
   await page.waitForURL(/\/home/);
   await see("Volver a mi cuenta");
+});
+await step("demo-translated-chat", async () => {
+  await go("/messages");
+  await see("Sarah Mitchell");
+  await link(/Sarah Mitchell/);
+  await see("¿Podrían empezar después del 5?");
+  await see("Could you start after the 5th?");
+  await page.fill('textarea[name="text"]', "Claro, empezamos el 6");
+  await tap(/^Enviar$/);
+  await see("[EN] Claro, empezamos el 6");
+  await see("Demo: no se envió");
+  // The sample customer answers a few seconds later.
+  // innerText follows CSS uppercase, so count without case.
+  const answers = async () => (await page.innerText("main")).toLowerCase().split("lo que escribió").length;
+  const before = await answers();
+  const until = Date.now() + 20000;
+  while ((await answers()) <= before) {
+    if (Date.now() > until) throw new Error("the sample customer never answered");
+    await page.waitForTimeout(500);
+  }
 });
 await step("demo-back-to-owner", async () => {
   await tap(/Volver a mi cuenta/);
@@ -406,6 +1685,64 @@ await step("sign-out-leaves-other-phone-signed-in", async () => {
   await secondPhone.context().close();
 });
 
+if (PHONE_LOGIN) {
+  await step("sign-in-page-offers-email-text-whatsapp", async () => {
+    await go("/login");
+    await see("¿Cómo quieres recibir tu código?");
+    for (const way of ["Correo", "Texto", "WhatsApp"]) await page.getByRole("button", { name: way, exact: true }).waitFor();
+    await page.getByRole("button", { name: "Texto", exact: true }).click();
+    await see("agrega tu celular en Ajustes");
+  });
+  await step("sign-in-by-text-reaches-same-account", async () => {
+    await signInByPhone("Texto", "914-555-0142");
+    await page.waitForURL(/\/home|\/onboarding/);
+    if (/onboarding/.test(page.url())) throw new Error("text sign-in made a second, empty account");
+    await see("Miguel");
+  });
+  await step("sign-in-remembers-text-choice", async () => {
+    await go("/settings");
+    await tap(/Salir|Cerrar sesión/);
+    await page.waitForURL(/\/login/);
+    await see("Tu número de celular");
+  });
+  await step("new-owner-signs-up-by-whatsapp", async () => {
+    await signInByPhone("WhatsApp", "(914) 555-0143");
+    await page.waitForURL(/\/onboarding/);
+    await page.fill("#name", "WhatsApp Roofing TEST");
+    await tap(/Guardar y seguir/);
+    await page.waitForURL(/\/home/);
+  });
+  await step("phone-owner-adds-email", async () => {
+    const newEmail = `wa-${run}@cuadrix-test.local`;
+    await go("/settings");
+    await see("Sin correo");
+    await tap(/Agregar correo/);
+    await page.getByLabel("Correo nuevo").fill(newEmail);
+    await tap(/Enviar código/);
+    await see("Escribe el código que enviamos a");
+    // Local Supabase keeps sent emails in Mailpit; read the code from there.
+    let token = "";
+    for (let i = 0; i < 20 && !token; i++) {
+      const list = await fetch(`http://127.0.0.1:54324/api/v1/search?query=to:${encodeURIComponent(newEmail)}`).then((r) => r.json()).catch(() => null);
+      const id = list?.messages?.[0]?.ID;
+      if (id) {
+        const msg = await fetch(`http://127.0.0.1:54324/api/v1/message/${id}`).then((r) => r.json());
+        token = (msg.Text || msg.HTML || "").match(/\b(\d{6})\b/)?.[1] ?? "";
+      }
+      if (!token) await page.waitForTimeout(500);
+    }
+    if (!token) throw new Error("no confirmation email arrived");
+    await page.getByLabel("Código").fill(token);
+    await tap(/Confirmar/);
+    await see("Ya puedes entrar con tu correo");
+    await see(newEmail);
+    await go("/settings");
+    await tap(/Salir|Cerrar sesión/);
+    await page.waitForURL(/\/login/);
+    await page.evaluate(() => localStorage.clear());
+  });
+}
+
 // ---------- Cuadrix HQ and admin mode (run-local.sh makes FOUNDER_EMAIL the founder) ----------
 const FOUNDER_EMAIL = process.env.FOUNDER_EMAIL || "";
 if (FOUNDER_EMAIL) {
@@ -417,6 +1754,26 @@ if (FOUNDER_EMAIL) {
     await see("Cuadrix HQ");
     const rows = await admin(`business_members?select=business_id&user_id=eq.${ownerId}`, { rest: true });
     businessId = rows[0].business_id;
+  });
+  await step("hq-laptop-side-menu", async () => {
+    const laptopCtx = await browser.newContext(LAPTOP);
+    const phone = page;
+    page = await laptopCtx.newPage();
+    watch(page);
+    try {
+      await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+      await go("/founder/owners");
+      await see("Cuadrix HQ");
+      // The HQ menu runs down the left; pages sit beside it.
+      const nav = await page.getByTestId("founder-nav").boundingBox();
+      const main = await page.locator("main").first().boundingBox();
+      if (!nav || !main) throw new Error("HQ menu or page missing");
+      if (nav.width > 240 || main.x < nav.x + nav.width) throw new Error("HQ menu is not beside the page");
+      await shot("hq-laptop");
+    } finally {
+      await laptopCtx.close();
+      page = phone;
+    }
   });
   await step("hq-owner-page-fits-a-phone", async () => {
     await go(`/founder/owners/${businessId}`);
@@ -443,6 +1800,297 @@ if (FOUNDER_EMAIL) {
     await page.waitForURL(/\/founder\/owners\//);
     await see("opened the app");
   });
+  await step("hq-countersigns-agreement", async () => {
+    await see("your turn to counter-sign");
+    await link(/your turn to counter-sign/);
+    await page.waitForURL(/\/founder\/agreements\//);
+    await see("Counter-sign for Cuadrix");
+    await page.fill("#sign_name", "Michael Founder TEST");
+    await page.locator('input[name="consent"]').check();
+    await tap(/^Counter-sign$/);
+    await see("Cuadrix signed");
+    const rows = await admin(`cuadrix_agreements?select=status&business_id=eq.${businessId}`, { rest: true });
+    if (rows[0]?.status !== "complete") throw new Error("agreement not complete");
+    if (MOCK_TWILIO) {
+      // The owner gets their signed copy on WhatsApp right away.
+      const last = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).at(-1);
+      if (last?.To !== "whatsapp:+19145550100" || !JSON.parse(last.ContentVariables ?? "{}")["2"]?.endsWith("/agreement")) {
+        throw new Error(`owner not sent their signed copy: ${JSON.stringify(last)}`);
+      }
+      await see("Signed copy sent to the owner on WhatsApp");
+    }
+  });
+  await step("hq-signed-pdf", async () => {
+    const id = new URL(page.url()).pathname.split("/").pop();
+    const res = await page.request.get(`${BASE}/founder/agreements/${id}/pdf`);
+    const body = await res.body();
+    if (res.headers()["content-type"] !== "application/pdf" || body.subarray(0, 4).toString() !== "%PDF") throw new Error(`no PDF (${res.status()})`);
+    fs.writeFileSync(path.join(OUT, "agreement-both-signed.pdf"), body);
+  });
+  await step("hq-problems-list-and-fix", async () => {
+    await go("/founder/problems");
+    await see("el total no cambió");
+    const item = page.getByTestId("problem-item").filter({ hasText: "el total no cambió" }).first();
+    if (!(await item.getByAltText("Screenshot").count())) throw new Error("no screenshot in HQ");
+    const src = await item.getByAltText("Screenshot").getAttribute("src");
+    const img = await page.request.get(src);
+    if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
+    await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
+    await item.getByRole("button", { name: /Fixed/ }).click();
+    // Wait for the save itself, not just the page: the button posts in the background.
+    let rows = [];
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(300)) {
+      rows = await admin(`problem_reports?select=status,reply&note=like.PRUEBA*`, { rest: true });
+      if (rows[0]?.status === "fixed") break;
+    }
+    if (rows[0]?.status !== "fixed" || rows[0]?.reply !== "¡Ya quedó, gracias!") throw new Error(`not marked fixed: ${JSON.stringify(rows)}`);
+    await go("/founder/problems?status=fixed");
+    await see("el total no cambió");
+  });
+  await step("hq-referrals-link-counts-and-credits", async () => {
+    await go("/founder/referrals");
+    await see("Beto Link TEST");
+    const card = page.getByTestId("founder-referral").filter({ hasText: "Beto Link TEST" });
+    await card.locator('select[name="business_id"]').selectOption(betoBusinessId);
+    await card.getByRole("button", { name: "Link" }).click();
+    let rows = [];
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(500)) {
+      rows = await admin(`referrals?select=status,paid_months&friend_name=eq.Beto%20Link%20TEST`, { rest: true });
+      if (rows[0]?.status === "counted") break;
+    }
+    if (rows[0]?.status !== "counted" || rows[0]?.paid_months !== 3) throw new Error(`referral not counted: ${JSON.stringify(rows)}`);
+    // One Empresa referral = 3 months of Empresa = $477.
+    const credits = await admin(`referral_credits?select=amount_cents&business_id=eq.${businessId}`, { rest: true });
+    if (credits.length !== 1 || credits[0].amount_cents !== 47700) throw new Error(`wrong credit: ${JSON.stringify(credits)}`);
+    await go("/founder/referrals?status=counted");
+    await see("paid 3 of 3 months");
+  });
+  await step("owner-sees-referral-credit", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+    await go("/referrals");
+    await see("Amigos que cuentan: 1");
+    await see("Crédito ganado: $477.00");
+    await see("¡Contó!");
+  });
+  await step("owner-sees-problem-fixed", async () => {
+    await go("/help");
+    await see("Arreglado");
+    await see("¡Ya quedó, gracias!");
+  });
+  // The hidden safety ceiling: a business that costs $25+ in a day pauses on its own.
+  const transcribe = () => page.request.post(`${BASE}/api/transcribe`, { headers: { "content-type": "audio/webm" }, data: Buffer.from("fake audio") });
+  await step("safety-ceiling-pauses-by-itself", async () => {
+    await admin("usage_events", { method: "POST", rest: true, body: { business_id: businessId, kind: "voice", units: 1, cost_micros: 30_000_000 } });
+    const res = await transcribe();
+    if (res.status() !== 429) throw new Error(`not paused (${res.status()})`);
+    const notes = await admin(`founder_notes?select=body&business_id=eq.${businessId}&body=like.${encodeURIComponent("*Safety ceiling:*")}`, { rest: true });
+    if (notes.length !== 1) throw new Error(`no HQ note: ${JSON.stringify(notes)}`);
+    if (MOCK_TWILIO) {
+      const last = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).at(-1);
+      if (!JSON.stringify(last).includes("Safety ceiling")) throw new Error(`founder not told on WhatsApp: ${JSON.stringify(last)}`);
+    }
+    // Still paused on the next try, with no second note.
+    if ((await transcribe()).status() !== 429) throw new Error("unpaused by itself");
+  });
+  await step("hq-unpause-one-tap", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+    await go(`/founder/owners/${businessId}`);
+    await see("Paused by the safety ceiling");
+    await shot("hq-safety-paused");
+    await page.getByTestId("safety-paused").getByRole("button", { name: /Unpause/ }).click();
+    await page.getByTestId("safety-paused").waitFor({ state: "detached" });
+    await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+    if ((await transcribe()).status() === 429) throw new Error("still paused after Unpause");
+  });
+
+  // ---------- Keeping an eye on the app: crashes, quiet owners, the Monday summary ----------
+  const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
+  const twilioSent = async () => (MOCK_TWILIO ? (await fetch(`${MOCK_TWILIO}/sent`)).json() : []);
+  await step("crash-is-caught-counted-and-alerted", async () => {
+    // A separate tab, so the test's own "no page errors" rule doesn't trip on purpose.
+    const crashTab = await ctx.newPage();
+    await crashTab.goto(`${BASE}/home`, { waitUntil: "networkidle" });
+    await crashTab.evaluate(() => {
+      setTimeout(() => { throw new Error("PRUEBA crash 1"); }, 0);
+      setTimeout(() => { throw new Error("PRUEBA crash 2"); }, 10);
+    });
+    let rows = [];
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(500)) {
+      rows = await admin(`app_errors?select=count,source,path,status,alerted_at&message=like.*PRUEBA%20crash*`, { rest: true });
+      if (rows[0]?.count >= 2) break;
+    }
+    await crashTab.close();
+    if (rows.length !== 1 || rows[0].count !== 2 || rows[0].source !== "phone" || rows[0].path !== "/home") throw new Error(`crash not counted as one: ${JSON.stringify(rows)}`);
+    if (MOCK_TWILIO) {
+      const alert = (await twilioSent()).find((m) => m.To === "whatsapp:+19144691769" && String(m.ContentVariables ?? "").includes("PRUEBA crash"));
+      if (!alert) throw new Error("Michael got no WhatsApp about the new crash");
+    }
+  });
+  await step("app-open-is-recorded", async () => {
+    const rows = await admin(`business_activity?select=last_seen_at&business_id=eq.${businessId}`, { rest: true });
+    if (!rows[0]?.last_seen_at) throw new Error("opening the app was not recorded");
+  });
+  await step("monday-summary-sent-once", async () => {
+    if ((await page.request.get(`${BASE}/api/cron/weekly`)).status() !== 401) throw new Error("cron runs without the secret");
+    const first = await (await page.request.get(`${BASE}/api/cron/weekly`, CRON)).json();
+    if (!first.ok || first.sent < 1) throw new Error(`weekly summary not sent: ${JSON.stringify(first)}`);
+    const mine = (list) => list.filter((m) => m.To === "whatsapp:+19145550100" && String(m.ContentVariables ?? "").includes("/report"));
+    const msgs = mine(await twilioSent());
+    if (MOCK_TWILIO && msgs.length !== 1) throw new Error(`owner should get 1 summary, got ${msgs.length}`);
+    if (MOCK_TWILIO) {
+      const v = JSON.parse(msgs[0].ContentVariables);
+      if (v["1"] !== "Miguel" || !v["3"].startsWith("$")) throw new Error(`summary values look wrong: ${msgs[0].ContentVariables}`);
+    }
+    await page.request.get(`${BASE}/api/cron/weekly`, CRON);
+    if (MOCK_TWILIO && mine(await twilioSent()).length !== 1) throw new Error("summary sent twice in one week");
+  });
+  await step("monday-summary-off-switch", async () => {
+    await go("/settings");
+    const card = page.getByTestId("weekly-summary");
+    await card.getByText("Encendido").waitFor();
+    await card.getByRole("button", { name: "Apagar" }).click();
+    await page.waitForURL(/saved=weekly/);
+    await page.getByTestId("weekly-summary").getByText("Apagado").waitFor();
+    const prefs = await admin(`business_prefs?select=weekly_summary&business_id=eq.${businessId}`, { rest: true });
+    if (prefs[0]?.weekly_summary !== false) throw new Error("summary not turned off");
+  });
+  await step("daily-check-tells-michael-about-quiet-owner", async () => {
+    const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    await admin(`business_activity?business_id=eq.${businessId}`, { method: "PATCH", rest: true, body: { last_seen_at: weekAgo, quiet_alerted_at: null } });
+    const first = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
+    if (!first.sent || !String(first.line).includes("Rivera Painting TEST (7 days)")) throw new Error(`daily check: ${JSON.stringify(first)}`);
+    const second = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
+    if (String(second.line ?? "").includes("Rivera Painting TEST")) throw new Error("quiet owner reported twice");
+  });
+  await step("hq-errors-and-quiet-owner", async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
+    await go("/founder");
+    await page.getByTestId("quiet-owner").filter({ hasText: "Rivera Painting TEST" }).waitFor();
+    await go("/founder/errors");
+    const item = page.getByTestId("error-item").filter({ hasText: "PRUEBA crash" }).first();
+    await item.getByText("2×").waitFor();
+    await item.getByRole("button", { name: /Fixed/ }).click();
+    for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(300)) {
+      const rows = await admin(`app_errors?select=status&message=like.*PRUEBA%20crash*`, { rest: true });
+      if (rows[0]?.status === "fixed") break;
+    }
+    await go("/founder/errors?status=fixed");
+    await see("PRUEBA crash");
+  });
+}
+
+// ---------- Store app (App Store / Google Play shell) and "Delete my account" ----------
+{
+  const mainPage = page;
+  const STORE_EMAIL = `store-${run}@cuadrix-test.local`;
+  const PUSH_TOKEN = `e2e-push-token-${run}`;
+  const storeCtx = await browser.newContext({
+    ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US", timezoneId: "America/New_York",
+    userAgent: `${devices["iPhone 13"].userAgent} CuadrixApp`,
+  });
+  // A stand-in for the native bridge the store app gives the page (Capacitor).
+  await storeCtx.addInitScript((token) => {
+    const listeners = {};
+    let state = "prompt";
+    window.__pushAsked = 0;
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      getPlatform: () => "ios",
+      Plugins: {
+        PushNotifications: {
+          checkPermissions: async () => ({ receive: state }),
+          requestPermissions: async () => { window.__pushAsked += 1; state = "granted"; return { receive: state }; },
+          register: async () => { setTimeout(() => (listeners.registration || []).forEach((f) => f({ value: token })), 50); },
+          addListener: async (event, fn) => { (listeners[event] ||= []).push(fn); return { remove: async () => {} }; },
+        },
+      },
+    };
+  }, PUSH_TOKEN);
+  page = await storeCtx.newPage();
+  watch(page);
+  let storeUserId = "";
+
+  await step("store-app-owner-signs-up", async () => {
+    const created = await admin("users", { method: "POST", body: { email: STORE_EMAIL, email_confirm: true } });
+    storeUserId = created.id ?? created.user?.id;
+    await go(`/auth/callback?token_hash=${await signInToken(STORE_EMAIL)}&type=magiclink`);
+    await page.waitForURL(/onboarding|home/);
+    await page.fill("#name", "Store App Fences TEST");
+    await page.fill("#owner_name", "Ana Tienda");
+    await page.fill("#phone", "(914) 555-0177");
+    await tap(/Guardar y seguir/);
+    await page.waitForURL(/\/home/);
+  });
+  await step("store-app-asks-for-notices-and-saves-phone", async () => {
+    await page.getByTestId("push-ask").waitFor();
+    await page.getByTestId("push-ask").getByRole("button", { name: "Activar avisos" }).click();
+    let rows = [];
+    for (const until = Date.now() + 10000; Date.now() < until && !rows.length; await page.waitForTimeout(300)) {
+      rows = await admin(`push_devices?select=user_id,platform,lang&token=eq.${PUSH_TOKEN}`, { rest: true });
+    }
+    if (rows[0]?.user_id !== storeUserId || rows[0]?.platform !== "ios") throw new Error(`push device not saved: ${JSON.stringify(rows)}`);
+    if ((await page.evaluate(() => window.__pushAsked)) !== 1) throw new Error("phone permission not asked once");
+    await go("/home");
+    await page.waitForTimeout(800);
+    if (await page.getByTestId("push-ask").count()) throw new Error("asked again after saying yes");
+  });
+  await step("store-app-plan-has-no-prices-or-buy-buttons", async () => {
+    await go("/plan");
+    await page.getByTestId("plan-store-app").waitFor();
+    const body = await page.innerText("body");
+    if (/\$\d/.test(body)) throw new Error("a price shows in the store app");
+    if (await page.locator('form[action="/plan/checkout"], form[action="/plan/portal"]').count()) throw new Error("a buy/manage button shows in the store app");
+  });
+  await step("plan-in-browser-still-shows-prices", async () => {
+    const browserPage = await (await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US" })).newPage();
+    await browserPage.goto(`${BASE}/auth/callback?token_hash=${await signInToken(STORE_EMAIL)}&type=magiclink`, { waitUntil: "networkidle" });
+    await browserPage.goto(`${BASE}/plan`, { waitUntil: "networkidle" });
+    if (!/\$\d/.test(await browserPage.innerText("body"))) throw new Error("prices missing on the website");
+    await browserPage.context().close();
+  });
+  await step("delete-account-asks-to-type-borrar", async () => {
+    await go("/settings");
+    await page.getByTestId("settings-delete-account").click();
+    await page.waitForURL(/\/delete-account/);
+    await see("No se puede deshacer");
+    await page.getByTestId("delete-confirm").fill("borrar no");
+    await page.getByTestId("delete-submit").click();
+    await see("Escribe BORRAR para confirmar.");
+  });
+  await step("delete-account-signs-out-and-records-request", async () => {
+    await page.getByTestId("delete-confirm").fill("borrar");
+    await page.getByLabel(/Por qué te vas/).fill("Prueba de borrado");
+    await page.getByTestId("delete-submit").click();
+    await page.waitForURL(/\/login\?deleted=1/);
+    await page.getByTestId("login-deleted").waitFor();
+    const reqs = await admin(`account_deletion_requests?select=id,business_name,role,done_at&user_id=eq.${storeUserId}`, { rest: true });
+    if (reqs[0]?.business_name !== "Store App Fences TEST" || reqs[0]?.role !== "owner") throw new Error(`request: ${JSON.stringify(reqs)}`);
+    const devicesLeft = await admin(`push_devices?select=id&user_id=eq.${storeUserId}`, { rest: true });
+    if (devicesLeft.length) throw new Error("the phone still gets notices");
+    await go("/home");
+    if (!/\/login/.test(page.url())) throw new Error("still signed in after deleting");
+  });
+  if (process.env.FOUNDER_EMAIL) {
+    await step("hq-deletes-the-account", async () => {
+      await go(`/auth/callback?token_hash=${await signInToken(process.env.FOUNDER_EMAIL)}&type=magiclink`);
+      await go("/founder");
+      const item = page.getByTestId("founder-deletion").filter({ hasText: "Store App Fences TEST" });
+      await item.waitFor();
+      await item.getByRole("checkbox").check();
+      await item.getByRole("button", { name: "Delete now" }).click();
+      let gone = false;
+      for (const until = Date.now() + 15000; Date.now() < until && !gone; await page.waitForTimeout(400)) {
+        gone = !(await admin(`businesses?select=id&name=eq.Store%20App%20Fences%20TEST`, { rest: true })).length;
+      }
+      if (!gone) throw new Error("business not deleted");
+      const user = await fetch(`${SB_URL}/auth/v1/admin/users/${storeUserId}`, { headers: { apikey: SB_SECRET, Authorization: `Bearer ${SB_SECRET}` } });
+      if (user.status !== 404) throw new Error(`sign-in still exists (${user.status})`);
+      const reqs = await admin(`account_deletion_requests?select=done_at&user_id=eq.${storeUserId}`, { rest: true });
+      if (!reqs[0]?.done_at) throw new Error("request not marked done");
+    });
+  }
+  await storeCtx.close();
+  page = mainPage;
 }
 
 await browser.close();

@@ -6,6 +6,7 @@
 import { MATERIALS, PACKS, getPack, runPack } from "./index.ts";
 import type { MaterialKind, PriceBook, Settings, Values } from "./types.ts";
 import { customLabel, type CustomItem } from "../custom-items.ts";
+import { builtInLine } from "../estimate-rows.ts";
 
 export type DraftCalculator = { pack: string; values: { field: string; value: string }[] };
 export type DraftExtraLine = {
@@ -41,7 +42,7 @@ export type DraftResult = {
   title: string;
   message: string;
   toConfirm: string[];
-  /** One line per calculator used, in Spanish, e.g. "Cerca: 26 paneles, 27 postes". */
+  /** One line per calculator used, in the app's language, e.g. "Cerca: 26 paneles, 27 postes". */
   summaries: string[];
 };
 
@@ -73,6 +74,8 @@ export function draftToRows(
   /** What the owner said. A line keeps a price only if that number appears in it, so a guessed price never slips in. */
   sourceText?: string,
   customItems: CustomItem[] = [],
+  /** The language the owner is using the app in. Built-in line names are shown in it. */
+  appLang: "en" | "es" = "es",
 ): DraftResult {
   const said = new Set(
     (sourceText ?? "").replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [],
@@ -92,13 +95,12 @@ export function draftToRows(
     }
     const result = runPack(pack, values, settings, prices);
     if (result.lines.length === 0) continue;
-    summaries.push(`${pack.es}: ${result.summary.es}`);
+    summaries.push(`${pack[appLang]}: ${result.summary[appLang]}`);
     for (const l of result.lines) {
       const m = MATERIALS[l.key];
       rows.push({
         kind: m.kind,
-        description: m.es,
-        description_customer: customerLang === "en" ? m.en : "",
+        ...builtInLine(m.es, m.en, appLang, customerLang),
         quantity: String(l.quantity),
         price: (l.unit_price_cents / 100).toFixed(2),
         pack: pack.id,
@@ -129,8 +131,7 @@ export function draftToRows(
     const p = sourceText === undefined || said.has(Number(x.unit_price_dollars)) ? x.unit_price_dollars : null;
     rows.push({
       kind: KINDS.includes(x.kind) ? x.kind : "labor",
-      description: es,
-      description_customer: customerLang === "en" ? clip(x.en, 500) : "",
+      ...builtInLine(es, clip(x.en, 500), appLang, customerLang),
       quantity: Number.isFinite(q) && q > 0 && q < 1_000_000 ? String(Math.round(q * 100) / 100) : "1",
       price: typeof p === "number" && Number.isFinite(p) && p >= 0 && p < 10_000_000 ? p.toFixed(2) : "",
     });

@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { isPaidPlan } from "@/config/plans";
 import { requireFounder } from "@/lib/founder";
 import { parseMoney } from "@/lib/money";
+import { liftCeiling } from "@/lib/safety";
+import { deleteAccountNow } from "@/lib/account-deletion";
 
 // Every action checks again that the founder is signed in: a server action
 // can be called directly, without opening the page first.
@@ -45,7 +47,46 @@ export async function setTicketStatus(form: FormData) {
   revalidatePath("/founder", "layout");
 }
 
+// ---------------- Problem reports ----------------
+
+/** Move a "Report a problem" along (new -> fixing -> fixed), and/or answer the person. */
+export async function updateProblem(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const status = text(form, "status", 20);
+  if (!isUuid(id)) return;
+  const patch: Record<string, string> = {};
+  if (["new", "fixing", "fixed", "wont_fix"].includes(status)) patch.status = status;
+  if (form.has("reply")) patch.reply = text(form, "reply", 4000);
+  if (!Object.keys(patch).length) return;
+  const { error } = await client.from("problem_reports").update(patch).eq("id", id);
+  if (error) console.error("updateProblem failed", error.message);
+  revalidatePath("/founder/problems");
+  revalidatePath("/founder", "layout");
+}
+
+/** An app error: fixed (comes back as new if it happens again) or ignored (noise). */
+export async function setErrorStatus(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const status = text(form, "status", 20);
+  if (!isUuid(id) || !["new", "fixed", "ignored"].includes(status)) return;
+  const { error } = await client.from("app_errors").update({ status }).eq("id", id);
+  if (error) console.error("setErrorStatus failed", error.message);
+  revalidatePath("/founder/errors");
+  revalidatePath("/founder", "layout");
+}
+
 // ---------------- Owners ----------------
+
+/** "Unpause" on an owner paused by the hidden safety ceiling: back to normal for 24 hours. */
+export async function unpauseOwner(form: FormData) {
+  const client = await db();
+  const businessId = text(form, "$business", 40);
+  if (!isUuid(businessId)) return;
+  await liftCeiling(client, businessId);
+  revalidatePath(`/founder/owners/${businessId}`);
+}
 
 export async function addOwnerNote(form: FormData) {
   const client = await db();
@@ -189,3 +230,74 @@ export async function saveSettings(form: FormData) {
   redirect("/founder/settings?saved=1");
 }
 
+
+// ---------------- WhatsApp ----------------
+
+/** Sends Cuadrix's WhatsApp message templates to Meta for approval (through Twilio). Safe to press again. */
+export async function submitWhatsAppTemplates() {
+  await db();
+  const { submitTemplates } = await import("@/lib/whatsapp");
+  const { submitted, errors } = await submitTemplates();
+  if (errors.length) console.error("submitTemplates", errors);
+  revalidatePath("/founder/settings");
+  redirect(`/founder/settings?wa=${errors.length ? "error" : "ok"}&n=${submitted}`);
+}
+
+// ---------------- Referrals ----------------
+
+export async function setReferralStatus(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const status = text(form, "status", 20);
+  if (!isUuid(id) || !["new", "contacted", "closed"].includes(status)) return;
+  // A counted referral already earned credit: closing it keeps the credit (talk to the owner first).
+  const { error } = await client.from("referrals").update({ status }).eq("id", id).neq("status", "counted");
+  if (error) console.error("setReferralStatus failed", error.message);
+  revalidatePath("/founder/referrals");
+  revalidatePath("/founder", "layout");
+}
+
+export async function saveReferralNote(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  if (!isUuid(id)) return;
+  const { error } = await client.from("referrals").update({ founder_note: text(form, "founder_note", 2000) }).eq("id", id);
+  if (error) console.error("saveReferralNote failed", error.message);
+  revalidatePath("/founder/referrals");
+}
+
+/** The friend signed up with a different phone or email: link them by hand. */
+export async function linkReferral(form: FormData) {
+  const client = await db();
+  const id = text(form, "$id", 40);
+  const businessId = text(form, "business_id", 40);
+  if (!isUuid(id) || !isUuid(businessId)) return;
+  const { data: ref } = await client.from("referrals").select("referrer_business_id").eq("id", id).maybeSingle();
+  if (!ref || ref.referrer_business_id === businessId) return;
+  const { error } = await client
+    .from("referrals")
+    .update({ referred_business_id: businessId, status: "joined", joined_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("referred_business_id", null);
+  if (error) {
+    console.error("linkReferral failed", error.message);
+    return;
+  }
+  // They may already have paid: count those months now.
+  const { trackReferralPayment } = await import("@/lib/referrals");
+  await trackReferralPayment(businessId);
+  revalidatePath("/founder/referrals");
+  revalidatePath("/founder", "layout");
+}
+
+// ---------------- Account deletion (store requirement) ----------------
+
+/** Deletes the account (and an owner's whole business) for a "Delete my account" request. Can't be undone. */
+export async function deleteAccountForRequest(form: FormData) {
+  const client = await db();
+  const id = text(form, "id", 40);
+  if (!isUuid(id) || form.get("sure") !== "on") return;
+  const result = await deleteAccountNow(client, id);
+  if (!result.ok) console.error("account deletion failed", result.problem);
+  revalidatePath("/founder");
+}

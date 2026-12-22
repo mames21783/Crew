@@ -3,12 +3,19 @@ import { requireFounder } from "@/lib/founder";
 import { isPaying, loadSnapshot, monthNet, mrr } from "@/lib/founder-data";
 import { getPlatformSettings } from "@/lib/billing";
 import { Tasks } from "./Tasks";
+import { deleteAccountForRequest } from "./actions";
 import { Bars, Notice, PlanBadge, Stat, ago, daysAgoIso, monthLabel, usd } from "./ui";
 
 export default async function FounderOverview() {
   const { db } = await requireFounder();
   if (!db) return null;
-  const [snap, settings] = await Promise.all([loadSnapshot(db, 6), getPlatformSettings()]);
+  const [snap, settings, activity, deletions] = await Promise.all([
+    loadSnapshot(db, 6), getPlatformSettings(),
+    // When each business last opened the app (0036). Empty before it's run.
+    db.from("business_activity").select("business_id, last_seen_at").limit(5000),
+    // "Delete my account" requests (0051). Empty before it's run.
+    db.from("account_deletion_requests").select("id, business_name, role, email, phone, reason, requested_at").is("done_at", null).order("requested_at").limit(50),
+  ]);
   const { owners, months } = snap;
   const thisMonth = months[months.length - 1];
   const lastMonth = months[months.length - 2];
@@ -26,6 +33,13 @@ export default async function FounderOverview() {
   const stuck = snap.stuck.filter((u) => u.created_at < dayAgo);
   const paymentsHalfDone = owners.filter((o) => o.stripe_account_id && !o.payments_ready);
   const quiet = owners.filter((o) => isPaying(o) && (!o.last_active_at || o.last_active_at < threeWeeksAgo));
+  // Anyone (pilot or paying) who hasn't opened the app in 5+ days. Also sent to your WhatsApp each morning.
+  const seen = new Map((activity.data ?? []).map((a) => [a.business_id as string, a.last_seen_at as string]));
+  const fiveDaysAgo = daysAgoIso(5);
+  const quietNow = owners
+    .filter((o) => seen.has(o.id) && seen.get(o.id)! < fiveDaysAgo)
+    .map((o) => ({ ...o, seen: seen.get(o.id)! }))
+    .sort((a, b) => a.seen.localeCompare(b.seen));
   const net = monthNet(thisMonth);
   const recent = [...owners].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
 
@@ -53,6 +67,18 @@ export default async function FounderOverview() {
         <div className="card space-y-2">
           <h2 className="font-bold">Needs you</h2>
           <ul className="space-y-1.5 text-sm">
+            {(deletions.data ?? []).map((d) => (
+              <li key={d.id as string} className="rounded-lg bg-red-50 px-2.5 py-2" data-testid="founder-deletion">
+                🗑️ <strong>{(d.business_name as string) || (d.email as string) || (d.phone as string)}</strong> ({d.role as string || "no business"}) asked to delete their account {ago(d.requested_at as string)}.
+                Delete within 30 days (by {new Date(new Date(d.requested_at as string).getTime() + 30 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}).
+                {d.reason ? <span className="block text-xs text-gray-600">&ldquo;{d.reason as string}&rdquo;</span> : null}
+                <form action={deleteAccountForRequest} className="mt-1 flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="id" value={d.id as string} />
+                  <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="sure" required /> I&apos;m sure (can&apos;t be undone)</label>
+                  <button className="rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white">Delete now</button>
+                </form>
+              </li>
+            ))}
             {snap.openTickets > 0 && (
               <li>💬 <Link href="/founder/support" className="font-semibold text-brand">{snap.openTickets} support message{snap.openTickets === 1 ? "" : "s"} waiting</Link></li>
             )}
@@ -69,8 +95,11 @@ export default async function FounderOverview() {
             {quiet.length > 0 && (
               <li>😴 <Link href="/founder/owners?filter=quiet" className="font-semibold text-brand">{quiet.length} paying owner{quiet.length === 1 ? "" : "s"} quiet for 3+ weeks</Link></li>
             )}
+            {quietNow.map((o) => (
+              <li key={`q-${o.id}`} data-testid="quiet-owner">😶 <Link href={`/founder/owners/${o.id}`} className="font-semibold text-brand">{o.name}</Link>: last opened the app {ago(o.seen)}</li>
+            ))}
             {!settings.billing_open && <li>🔒 Paid plans are closed (free pilot). <Link href="/founder/settings" className="text-brand">Change</Link></li>}
-            {snap.openTickets === 0 && pastDue.length === 0 && snap.overdueTasks === 0 && stuck.length === 0 && paymentsHalfDone.length === 0 && quiet.length === 0 && (
+            {snap.openTickets === 0 && pastDue.length === 0 && snap.overdueTasks === 0 && stuck.length === 0 && paymentsHalfDone.length === 0 && quiet.length === 0 && quietNow.length === 0 && (
               <li className="text-muted">All clear.</li>
             )}
           </ul>

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { countCustomers, estimateStats, invoiceStats, listEstimates, listFollowups, listInvoices, readDb, requireBusiness } from "@/lib/data";
+import { listPapers } from "@/lib/papers-data";
+import { paperStatus } from "@/lib/papers";
+import { countCustomers, estimateStats, listEstimates, listFollowups, owedTotal, readDb, requireBusiness } from "@/lib/data";
 import { siteOrigin } from "@/lib/origin";
 import { FollowupList } from "../today/FollowupList";
 import { getT } from "@/lib/i18n";
@@ -9,6 +11,27 @@ import { TodayDate } from "@/components/TodayDate";
 import { ChevronRightIcon } from "@/components/Icons";
 import { EstimateList } from "../estimates/EstimateList";
 import { getPlatformSettings } from "@/lib/billing";
+import { loadPilotAgreement } from "@/lib/pilot-agreement";
+import { adminClient } from "@/lib/supabase/admin";
+import { Suspense } from "react";
+import { headers } from "next/headers";
+import { HomeSide } from "./HomeSide";
+import { listJobs } from "@/lib/jobs";
+import { jobsForDay, todayIso } from "@/lib/schedule";
+import { JobCard } from "../schedule/JobCard";
+import { HelpButton } from "@/components/HelpButton";
+import { voiceConfigured } from "@/lib/voice";
+
+/** What the pilot agreement card on Home should say: sign it, Cuadrix just signed, or nothing. */
+async function agreementCard(businessId: string, role: string): Promise<"sign" | "done" | null> {
+  if (role !== "owner" || !adminClient()) return null;
+  const row = await loadPilotAgreement(await readDb(), businessId);
+  if (row === "missing") return null;
+  if (!row) return "sign";
+  const week = 7 * 24 * 3600 * 1000;
+  if (row.status === "complete" && row.cuadrix_signed_at && Date.now() - new Date(row.cuadrix_signed_at).getTime() < week) return "done";
+  return null;
+}
 
 /** True when Cuadrix answered one of this business's messages in the last week. */
 async function hasNewReply(businessId: string) {
@@ -23,22 +46,42 @@ async function hasNewReply(businessId: string) {
   return !error && (count ?? 0) > 0;
 }
 
+/** Customer replies the owner hasn't opened yet. 0 before 0016 is run. */
+async function unreadMessages(businessId: string) {
+  const supabase = await readDb();
+  const { data, error } = await supabase.from("conversations").select("unread").eq("business_id", businessId).gt("unread", 0);
+  return error ? 0 : (data ?? []).reduce((n, r) => n + Number(r.unread ?? 0), 0);
+}
+
 export default async function HomePage() {
-  const { business } = await requireBusiness();
+  const { business, role } = await requireBusiness();
   const { t, lang } = await getT();
-  const [customers, stats, estimates, invoices, settings, newReply, followups, origin] = await Promise.all([
-    countCustomers(), estimateStats(), listEstimates(), listInvoices(), getPlatformSettings(), hasNewReply(business.id),
+  // Only what Home shows: the 5 newest estimates and the owed total, not every row.
+  const today = todayIso();
+  // Everything Home shows is asked for at once, so opening the app waits for one trip to the
+  // database instead of one after another.
+  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread, jobs, papers] = await Promise.all([
+    countCustomers(), estimateStats(), listEstimates(undefined, 5), owedTotal(), getPlatformSettings(), hasNewReply(business.id),
     // The follow-up card is extra: if it fails, Home still loads without it.
     listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
     siteOrigin(),
+    agreementCard(business.id, role).catch(() => null),
+    unreadMessages(business.id),
+    // Extra: Home still loads if the jobs setup file (0021) isn't run or the query fails.
+    listJobs(today, today).catch(() => []),
+    // Extra: papers expiring within 30 days or expired (0026).
+    listPapers().catch(() => []),
   ]);
+  const todayJobs = jobsForDay(jobs, today);
+  const duePapers = papers.filter((p) => ["soon", "expired"].includes(paperStatus(p.expires_on, today).state));
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
-  const { owed } = invoiceStats(invoices);
   const firstName = business.owner_name.split(" ")[0] ?? "";
-  const recent = estimates.slice(0, 5);
+  // The laptop column is never shown on a phone, so phones skip its queries.
+  const phone = /iPhone|Android.+Mobile/.test((await headers()).get("user-agent") ?? "");
 
   return (
-    <main className="px-4 pt-4">
+    <main className="px-4 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+      <div className="min-w-0">
       <p className="truncate text-[13px] text-muted"><TodayDate lang={lang} /> · {business.name}</p>
       <h1 className="mt-0.5 text-2xl font-bold tracking-tight">
         <Greeting t={t} name={firstName} /> 👋
@@ -51,6 +94,29 @@ export default async function HomePage() {
         <Link href="/help" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-sm font-semibold text-brand-dark">
           💬 <span className="flex-1">{t.helpNewReply}</span>
           <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+
+      {agreement === "sign" && (
+        <Link href="/agreement" className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 px-3.5 py-3 text-amber-900 active:bg-amber-100">
+          <span className="text-2xl" aria-hidden="true">✍️</span>
+          <span className="flex-1">
+            <span className="block text-[15px] font-bold">{t.agreementHomeCta}</span>
+            <span className="block text-[13px]">{t.agreementHomeCtaSub}</span>
+          </span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+      {agreement === "done" && (
+        <Link href="/agreement" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-sm font-semibold text-brand-dark">
+          ✅ <span className="flex-1">{t.agreementHomeDone}</span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+      {unread > 0 && (
+        <Link href="/messages" className="mt-3 flex items-center gap-2 rounded-2xl bg-[#d9fdd3] px-3.5 py-3 text-sm font-semibold text-[#0b5d2b]">
+          💬 <span className="flex-1">{t.homeNewMessages}</span>
+          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#25d366] px-1.5 text-xs font-bold text-white">{unread}</span>
         </Link>
       )}
 
@@ -97,6 +163,30 @@ export default async function HomePage() {
         </div>
       </div>
 
+      {todayJobs.length > 0 ? (
+        <section className="mt-4" data-testid="home-jobs">
+          <div className="flex items-baseline justify-between">
+            <h2 className="section-title">📅 {t.homeJobsToday} · {todayJobs.length}</h2>
+            <Link href="/schedule" className="text-sm font-semibold text-brand">{t.scheduleTitle}</Link>
+          </div>
+          <div className="space-y-2.5">
+            {todayJobs.slice(0, 3).map((job) => <JobCard key={job.id} job={job} day={today} t={t} lang={lang} href={`/schedule/${job.id}`} />)}
+          </div>
+        </section>
+      ) : role !== "support" && (
+        <Link href="/schedule" data-testid="home-schedule" className="mt-3 flex items-center gap-2 rounded-2xl border border-line bg-white px-3.5 py-3 text-sm font-semibold active:bg-gray-50">
+          📅 <span className="flex-1">{t.scheduleTitle}<span className="block text-xs font-medium text-muted">{t.homeNoJobsToday}</span></span>
+          <ChevronRightIcon className="h-4 w-4 text-gray-400" />
+        </Link>
+      )}
+      {duePapers.length > 0 && (
+        <Link href="/papers" data-testid="home-papers" className="mt-3 flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm font-semibold text-amber-900 active:bg-amber-100">
+          📋 <span className="flex-1">{t.paperAlertHome} · {duePapers.length}<span className="block truncate text-xs font-medium">{duePapers.map((p) => p.name).join(", ")}</span></span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+      <HelpButton t={t} lang={lang} variant="home" serverVoice={voiceConfigured} />
+
       {followups.length > 0 && (
         <section className="mt-4">
           <div className="flex items-baseline justify-between">
@@ -135,6 +225,17 @@ export default async function HomePage() {
         </>
       )}
 
+      {role !== "support" && (
+        <Link href="/referrals" data-testid="home-refer" className="mt-4 flex items-center gap-3 rounded-2xl border border-amber-300 bg-accent-light px-3.5 py-3 text-amber-900 active:bg-amber-100">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-white text-xl" aria-hidden="true">🎁</span>
+          <span className="flex-1">
+            <span className="block text-[15px] font-bold">{t.referLink}</span>
+            <span className="block text-[13px]">{t.referHomeSub}</span>
+          </span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+
       <Link href="/plan" className="card mt-4 mb-4 flex items-center gap-3 active:bg-gray-50">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">🧰</span>
         <div className="flex-1">
@@ -143,6 +244,14 @@ export default async function HomePage() {
         </div>
         <ChevronRightIcon className="h-5 w-5 text-gray-400" />
       </Link>
+      </div>
+      {!phone && (
+        <aside className="hidden lg:sticky lg:top-4 lg:block">
+          <Suspense fallback={null}>
+            <HomeSide t={t} lang={lang} showMoney={role !== "support"} />
+          </Suspense>
+        </aside>
+      )}
     </main>
   );
 }

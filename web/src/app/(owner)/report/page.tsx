@@ -7,6 +7,7 @@ import { buildReport, periodRange, type ReportPeriod } from "@/lib/report";
 import { fill, type Dict } from "@/lib/dictionary";
 import type { CustomerSource } from "@/config/sources";
 import { PageHeader } from "@/components/PageHeader";
+import { JobProfit } from "./JobProfit";
 
 const PERIODS: ReportPeriod[] = ["month", "last_month", "year"];
 
@@ -36,7 +37,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
     <main className="pb-6">
       <PageHeader title={`📊 ${t.reportTitle}`} backHref="/money" backLabel={t.back} />
       <div className="px-4">
-        <nav className="grid grid-cols-3 gap-1 rounded-xl bg-[#eef1ef] p-1 text-center text-sm font-semibold">
+        <nav className="grid grid-cols-3 gap-1 rounded-xl bg-[#eef1ef] p-1 text-center text-sm font-semibold lg:max-w-md">
           {PERIODS.map((p) => (
             <Link key={p} href={`/report?p=${p}`} replace
               className={`rounded-lg py-1.5 ${p === period ? "bg-white text-brand-dark shadow-sm" : "text-muted"}`}>
@@ -58,6 +59,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
 
         {empty && <p className="card mt-3 text-center text-sm text-muted">{t.reportNothing}</p>}
 
+        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-4">
         {report.byMethod.length > 0 && (
           <section className="card mt-3">
             <h2 className="font-bold">{t.reportByMethod}</h2>
@@ -126,6 +128,8 @@ export default async function ReportPage({ searchParams }: PageProps<"/report">)
             </ul>
           </section>
         )}
+        <JobProfit t={t} lang={lang} from={periodRange(period).from} to={periodRange(period).to} />
+        </div>
       </div>
     </main>
   );

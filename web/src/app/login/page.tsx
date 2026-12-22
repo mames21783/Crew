@@ -9,7 +9,7 @@ import { LinkError } from "./LinkError";
 import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error } = await searchParams;
+  const { error, deleted } = await searchParams;
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims) redirect("/home");
@@ -23,6 +23,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       </div>
       <p className="mt-2 text-gray-600">{brand.tagline[lang]}</p>
 
+      {deleted === "1" && (
+        <p role="status" data-testid="login-deleted" className="mt-6 rounded-xl bg-brand-light px-4 py-3 text-sm font-medium text-brand-dark">{t.deleteDone}</p>
+      )}
+
       <div className="card mt-8">
         <h1 className="text-xl font-bold">{t.loginTitle}</h1>
         <p className="mt-1 text-sm text-gray-600">{t.loginIntro}</p>
@@ -34,9 +38,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <LoginForm t={t} methods={loginMethods} />
       </div>
 
-      <Link href="/privacy" className="mt-6 self-center text-sm text-gray-500 underline">
-        {t.privacyLink}
-      </Link>
+      <div className="mt-6 flex justify-center gap-4 text-sm text-gray-500">
+        <Link href="/privacy" className="underline">{t.privacyLink}</Link>
+        <Link href="/terms" className="underline">{t.termsLink}</Link>
+      </div>
 
       {/* Legal name on the public front page: Meta business verification checks
           that the website shows the company's exact legal name. */}

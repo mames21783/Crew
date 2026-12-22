@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { JOIN_COOKIE, isInviteToken } from "@/lib/crew-rules";
 import { brand } from "@/config/brand";
 import { getMembership } from "@/lib/data";
 import { getT } from "@/lib/i18n";
@@ -7,6 +9,9 @@ import { OnboardingForm } from "./OnboardingForm";
 
 export default async function OnboardingPage() {
   if (await getMembership()) redirect("/home");
+  // A crew member who signed in from an invite link joins that team instead of starting a business.
+  const join = (await cookies()).get(JOIN_COOKIE)?.value ?? "";
+  if (isInviteToken(join)) redirect(`/unirse/${join}`);
   const { lang, t } = await getT();
   return (
     <main className="mx-auto max-w-md px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-10">

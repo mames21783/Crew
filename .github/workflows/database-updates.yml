@@ -1,0 +1,62 @@
+name: Database updates
+
+# After a merge to main that adds or changes a migration, run the new ones:
+# first on cuadrix-test, then (only if that worked) on the live cuadrix database.
+# Database addresses come from the repo secrets TEST_DATABASE_URL and LIVE_DATABASE_URL.
+# You can also start it by hand: Actions -> Database updates -> Run workflow.
+on:
+  push:
+    branches: [main]
+    paths: ["web/supabase/migrations/**", "web/supabase/auto/**", ".github/workflows/database-updates.yml"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show what would run (change nothing)"
+        type: boolean
+        default: false
+
+# One at a time, and never cancel one that has started.
+concurrency:
+  group: database-updates
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test-database:
+    name: 1. Test database (cuadrix-test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run new migrations on cuadrix-test
+        env:
+          DB_URL: ${{ secrets.TEST_DATABASE_URL }}
+          DB_LABEL: cuadrix-test
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::The TEST_DATABASE_URL secret is missing. See web/supabase/auto/README.md."
+            exit 1
+          fi
+          bash web/supabase/auto/apply.sh "$DB_URL" $DRY
+
+  live-database:
+    name: 2. Live database (cuadrix)
+    needs: test-database
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run new migrations on the live database
+        env:
+          DB_URL: ${{ secrets.LIVE_DATABASE_URL }}
+          DB_LABEL: cuadrix (live)
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::The LIVE_DATABASE_URL secret is missing. See web/supabase/auto/README.md."
+            exit 1
+          fi
+          bash web/supabase/auto/apply.sh "$DB_URL" $DRY

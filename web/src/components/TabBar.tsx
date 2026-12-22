@@ -11,11 +11,12 @@ export function TabBar({ t }: { t: Dict }) {
     { href: "/home", label: t.tabHome, icon: "🏠" },
     { href: "/estimates", label: t.tabEstimate, icon: "🎙️" },
     { href: "/customers", label: t.tabCustomers, icon: "👥" },
+    { href: "/messages", label: t.tabMessages, icon: "💬" },
     { href: "/money", label: t.tabMoney, icon: "💵" },
   ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid max-w-md grid-cols-4 px-1 py-1.5">
+    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <ul className="mx-auto grid max-w-md grid-cols-5 px-1 py-1.5">
         {tabs.map(({ href, label, icon }) => {
           const active = href && (path === href || path.startsWith(href + "/") || (href === "/money" && path.startsWith("/invoices/")));
           const inner = (

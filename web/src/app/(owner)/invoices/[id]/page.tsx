@@ -16,14 +16,16 @@ import { InvoiceStatusBadge, methodLabel } from "../../money/InvoiceList";
 import { markInvoicePaid, markInvoiceUnpaid } from "../../money/actions";
 import { DeleteInvoiceButton } from "./DeleteInvoiceButton";
 import { formatDay } from "@/lib/dates";
+import { whatsappConfigured } from "@/lib/whatsapp";
 
 function formatDate(iso: string, lang: "es" | "en") {
   return formatDay(iso, lang);
 }
 
-export default async function InvoicePage({ params }: PageProps<"/invoices/[id]">) {
+export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   if ((await requireBusiness()).role === "support") return <SupportLocked what="This invoice" />;
   const { id } = await params;
+  const waProblem = String((await searchParams).wa ?? "");
   const { t, lang } = await getT();
   const [{ business }, invoice, setup] = await Promise.all([requireBusiness(), getInvoice(id), getPaymentSetup()]);
   if (!invoice) notFound();
@@ -81,7 +83,7 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
           <li key={item.id} className="flex gap-3 py-2.5">
             <div className="min-w-0 flex-1">
               <p className="whitespace-pre-wrap">{item.description}</p>
-              {item.description_customer && <p className="text-sm text-gray-500">{item.description_customer}</p>}
+              {item.description_customer && item.description_customer !== item.description && <p className="text-sm text-gray-500">{item.description_customer}</p>}
               {item.quantity !== 1 && (
                 <p className="text-sm text-gray-500 tabular-nums">{item.quantity} × {money(item.unit_price_cents)}</p>
               )}
@@ -160,12 +162,13 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
 
       {(invoice.status === "open" || invoice.status === "processing") && (
         <div className="mx-4 mt-4">
-          <ShareButtons kind="invoice" id={invoice.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t} />
+          <ShareButtons kind="invoice" id={invoice.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
+            cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
         </div>
       )}
       {(invoice.status === "paid" || invoice.status === "void") && (
         <div className="mx-4 mt-4">
-          <a href={url} className="btn-secondary">{t.seeAsCustomer}</a>
+          <a href={`${url}?vista=1`} className="btn-secondary">{t.seeAsCustomer}</a>
         </div>
       )}
 

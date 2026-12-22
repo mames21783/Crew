@@ -43,12 +43,20 @@ export const isConfigured = setupProblems.length === 0;
 export const supabaseUrl = isConfigured ? rawUrl.replace(/\/+$/, "") : "";
 export const supabaseKey = isConfigured ? rawKey : "";
 
-export type LoginMethod = "email" | "phone";
+/** How the sign-in code is sent: email, text message, or WhatsApp (both through Twilio Verify). */
+export type LoginMethod = "email" | "phone" | "whatsapp";
 
+const LOGIN_METHODS: LoginMethod[] = ["email", "phone", "whatsapp"];
+
+/** From NEXT_PUBLIC_LOGIN_METHODS, e.g. "email,phone" or "email,phone,whatsapp". */
 export const loginMethods: LoginMethod[] = (() => {
-  const raw = (process.env.NEXT_PUBLIC_LOGIN_METHODS ?? "email")
+  const raw = clean(process.env.NEXT_PUBLIC_LOGIN_METHODS, "NEXT_PUBLIC_LOGIN_METHODS") || "email";
+  const picked = raw
     .split(",")
-    .map((m) => m.trim())
-    .filter((m): m is LoginMethod => m === "email" || m === "phone");
-  return raw.length ? raw : ["email"];
+    .map((m) => m.trim().toLowerCase())
+    .filter((m, i, all): m is LoginMethod => LOGIN_METHODS.includes(m as LoginMethod) && all.indexOf(m) === i);
+  return picked.length ? picked : ["email"];
 })();
+
+/** True when codes can go to a cell phone (by text or WhatsApp). */
+export const phoneLoginOn = loginMethods.some((m) => m !== "email");

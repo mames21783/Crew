@@ -1,0 +1,12 @@
+<div style="font-family:Arial,Helvetica,sans-serif;color:#111;max-width:480px">
+<p style="font-size:20px;font-weight:bold;margin:0 0 12px">Cuadrix</p>
+<p>Confirma tu correo / Confirm your email</p>
+<p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:16px 0">{{ .Token }}</p>
+<p>Escribe este código en Ajustes de Cuadrix para entrar también con este correo. Vence en una hora.<br />
+Type this code in Cuadrix Settings to also sign in with this email. It expires in one hour.</p>
+<p>O toca aquí / Or tap here:
+<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=email_change">Confirmar / Confirm</a></p>
+<p style="color:#666;font-size:12px">Si no pediste esto, ignora este correo.<br />
+If you didn't ask for this, ignore this email.</p>
+<p style="color:#666;font-size:12px">Cuadrix · Ames Capital Group LLC · cuadrix.app</p>
+</div>

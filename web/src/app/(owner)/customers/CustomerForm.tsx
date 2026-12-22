@@ -6,6 +6,7 @@ import type { Dict } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import type { Customer } from "@/lib/data";
 import { CUSTOMER_SOURCES } from "@/config/sources";
+import { AddressInput } from "@/components/AddressInput";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
@@ -41,9 +42,9 @@ export function CustomerForm({
       </div>
       <div>
         <label htmlFor="address" className="field-label">{t.address}</label>
-        <input id="address" name="address" className="field-input" defaultValue={v.address}
-          maxLength={300} autoComplete="off" placeholder={t.addressPh} />
-        <p className="mt-1 text-xs text-gray-500">{t.addressHelp}</p>
+        <AddressInput id="address" name="address" defaultValue={v.address}
+          maxLength={300} placeholder={t.addressPh} describedBy="address-help" />
+        <p id="address-help" className="mt-1 text-xs text-gray-500">{t.addressHelp}</p>
       </div>
       <div>
         <label htmlFor="email" className="field-label">{t.email}</label>

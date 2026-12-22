@@ -1,10 +1,15 @@
 import "server-only";
+import { LOGO_BUCKET } from "@/lib/branding";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getViewer } from "@/lib/data";
 import { adminClient } from "@/lib/supabase/admin";
 import { cuadrixFee, stripeFee } from "@/lib/fees";
 import { DEMO_AI_LIMIT, DEMO_DAYS, isDemoEmail } from "@/lib/demo";
-import { DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
+import { DEMO_CHATS, DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_INVOICES, DEMO_JOBS, DEMO_NOTES, fitDays, lineTotal } from "@/lib/demo-seed";
+import { waPhone } from "@/lib/whatsapp-rules";
+import { spendCeilingReached } from "@/lib/safety";
+import { addDays, todayIso } from "@/lib/schedule";
+import { nyToIso } from "@/lib/hours";
 
 const DAY = 24 * 3600 * 1000;
 
@@ -29,9 +34,12 @@ export async function isDemoBusiness(businessId: string): Promise<boolean> {
   return demo;
 }
 
-/** True when a demo business has used up its AI and voice allowance. Never true for real owners. */
-export async function demoAiLimitReached(businessId: string): Promise<boolean> {
-  if (!(await isDemoViewer())) return false;
+/**
+ * True when AI and voice should pause for this business: a demo that used up its
+ * allowance, or any business past the hidden safety ceiling (lib/safety-rules.ts).
+ */
+export async function aiLimitReached(businessId: string): Promise<boolean> {
+  if (!(await isDemoViewer())) return spendCeilingReached(businessId);
   const db = adminClient();
   if (!db) return true;
   const { count } = await db.from("usage_events").select("id", { count: "exact", head: true })
@@ -121,6 +129,106 @@ export async function seedDemoBusiness(db: SupabaseClient, businessId: string, n
     })));
     if (error) console.error("demo notes failed", error.message);
   }
+
+  // Automatic reminders switched on, so Ajustes shows what would go out (the morning run skips demos). Extra.
+  const { error: remindError } = await db.from("reminder_settings").insert({ business_id: businessId, estimates: true, invoices: true, appointments: true, reviews: true, review_link: "https://g.page/r/cuadrix-demo/review" });
+  if (remindError) console.error("demo reminders failed", remindError.message);
+
+  // Paperwork (0026): one insurance expiring soon, so Home and Papeles show the warning. Extra.
+  const inDays = (d: number) => new Date(now.getTime() + d * DAY).toISOString().slice(0, 10);
+  const { error: papersError } = await db.from("business_papers").insert([
+    { business_id: businessId, kind: "insurance", name: "Seguro de responsabilidad general", number: "GL-448120", expires_on: inDays(18) },
+    { business_id: businessId, kind: "workers_comp", name: "Workers' comp (o exención CE-200)", number: "", expires_on: inDays(210) },
+    { business_id: businessId, kind: "license", name: "Licencia de Home Improvement del condado", number: "WC-31877-H", expires_on: inDays(320) },
+    { business_id: businessId, kind: "certification", name: "Certificado EPA RRP (pintura con plomo)", number: "", expires_on: inDays(900) },
+  ]);
+  if (papersError) console.error("demo papers failed", papersError.message);
+
+  // The crew and the job calendar. Extra: a demo still opens if 0021 isn't run yet.
+  await seedDemoJobs(db, businessId, customerIds, estimates, now).catch((e) => console.error("demo jobs failed", e?.message ?? e));
+
+  // Translated WhatsApp chats. Extra: a demo still opens if 0016 isn't run yet.
+  for (const chat of DEMO_CHATS) {
+    const customer = DEMO_CUSTOMERS.find((c) => c.key === chat.customer)!;
+    const ago = (m: number) => new Date(now.getTime() - m * 60 * 1000).toISOString();
+    const last = chat.messages[chat.messages.length - 1];
+    const lastIn = [...chat.messages].reverse().find((m) => m.dir === "in");
+    const lastOut = [...chat.messages].reverse().find((m) => m.dir === "out");
+    const { data: conv, error } = await db.from("conversations").insert({
+      business_id: businessId, customer_id: customerIds.get(chat.customer)!, phone: waPhone(customer.phone) ?? "",
+      preview: last.es, unread: chat.unread, last_message_at: ago(last.minutes),
+      last_inbound_at: lastIn ? ago(lastIn.minutes) : null, last_outbound_at: lastOut ? ago(lastOut.minutes) : null,
+    }).select("id").single();
+    if (error) {
+      console.error("demo chats failed", error.message);
+      break;
+    }
+    await db.from("messages").insert(chat.messages.map((m) => m.dir === "out"
+      ? { business_id: businessId, conversation_id: conv.id, direction: "out", body: m.es, body_lang: "es", translation: m.en, translation_lang: "en", status: m.status ?? "read", created_at: ago(m.minutes) }
+      : { business_id: businessId, conversation_id: conv.id, direction: "in", body: m.en, body_lang: "en", translation: m.es, translation_lang: "es", status: "received", created_at: ago(m.minutes) }));
+  }
+}
+
+async function seedDemoJobs(
+  db: SupabaseClient, businessId: string, customerIds: Map<string, string>,
+  estimates: Map<string, { id: string; total: number }>, now: Date,
+) {
+  const crewIds = new Map<string, string>();
+  for (const c of DEMO_CREW) {
+    const { data, error } = await db.from("crew_members").insert({
+      business_id: businessId, name: c.name, phone: c.phone, role: c.role, hourly_cents: c.hourlyCents,
+      ...(c.dayCents ? { pay_type: "daily", day_cents: c.dayCents } : {}),
+    }).select("id").single();
+    if (error) throw error;
+    crewIds.set(c.key, data.id);
+  }
+  const today = todayIso(now);
+  for (const j of DEMO_JOBS) {
+    const day = addDays(today, j.day);
+    const est = j.estimate ? estimates.get(j.estimate) : undefined;
+    const startedAt = j.status === "scheduled" ? null : new Date(`${day}T13:00:00Z`).toISOString();
+    const { data, error } = await db.from("jobs").insert({
+      business_id: businessId, customer_id: customerIds.get(j.customer) ?? null, estimate_id: est?.id ?? null,
+      title: j.title, address: DEMO_CUSTOMERS.find((c) => c.key === j.customer)?.address ?? "",
+      day, start_time: j.start, days: j.days, notes: j.notes ?? "", status: j.status, quoted_cents: est?.total ?? 0,
+      started_at: startedAt, finished_at: j.status === "done" ? new Date(`${addDays(day, j.days - 1)}T21:00:00Z`).toISOString() : null,
+    }).select("id").single();
+    if (error) throw error;
+    if (j.crew.length) {
+      const { error: crewError } = await db.from("job_crew").insert(j.crew.map((k) => ({ job_id: data.id, crew_member_id: crewIds.get(k)!, business_id: businessId })));
+      if (crewError) throw crewError;
+    }
+    // Receipts on the job (0023). Extra.
+    const receipts = DEMO_EXPENSES.filter((x) => x.job === j.key).map((x) => ({
+      business_id: businessId, job_id: data.id, vendor: x.vendor, category: x.category,
+      amount_cents: Math.round(x.dollars * 100), spent_on: addDays(day, x.dayOffset),
+    }));
+    if (receipts.length) {
+      const { error: expenseError } = await db.from("expenses").insert(receipts);
+      if (expenseError) console.error("demo expenses failed", expenseError.message);
+    }
+    // Time clock (0022): full days on past job days, and today's crew clocked in since the morning.
+    if (j.status === "scheduled" || !j.crew.length) continue;
+    const shifts: Record<string, unknown>[] = [];
+    for (let d = 0; d < j.days; d++) {
+      const date = addDays(day, d);
+      if (date > today) break;
+      for (const [i, k] of j.crew.entries()) {
+        const clockIn = nyToIso(date, i ? "08:05" : "07:55");
+        const isToday = date === today;
+        if (isToday && new Date(clockIn) > now) continue;
+        shifts.push({
+          business_id: businessId, crew_member_id: crewIds.get(k)!, job_id: data.id, clock_in: clockIn,
+          clock_out: isToday ? null : nyToIso(date, i ? "16:30" : "16:40"),
+          in_lat: 40.989 + i * 0.0001, in_lng: -73.808, in_accuracy: 12, source: "self",
+        });
+      }
+    }
+    if (shifts.length) {
+      const { error: clockError } = await db.from("time_entries").insert(shifts);
+      if (clockError) console.error("demo time clock failed", clockError.message);
+    }
+  }
 }
 
 /**
@@ -160,6 +268,9 @@ export async function deleteDemoUser(db: SupabaseClient, userId: string) {
     // Invoices and estimates first: customers can't be deleted while they still point at them.
     await db.from("invoices").delete().eq("business_id", business_id);
     await db.from("estimates").delete().eq("business_id", business_id);
+    // A logo tried out in the demo goes too.
+    const { data: logos } = await db.storage.from(LOGO_BUCKET).list(business_id);
+    if (logos?.length) await db.storage.from(LOGO_BUCKET).remove(logos.map((f) => `${business_id}/${f.name}`));
     await db.from("businesses").delete().eq("id", business_id);
     demoBusinessCache.delete(business_id);
   }

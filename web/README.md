@@ -21,12 +21,14 @@ The full plan (13 milestones, all three phases) is in the project's build plan d
 
 ## One-time setup (Michael)
 
+> **Since Dec 20 2026, database updates run by themselves when a pull request is merged** (see `supabase/auto/README.md`). The "run this in SQL Editor" steps below are history; skip them.
+
 ### 1. Supabase (database and logins), free
 
 1. Go to supabase.com and sign up with your GitHub account.
 2. Click **New project**. Name it `cuadrix`, choose a strong database password (save it in your password manager), pick the region **East US**, and click **Create**.
 3. When it's ready, open **SQL Editor** → **New query**. Open `web/supabase/migrations/0001_foundation.sql` on GitHub, copy all of it, paste it in, and click **Run**. You should see "Success". Then do the same for each later file in that folder, in number order (`0002_estimates.sql`, and so on). Run each file once.
-4. Open **Authentication** → **Emails** → **Templates**. For both **Confirm signup** and **Magic Link**: set the subject to `Tu código para entrar / Your sign-in code`, replace the message with the contents of `web/supabase/templates/login-code.html`, and save.
+4. Open **Authentication** → **Emails** → **Templates**. For both **Confirm signup** and **Magic Link**: set the subject to `Tu código de Cuadrix / Your Cuadrix code`, replace the message with the contents of `web/supabase/templates/login-code.html`, and save.
 5. Open **Project Settings** → **API Keys**. Keep this tab open: you need the **Project URL** and the **Publishable key** in the next step.
 
 ### 2. Vercel (hosting), free while building
@@ -79,11 +81,19 @@ A private area at `/founder` where you see every owner, their plan, what they've
 
 **Admin mode (helping an owner):** in Cuadrix HQ → Owners → pick an owner → **Open their app**. Run `web/supabase/migrations/0009_support_access.sql` once first. You see their app as they do and can fix their trades, prices, customers and draft estimates. Their money, bank, plan and personal details stay locked, and nothing can be sent to their customers. Every screen and change is logged, and the owner sees the list in Ajustes → Ayuda. Tap **Exit** on the black bar to leave; it also turns off after 4 hours.
 
-Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadrix HQ → Settings. The pilot promise is "never charged": nobody pays until they choose a plan themselves. The Stripe prices (Solo $29, Cuadrilla $69, Empresa $139) are made automatically the first time someone picks a plan. The first 1,000 owners to pay get a founding-member number and keep their price for life.
+Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadrix HQ → Settings. The pilot promise is "never charged": nobody pays until they choose a plan themselves. The Stripe prices (Solo $29, Cuadrilla $79, Empresa $159) are made automatically the first time someone picks a plan. The first 1,000 owners to pay get a founding-member number and keep their price for 3 years (then increases are capped at 3% a year).
 
 **About email limits:** Supabase's built-in email sender only allows a few sign-in emails an hour. That's fine for testing. Before pilot owners join, we'll connect a proper email sender (milestone 6).
 
-**About phone sign-in:** signing in with a text-message code works too, but Supabase needs an SMS provider (Twilio Verify, about 5¢ per code). When that's set up, change `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone`.
+**Codes by text or WhatsApp:** owners pick on the sign-in screen how they get their code: **Correo**, **Texto** or **WhatsApp**. Texts and WhatsApp go through **Twilio Verify** (about 5¢ per successful sign-in plus about 1¢ for the message). Verify sends from Twilio's own registered numbers, so it does not need A2P 10DLC.
+
+1. Twilio → **Verify** → **Services** → **Create new**. Name it `Cuadrix`, turn on **SMS** (and **WhatsApp** if you want it), save. Copy the **Service SID** (starts with `VA`).
+2. For WhatsApp only: Twilio → **Messaging** → **Services** → create one named `Cuadrix codes`, add the WhatsApp sender to it, copy its SID (starts with `MG`). Then in the Verify service → **Verification channels** → **WhatsApp** → **Edit**, pick that Messaging Service, save.
+3. Supabase → **Authentication** → **Sign In / Providers** → **Phone**: turn it on, provider **Twilio Verify**, paste the Account SID, Auth Token and the `VA…` Service SID. Keep **Enable phone confirmations** ON (if it's off, a number added in Settings is saved without checking its code). Save.
+4. Supabase → **Authentication** → **Emails** → **Change email address**: paste `web/supabase/templates/email-change-code.html` (subject: `Cuadrix: confirma tu correo / Confirm your email`). This lets an owner who started with their cell number add an email in Ajustes.
+5. Vercel → **Environment Variables**: set `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone` (or `email,phone,whatsapp` after step 2), then redeploy.
+
+A cell number and an email are two different accounts unless the owner links them: in **Ajustes → Cómo entras**, an owner who signs in by email can add their cell number (and the other way around). The sign-in screen tells them this.
 
 ### 6. "Para hoy" follow-ups
 
@@ -96,6 +106,55 @@ In Supabase → SQL Editor, run `web/supabase/migrations/0011_customer_history.s
 ### 8. Para hoy on unpaid invoices
 
 In Supabase → SQL Editor, run `web/supabase/migrations/0012_invoice_followup_grant.sql` once (one line). It lets **Listo** and **Escribir** hide an unpaid invoice from Para hoy for a few days. Until it's run, they work for estimates but not for invoices. Run it in the **cuadrix-test** project too.
+
+### 9. Pilot agreement signed on the phone
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0014_agreements.sql` once, in the real project and in **cuadrix-test**. Until it's run, the app just doesn't show the agreement card.
+
+Owners see **Firma tu acuerdo de prueba** on Inicio (and **Ajustes → Acuerdo con Cuadrix**). They read it, tap three boxes to initial, sign with their finger (or just their typed name) and tap **Firmar acuerdo**. You counter-sign in **Cuadrix HQ → Agreements**. Both of you can then download the signed PDF, which ends with a signing record (times, IPs, devices and a fingerprint of the exact text). To show your phone number in the agreement, set `contactPhone` in `web/src/config/brand.ts`. Plain-language template, not legal advice.
+
+When you counter-sign, the owner automatically gets a WhatsApp from the Cuadrix number with the link to their signed copy (template `cuadrix_agreement_signed_*`, sent to the business phone). It needs the WhatsApp setup in section 11, including **Send templates to Meta** again so Meta approves this new one. If WhatsApp isn't ready, HQ says so and the owner still sees it signed on Inicio. As a founder you also see a **Counter-sign as Cuadrix (HQ)** button on your own /agreement screen while one is waiting.
+
+### 10. Owner logos
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0015_business_logo.sql` once (in the **cuadrix-test** project too). It adds the logo to each business and a public "logos" storage bucket (PNG, JPG or WebP, 1 MB at most; the phone shrinks pictures to about 600 px first). Until it's run, the app shows the business name with no logo and Ajustes → Tu logo says logos will be ready soon.
+
+Owners add their logo in **Ajustes → Tu logo** (photos or camera). It shows in the top bar of their app and on every customer page (estimates, invoices; new customer pages can use `getPublicLogo` and `<BusinessBrand>`), with a small "via Cuadrix" line at the bottom.
+
+### 11. Translated WhatsApp inbox
+
+Estimates, invoices and messages go from the Cuadrix WhatsApp number (+1 914-647-6987). Customer replies come back into **Mensajes**, translated for the owner, and the owner's answers are translated for the customer. Texting (SMS) works the same way once the 10DLC campaign is approved: see **Texting (SMS)** below.
+
+1. In Supabase → SQL Editor, run `web/supabase/migrations/0016_whatsapp_inbox.sql` once. Run it in the **cuadrix-test** project too.
+2. In Twilio Console → **Account Info** (home page), copy the **Account SID** and the **Auth Token**. In Vercel → Settings → Environment Variables add `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (all environments). Then **Deployments → ⋯ → Redeploy**.
+3. In Twilio → **Messaging → Senders → WhatsApp senders** → tap +1 914-647-6987. Under **Webhook URL for incoming messages** paste `https://cuadrix.app/api/twilio/whatsapp` (method POST) and save. Leave the status callback empty: Cuadrix sends it with each message.
+4. Open Cuadrix HQ → **Settings** → **WhatsApp inbox** and tap **Send templates to Meta for approval**. Meta must approve these before Cuadrix can write to a customer first (estimates, invoices, a message after 24 hours of silence). It usually takes minutes to a day; the list shows each one's status.
+
+Until a template is approved, sending an estimate by "WhatsApp, traducido" shows a message to use the owner's own WhatsApp instead. Owners also get a WhatsApp alert on the phone number in their business settings when a customer replies (at most every 15 minutes per customer).
+
+#### Texting (SMS)
+
+US carriers only deliver business texts from a number registered for A2P 10DLC (a brand and a campaign in Twilio), and only to people who agreed. So:
+
+- Customers agree on their own estimate or invoice page: **"Text me about this job"** (unchecked to start, with the rates/STOP/HELP wording and links to `/privacy` and `/terms`). That's the opt-in the campaign describes. The owner can't tick it for them. Each yes is saved in `sms_consents` (migration `0053_sms_texting.sql`) with the time, page, IP and browser. A customer who texts the Cuadrix number first also counts as a yes to an answer.
+- They get one confirmation text. Every automatic text says "<Business> via Cuadrix" and ends with "Reply STOP to opt out". STOP (Twilio blocks the number itself) is also saved, so reminders skip that number.
+- A customer's text arrives in **Mensajes** like a WhatsApp, translated, marked "📱 Texto", and the owner's answer goes back by text. When the customer writes on WhatsApp again, answers go by WhatsApp again.
+- Reminders sent by text show in Mensajes too, so the customer's answer lands in the right chat.
+
+To turn it on, after Twilio shows the campaign as **Approved**:
+
+1. Twilio → **Messaging → Services** → the service made for the campaign → **Integration** → **Send a webhook**, Request URL `https://cuadrix.app/api/twilio/sms` (POST). Save.
+2. Check that +1 914-647-6987 is in that service's **Sender Pool**.
+3. Vercel → Settings → Environment Variables: `TWILIO_SMS_READY` = `1` (Production). Redeploy.
+
+### 12. Customers sign on the phone
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0018_customer_signatures.sql` once (after 0017), in the real project and in **cuadrix-test**.
+
+- **Estimates:** accepting is now signing. The customer checks "I agree to sign electronically" and can draw a signature. You see it on the estimate.
+- **Change orders:** on an accepted estimate, tap **Orden de cambio para firmar**, write what changes and the price change. Send the link, or tap **Firmar aquí, en mi teléfono** and hand your phone to the customer. They initial the price change and sign, then you tap **Firmar como negocio**.
+- **Your own agreements:** on a customer, tap **Acuerdo para firmar**. It starts from a plain template in the customer's language; fill in the [brackets] (it won't send with blanks). The customer initials each section and signs.
+- Both sides can download the signed PDF with its signing record. Plain-language template, not legal advice.
 
 ## For developers
 
@@ -126,3 +185,13 @@ Send an owner `https://YOUR-APP-ADDRESS/demo?negocio=Luis%20Family%20Constructio
 - Opening the link again on the same phone returns to the same demo; add `&nuevo=1` for a fresh one. "Salir" deletes it, and every demo deletes itself after 30 days.
 - Demo businesses never show in Cuadrix HQ, except what their AI use cost.
 - Needs `SUPABASE_SECRET_KEY` (already set for payments). No new setup file to run.
+
+### 13. Referral rewards
+
+In Supabase → SQL Editor, run `web/supabase/migrations/0019_referrals.sql` once (after 0018), in the real project and in **cuadrix-test**.
+
+- **Owners** refer a friend from **Ajustes → Invita a un amigo y gana**: a form (name, cell, business, trade, notes) or their own share link (`cuadrix.app/r/CODE`, WhatsApp button).
+- **You** see every referral in **Cuadrix HQ → Referrals** (badge = new ones), with call/WhatsApp links. Mark them Contacted or Close them.
+- When the friend signs up with the same cell or email (or opened the share link), the referral moves to **Joined** by itself. Signed up under another name? Pick their business in the card and tap **Link**.
+- The friend's first month is free (a 30-day trial in Stripe Checkout).
+- After the friend's **3rd paid month** the referral **counts** and the owner earns credit at the friend's plan price: 1 = 3 months, 3 = 6 months, 5 = 12 months (average price of those referrals), each one after 5 = 2 months. The credit goes on the owner's Stripe customer balance and comes off their next plan bills. Owners who aren't paying yet get it when they pick a plan.

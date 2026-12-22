@@ -48,6 +48,7 @@ export function AiDraft({
   customerLang,
   hasCustomer,
   onResult,
+  seed,
 }: {
   t: Dict;
   lang: Lang;
@@ -56,6 +57,8 @@ export function AiDraft({
   customerLang: "en" | "es";
   hasCustomer: boolean;
   onResult: (r: DraftResult) => void;
+  /** Text handed over from the conversation translator; replaces what's in the box. */
+  seed?: { text: string; n: number };
 }) {
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
@@ -75,6 +78,10 @@ export function AiDraft({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMode(serverVoice && canRecord() ? "server" : recognitionCtor() ? "browser" : null);
   }, [serverVoice]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (seed?.text) setText(seed.text.slice(0, 4000));
+  }, [seed]);
   useEffect(() => () => {
     rec.current?.stop();
     if (recorder.current?.state === "recording") recorder.current.stop();
@@ -195,7 +202,7 @@ export function AiDraft({
   const busy = listening || transcribing;
 
   return (
-    <section className="card space-y-3 border-brand/40 bg-brand-light/40">
+    <section id="ai-draft" className="card space-y-3 border-brand/40 bg-brand-light/40">
       <div>
         <h2 className="text-[17px] font-bold">🎙️ {t.aiTitle}</h2>
         <p className="text-sm text-gray-600">{t.aiHelp}</p>

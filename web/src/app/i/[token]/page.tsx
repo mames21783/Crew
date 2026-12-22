@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getT } from "@/lib/i18n";
 import { CustomerViewBar } from "@/components/CustomerViewBar";
 import { customerText } from "@/lib/estimate-text";
+import { publicInvoiceJobPhotos } from "@/lib/job-photos";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { MIN_ONLINE_PAYMENT_CENTS } from "@/lib/fees";
@@ -12,6 +13,10 @@ import { getPublicInvoice, isToken } from "./data";
 import { demoPayInvoice, payInvoice } from "./actions";
 import { isDemoToken } from "@/lib/demo-server";
 import { formatDay } from "@/lib/dates";
+import { getPublicLogo } from "@/lib/branding";
+import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
+import { TextOptIn } from "@/components/TextOptIn";
+import { optInState } from "@/lib/text-optin";
 
 export async function generateMetadata({ params }: PageProps<"/i/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -52,6 +57,9 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const canPayOnline = paymentsConfigured && invoice.can_pay_card && invoice.total_cents >= MIN_ONLINE_PAYMENT_CENTS;
   const payError = query.pay === "error";
   const demo = invoice.status === "open" && (await isDemoToken("invoices", token));
+  const jobShots = await publicInvoiceJobPhotos(token);
+  // Customers can ask for texts here (the 10DLC opt-in). The owner sees it, but can't tick it for them.
+  const textOptIn = await optInState("invoice", token);
   const phoneHref = business.phone ? `tel:${business.phone.replace(/[^\d+]/g, "")}` : null;
 
   const payButton = (method: "card" | "bank", label: string, sub: string, icon: string, primary: boolean) => (
@@ -71,7 +79,8 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
 
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
-      {invoice.preview && (
+      {/* Only when the owner tapped "Vista del cliente" in the app; from WhatsApp it looks like the customer's page. */}
+      {invoice.preview && query.vista === "1" && (
         <CustomerViewBar title={t.customerView} back={t.back} fallback="/money" />
       )}
 
@@ -122,15 +131,12 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
 
       <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">
         {invoice.status === "paid" && (
-          <div className="absolute top-20 -right-2 rotate-12 rounded-lg border-[3px] border-brand bg-white/85 px-3.5 py-1 font-sans text-xl font-black tracking-[3px] text-brand opacity-85">
+          <div className="absolute top-32 -right-2 rotate-12 rounded-lg border-[3px] border-brand bg-white/85 px-3.5 py-1 font-sans text-xl font-black tracking-[3px] text-brand opacity-85">
             {words.paid.toUpperCase()}
           </div>
         )}
         <header className="mb-3 flex items-start justify-between gap-4 border-b-2 border-brand pb-2.5">
-          <div>
-            <p className="text-base font-bold text-brand-dark">{business.name}</p>
-            {phoneHref && <a href={phoneHref} className="text-xs text-muted">{formatPhone(business.phone)}</a>}
-          </div>
+          <BusinessBrand name={business.name} phone={business.phone} logoUrl={await getPublicLogo(token)} />
           <div className="text-right">
             <p className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{invoiceWord}</p>
             <p className="text-xs text-muted">#{invoice.number}</p>
@@ -193,7 +199,40 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
             </tr>
           </tbody>
         </table>
+        {jobShots.length > 0 && (
+          <section className="mt-4 border-t border-line pt-3" data-testid="invoice-job-photos">
+            <h2 className="font-sans text-xs font-bold tracking-[2px] text-muted uppercase">{words.beforeAfter}</h2>
+            {(["before", "after"] as const).map((kind) => {
+              const list = jobShots.filter((p) => p.kind === kind);
+              if (!list.length) return null;
+              return (
+                <div key={kind} className="mt-2">
+                  <p className="font-sans text-sm font-semibold">{kind === "before" ? words.before : words.after}</p>
+                  <ul className="mt-1 grid grid-cols-2 gap-2">
+                    {list.map((p) => (
+                      <li key={p.id} className="break-inside-avoid">
+                        <a href={p.url!} target="_blank" rel="noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a signed private link */}
+                          <img src={p.url!} alt={kind === "before" ? words.before : words.after} className="aspect-[4/3] w-full rounded-lg border border-line object-cover" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </section>
+        )}
       </article>
+
+      {invoice.preview && invoice.status === "open" && !demo && query.vista !== "1" && (
+        <p className="mt-2 text-center font-sans text-xs text-muted print:hidden">{t.ownerSignedInNote}</p>
+      )}
+
+      {textOptIn && (
+        <TextOptIn kind="invoice" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on}
+          disabled={invoice.preview && !(await isDemoToken("invoices", token))} />
+      )}
 
       {phoneHref && (
         <p className="mt-4 text-center text-sm text-gray-600">
@@ -201,6 +240,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
         </p>
       )}
       <div className="mt-2"><PrintButton label={words.print} /></div>
+      <ViaBrand />
     </main>
   );
 }

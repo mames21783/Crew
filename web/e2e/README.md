@@ -11,16 +11,21 @@ bash e2e/run-local.sh        # private local database in Docker (default)
 bash e2e/run-local.sh test   # the cuadrix-test Supabase project (TEST_SUPABASE_* env vars)
 ```
 
-It ends with "35 of 35 steps passed". Look at the screenshots of the screens you changed.
+It ends with "138 of 138 steps passed" in local mode (fewer in test mode, which skips the text/WhatsApp sign-in steps). Midway it also signs in on a laptop-size screen (1440×900) and checks the office view: side menu, the estimates/invoices/customers tables (search, filter, sort), Home's calendar space and month numbers, the two-pane Mensajes, and the Cuadrix HQ side menu. It also checks that the phone still has its bottom tabs and no side menu. Look at the screenshots of the screens you changed.
 
 ## How it works
 
 - **Database.** Local mode starts Supabase in Docker and runs every file in `supabase/migrations`, from empty, each time. `supabase/config.jsonc` sets `auto_expose_new_tables: false` so tables get only the permissions our migrations give, like the cloud projects. (With the default, a missing permission works locally and breaks for real owners.) Test mode uses the cuadrix-test project; new migrations must be run there first.
 - **Sign-in.** Sign-in is by emailed code, so the script makes a sign-in link with the Supabase admin API and opens `/auth/callback?token_hash=...` — the same page the email link opens.
 - **Voice estimates.** `e2e/mock-ai.mjs` stands in for the Claude API with a fixed answer (painting, 2 rooms 12×14, move furniture $150). This tests our side (the request, the calculators, the lines) for free; it does not test how well Claude understands Spanish.
-- **Not covered:** real card or bank payments (Stripe), the microphone itself, sending WhatsApp/text/email (those open the owner's own apps), the founder area.
+- **WhatsApp inbox.** `e2e/mock-ai.mjs` also stands in for Twilio on port 4020 (every template approved, every message accepted). The test sends an estimate from the Cuadrix number, posts a customer reply signed like Twilio does, checks it shows translated once, answers it, and saves a chat summary to the customer's notes. A reply without Twilio's signature must be refused.
+- **Customer translator.** Chromium's fake microphone (a beep) records pieces; `e2e/mock-ai.mjs` also stands in for Deepgram (`/v1/listen`, alternating an English customer line and a Spanish owner line). The test checks both translate, the list fills the voice box and private notes, and it survives a reload until cleared.
+- **Translated call.** Same fake microphone and Deepgram stand-in on the call screen, with a stand-in for the device's voice: the owner's line must be said out loud, the customer's must not, and listening must go on after the voice finishes.
+- **Not covered:** real card or bank payments (Stripe), the real microphone and real speech, real WhatsApp delivery, texting/email from the owner's own apps.
 - Each run makes a new owner (`owner-<random>@cuadrix-test.local`), so runs don't collide. Never point it at the real database or the live app; the script refuses `crew-jet-nine`.
 
 ## Adding a step
 
 Add a `await step("name", async () => { ... })` block in `click-through.mjs`. Helpers: `go(path)`, `see(text)` (waits for visible text, any case), `tap(/button name/)`, `link(/link name/)`.
+
+**"Port 3000 is already in use"**: a server from an earlier run is still up (before Dec 20 2026 the script left `next-server` running, so the next run quietly tested old code and settings). Run `pkill -f 'next dev'; pkill -f next-server; pkill -f e2e/mock-ai.mjs` and run again.

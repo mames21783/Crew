@@ -48,3 +48,30 @@ export function voiceCostMicros(seconds: number): number {
 export function microsToCents(micros: number): number {
   return Math.round(micros / 10_000);
 }
+
+/**
+ * One WhatsApp message through Twilio: Twilio's fee on every message in or out,
+ * plus Meta's fee on templates (US Utility rate). Free text inside the 24-hour
+ * window is free from Meta for the first 1,000 a month (Oct 2026 pricing).
+ */
+export const WHATSAPP_TWILIO_FEE = 0.005;
+export const WHATSAPP_META_UTILITY_US = 0.0034;
+
+export function whatsappCostMicros(template: boolean): number {
+  return Math.round((WHATSAPP_TWILIO_FEE + (template ? WHATSAPP_META_UTILITY_US : 0)) * 1_000_000);
+}
+
+/**
+ * One US text message through Twilio: about $0.0083 per 160-character part plus
+ * roughly $0.003-0.005 carrier fee per part (registered 10DLC). Reminders run 1-3 parts.
+ */
+export const SMS_PER_PART = 0.0083 + 0.004;
+export function smsCostMicros(text: string): number {
+  // Accents (á, ñ) switch a text to UCS-2: 70 characters a part instead of 160.
+  const per = /^[\x00-\x7F]*$/.test(text) ? 153 : 67;
+  const parts = text.length <= (per === 153 ? 160 : 70) ? 1 : Math.ceil(text.length / per);
+  return Math.round(parts * SMS_PER_PART * 1_000_000);
+}
+
+/** One email through Resend: free up to 3,000 a month, then about $0.0004 each (Pro plan). */
+export const EMAIL_COST = 0.0004;

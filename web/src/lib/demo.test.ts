@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanDemoText, isDemoEmail } from "./demo.ts";
-import { DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_INVOICES, DEMO_NOTES, DEMO_TRADES, fitDays, lineTotal } from "./demo-seed.ts";
+import { DEMO_CREW, DEMO_CUSTOMERS, DEMO_ESTIMATES, DEMO_EXPENSES, DEMO_JOBS, DEMO_INVOICES, DEMO_NOTES, DEMO_TRADES, fitDays, lineTotal } from "./demo-seed.ts";
 import { CUSTOMER_SOURCES } from "../config/sources.ts";
 
 test("only demo logins count as demo", () => {
@@ -27,6 +27,20 @@ test("sample data points at real customers and estimates", () => {
   for (const n of DEMO_NOTES) assert.ok(customers.has(n.customer), n.customer);
   for (const c of DEMO_CUSTOMERS) assert.ok((CUSTOMER_SOURCES as readonly string[]).includes(c.source), c.source);
   for (const t of DEMO_TRADES) assert.match(t, /^[a-z_]{2,30}$/);
+  const crew = new Set(DEMO_CREW.map((c) => c.key));
+  for (const j of DEMO_JOBS) {
+    assert.ok(customers.has(j.customer), j.key);
+    if (j.estimate) assert.equal(DEMO_ESTIMATES.find((e) => e.key === j.estimate)?.status, "accepted", j.key);
+    for (const c of j.crew) assert.ok(crew.has(c), c);
+  }
+});
+
+test("demo receipts are on demo jobs", () => {
+  for (const x of DEMO_EXPENSES) assert.ok(DEMO_JOBS.some((j) => j.key === x.job && j.status !== "scheduled"), x.job);
+});
+
+test("the demo always has a job today", () => {
+  assert.ok(DEMO_JOBS.some((j) => j.status !== "done" && j.day <= 0 && j.day + j.days > 0));
 });
 
 test("invoices only bill accepted estimates, and deposits are less than the job", () => {

@@ -9,6 +9,10 @@ import type { CustomerSource } from "@/config/sources";
 import { dueFollowups, type Followup, type FollowupSource } from "@/lib/followups";
 import { readCustomItems, type CustomItem } from "@/lib/custom-items";
 import type { ReportCustomer, ReportEstimate, ReportInvoice } from "@/lib/report";
+import { fillMissingTexts, loadTexts } from "@/lib/bilingual";
+import { isDemoEmail } from "@/lib/demo";
+import { customerLine, ownerLine, ownerWords, readTexts, type EstimateTexts, type Lang } from "@/lib/texts";
+import { getLang } from "@/lib/i18n";
 
 /**
  * The database client for reading the business's data: the person's own
@@ -69,6 +73,8 @@ export type Business = {
   /** False when the custom_items column doesn't exist yet (0013 not run). */
   custom_items_ready: boolean;
   owner_language: "es" | "en";
+  /** The owner's logo in the "logos" storage bucket. Null when none (or before 0015 is run). */
+  logo_path?: string | null;
 };
 
 export type Customer = {
@@ -123,16 +129,32 @@ export const getMembership = cache(
       .limit(1)
       .maybeSingle();
     if (error) throw error;
-    if (!data?.businesses) return null;
-    const business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
+    if (!data) return null;
+    let business = Array.isArray(data.businesses) ? data.businesses[0] : data.businesses;
+    // Crew leads and workers can't read the business row (prices live there, 0021):
+    // the server gives them only its name, language and logo.
+    if (!business && (data.role === "crew_lead" || data.role === "worker")) {
+      const { data: row } = await supabase.from("business_members").select("business_id").eq("user_id", viewer.id).limit(1).maybeSingle();
+      const admin = adminClient();
+      const { data: basic } = row && admin
+        ? await admin.from("businesses").select("id, name, owner_name, owner_language, logo_path").eq("id", row.business_id).maybeSingle()
+        : { data: null };
+      if (basic) business = { ...basic, phone: "", trade: "both", trades: [], price_book: {}, calc_settings: {} };
+    }
+    if (!business) return null;
     return { business: toBusiness(business as Business), role: data.role as Role };
   },
 );
 
-/** Use on every owner page: sends to onboarding if there's no business yet. */
+/**
+ * Use on every owner page: sends to onboarding if there's no business yet.
+ * Crew leaders and workers only have "Mi día" (/dia), so they are sent there:
+ * the owner screens (money, estimates, customers) are never theirs.
+ */
 export async function requireBusiness() {
   const membership = await getMembership();
   if (!membership) redirect("/onboarding");
+  if (membership.role === "crew_lead" || membership.role === "worker") redirect("/dia");
   return membership;
 }
 
@@ -145,7 +167,7 @@ export async function listCustomers(search?: string): Promise<Customer[]> {
     .eq("business_id", business.id)
     .eq("archived", false)
     .order("name", { ascending: true })
-    .limit(500);
+    .limit(1000);
   const term = search?.trim();
   if (term) {
     // Commas, brackets, quotes and backslashes break the filter string,
@@ -246,19 +268,96 @@ function toEstimate<T extends Estimate>(row: Record<string, unknown>): T {
   } as T;
 }
 
-export async function listEstimates(customerId?: string): Promise<Estimate[]> {
+// ---------------------------------------------------------------
+// The owner reads estimates and invoices in the app's language (the customer's copy is
+// unchanged). Each row's title, message and lines are swapped for that language's version.
+// ---------------------------------------------------------------
+type Words = { title: string; message?: string; customers: { language: "en" | "es" } | null };
+type Line = { position: number; description: string; description_customer: string };
+
+function inLang<T extends Words>(row: T, texts: EstimateTexts | undefined, lang: Lang): T {
+  const words = ownerWords(row, texts, lang);
+  return { ...row, title: words.title, ...(row.message === undefined ? {} : { message: words.message }) };
+}
+
+/**
+ * Asked for together with an estimate (or, from an invoice, its estimate), so its two
+ * languages come back in the same trip to the database instead of a second one after it.
+ */
+const ESTIMATE_TEXTS = "estimate_texts (texts)";
+const INVOICE_TEXTS = "estimates (estimate_texts (texts))";
+
+/** True when the database can't join the texts (setup file 0017 not run): ask without them. */
+function textsJoinFailed(error: { code?: string } | null) {
+  return Boolean(error?.code && (error.code.startsWith("PGRST2") || error.code === "42P01"));
+}
+
+/**
+ * Takes the joined texts off each row (they never go to the phone with the list) and keeps
+ * them by estimate. Null when the rows were read without them.
+ */
+function takeTexts(rows: Record<string, unknown>[], estimateOf: (r: Record<string, unknown>) => unknown): Map<string, EstimateTexts> | null {
+  const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Record<string, unknown> | null | undefined;
+  if (!rows.length || !rows.every((r) => "estimate_texts" in r || "estimates" in r)) return null;
+  const out = new Map<string, EstimateTexts>();
+  for (const row of rows) {
+    const holder = "estimate_texts" in row ? row : one(row.estimates);
+    const texts = one(holder?.estimate_texts)?.texts;
+    const id = estimateOf(row);
+    if (texts && typeof id === "string") out.set(id, readTexts(texts));
+    delete row.estimate_texts;
+    delete row.estimates;
+  }
+  return out;
+}
+
+/**
+ * Rows in the app's language. `estimateOf` gives the estimate whose texts a row uses.
+ * `known` is the texts already read with the rows; without it they are read now.
+ */
+async function localize<T extends Words>(rows: T[], estimateOf: (r: T) => string | null | undefined, known?: Map<string, EstimateTexts> | null): Promise<T[]> {
+  if (!rows.length) return rows;
+  const [lang, db] = await Promise.all([getLang(), readDb()]);
+  const texts = known ?? (await loadTexts(db, rows.map((r) => estimateOf(r) ?? "")));
+  return rows.map((r) => inLang(r, texts.get(estimateOf(r) ?? ""), lang));
+}
+
+/** One estimate or invoice and its lines in the app's language. */
+async function localizeOne<T extends Words, I extends Line>(row: T, estimateId: string | null, items: I[]): Promise<{ row: T; items: I[] }> {
+  // An estimate saved before both languages were kept gets them the first time the owner opens it.
+  const { business, role } = await requireBusiness();
+  if ((role === "owner" || role === "office") && !isDemoEmail((await getViewer()).email)) {
+    await fillMissingTexts(await createClient(), business.id, estimateId).catch((e) => console.error("fillMissingTexts failed", e));
+  }
+  const [lang, db] = await Promise.all([getLang(), readDb()]);
+  const texts = estimateId ? (await loadTexts(db, [estimateId])).get(estimateId) : undefined;
+  const customerLang = row.customers?.language ?? "en";
+  return {
+    row: inLang(row, texts, lang),
+    // The customer's copy is filled in with what they read, so it can be shown beside the owner's.
+    items: items.map((i) => ({ ...i, description: ownerLine(i, texts, lang, customerLang), description_customer: customerLine(i) })),
+  };
+}
+
+export async function listEstimates(customerId?: string, limit = 200): Promise<Estimate[]> {
   const { business } = await requireBusiness();
   const supabase = await readDb();
-  let query = supabase
-    .from("estimates")
-    .select(ESTIMATE_FIELDS)
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (customerId) query = query.eq("customer_id", customerId);
-  const { data, error } = await query;
+  const run = (fields: string) => {
+    let query = supabase
+      .from("estimates")
+      .select(fields)
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (customerId) query = query.eq("customer_id", customerId);
+    return query;
+  };
+  let { data, error } = await run(`${ESTIMATE_FIELDS}, ${ESTIMATE_TEXTS}`);
+  if (textsJoinFailed(error)) ({ data, error } = await run(ESTIMATE_FIELDS));
   if (error) throw error;
-  return (data ?? []).map((row) => toEstimate<Estimate>(row as Record<string, unknown>));
+  const rows = (data ?? []) as unknown as Record<string, unknown>[];
+  const known = takeTexts(rows, (r) => r.id);
+  return localize(rows.map((row) => toEstimate<Estimate>(row)), (e) => e.id, known);
 }
 
 export async function getEstimate(id: string): Promise<EstimateWithItems | null> {
@@ -283,7 +382,8 @@ export async function getEstimate(id: string): Promise<EstimateWithItems | null>
     quantity: Number(i.quantity),
     unit_price_cents: Number(i.unit_price_cents),
   })) as EstimateItem[];
-  return { ...toEstimate<Estimate>(row), estimate_items: items };
+  const local = await localizeOne(toEstimate<Estimate>(row), String(row.id), items);
+  return { ...local.row, estimate_items: local.items };
 }
 
 /** Numbers for the home screen tiles. */
@@ -379,17 +479,23 @@ function missingTable(error: { code?: string } | null) {
 export async function listInvoices(customerId?: string): Promise<Invoice[]> {
   const { business } = await requireBusiness();
   const supabase = await readDb();
-  let query = supabase
-    .from("invoices")
-    .select(INVOICE_FIELDS)
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (customerId) query = query.eq("customer_id", customerId);
-  const { data, error } = await query;
+  const run = (fields: string) => {
+    let query = supabase
+      .from("invoices")
+      .select(fields)
+      .eq("business_id", business.id)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (customerId) query = query.eq("customer_id", customerId);
+    return query;
+  };
+  let { data, error } = await run(`${INVOICE_FIELDS}, ${INVOICE_TEXTS}`);
+  if (textsJoinFailed(error) && !missingTable(error)) ({ data, error } = await run(INVOICE_FIELDS));
   if (missingTable(error)) return [];
   if (error) throw error;
-  return (data ?? []).map((row) => toInvoice<Invoice>(row as Record<string, unknown>));
+  const rows = (data ?? []) as unknown as Record<string, unknown>[];
+  const known = takeTexts(rows, (r) => r.estimate_id);
+  return localize(rows.map((row) => toInvoice<Invoice>(row)), (i) => i.estimate_id, known);
 }
 
 export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
@@ -413,7 +519,9 @@ export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
     quantity: Number(i.quantity),
     unit_price_cents: Number(i.unit_price_cents),
   })) as InvoiceItem[];
-  return { ...toInvoice<Invoice>(row), invoice_items: items };
+  const invoice = toInvoice<Invoice>(row);
+  const local = await localizeOne(invoice, invoice.estimate_id, items);
+  return { ...local.row, invoice_items: local.items };
 }
 
 export type EstimateInvoice = { id: string; number: number; status: InvoiceStatus; kind: InvoiceKind; total_cents: number };
@@ -458,7 +566,22 @@ export async function getPaymentSetup(): Promise<PaymentSetup | null | undefined
   return (data as PaymentSetup) ?? null;
 }
 
-/** Money owed and money collected this month, for the Cobros screen and home. */
+/** Money owed on open invoices, for the home screen. Reads only the totals, so Home opens fast. */
+export async function owedTotal(): Promise<number> {
+  const { business } = await requireBusiness();
+  const supabase = await readDb();
+  const { data, error } = await supabase
+    .from("invoices")
+    .select("total_cents")
+    .eq("business_id", business.id)
+    .in("status", ["open", "processing"])
+    .limit(1000);
+  if (missingTable(error)) return 0;
+  if (error) throw error;
+  return (data ?? []).reduce((sum, row) => sum + Number(row.total_cents), 0);
+}
+
+/** Money owed and money collected this month, for the Cobros screen. */
 export function invoiceStats(invoices: Invoice[]) {
   const monthStart = new Date();
   monthStart.setDate(1);
@@ -485,24 +608,34 @@ export async function listFollowups(): Promise<Followup[]> {
     const run = (fields: string) =>
       supabase.from(table).select(fields).eq("business_id", business.id).eq("status", status)
         .order("created_at", { ascending: false }).limit(300);
-    let { data, error } = await run(`${FOLLOWUP_BASE}${extra}, followup_at`);
+    const join = table === "estimates" ? ESTIMATE_TEXTS : INVOICE_TEXTS;
+    let { data, error } = await run(`${FOLLOWUP_BASE}${extra}, followup_at, ${join}`);
+    if (textsJoinFailed(error)) ({ data, error } = await run(`${FOLLOWUP_BASE}${extra}, followup_at`));
     // 42703: the follow-up setup file (0010) isn't run yet, so nothing has been nudged.
     if (error?.code === "42703") ({ data, error } = await run(`${FOLLOWUP_BASE}${extra}`));
-    if (missingTable(error)) return [];
+    if (missingTable(error)) return { rows: [] as FollowupSource[], known: null };
     if (error) throw error;
-    return ((data ?? []) as unknown as Record<string, unknown>[]).map((row) => ({
+    const raw = (data ?? []) as unknown as Record<string, unknown>[];
+    const known = takeTexts(raw, (r) => (table === "estimates" ? r.id : r.estimate_id));
+    const rows = raw.map((row) => ({
       ...row,
       customers: (Array.isArray(row.customers) ? row.customers[0] : row.customers) ?? null,
       total_cents: Number(row.total_cents),
       followup_at: (row.followup_at as string | null | undefined) ?? null,
     })) as FollowupSource[];
+    return { rows, known };
   };
   const [estimates, invoices] = await Promise.all([
     load("estimates", "sent", ", valid_until"),
     // Unpaid invoices are money, which admin mode never sees.
-    role === "support" ? Promise.resolve([] as FollowupSource[]) : load("invoices", "open", ""),
+    role === "support" ? Promise.resolve({ rows: [] as FollowupSource[], known: null }) : load("invoices", "open", ", estimate_id"),
   ]);
-  return dueFollowups(estimates, invoices);
+  const estimateOf = (r: FollowupSource) => (r as FollowupSource & { estimate_id?: string | null }).estimate_id ?? null;
+  const [e, i] = await Promise.all([
+    localize(estimates.rows, (r) => r.id, estimates.known),
+    localize(invoices.rows, estimateOf, invoices.known),
+  ]);
+  return dueFollowups(e, i);
 }
 
 // ---------------------------------------------------------------

@@ -31,12 +31,12 @@
       collect: "Cobrar", messages: "Mensajes", schedule: "Agenda de hoy",
       scheduled: "Programado", onTheWay: "En camino", inProgress: "Trabajando", done: "Terminado",
       crew: "Cuadrilla", weekly: "Semanal", biweekly: "Cada 2 semanas", monthly: "Mensual", oneTime: "Una vez",
-      estimateTitle: "Estimado con IA", estimateIntro: "Describe el trabajo en español, como se lo dirías a un compañero. La IA escribe un estimado profesional en inglés para tu cliente.",
+      estimateTitle: "Estimado por voz", estimateIntro: "Describe el trabajo en español, como se lo dirías a un compañero. Cuadrix escribe un estimado profesional en inglés para tu cliente.",
       tapToTalk: "Toca para hablar", listening: "Escuchando… toca para parar", orType: "o escribe aquí",
       placeholder: PAINT ? "Ej: Pintar 2 cuartos de 12 por 14 con el techo, 2 puertas y 3 ventanas" : "Ej: Cortar el césped y las orillas, poner 4 yardas de mulch en el frente, cada semana",
-      examples: "Ejemplos", customer: "Cliente", generate: "Crear estimado", aiWorking: "La IA está preparando tu estimado",
+      examples: "Ejemplos", customer: "Cliente", generate: "Crear estimado", aiWorking: "Cuadrix está preparando tu estimado",
       aiStep1: "Entendiendo el trabajo…", aiStep2: "Calculando precios…", aiStep3: "Escribiendo en inglés profesional…",
-      whatAiUnderstood: "Lo que entendió la IA", tapPrice: "Toca un precio para cambiarlo",
+      whatAiUnderstood: "Lo que entendió Cuadrix", tapPrice: "Toca un precio para cambiarlo",
       customerSees: "Tu cliente lo recibe así, en inglés", sendEstimate: "Enviar estimado",
       makeInvoice: "Convertir en factura", startOver: "Empezar otro", total: "Total", addLine: "Agregar",
       estimateSent: "Estimado enviado a", needDescription: "Primero describe el trabajo",
@@ -68,13 +68,13 @@
       estimateFor: "Estimado para", frequency: "Frecuencia", hours: "horas aprox.",
       collectSheet: "¿A quién quieres cobrar?", nothingToCollect: "No hay facturas pendientes. ¡Todo cobrado!",
       onWaySent: "Mensaje enviado en inglés a", today: "Hoy",
-      customers: "Clientes", customersSub: "Toca para escribirle", modeVoice: "Con voz (IA)", modeCalc: "Calculadora",
+      customers: "Clientes", customersSub: "Toca para escribirle", modeVoice: "Con voz", modeCalc: "Calculadora",
       pickTrade: "Elige el oficio", trades29: "29 oficios. Pon las medidas y la app calcula materiales y precio.",
       changeTrade: "Cambiar oficio", calcEmpty: "Pon las medidas para ver el cálculo.", useInEstimate: "Usar en el estimado",
       customJob: "Este oficio usa líneas a tu gusto. En la demo, prueba otro oficio o usa la voz.",
       sendVia: "¿Cómo lo mandas?", sendViaSub: "Sale desde tu número. Tu cliente lo recibe en inglés.",
       channel: "Canal", sentVia: "Enviado por", plan: "Tu plan", plans: "Planes", perMonth: "/mes", current: "Tu plan actual",
-      allIncluded: "Todo incluido: mensajes de WhatsApp y texto, IA, fotos y almacenamiento. Sin cargos por mensaje ni sorpresas.",
+      allIncluded: "Todo incluido: mensajes de WhatsApp y texto, voz, fotos y almacenamiento. Sin cargos por mensaje ni sorpresas.",
       cardFeeNote: "Pagos con tarjeta: Cuadrix cobra 0.5%, más el procesamiento de Stripe al costo (2.9% + 30¢). Se muestran antes de cobrar.",
       founder: "Precio de fundador: los primeros 1,000 dueños mantienen su precio de por vida.",
       stripeFee: "Procesamiento Stripe (2.9% + 30¢)", cuadrixFee: "Cuadrix (0.5%)", ifCard: "Si paga con tarjeta",
@@ -106,12 +106,12 @@
       collect: "Collect", messages: "Messages", schedule: "Today's schedule",
       scheduled: "Scheduled", onTheWay: "On the way", inProgress: "Working", done: "Done",
       crew: "Crew", weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly", oneTime: "One time",
-      estimateTitle: "AI estimate", estimateIntro: "Describe the job in Spanish, the way you'd tell a coworker. AI writes a professional English estimate for your customer.",
+      estimateTitle: "Voice estimate", estimateIntro: "Describe the job in Spanish, the way you'd tell a coworker. Cuadrix writes a professional English estimate for your customer.",
       tapToTalk: "Tap to talk", listening: "Listening… tap to stop", orType: "or type here",
       placeholder: PAINT ? "E.g.: Pintar 2 cuartos de 12 por 14 con el techo, 2 puertas y 3 ventanas" : "E.g.: Cortar el césped y las orillas, poner 4 yardas de mulch en el frente, cada semana",
-      examples: "Examples", customer: "Customer", generate: "Create estimate", aiWorking: "AI is preparing your estimate",
+      examples: "Examples", customer: "Customer", generate: "Create estimate", aiWorking: "Cuadrix is preparing your estimate",
       aiStep1: "Understanding the job…", aiStep2: "Calculating prices…", aiStep3: "Writing professional English…",
-      whatAiUnderstood: "What the AI understood", tapPrice: "Tap a price to change it",
+      whatAiUnderstood: "What Cuadrix understood", tapPrice: "Tap a price to change it",
       customerSees: "Your customer gets this, in English", sendEstimate: "Send estimate",
       makeInvoice: "Turn into invoice", startOver: "Start another", total: "Total", addLine: "Add",
       estimateSent: "Estimate sent to", needDescription: "Describe the job first",
@@ -143,13 +143,13 @@
       estimateFor: "Estimate for", frequency: "Frequency", hours: "hours approx.",
       collectSheet: "Who do you want to collect from?", nothingToCollect: "No unpaid invoices. All collected!",
       onWaySent: "Message sent in English to", today: "Today",
-      customers: "Customers", customersSub: "Tap to message", modeVoice: "Voice (AI)", modeCalc: "Calculator",
+      customers: "Customers", customersSub: "Tap to message", modeVoice: "Voice", modeCalc: "Calculator",
       pickTrade: "Pick the trade", trades29: "29 trades. Enter measurements and the app works out materials and price.",
       changeTrade: "Change trade", calcEmpty: "Enter measurements to see the calculation.", useInEstimate: "Use in estimate",
       customJob: "This trade uses your own lines. In the demo, try another trade or use voice.",
       sendVia: "How do you send it?", sendViaSub: "It goes from your number. Your customer gets it in English.",
       channel: "Channel", sentVia: "Sent by", plan: "Your plan", plans: "Plans", perMonth: "/mo", current: "Your current plan",
-      allIncluded: "Everything included: WhatsApp and text messages, AI, photos and storage. No per-message fees or surprises.",
+      allIncluded: "Everything included: WhatsApp and text messages, voice, photos and storage. No per-message fees or surprises.",
       cardFeeNote: "Card payments: Cuadrix charges 0.5%, plus Stripe processing at cost (2.9% + 30¢). Shown before you collect.",
       founder: "Founder price: the first 1,000 owners keep their price for life.",
       stripeFee: "Stripe processing (2.9% + 30¢)", cuadrixFee: "Cuadrix (0.5%)", ifCard: "If paid by card",
@@ -218,8 +218,8 @@
   for (const [k, m] of Object.entries(PACKLIB.MATERIALS)) if (!SERVICES[k]) SERVICES[k] = { es: m.es, en: m.en, price: m.cents / 100 };
   const PLANS = [
     { id: "solo", name: "Solo", price: 29, users: { es: "1 usuario", en: "1 user" } },
-    { id: "cuadrilla", name: "Cuadrilla", price: 69, users: { es: "Hasta 5 usuarios", en: "Up to 5 users" } },
-    { id: "empresa", name: "Empresa", price: 139, users: { es: "Hasta 15 usuarios, luego $5 por usuario extra", en: "Up to 15 users, then $5 per extra user" } },
+    { id: "cuadrilla", name: "Cuadrilla", price: 79, users: { es: "Hasta 5 usuarios", en: "Up to 5 users" } },
+    { id: "empresa", name: "Empresa", price: 159, users: { es: "Hasta 15 usuarios, luego $5 por usuario extra", en: "Up to 15 users, then $5 per extra user" } },
   ];
   const CUADRIX_FEE = 0.005; // 0.5% on card payments
   const cardFees = (total) => {
@@ -1218,7 +1218,7 @@
     const modes = `<div class="view-switch" style="margin:0 0 14px"><button data-act="estmode" data-v="voice" class="${e.mode !== "calc" ? "on" : ""}">🎙️ ${t("modeVoice")}</button><button data-act="estmode" data-v="calc" class="${e.mode === "calc" ? "on" : ""}">🧮 ${t("modeCalc")}</button></div>`;
     if (e.mode === "calc") return modes + viewCalc(custOpts);
     return modes + `
-      <div class="row between"><h1>${t("estimateTitle")}</h1><span class="ai-tag">✨ IA</span></div>
+      <h1>${t("estimateTitle")}</h1>
       <p class="muted small" style="margin-top:4px">${t("estimateIntro")}</p>
       <div class="field"><label>${t("customer")}</label><select class="select" id="est-cust" data-change="estcust">${custOpts}</select></div>
       <div class="mic-wrap" style="margin-top:18px">
@@ -1309,7 +1309,7 @@
         ${e.sent ? "" : `<button class="del" data-act="delline" data-v="${i}" aria-label="x">✕</button>`}</div>`;
     }).join("");
     return `
-      <div class="row between"><h1 style="font-size:21px">${t("estimateFor")} ${esc(c.name.split(" ")[0])}</h1><span class="ai-tag">✨ IA</span></div>
+      <div class="row between"><h1 style="font-size:21px">${t("estimateFor")} ${esc(c.name.split(" ")[0])}</h1></div>
       <div class="card" style="margin-top:12px">
         <div class="row between"><div class="bold">${t("whatAiUnderstood")}</div><span class="pill green">${FREQ[e.freq][S.lang] || FREQ[e.freq].es}</span></div>
         <div class="tiny muted" style="margin:2px 0 4px">“${esc(e.text)}”</div>

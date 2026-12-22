@@ -155,6 +155,36 @@ export const DEMO_NOTES: SeedNote[] = [
   { customer: "rosa", body: "Prefiere WhatsApp. Habla español.", days: 3 },
 ];
 
+/** Sample WhatsApp chats, already translated: the customer writes English, the owner reads Spanish. Minutes ago. */
+export type SeedChatMessage = { dir: "in" | "out"; es: string; en: string; minutes: number; status?: "read" | "delivered" };
+export const DEMO_CHATS: { customer: string; unread: number; messages: SeedChatMessage[] }[] = [
+  {
+    customer: "sarah", unread: 1,
+    messages: [
+      { dir: "out", status: "read", minutes: 2 * 1440 + 90,
+        es: "Hola Sarah, ya terminamos los 3 cuartos. ¿Quiere que pintemos también el pasillo?",
+        en: "Hi Sarah, we finished the 3 bedrooms. Would you like us to paint the hallway too?" },
+      { dir: "in", minutes: 2 * 1440 + 60,
+        en: "They look amazing, thank you! Yes, same color (Agreeable Gray). How much would the hallway be?",
+        es: "¡Quedaron increíbles, gracias! Sí, el mismo color (Agreeable Gray). ¿Cuánto costaría el pasillo?" },
+      { dir: "out", status: "read", minutes: 2 * 1440 + 30,
+        es: "Le mando el precio mañana. Serían 2 días de trabajo.",
+        en: "I'll send you the price tomorrow. It would be 2 days of work." },
+      { dir: "in", minutes: 45,
+        en: "Perfect. Could you start after the 5th? We're away until then.",
+        es: "Perfecto. ¿Podrían empezar después del 5? Estamos fuera hasta entonces." },
+    ],
+  },
+  {
+    customer: "emily", unread: 1,
+    messages: [
+      { dir: "in", minutes: 3 * 60,
+        en: "Hi! I saw the estimate. Does the price include both colors, the siding and the trim?",
+        es: "¡Hola! Vi el presupuesto. ¿El precio incluye los dos colores, las paredes de afuera y las molduras?" },
+    ],
+  },
+];
+
 export const lineTotal = (lines: SeedLine[]) => lines.reduce((s, l) => s + Math.round(l.qty * l.cents), 0);
 
 /**
@@ -165,3 +195,34 @@ export function fitDays(days: number, now = new Date()): number {
   const dayOfMonth = now.getDate();
   return days <= 16 ? Math.min(days, Math.max(0, dayOfMonth - 1)) : days;
 }
+
+/** The demo crew: on the roster without the app (no login), so jobs can be assigned. */
+export type SeedCrew = { key: string; name: string; phone: string; role: "crew_lead" | "worker"; hourlyCents: number; dayCents?: number };
+export const DEMO_CREW: SeedCrew[] = [
+  { key: "miguel", name: "Miguel Torres", phone: "(914) 555-0181", role: "crew_lead", hourlyCents: 3000 },
+  { key: "jose", name: "José Ramírez", phone: "(914) 555-0187", role: "worker", hourlyCents: 0, dayCents: 18000 },
+];
+
+/** Jobs on the calendar. `day` is days from today (negative = past), so the demo always has today's work. */
+export type SeedJob = {
+  key: string; customer: string; estimate?: string; title: string; day: number; days: number;
+  start: string | null; crew: string[]; status: "scheduled" | "started" | "done"; notes?: string;
+};
+export const DEMO_JOBS: SeedJob[] = [
+  { key: "sarah", customer: "sarah", estimate: "sarah_rooms", title: "3 cuartos con techos", day: -1, days: 3, start: "08:00", crew: ["miguel", "jose"], status: "started",
+    notes: "Color: Agreeable Gray (SW 7029). Cubrir los pisos de madera. La señora trabaja desde casa: no música alta." },
+  { key: "rosa", customer: "rosa", title: "Visita para medir el baño", day: 0, days: 1, start: "16:00", crew: [], status: "scheduled" },
+  { key: "linda", customer: "linda", estimate: "linda_cab", title: "Gabinetes de cocina", day: 2, days: 2, start: "08:30", crew: ["miguel"], status: "scheduled",
+    notes: "Quitar las puertas el primer día. Pintura: Benjamin Moore Advance, blanco." },
+  { key: "james", customer: "james", estimate: "james_ext", title: "Pintura exterior y molduras", day: -18, days: 4, start: "08:00", crew: ["miguel", "jose"], status: "done" },
+  { key: "karen", customer: "karen", estimate: "karen_rooms", title: "2 cuartos y molduras", day: -22, days: 2, start: "08:00", crew: ["jose"], status: "done" },
+];
+
+/** Store receipts on the demo jobs (days from the job's first day), so profit per job has real numbers. */
+export const DEMO_EXPENSES: { job: string; vendor: string; category: "materials" | "gas" | "equipment" | "dump"; dollars: number; dayOffset: number }[] = [
+  { job: "sarah", vendor: "Sherwin-Williams", category: "materials", dollars: 412.37, dayOffset: 0 },
+  { job: "sarah", vendor: "Shell", category: "gas", dollars: 58.2, dayOffset: 0 },
+  { job: "james", vendor: "Benjamin Moore", category: "materials", dollars: 968.55, dayOffset: 0 },
+  { job: "james", vendor: "Home Depot", category: "equipment", dollars: 145, dayOffset: 1 },
+  { job: "karen", vendor: "Sherwin-Williams", category: "materials", dollars: 236.9, dayOffset: 0 },
+];

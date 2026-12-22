@@ -7,9 +7,43 @@ const port = Number(process.env.MOCK_AI_PORT || 4010);
 
 function reply(body) {
   const system = JSON.stringify(body.system ?? "");
+  if (system.includes("You are a live interpreter at a home-improvement site visit")) {
+    const content = String(body.messages[0].content);
+    const speech = (content.match(/<speech>\n([\s\S]*)\n<\/speech>/) ?? [, ""])[1];
+    const english = /\b(I|the|want|and)\b/.test(speech);
+    return { language: english ? "en" : "es", translation: `${english ? "[ES]" : "[EN]"} ${speech}` };
+  }
+  if (system.includes("You read the transcript of a site visit")) {
+    return {
+      asked: ["Sala en gris claro TEST", "Molduras en blanco TEST"],
+      questions: ["¿Cuántos pies mide la sala?"],
+      job: "pintar la sala gris claro y las molduras blancas TEST",
+    };
+  }
+  if (system.includes("You read photos of purchase receipts")) {
+    return { is_receipt: true, vendor: "Home Depot TEST", total_dollars: 187.43, date: "", category: "materials" };
+  }
+  if (system.includes("You summarize WhatsApp conversations")) {
+    return { summary: "• Resumen TEST: el cliente quiere empezar el lunes." };
+  }
+  if (system.includes("You translate WhatsApp messages")) {
+    const content = String(body.messages[0].content);
+    const toSpanish = content.includes("Target language: Spanish");
+    const msg = (content.match(/<message>\n([\s\S]*)\n<\/message>/) ?? [, ""])[1];
+    return { language: toSpanish ? "en" : "es", translation: `${toSpanish ? "[ES]" : "[EN]"} ${msg}` };
+  }
   if (system.includes("You translate estimate text")) {
     const input = JSON.parse(body.messages[0].content);
     return { lines: input.lines.map((l) => (l ? `[EN] ${l}` : "")), message: input.message ? `[EN] ${input.message}` : "" };
+  }
+  if (system.includes("You keep a trade business's estimate in both Spanish and English")) {
+    const input = JSON.parse(body.messages[0].content);
+    const side = (tag) => ({
+      title: input.title ? `${tag}${input.title}` : "",
+      message: input.message ? `${tag}${input.message}` : "",
+      lines: input.lines.map((l) => (l.text || l.customer ? `${tag}${l.customer || l.text}` : "")),
+    });
+    return { es: side("[ES] "), en: side("[EN] ") };
   }
   if (Array.isArray(body.messages) && body.max_tokens === 200) return null; // AI check
   return {
@@ -23,7 +57,34 @@ function reply(body) {
   };
 }
 
+// Stand-in for Geoapify address autocomplete (GET /v1/geocode/autocomplete?text=...).
+function addresses(text) {
+  const all = [
+    { housenumber: "12", street: "Main Street", city: "White Plains", state_code: "NY", postcode: "10601", country_code: "us" },
+    { housenumber: "12", street: "Main Street", city: "New Rochelle", state_code: "NY", postcode: "10801", country_code: "us" },
+  ];
+  return /main/i.test(text) ? all : [];
+}
+
+let heard = 0;
 http.createServer((req, res) => {
+  if (req.method === "GET" && req.url?.startsWith("/v1/geocode/autocomplete")) {
+    const text = new URL(req.url, "http://x").searchParams.get("text") ?? "";
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ results: addresses(text) }));
+    return;
+  }
+  // Stand-in for Deepgram speech-to-text: the customer and the owner take turns.
+  if (req.method === "POST" && req.url?.startsWith("/v1/listen")) {
+    req.resume();
+    req.on("end", () => {
+      heard += 1;
+      const transcript = heard % 2 ? "I want the living room painted light gray and the trim white" : "Sí, también le arreglo la pared";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ metadata: { duration: 3 }, results: { channels: [{ alternatives: [{ transcript }] }] } }));
+    });
+    return;
+  }
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
@@ -38,3 +99,36 @@ http.createServer((req, res) => {
     }));
   });
 }).listen(port, "127.0.0.1", () => console.log(`mock AI on http://127.0.0.1:${port}`));
+
+// A stand-in for Twilio (WhatsApp), on its own port: every template is approved,
+// every message is accepted, and GET /sent lists what the app sent.
+const twilioPort = Number(process.env.MOCK_TWILIO_PORT || 4020);
+const sent = [];
+const templateNames = ["estimate", "invoice", "message", "owner_alert", "agreement_signed", "problem_report", "owner_weekly", "founder_alert", "owner_paperwork"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
+http.createServer((req, res) => {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
+  req.on("end", () => {
+    const json = (status, data) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(data)); };
+    if (req.method === "GET" && req.url === "/sent") return json(200, sent);
+    if (req.method === "GET" && req.url.startsWith("/v1/ContentAndApprovals")) {
+      return json(200, {
+        contents: templateNames.map((n, i) => ({ sid: `HX${String(i).padStart(32, "0")}`, friendly_name: n, approval_requests: { status: "approved", name: n } })),
+        meta: { next_page_url: null },
+      });
+    }
+    // Resend (customer emails) shares this stand-in: POST /emails.
+    if (req.method === "POST" && req.url === "/emails") {
+      const id = `em_${Date.now().toString(16)}${sent.length}`;
+      sent.push({ id, email: true, ...JSON.parse(raw || "{}") });
+      return json(200, { id });
+    }
+    if (req.method === "POST" && /\/Messages\.json$/.test(req.url)) {
+      const form = Object.fromEntries(new URLSearchParams(raw));
+      const sid = `SM${Date.now().toString(16)}${sent.length}`;
+      sent.push({ sid, ...form });
+      return json(201, { sid, status: "queued" });
+    }
+    json(404, { message: "not mocked" });
+  });
+}).listen(twilioPort, "127.0.0.1", () => console.log(`mock Twilio on http://127.0.0.1:${twilioPort}`));

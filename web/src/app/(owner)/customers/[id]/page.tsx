@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCustomer, listCustomerNotes, listEstimates, listInvoices } from "@/lib/data";
+import { getCustomer, listCustomerNotes, listEstimates, listInvoices, readDb, requireBusiness } from "@/lib/data";
+import { after } from "next/server";
+import { adminClient } from "@/lib/supabase/admin";
+import { summarizeQuietConversations } from "@/lib/chat-summary";
+import { listDocs } from "@/lib/customer-docs";
+import { DocList } from "../../documents/DocList";
 import { customerHistory, customerTotals, type HistoryEvent } from "@/lib/customer-history";
 import { formatMoney } from "@/lib/money";
 import type { Dict, Lang } from "@/lib/dictionary";
@@ -10,7 +15,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { ChatIcon, MapIcon, PhoneIcon } from "@/components/Icons";
 import { DeleteCustomerButton } from "./DeleteCustomerButton";
 import { DeleteNoteButton, NoteForm } from "./NoteForm";
+import { jobsFor } from "@/lib/jobs";
+import { JobCard } from "../../schedule/JobCard";
 import { formatDay } from "@/lib/dates";
+import { listEstimatePhotos } from "@/lib/estimate-photos";
 
 function shortDate(iso: string, lang: Lang) {
   return formatDay(iso, lang);
@@ -33,10 +41,18 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const { t, lang } = await getT();
   const customer = await getCustomer(id);
   if (!customer || customer.archived) notFound();
-  const [estimates, invoices, notes] = await Promise.all([
+  const { business, role } = await requireBusiness();
+  const admin = adminClient();
+  // A quiet WhatsApp chat gets its summary saved in this customer's notes (shown next visit).
+  if (admin && role !== "support") after(() => summarizeQuietConversations(admin, business.id, customer.id).catch((e) => console.error("summary failed", e)));
+  const [estimates, invoices, notes, docs, jobs] = await Promise.all([
     listEstimates(customer.id), listInvoices(customer.id),
     listCustomerNotes(customer.id).catch((error) => { console.error("listCustomerNotes failed", error); return []; }),
+    readDb().then((db) => listDocs(db, { customerId: customer.id })),
+    jobsFor({ customerId: customer.id }).catch(() => []),
   ]);
+  const photos = await readDb().then((db) => listEstimatePhotos(db, estimates.map((e) => e.id))) ?? [];
+  const estimateNumber = new Map(estimates.map((e) => [e.id, e.number]));
   const history = customerHistory(estimates, invoices, notes);
   const totals = customerTotals(estimates, invoices);
 
@@ -44,6 +60,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const actions = [
     { label: t.call, href: tel ? `tel:${tel}` : null, Icon: PhoneIcon },
     { label: t.text, href: tel ? `sms:${tel}` : null, Icon: ChatIcon },
+    { label: t.chatOpen, href: `/messages/${customer.id}`, Icon: ChatIcon },
     {
       label: t.directions,
       href: customer.address
@@ -66,7 +83,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </Link>
         }
       />
-      <div className="grid grid-cols-3 gap-3 px-4">
+      <div className="grid grid-cols-4 gap-2 px-4">
         {actions.map(({ label, href, Icon }) =>
           href ? (
             <a key={label} href={href} target={href.startsWith("http") ? "_blank" : undefined}
@@ -82,6 +99,15 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           ),
         )}
       </div>
+
+      <Link href={`/call?customer=${customer.id}`} data-testid="translated-call"
+        className="card mx-4 mt-2 flex items-center gap-3 py-3 text-brand active:bg-gray-50">
+        <PhoneIcon className="h-6 w-6 shrink-0" />
+        <span>
+          <span className="block font-semibold">{t.callOpen}</span>
+          <span className="block text-sm text-gray-600">{t.callOpenHelp}</span>
+        </span>
+      </Link>
 
       <dl className="card mx-4 mt-4 space-y-3">
         {[
@@ -115,6 +141,52 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           ))}
         </div>
       )}
+
+      {photos.length > 0 && (
+        <section className="mx-4 mt-6" data-testid="customer-job-photos">
+          <h2 className="text-lg font-bold">{t.photosOfJobs}</h2>
+          <ul className="mt-2 flex gap-2 overflow-x-auto pb-1">
+            {photos.map((p) => (
+              <li key={p.id} className="w-32 shrink-0">
+                <Link href={`/estimates/${p.estimate_id}`} className="block">
+                  {p.url
+                    // eslint-disable-next-line @next/next/no-img-element -- a signed private link
+                    ? <img src={p.url} alt={p.caption || t.photosTitle} className="aspect-[4/3] w-full rounded-lg border border-line object-cover" />
+                    : <span className="grid aspect-[4/3] place-items-center rounded-lg bg-gray-100" aria-hidden="true">🖼️</span>}
+                  <span className="mt-0.5 block truncate text-xs text-muted">
+                    {t.estimateNo}{estimateNumber.get(p.estimate_id)}{p.caption ? ` · ${p.caption}` : ""}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="mx-4 mt-6 space-y-2" data-testid="customer-jobs">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold">{t.jobsTitle}</h2>
+          {role !== "support" && (
+            <Link href={`/schedule/new?customer=${customer.id}`} className="rounded-full px-3 py-1.5 text-sm font-semibold text-brand active:bg-black/5">+ {t.jobNew}</Link>
+          )}
+        </div>
+        {jobs.length === 0 ? <p className="text-sm text-muted">{t.jobsNone}</p>
+          : jobs.slice(0, 5).map((job) => <JobCard key={job.id} job={job} day={job.day} t={t} lang={lang} href={`/schedule/${job.id}`} />)}
+      </section>
+
+      <section className="mx-4 mt-6 space-y-2">
+        <h2 className="text-lg font-bold">{t.docList}</h2>
+        <DocList docs={docs} t={t} />
+        {role !== "support" && (
+          <Link href={`/documents/new?kind=agreement&customer=${customer.id}`}
+            className="flex items-center gap-3 rounded-[14px] border border-dashed border-brand bg-white p-3 active:bg-[#f8faf9]">
+            <span className="text-lg" aria-hidden="true">✍️</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-brand">{t.docAgreementNew}</span>
+              <span className="block text-xs text-muted">{t.docAgreementSub}</span>
+            </span>
+          </Link>
+        )}
+      </section>
 
       <section className="mx-4 mt-6">
         <div className="mb-2 flex items-center justify-between">
