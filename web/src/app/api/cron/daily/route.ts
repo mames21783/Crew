@@ -2,15 +2,18 @@ import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { cronAllowed } from "@/lib/cron";
 import { isDemoBusiness } from "@/lib/demo-server";
-import { publicOrigin, sendFounderAlert } from "@/lib/health";
-import { digestLine, newlyQuiet, type ActivityRow } from "@/lib/health-rules";
+import { emailFounder, publicOrigin, sendFounderAlert } from "@/lib/health";
+import { backupTrouble, digestLine, newlyQuiet, type ActivityRow, type BackupRun } from "@/lib/health-rules";
+
+const BACKUP_RUNS_URL = "https://github.com/mames21783/crew/actions/workflows/nightly-backup.yml";
 
 export const maxDuration = 60;
 
 /**
  * Every morning: one WhatsApp to Michael, only when something needs him:
  * owners who haven't opened the app in 5+ days (told once per quiet spell),
- * new problem reports and app errors waiting in HQ.
+ * new problem reports and app errors waiting in HQ, or a missing nightly backup
+ * (that one also goes by email, so it can't be lost with WhatsApp).
  */
 export async function GET(request: Request) {
   if (!cronAllowed(request)) return NextResponse.json({ ok: false }, { status: 401 });
@@ -37,13 +40,17 @@ export async function GET(request: Request) {
   }
   const quiet = newlyQuiet(rows);
 
-  const [problems, errors] = await Promise.all([
+  const [problems, errors, backups] = await Promise.all([
     db.from("problem_reports").select("id", { count: "exact", head: true }).eq("status", "new").eq("is_demo", false),
     db.from("app_errors").select("id", { count: "exact", head: true }).eq("status", "new"),
+    db.from("backup_runs").select("saved_at, restore_tested_at, warning").order("saved_at", { ascending: false }).limit(10),
   ]);
-  const line = digestLine({ quiet, newProblems: problems.count ?? 0, newErrors: errors.count ?? 0 });
+  if (backups.error) console.error("backup check failed", backups.error.message);
+  const backup = backupTrouble((backups.data ?? []) as BackupRun[]);
+  const line = digestLine({ quiet, newProblems: problems.count ?? 0, newErrors: errors.count ?? 0, backup });
   if (!line) return NextResponse.json({ ok: true, sent: false });
 
+  if (backup) await emailFounder("Cuadrix backup needs a look", `${backup}. See ${BACKUP_RUNS_URL}`);
   const sent = await sendFounderAlert(line, `${publicOrigin(new URL(request.url).origin)}/founder`);
   if (sent && quiet.length) {
     await db.from("business_activity").update({ quiet_alerted_at: new Date().toISOString() }).in("business_id", quiet.map((q) => q.business_id));

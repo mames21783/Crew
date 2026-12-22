@@ -22,6 +22,8 @@ The full plan (13 milestones, all three phases) is in the project's build plan d
 ## One-time setup (Michael)
 
 > **Since Dec 20 2026, database updates run by themselves when a pull request is merged** (see `supabase/auto/README.md`). The "run this in SQL Editor" steps below are history; skip them.
+>
+> **The live database, photos and files are backed up every night.** Setup and how to restore: `supabase/backup/README.md`.
 
 ### 1. Supabase (database and logins), free
 

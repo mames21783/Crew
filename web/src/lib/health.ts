@@ -1,5 +1,6 @@
 import "server-only";
 import { brand } from "@/config/brand";
+import { sendEmail } from "@/lib/email";
 import { clean } from "@/lib/env";
 import { adminClient } from "@/lib/supabase/admin";
 import { sendWhatsApp } from "@/lib/whatsapp";
@@ -37,6 +38,12 @@ export async function sendFounderAlert(text: string, link: string): Promise<bool
   let sent = await sendWhatsApp(founderWhatsapp, { template: "founder_alert", lang: "en", values });
   if (!sent.ok && sent.problem === "template") sent = await sendWhatsApp(founderWhatsapp, { text: `🛠️ ${values["1"]}\n\n${link}` });
   return sent.ok;
+}
+
+/** The same kind of notice by email, for the few things that must not depend on WhatsApp. */
+export async function emailFounder(subject: string, text: string): Promise<boolean> {
+  const html = `<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`;
+  return (await sendEmail({ to: brand.contactEmail, fromName: "HQ", subject, html, text })).ok;
 }
 
 /** At most this many "new error" WhatsApps a day; the rest wait for the daily check. */

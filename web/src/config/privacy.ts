@@ -69,6 +69,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
     servicesColumns: ["Servicio", "Qué hace", "Qué recibe"],
     services: [
       { name: "Supabase", does: "Base de datos y códigos para entrar", gets: "Todo lo anterior, guardado de forma segura" },
+      {
+        name: "Cloudflare",
+        does: "Guarda una copia de respaldo cada noche, por si algo se daña o se borra por error",
+        gets: "Una copia de todo lo anterior, cifrada antes de salir de nuestro sistema: Cloudflare no puede leerla. Cada copia se borra sola a los 25 días.",
+      },
       { name: "Vercel", does: "Aloja la app", gets: "Las páginas que usted abre" },
       {
         name: "Twilio",
@@ -183,6 +188,11 @@ export const privacy: Record<Lang, PrivacyNote> = {
     servicesColumns: ["Service", "What it does", "What it gets"],
     services: [
       { name: "Supabase", does: "Database and sign-in codes", gets: "Everything above, stored securely" },
+      {
+        name: "Cloudflare",
+        does: "Keeps a backup copy every night, in case something breaks or is deleted by mistake",
+        gets: "A copy of everything above, encrypted before it leaves our system: Cloudflare can't read it. Each copy erases itself after 25 days.",
+      },
       { name: "Vercel", does: "Hosts the app", gets: "Pages you open" },
       {
         name: "Twilio",

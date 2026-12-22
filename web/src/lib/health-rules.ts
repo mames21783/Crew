@@ -69,12 +69,39 @@ export function quietList(rows: { name: string; days: number }[], max = 5): stri
 }
 
 /** The one-line daily note to Michael, or "" when there's nothing to say. */
-export function digestLine(parts: { quiet: { name: string; days: number }[]; newProblems: number; newErrors: number }): string {
+export function digestLine(parts: { quiet: { name: string; days: number }[]; newProblems: number; newErrors: number; backup?: string }): string {
   const out: string[] = [];
+  if (parts.backup) out.push(parts.backup);
   if (parts.quiet.length) out.push(`${parts.quiet.length} owner${parts.quiet.length === 1 ? "" : "s"} quiet ${QUIET_DAYS}+ days: ${quietList(parts.quiet)}`);
   if (parts.newProblems) out.push(`${parts.newProblems} new problem report${parts.newProblems === 1 ? "" : "s"}`);
   if (parts.newErrors) out.push(`${parts.newErrors} app error${parts.newErrors === 1 ? "" : "s"} to look at`);
   return out.join(" · ");
+}
+
+// ---------------------------------------------------------------------------
+// The nightly backup
+// ---------------------------------------------------------------------------
+
+export type BackupRun = { saved_at: string; restore_tested_at: string | null; warning: string };
+
+/**
+ * What to tell Michael about the nightly backup, or "" when it's fine. The backup runs
+ * around 2:23 AM New York and this is checked mid-morning, so a copy older than 20 hours
+ * means last night's is missing. This side notices even when GitHub never started the job.
+ * No runs at all means the backup hasn't been set up yet.
+ */
+export function backupTrouble(runs: BackupRun[], now = new Date()): string {
+  if (!runs.length) return "";
+  const hours = (iso: string) => (now.getTime() - new Date(iso).getTime()) / 3600_000;
+  const last = [...runs].sort((a, b) => b.saved_at.localeCompare(a.saved_at))[0];
+  if (hours(last.saved_at) > 20) {
+    const when = new Date(last.saved_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+    return `Last night's backup is missing. The newest copy is from ${when}`;
+  }
+  // One failed practice restore can be GitHub having a bad night; three days without one is real.
+  const tested = runs.some((r) => r.restore_tested_at && hours(r.restore_tested_at) < 72);
+  if (!tested) return "The backup is saved, but the practice restore has not passed for 3 days";
+  return last.warning;
 }
 
 // ---------------------------------------------------------------------------

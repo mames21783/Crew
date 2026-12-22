@@ -70,7 +70,7 @@ export default async function FounderOverview() {
             {(deletions.data ?? []).map((d) => (
               <li key={d.id as string} className="rounded-lg bg-red-50 px-2.5 py-2" data-testid="founder-deletion">
                 🗑️ <strong>{(d.business_name as string) || (d.email as string) || (d.phone as string)}</strong> ({d.role as string || "no business"}) asked to delete their account {ago(d.requested_at as string)}.
-                Delete within 30 days (by {new Date(new Date(d.requested_at as string).getTime() + 30 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}).
+                Delete within 3 days, so the backup copies are gone within 30 (by {new Date(new Date(d.requested_at as string).getTime() + 3 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}).
                 {d.reason ? <span className="block text-xs text-gray-600">&ldquo;{d.reason as string}&rdquo;</span> : null}
                 <form action={deleteAccountForRequest} className="mt-1 flex flex-wrap items-center gap-2">
                   <input type="hidden" name="id" value={d.id as string} />

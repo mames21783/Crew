@@ -2402,6 +2402,16 @@ if (FOUNDER_EMAIL) {
     const second = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
     if (String(second.line ?? "").includes("Rivera Painting TEST")) throw new Error("quiet owner reported twice");
   });
+  await step("daily-check-tells-michael-about-missing-backup", async () => {
+    const row = { name: `e2e-${run}`, saved_at: new Date(Date.now() - 30 * 3600 * 1000).toISOString() };
+    await admin("backup_runs", { method: "POST", rest: true, body: row });
+    const late = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
+    if (!late.sent || !String(late.line).includes("backup is missing")) throw new Error(`missing backup: ${JSON.stringify(late)}`);
+    const now = new Date().toISOString();
+    await admin(`backup_runs?name=eq.${row.name}`, { method: "PATCH", rest: true, body: { saved_at: now, restore_tested_at: now } });
+    const fine = await (await page.request.get(`${BASE}/api/cron/daily`, CRON)).json();
+    if (/backup/i.test(String(fine.line ?? ""))) throw new Error(`healthy backup reported: ${JSON.stringify(fine)}`);
+  });
   await step("hq-errors-and-quiet-owner", async () => {
     await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
     await go("/founder");
