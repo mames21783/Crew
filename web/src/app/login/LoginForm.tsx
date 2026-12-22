@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fill, type Dict } from "@/lib/dictionary";
 import type { LoginMethod } from "@/lib/env";
 import { formatPhone, normalizePhone } from "@/lib/phone";
+import { useRobotCheck } from "./useRobotCheck";
 
 type Step = "contact" | "code";
 
@@ -60,6 +61,7 @@ function explain(t: Dict, error: AuthError) {
   const msg = (error.message ?? "").toLowerCase();
   if (msg.includes("not authorized") || error.code === "email_address_not_authorized")
     return t.emailNotAllowed;
+  if (error.code === "captcha_failed" || msg.includes("captcha")) return t.robotFailed;
   return error.message ? `${t.loginError} (${error.message})` : t.loginError;
 }
 
@@ -80,6 +82,7 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
   // When the next code can be asked for (ms), and a clock to count down to it.
   const [nextSendAt, setNextSendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const { robotCheck, getToken } = useRobotCheck(t.robotTap);
   const waitLeft = Math.max(0, Math.ceil((nextSendAt - now) / 1000));
 
   function pickMethod(m: LoginMethod) {
@@ -154,15 +157,16 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
     const prev = lastSentTo(target);
     if (prev && Date.now() - prev < WAIT_SECONDS * 1000) return openCodeBox(target, prev);
     setBusy(true);
+    const captchaToken = await getToken();
     const { error } =
       isPhone
         ? await supabase.auth.signInWithOtp({
             phone: target,
-            options: { channel: method === "whatsapp" ? "whatsapp" : "sms" },
+            options: { channel: method === "whatsapp" ? "whatsapp" : "sms", captchaToken },
           })
         : await supabase.auth.signInWithOtp({
             email: target,
-            options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+            options: { emailRedirectTo: `${window.location.origin}/auth/callback`, captchaToken },
           });
     setBusy(false);
     if (error) {
@@ -203,54 +207,52 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
     router.refresh();
   }
 
-  if (step === "code") {
-    return (
-      <form onSubmit={verify} className="mt-5 space-y-4">
-        <p className="text-sm text-gray-700">
-          {t.codeSentTo}{" "}
-          <strong>{isPhone ? formatPhone(sentTo) : sentTo}</strong>{" "}
-          <button
-            type="button"
-            className="font-semibold text-brand underline"
-            onClick={() => {
-              setError(null);
-              setNotice(null);
-              setStep("contact");
-            }}
-          >
-            {t.changeContact}
-          </button>
-        </p>
-        <div>
-          <label htmlFor="code" className="field-label">
-            {t.codeLabel}
-          </label>
-          <input
-            id="code"
-            className="field-input text-center text-2xl tracking-[0.3em]"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={8}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            autoFocus
-          />
-        </div>
-        {notice && <p className="rounded-xl bg-brand-light p-3 text-sm text-gray-800">{notice}</p>}
-        {error && <p className="text-sm font-medium text-red-600">{error}</p>}
-        <button className="btn-primary" disabled={busy}>
-          {busy ? t.verifying : t.verify}
+  const codeForm = (
+    <form onSubmit={verify} className="mt-5 space-y-4">
+      <p className="text-sm text-gray-700">
+        {t.codeSentTo}{" "}
+        <strong>{isPhone ? formatPhone(sentTo) : sentTo}</strong>{" "}
+        <button
+          type="button"
+          className="font-semibold text-brand underline"
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            setStep("contact");
+          }}
+        >
+          {t.changeContact}
         </button>
-        <button type="button" className="btn-secondary" disabled={busy || waitLeft > 0} onClick={() => sendCode()}>
-          {waitLeft > 0 ? fill(t.resendIn, waitLeft) : t.resend}
-        </button>
-        <p className="text-xs text-gray-500">{t.useNewest}</p>
-        {method === "email" && <p className="text-xs text-gray-500">{t.orOpenLink}</p>}
-      </form>
-    );
-  }
+      </p>
+      <div>
+        <label htmlFor="code" className="field-label">
+          {t.codeLabel}
+        </label>
+        <input
+          id="code"
+          className="field-input text-center text-2xl tracking-[0.3em]"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={8}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          autoFocus
+        />
+      </div>
+      {notice && <p className="rounded-xl bg-brand-light p-3 text-sm text-gray-800">{notice}</p>}
+      {error && <p className="text-sm font-medium text-red-600">{error}</p>}
+      <button className="btn-primary" disabled={busy}>
+        {busy ? t.verifying : t.verify}
+      </button>
+      <button type="button" className="btn-secondary" disabled={busy || waitLeft > 0} onClick={() => sendCode()}>
+        {waitLeft > 0 ? fill(t.resendIn, waitLeft) : t.resend}
+      </button>
+      <p className="text-xs text-gray-500">{t.useNewest}</p>
+      {method === "email" && <p className="text-xs text-gray-500">{t.orOpenLink}</p>}
+    </form>
+  );
 
-  return (
+  const contactForm = (
     <form onSubmit={sendCode} className="mt-5 space-y-4">
       {methods.length > 1 && (
         <fieldset>
@@ -297,5 +299,13 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
         {t.haveCode}
       </button>
     </form>
+  );
+
+  // The robot check sits outside both forms, so it stays put when the screen changes.
+  return (
+    <>
+      {step === "code" ? codeForm : contactForm}
+      {robotCheck}
+    </>
   );
 }

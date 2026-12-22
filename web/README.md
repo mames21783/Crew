@@ -93,6 +93,14 @@ Plans stay **closed** until you turn on **Owners can buy a paid plan** in Cuadri
 4. Supabase → **Authentication** → **Emails** → **Change email address**: paste `web/supabase/templates/email-change-code.html` (subject: `Cuadrix: confirma tu correo / Confirm your email`). This lets an owner who started with their cell number add an email in Ajustes.
 5. Vercel → **Environment Variables**: set `NEXT_PUBLIC_LOGIN_METHODS` to `email,phone` (or `email,phone,whatsapp` after step 2), then redeploy.
 
+**Robot check on sign-in (Cloudflare Turnstile, free):** stops programs from asking for codes over and over. Keep this order, or nobody can sign in:
+
+1. Cloudflare → **Turnstile** → **Add widget**: hostnames `cuadrix.app` and the Vercel address, mode **Managed**. Copy the Site Key and Secret Key.
+2. Vercel → **Environment Variables**: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = Site Key (Production only), then redeploy and sign in once.
+3. Supabase → **Authentication** → **Attack Protection** → **Enable Captcha protection**: Turnstile, paste the Secret Key. Save.
+
+If sign-in ever breaks because of it, turn step 3 off: codes work again right away. Only asking for a code needs the check; typing a code, staying signed in, the demo link and Settings don't.
+
 A cell number and an email are two different accounts unless the owner links them: in **Ajustes → Cómo entras**, an owner who signs in by email can add their cell number (and the other way around). The sign-in screen tells them this.
 
 ### 6. "Para hoy" follow-ups

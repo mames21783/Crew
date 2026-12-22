@@ -26,6 +26,8 @@ const es = {
   changeContact: "Cambiar",
   resend: "Enviar otro código",
   loginError: "No pudimos enviar el código. Revisa e intenta de nuevo.",
+  robotTap: "Toca el cuadro para confirmar que eres una persona.",
+  robotFailed: "No pudimos comprobar que eres una persona. Revisa tu internet e intenta de nuevo.",
   // Demo mode
   demoFailed: "No pudimos abrir la demo. Intenta de nuevo en un momento.",
   demoBusy: "Mucha gente está probando la demo ahora. Intenta en una hora.",
@@ -1170,6 +1172,8 @@ const en: typeof es = {
   changeContact: "Change",
   resend: "Send another code",
   loginError: "We couldn't send the code. Check it and try again.",
+  robotTap: "Tap the box to confirm you're a person.",
+  robotFailed: "We couldn't confirm you're a person. Check your internet and try again.",
   // Demo mode
   demoFailed: "We couldn't open the demo. Try again in a moment.",
   demoBusy: "Lots of people are trying the demo right now. Try again in an hour.",
