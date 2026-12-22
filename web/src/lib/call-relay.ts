@@ -55,7 +55,7 @@ async function translate(call: CallWithNames, side: Side, speech: string, before
       system: SYSTEM,
       messages: [{
         role: "user",
-        content: `${context ? `<earlier_on_the_call>\n${context}\n</earlier_on_the_call>\n` : ""}The ${side} said this in ${NAMES[from]}. Translate it to ${NAMES[to]} for the ${otherSide(side)}.\n<speech>\n${speech}\n</speech>`,
+        content: `${context ? `<earlier_on_the_call>\n${context}\n</earlier_on_the_call>\n` : ""}The ${side} said this in ${NAMES[from]}. Translate it to ${NAMES[to]} for the ${otherSide(side)}. Anything already in ${NAMES[to]} stays in ${NAMES[to]}.\n<speech>\n${speech}\n</speech>`,
       }],
     }, { timeout: 12_000, maxRetries: 1 });
     let buffer = "";
@@ -73,7 +73,7 @@ async function translate(call: CallWithNames, side: Side, speech: string, before
   }
   if (sent) return true;
   // Slower, but better than silence.
-  const backup = await translateSpoken(call.business_id, speech, from);
+  const backup = await translateSpoken(call.business_id, speech, from, to);
   if (!backup?.translation) return false;
   await deliver(backup.translation);
   return true;

@@ -41,7 +41,7 @@ export default async function CallPage({ searchParams }: PageProps<"/call">) {
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             {[t.call1Step1, t.call1Step2, t.call1Step3].map((s) => <li key={s}>{s}</li>)}
           </ol>
-          <CallButton customerId={customer.id} t={t} />
+          <CallButton customer={{ id: customer.id, name: customer.name }} youSpeak={lang} t={t} />
           <p className="text-sm">
             {ownPhone ? <>{t.call1Rings} <b>{formatPhone(ownPhone)}</b></> : t.call1OwnPhone}{" "}
             <Link href="/settings" className="font-semibold text-brand underline">{t.call1Change}</Link>

@@ -788,6 +788,33 @@ if (MOCK_TWILIO) {
     if (!(await twilioSent()).some((m) => String(m.ContentVariables ?? "").includes("no contestaste"))) throw new Error("the owner wasn't told about the missed call");
   });
 
+  await step("call-switch-languages", async () => {
+    // The app is in Spanish, but the owner says they speak English on this call.
+    await go(`/call?customer=${customerA}`);
+    await page.getByTestId("call-languages").getByText("Tú hablas inglés").click();
+    await shot("call-switch-languages");
+    await page.getByRole("button", { name: "Llamar con traductor" }).click();
+    await see("Tu teléfono está sonando");
+    const own = (await callsMade("start")).at(-1);
+    const ask = await voice(own.Url, { CallSid: own.sid, CallStatus: "in-progress" });
+    if (!ask.includes("press one")) throw new Error(ask);
+    const owner = await relaySide(await voice(attr(ask, "action"), { CallSid: own.sid, Digits: "1", CallStatus: "in-progress" }), own.sid);
+    const theirs = (await callsMade("start")).at(-1);
+    const customerXml = await voice(theirs.Url, { CallSid: theirs.sid, CallStatus: "in-progress" });
+    if (attr(customerXml, "language") !== "es-US") throw new Error(customerXml);
+    const customer = await relaySide(customerXml, theirs.sid);
+    owner.talk("We start on Monday");
+    await customer.hears("[ES] We start on Monday");
+    customer.talk("Muy bien, gracias");
+    await owner.hears("[EN] Muy bien, gracias");
+    await voice(theirs.StatusCallback, { CallSid: theirs.sid, CallStatus: "completed" });
+    owner.ws.close(); customer.ws.close();
+    // Calling back keeps the languages of that call.
+    const back = await voice(`${BASE}/api/twilio/voice/incoming`, { From: "+19145550111", To: "+19146476987", CallSid: "CAcallback4", CallStatus: "ringing" });
+    if (attr(back, "language") !== "es-US") throw new Error(back);
+    await voice(`${BASE}/api/twilio/voice/status`, { CallSid: "CAcallback4", CallStatus: "completed" });
+  });
+
   /** A customer's text (SMS), signed the way Twilio signs it. */
   async function customerTexts(from, body, sid) {
     const url = `${BASE}/api/twilio/sms`;
