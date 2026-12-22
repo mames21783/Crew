@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
 import { parseMoney, parseQuantity } from "@/lib/money";
 import { bothLanguages, saveTexts } from "@/lib/bilingual";
+import { titleFromLines } from "@/lib/estimate-words";
 import { getLang } from "@/lib/i18n";
 import type { EstimateTexts } from "@/lib/texts";
 import { PHOTO_BUCKET } from "@/lib/estimate-photos";
@@ -145,7 +146,9 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
   }
 
   // Every estimate is kept in Spanish and English: the customer gets theirs, the owner reads the app's.
-  const words = await customerWords(supabase, business.id, result.data, result.items);
+  // A new estimate without a title is named after its main work. A title cleared later stays empty.
+  const named = !id && !result.data.title ? titleFromLines(result.items) : null;
+  const words = await customerWords(supabase, business.id, named ? { ...result.data, title: named.owner } : result.data, result.items, named?.customer);
 
   const { data, error } = await supabase.rpc("save_estimate", {
     p_estimate_id: id,
@@ -194,8 +197,8 @@ type Db = NonNullable<Awaited<ReturnType<typeof writeDb>>>;
  * owner. What the owner typed stays as typed in the app's language; the customer's copy they
  * wrote stays as written. Without the AI, everything is saved as typed.
  */
-async function customerWords(supabase: Db, businessId: string, data: { customer_id: string; title: string; message: string }, items: CheckedItem[]) {
-  const asTyped = { title: data.title, message: data.message, items, texts: null as EstimateTexts | null };
+async function customerWords(supabase: Db, businessId: string, data: { customer_id: string; title: string; message: string }, items: CheckedItem[], customerTitle = data.title) {
+  const asTyped = { title: customerTitle, message: data.message, items, texts: null as EstimateTexts | null };
   const [appLang, customer] = await Promise.all([
     getLang(),
     supabase.from("customers").select("language").eq("id", data.customer_id).eq("business_id", businessId).maybeSingle(),

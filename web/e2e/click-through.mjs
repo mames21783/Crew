@@ -395,6 +395,32 @@ await step("manual-estimate", async () => {
   await see("$800");
 });
 
+// Too few details for the voice draft, then the owner types the lines: the customer must still get
+// a title that names the work and a note that doesn't promise an estimate later.
+await step("vague-draft-still-reads-right", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  await page.fill("#ai-text", "un estimado VAGO TEST");
+  await tap(/Armar estimado/);
+  await see("Listo");
+  if (await page.inputValue("#title")) throw new Error("placeholder title kept");
+  await page.locator('[id^="d-"]').first().fill("Pintura interior (por pie²)");
+  await page.locator('[id^="c-"]').first().fill("Interior painting (per sq ft)");
+  await page.locator('input[id^="q-"]').first().fill("10");
+  await page.locator('input[id^="p-"]').first().fill("25");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop();
+  await see("Pintura interior");
+  const [saved] = await admin(`estimates?select=title,message,public_token&id=eq.${id}`, { rest: true });
+  if (!/Pintura interior$/.test(saved.title)) throw new Error(`title: ${saved.title}`);
+  if (!/Gracias por la oportunidad/.test(saved.message)) throw new Error(`note: ${saved.message}`);
+  await go(`/e/${saved.public_token}`);
+  await see("Pintura interior");
+  await shot("vague-draft-customer-page");
+  if (/detailed estimate|New estimate/i.test(await page.innerText("body"))) throw new Error("customer still sees the placeholder");
+  await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
+});
+
 await step("estimate-send-copy-link", async () => {
   await go(`/estimates/${estimateId}`);
   await tap(/Copiar enlace/);
