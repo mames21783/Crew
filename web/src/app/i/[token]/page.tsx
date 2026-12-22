@@ -9,6 +9,8 @@ import { MIN_ONLINE_PAYMENT_CENTS } from "@/lib/fees";
 import { confirmReturn, refreshForInvoice } from "@/lib/payments";
 import { paymentsConfigured } from "@/lib/stripe";
 import { PrintButton } from "../../e/[token]/PrintButton";
+import { ListenButton } from "@/components/ListenButton";
+import { invoiceSpeech } from "@/lib/page-speech";
 import { getPublicInvoice, isToken } from "./data";
 import { demoPayInvoice, payInvoice } from "./actions";
 import { isDemoToken } from "@/lib/demo-server";
@@ -83,6 +85,9 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
       {invoice.preview && query.vista === "1" && (
         <CustomerViewBar title={t.customerView} back={t.back} fallback="/money" />
       )}
+
+      <ListenButton lang={lang} label={words.listenInvoice} stopLabel={words.stopListening}
+        sentences={invoiceSpeech(invoice, { card: demo || canPayOnline, bank: demo || (canPayOnline && invoice.can_pay_bank) })} />
 
       {invoice.status === "open" && (
         <section className="card mb-3 space-y-2.5 print:hidden">

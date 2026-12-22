@@ -11,7 +11,7 @@ bash e2e/run-local.sh        # private local database in Docker (default)
 bash e2e/run-local.sh test   # the cuadrix-test Supabase project (TEST_SUPABASE_* env vars)
 ```
 
-It ends with "138 of 138 steps passed" in local mode (fewer in test mode, which skips the text/WhatsApp sign-in steps). Midway it also signs in on a laptop-size screen (1440×900) and checks the office view: side menu, the estimates/invoices/customers tables (search, filter, sort), Home's calendar space and month numbers, the two-pane Mensajes, and the Cuadrix HQ side menu. It also checks that the phone still has its bottom tabs and no side menu. Look at the screenshots of the screens you changed.
+It ends with "139 of 139 steps passed" in local mode (fewer in test mode, which skips the text/WhatsApp sign-in steps). Midway it also signs in on a laptop-size screen (1440×900) and checks the office view: side menu, the estimates/invoices/customers tables (search, filter, sort), Home's calendar space and month numbers, the two-pane Mensajes, and the Cuadrix HQ side menu. It also checks that the phone still has its bottom tabs and no side menu. Look at the screenshots of the screens you changed.
 
 ## How it works
 
@@ -19,9 +19,10 @@ It ends with "138 of 138 steps passed" in local mode (fewer in test mode, which 
 - **Sign-in.** Sign-in is by emailed code, so the script makes a sign-in link with the Supabase admin API and opens `/auth/callback?token_hash=...` — the same page the email link opens.
 - **Voice estimates.** `e2e/mock-ai.mjs` stands in for the Claude API with a fixed answer (painting, 2 rooms 12×14, move furniture $150). This tests our side (the request, the calculators, the lines) for free; it does not test how well Claude understands Spanish.
 - **WhatsApp inbox.** `e2e/mock-ai.mjs` also stands in for Twilio on port 4020 (every template approved, every message accepted). The test sends an estimate from the Cuadrix number, posts a customer reply signed like Twilio does, checks it shows translated once, answers it, and saves a chat summary to the customer's notes. A reply without Twilio's signature must be refused.
-- **Customer translator.** Chromium's fake microphone (a beep) records pieces; `e2e/mock-ai.mjs` also stands in for Deepgram (`/v1/listen`, alternating an English customer line and a Spanish owner line). The test checks both translate, the list fills the voice box and private notes, and it survives a reload until cleared.
+- **Customer translator.** Chromium's fake microphone (a beep) records pieces; `e2e/mock-ai.mjs` also stands in for Deepgram (`/v1/listen`, alternating an English customer line and a Spanish owner line). The test checks both translate and are said out loud (with a stand-in for the phone's voice), that it listens again after talking, Repetir and the voice switch, the list fills the voice box and private notes, and it survives a reload until cleared.
 - **Translated call.** Same fake microphone and Deepgram stand-in on the call screen, with a stand-in for the device's voice: the owner's line must be said out loud, the customer's must not, and listening must go on after the voice finishes.
-- **Not covered:** real card or bank payments (Stripe), the real microphone and real speech, real WhatsApp delivery, texting/email from the owner's own apps.
+- **Listen button.** The customer's estimate and invoice pages, with the same stand-in voice: who it's from, the total and how to accept are said, and Stop stops.
+- **Not covered:** the real voice on a real iPhone (check by hand), real card or bank payments (Stripe), the real microphone and real speech, real WhatsApp delivery, texting/email from the owner's own apps.
 - Each run makes a new owner (`owner-<random>@cuadrix-test.local`), so runs don't collide. Never point it at the real database or the live app; the script refuses `crew-jet-nine`.
 
 ## Adding a step
