@@ -82,6 +82,27 @@ http.createServer((req, res) => {
     return;
   }
   // Stand-in for Deepgram speech-to-text: the customer and the owner take turns.
+  // Stand-in for Deepgram text-to-speech (a message read out loud): a few bytes of "mp3".
+  if (req.method === "POST" && req.url?.startsWith("/v1/speak")) {
+    req.resume();
+    req.on("end", () => {
+      res.writeHead(200, { "content-type": "audio/mpeg" });
+      res.end(Buffer.from("ID3 mock speech"));
+    });
+    return;
+  }
+  // A customer's WhatsApp voice note (audio/ogg): fixed words, or none for the "silence" file.
+  if (req.method === "POST" && req.url?.startsWith("/v1/listen") && req.headers["content-type"] === "audio/ogg") {
+    const parts = [];
+    req.on("data", (c) => parts.push(c));
+    req.on("end", () => {
+      const silent = Buffer.concat(parts).toString().includes("silence");
+      const transcript = silent ? "" : "Hi, can you come Tuesday to look at the kitchen?";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ metadata: { duration: 4 }, results: { channels: [{ alternatives: [{ transcript }] }] } }));
+    });
+    return;
+  }
   if (req.method === "POST" && req.url?.startsWith("/v1/listen")) {
     req.resume();
     req.on("end", () => {
@@ -111,6 +132,9 @@ http.createServer((req, res) => {
 // every message is accepted, and GET /sent lists what the app sent.
 const twilioPort = Number(process.env.MOCK_TWILIO_PORT || 4020);
 const sent = [];
+const deleted = [];
+// A 2x2 green PNG, for a customer's photo.
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGPgq4kCIgYIBQAXzgORRdwGpQAAAABJRU5ErkJggg==";
 const templateNames = ["estimate", "invoice", "message", "owner_alert", "agreement_signed", "problem_report", "owner_weekly", "founder_alert", "owner_paperwork"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
 http.createServer((req, res) => {
   let raw = "";
@@ -118,6 +142,30 @@ http.createServer((req, res) => {
   req.on("end", () => {
     const json = (status, data) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(data)); };
     if (req.method === "GET" && req.url === "/sent") return json(200, sent);
+    if (req.method === "GET" && req.url === "/deleted") return json(200, deleted);
+    // A customer's voice note, photo or file: Twilio's link redirects to its file store,
+    // which must be fetched WITHOUT the Twilio password.
+    const media = req.url.match(/\/Messages\/[^/]+\/Media\/([a-z]+)[^/]*$/);
+    if (req.method === "GET" && media) {
+      if (!req.headers.authorization?.startsWith("Basic ")) return json(401, { message: "no password" });
+      res.writeHead(307, { location: `/files/${media[1]}` });
+      return res.end();
+    }
+    if (req.method === "DELETE" && /\/Media\/[^/]+\.json$/.test(req.url)) {
+      deleted.push(req.url);
+      res.writeHead(204);
+      return res.end();
+    }
+    if (req.method === "GET" && req.url.startsWith("/files/")) {
+      if (req.headers.authorization) return json(400, { message: "the password went to the file store" });
+      const name = req.url.slice("/files/".length);
+      if (name.startsWith("photo")) {
+        res.writeHead(200, { "content-type": "image/png" });
+        return res.end(Buffer.from(PNG, "base64"));
+      }
+      res.writeHead(200, { "content-type": "audio/ogg" });
+      return res.end(Buffer.from(`OggS mock ${name}`));
+    }
     if (req.method === "GET" && req.url.startsWith("/v1/ContentAndApprovals")) {
       return json(200, {
         contents: templateNames.map((n, i) => ({ sid: `HX${String(i).padStart(32, "0")}`, friendly_name: n, approval_requests: { status: "approved", name: n } })),

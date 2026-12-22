@@ -14,6 +14,9 @@ export const AI_PRICE_PER_MTOK = {
 /** Deepgram Nova-3 multilingual, pay as you go, per minute of audio. */
 export const VOICE_PRICE_PER_MINUTE = 0.0092;
 
+/** Deepgram Aura-2 text to speech, pay as you go, per 1,000 characters read out loud. */
+export const SPEECH_PRICE_PER_1K_CHARS = 0.03;
+
 export type AiUsage = {
   input_tokens?: number | null;
   output_tokens?: number | null;
@@ -42,6 +45,11 @@ export function aiTokens(usage: AiUsage): number {
 /** What a voice note of this many seconds cost, in micros. */
 export function voiceCostMicros(seconds: number): number {
   return Math.round((Math.max(0, seconds) / 60) * VOICE_PRICE_PER_MINUTE * 1_000_000);
+}
+
+/** What reading this many characters out loud cost, in micros. */
+export function speechCostMicros(chars: number): number {
+  return Math.round((Math.max(0, chars) / 1000) * SPEECH_PRICE_PER_1K_CHARS * 1_000_000);
 }
 
 /** Micros to cents, for showing money. */

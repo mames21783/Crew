@@ -19,6 +19,7 @@ export async function POST(request: Request) {
 
   const saved = await receiveFromCustomer(db, {
     from: params.From ?? "", body: params.Body ?? "", sid: params.MessageSid ?? "", numMedia: Number(params.NumMedia ?? 0) || 0,
+    mediaUrl: params.MediaUrl0 ?? "", mediaType: params.MediaContentType0 ?? "",
   });
   if (saved) {
     const origin = requestOrigin(request);

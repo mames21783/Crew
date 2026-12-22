@@ -27,7 +27,8 @@ export async function POST(request: Request) {
   if (phone && keyword) await recordKeyword(db, phone, keyword);
 
   const saved = await receiveFromCustomer(db, {
-    from: params.From ?? "", body, sid: params.MessageSid ?? "", numMedia: Number(params.NumMedia ?? 0) || 0, channel: "sms",
+    from: params.From ?? "", body, sid: params.MessageSid ?? "", numMedia: Number(params.NumMedia ?? 0) || 0,
+    mediaUrl: params.MediaUrl0 ?? "", mediaType: params.MediaContentType0 ?? "", channel: "sms",
   });
   if (saved) {
     // Writing to us is a yes to an answer by text (a STOP stays a STOP).

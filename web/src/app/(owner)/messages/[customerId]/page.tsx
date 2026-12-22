@@ -7,12 +7,14 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import { isDemoViewer } from "@/lib/demo-server";
 import { smsReady, whatsappConfigured } from "@/lib/whatsapp";
 import { adminClient } from "@/lib/supabase/admin";
-import { translateIncoming, type ChatMessage } from "@/lib/inbox";
+import { NO_WORDS, saveIncomingMedia, translateIncoming, type ChatMessage } from "@/lib/inbox";
+import { mediaKind, type MediaKind } from "@/lib/whatsapp-rules";
 import { formatDay } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/PageHeader";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Composer } from "./Composer";
+import { HearButton } from "./HearButton";
 import { summarizeChat } from "../actions";
 
 const statusKey: Record<ChatMessage["status"], keyof Dict | null> = {
@@ -31,6 +33,37 @@ function views(m: ChatMessage, ownerLang: string) {
   if (m.kind === "estimate" || m.kind === "invoice") return { main: m.translation || m.body, other: m.translation ? m.body : "" };
   if (m.body_lang && m.body_lang !== ownerLang && m.translation) return { main: m.translation, other: m.body };
   return { main: m.body, other: m.translation };
+}
+
+const mediaLabelKey: Record<MediaKind, keyof Dict> = { voice: "chatVoiceNote", photo: "chatPhoto", video: "chatVideo", file: "chatFile" };
+
+/** The voice note player, photo, video or file link, from the business's private copy. */
+function Media({ m, t }: { m: ChatMessage; t: Dict }) {
+  const kind = mediaKind(m.media_type);
+  const label = String(t[mediaLabelKey[kind]]);
+  if (!m.media_path) {
+    if (m.media_url) return <p className="text-[13px] font-semibold text-gray-600">{label} · <span className="font-normal italic">{t.chatMediaLoading}</span></p>;
+    if (m.error === "media") return <p className="text-[15px]">{label}<br /><span className="text-sm text-gray-600">{t.chatMediaFailed}</span></p>;
+    return <p className="text-[15px]">{t.chatMedia}</p>; // sent before the app could keep files
+  }
+  const src = `/api/chat-media/${m.id}`;
+  if (kind === "voice") {
+    return (
+      <div>
+        <p className="mb-1 text-[11px] font-semibold tracking-wide uppercase text-gray-500">{label}</p>
+        <audio controls preload="none" src={src} data-testid="chat-voice" className="h-10 w-64 max-w-full" />
+      </div>
+    );
+  }
+  if (kind === "photo") {
+    // eslint-disable-next-line @next/next/no-img-element -- a private, short-lived link; next/image can't fetch it
+    return <img src={src} alt={label} loading="lazy" data-testid="chat-photo" className="max-h-80 w-auto max-w-full rounded-xl bg-gray-100" />;
+  }
+  if (kind === "video") return <video controls preload="metadata" src={src} className="max-h-80 max-w-full rounded-xl" />;
+  return (
+    <a href={src} target="_blank" rel="noopener noreferrer" data-testid="chat-file"
+      className="inline-block rounded-xl border border-line bg-gray-50 px-3 py-2 text-sm font-semibold text-brand">{label} · {t.chatOpenFile}</a>
+  );
 }
 
 export default async function ChatPage({ params, searchParams }: PageProps<"/messages/[customerId]">) {
@@ -53,10 +86,14 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
   const admin = adminClient();
   if (conv && admin && role !== "support") {
     // Mark as read, and translate anything the first try missed.
-    const stuck = messages.filter((m) => m.direction === "in" && m.kind === "text" && !m.body_lang && new Date(now).getTime() - new Date(m.created_at).getTime() > 20_000);
+    const late = (m: ChatMessage) => new Date(now).getTime() - new Date(m.created_at).getTime() > 20_000;
+    const stuck = messages.filter((m) => m.direction === "in" && (m.kind === "text" || m.kind === "media") && !m.body_lang && late(m));
     after(async () => {
       if (conv.unread > 0) await admin.from("conversations").update({ unread: 0 }).eq("id", conv.id);
-      for (const m of stuck.slice(0, 5)) await translateIncoming(admin, m.id, business.id, ownerLang, conv.id);
+      for (const m of stuck.slice(0, 5)) {
+        if (m.media_url && !m.media_path) await saveIncomingMedia(admin, m.id);
+        await translateIncoming(admin, m.id, business.id, ownerLang, conv.id);
+      }
     });
   }
 
@@ -79,16 +116,27 @@ export default async function ChatPage({ params, searchParams }: PageProps<"/mes
         {messages.map((m) => {
           const out = m.direction === "out";
           const { main, other } = views(m, ownerLang);
-          const pending = !out && m.kind === "text" && !m.body_lang;
+          const media = m.kind === "media";
+          const voice = media && mediaKind(m.media_type) === "voice";
+          const waiting = !out && !m.body_lang && !(media && m.media_url);
+          const pending = waiting && (m.kind === "text" || (media && !!m.body));
+          const transcribing = waiting && voice && !!m.media_path && !m.body;
+          const words = !!main && main !== "📎";
           const status = out ? statusKey[m.status] : null;
           return (
             <li key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[85%] min-w-0 rounded-2xl px-3.5 py-2 shadow-sm [overflow-wrap:anywhere] ${out ? "rounded-br-md bg-[#d9fdd3]" : "rounded-bl-md bg-white"}`}>
-                <p className="text-[15px] whitespace-pre-wrap wrap-anywhere">{m.kind === "media" ? t.chatMedia : main}</p>
+                {media && <Media m={m} t={t} />}
+                {words && <p className={`text-[15px] whitespace-pre-wrap wrap-anywhere ${media ? "mt-1.5" : ""}`}>{main}</p>}
+                {transcribing && <p className="mt-1 text-xs text-muted italic">{t.chatTranscribing}</p>}
+                {voice && m.media_path && m.body_lang === NO_WORDS && !m.body && <p className="mt-1 text-xs text-gray-600">{t.chatNoWords}</p>}
                 {pending && <p className="mt-1 text-xs text-muted italic">{t.chatTranslating}</p>}
-                {other && m.kind !== "media" && (
+                {!out && words && !pending && canSend && (
+                  <HearButton messageId={m.id} label={t.chatHear} busyLabel={t.chatHearBusy} failedLabel={t.chatHearFailed} />
+                )}
+                {other && (
                   <div className="mt-1.5 border-t border-black/10 pt-1.5 text-[13px] text-gray-600">
-                    <p className="text-[11px] font-semibold tracking-wide uppercase text-gray-500">🌎 {out ? t.chatTheyRead : t.chatOriginal}</p>
+                    <p className="text-[11px] font-semibold tracking-wide uppercase text-gray-500">🌎 {out ? t.chatTheyRead : voice ? t.chatOriginalSaid : t.chatOriginal}</p>
                     <p className="whitespace-pre-wrap wrap-anywhere">{other}</p>
                   </div>
                 )}

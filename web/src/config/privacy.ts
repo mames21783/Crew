@@ -25,7 +25,7 @@ export type PrivacyNote = {
 };
 
 /** Date of the last change, shown on the page (YYYY-MM-DD). */
-export const privacyUpdated = "2026-12-21";
+export const privacyUpdated = "2026-12-22";
 
 export const privacy: Record<Lang, PrivacyNote> = {
   es: {
@@ -46,7 +46,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Sus facturas: partidas, totales y si están pagadas, cuándo y cómo. Nunca guardamos números de tarjeta ni de cuenta de banco.",
           "Su plan de Cuadrix y sus pagos del plan. La tarjeta la guarda Stripe, no nosotros.",
           "Cuando firma su acuerdo con Cuadrix en la app: el texto que firmó, su nombre, sus iniciales, su firma dibujada si la hace, la fecha y hora, su correo o teléfono de entrada, su dirección IP y el tipo de teléfono o navegador. Lo guardamos como prueba de la firma, para usted y para nosotros.",
-          "Los mensajes de WhatsApp y de texto (SMS) entre usted y sus clientes que pasan por el número de Cuadrix: lo que se escribió, su traducción, la hora y si se entregó. No guardamos fotos ni archivos.",
+          "Los mensajes de WhatsApp y de texto (SMS) entre usted y sus clientes que pasan por el número de Cuadrix: lo que se escribió, su traducción, la hora y si se entregó. Si su cliente manda una nota de voz, foto o archivo, guardamos una copia privada que solo ven usted y su equipo, y lo que se dijo en la nota de voz.",
           "Si su cliente acepta recibir textos de Cuadrix: su número, la fecha y hora en que aceptó y la página donde lo hizo, como prueba. Si escribe STOP, la fecha en que pidió no recibir más.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Si usa \"Reportar un problema\": su nota, una foto de la pantalla en ese momento, la página de la app y el tipo de teléfono o computadora. Solo el equipo de Cuadrix la ve, para arreglar el problema.",
@@ -81,8 +81,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Deepgram",
-        does: "Convierte su voz en texto",
-        gets: "Su grabación de voz para esa sola solicitud y, si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas. No se guarda para entrenamiento.",
+        does: "Convierte la voz en texto y lee en voz alta los mensajes traducidos",
+        gets: "Su grabación de voz para esa sola solicitud; si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas; las notas de voz que le mandan sus clientes; y el texto que usted pide escuchar. No se guarda para entrenamiento.",
       },
       {
         name: "Geoapify",
@@ -159,7 +159,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Your invoices: line items, totals, and whether, when and how they were paid. We never keep card or bank account numbers.",
           "Your Cuadrix plan and plan payments. Stripe keeps your card, not us.",
           "When you sign your agreement with Cuadrix in the app: the text you signed, your name, your initials, your drawn signature if you draw one, the date and time, your sign-in email or phone, your IP address and the kind of phone or browser. We keep it as proof of the signature, for you and for us.",
-          "WhatsApp and text (SMS) messages between you and your customers that go through the Cuadrix number: what was written, its translation, the time and whether it was delivered. We don't keep photos or files.",
+          "WhatsApp and text (SMS) messages between you and your customers that go through the Cuadrix number: what was written, its translation, the time and whether it was delivered. If your customer sends a voice note, photo or file, we keep a private copy that only you and your team can see, and what was said in the voice note.",
           "If your customer agrees to get texts from Cuadrix: their number, the date and time they agreed and the page where they did it, as proof. If they text STOP, the date they asked us to stop.",
           "The messages you send us in Help, and our answers.",
           "If you use \"Report a problem\": your note, a picture of the screen at that moment, the app page and the kind of phone or computer. Only the Cuadrix team sees it, to fix the problem.",
@@ -194,8 +194,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Deepgram",
-        does: "Turns your voice into text",
-        gets: "Your voice recording for that one request and, if you use the translator at a visit, your voice and your customer's, in short pieces. It is not kept for training.",
+        does: "Turns voice into text and reads translated messages out loud",
+        gets: "Your voice recording for that one request; if you use the translator at a visit, your voice and your customer's, in short pieces; the voice notes your customers send you; and the text you ask to hear. It is not kept for training.",
       },
       {
         name: "Geoapify",
