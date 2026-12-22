@@ -217,9 +217,9 @@
   const PACKLIB = window.CuadrixPacks || { PACKS: [], MATERIALS: {}, TRADE_INFO: {}, runPack: () => ({ lines: [], summary: { es: "", en: "" } }) };
   for (const [k, m] of Object.entries(PACKLIB.MATERIALS)) if (!SERVICES[k]) SERVICES[k] = { es: m.es, en: m.en, price: m.cents / 100 };
   const PLANS = [
-    { id: "solo", name: "Solo", price: 29, users: { es: "1 usuario", en: "1 user" } },
-    { id: "cuadrilla", name: "Cuadrilla", price: 79, users: { es: "Hasta 5 usuarios", en: "Up to 5 users" } },
-    { id: "empresa", name: "Empresa", price: 159, users: { es: "Hasta 15 usuarios, luego $5 por usuario extra", en: "Up to 15 users, then $5 per extra user" } },
+    { id: "solo", name: "Solo", price: 39, users: { es: "1 usuario", en: "1 user" } },
+    { id: "cuadrilla", name: "Cuadrilla", price: 99, users: { es: "Hasta 5 usuarios", en: "Up to 5 users" } },
+    { id: "empresa", name: "Empresa", price: 199, users: { es: "Hasta 15 usuarios, luego $5 por usuario extra", en: "Up to 15 users, then $5 per extra user" } },
   ];
   const CUADRIX_FEE = 0.005; // 0.5% on card payments
   const cardFees = (total) => {

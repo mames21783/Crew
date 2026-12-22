@@ -1988,9 +1988,9 @@ await step("owner-sees-friend-joined", async () => {
   // Beto signs up under another name and phone, picks Empresa and pays 3 months (Stripe's part is faked here).
   const [biz] = await admin("businesses", { method: "POST", rest: true, body: { name: "Beto Builders TEST", phone: "(212) 555-0101" } });
   betoBusinessId = biz.id;
-  await admin("subscriptions", { method: "POST", rest: true, body: { business_id: betoBusinessId, plan: "empresa", status: "active", price_cents: 15900 } });
+  await admin("subscriptions", { method: "POST", rest: true, body: { business_id: betoBusinessId, plan: "empresa", status: "active", price_cents: 19900 } });
   for (const n of [1, 2, 3]) {
-    await admin("billing_payments", { method: "POST", rest: true, body: { stripe_invoice_id: `in_test_${run}_${n}`, business_id: betoBusinessId, plan: "empresa", amount_cents: 15900, paid_at: new Date().toISOString() } });
+    await admin("billing_payments", { method: "POST", rest: true, body: { stripe_invoice_id: `in_test_${run}_${n}`, business_id: betoBusinessId, plan: "empresa", amount_cents: 19900, paid_at: new Date().toISOString() } });
   }
 });
 await step("privacy", async () => { await go("/privacy"); });
@@ -2299,9 +2299,9 @@ if (FOUNDER_EMAIL) {
       if (rows[0]?.status === "counted") break;
     }
     if (rows[0]?.status !== "counted" || rows[0]?.paid_months !== 3) throw new Error(`referral not counted: ${JSON.stringify(rows)}`);
-    // One Empresa referral = 3 months of Empresa = $477.
+    // One Empresa referral = 3 months of Empresa = $597.
     const credits = await admin(`referral_credits?select=amount_cents&business_id=eq.${businessId}`, { rest: true });
-    if (credits.length !== 1 || credits[0].amount_cents !== 47700) throw new Error(`wrong credit: ${JSON.stringify(credits)}`);
+    if (credits.length !== 1 || credits[0].amount_cents !== 59700) throw new Error(`wrong credit: ${JSON.stringify(credits)}`);
     await go("/founder/referrals?status=counted");
     await see("paid 3 of 3 months");
   });
@@ -2309,7 +2309,7 @@ if (FOUNDER_EMAIL) {
     await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
     await go("/referrals");
     await see("Amigos que cuentan: 1");
-    await see("Crédito ganado: $477.00");
+    await see("Crédito ganado: $597.00");
     await see("¡Contó!");
   });
   await step("owner-sees-problem-fixed", async () => {
