@@ -26,7 +26,7 @@ The full plan (13 milestones, all three phases) is in the project's build plan d
 ### 1. Supabase (database and logins), free
 
 1. Go to supabase.com and sign up with your GitHub account.
-2. Click **New project**. Name it `cuadrix`, choose a strong database password (save it in your password manager), pick the region **East US**, and click **Create**.
+2. Click **New project**. Name it `cuadrix`, choose a strong database password (save it in your password manager), pick a region, and click **Create**. The app's server must run in the same part of the country as the database, or every screen waits on cross-country trips: `web/vercel.json` sets `regions` to `pdx1` (Oregon) because Cuadrix's databases are in **West US (Oregon)**. If you pick another region, change `regions` to match (East US = `iad1`).
 3. When it's ready, open **SQL Editor** → **New query**. Open `web/supabase/migrations/0001_foundation.sql` on GitHub, copy all of it, paste it in, and click **Run**. You should see "Success". Then do the same for each later file in that folder, in number order (`0002_estimates.sql`, and so on). Run each file once.
 4. Open **Authentication** → **Emails** → **Templates**. For both **Confirm signup** and **Magic Link**: set the subject to `Tu código de Cuadrix / Your Cuadrix code`, replace the message with the contents of `web/supabase/templates/login-code.html`, and save.
 5. Open **Project Settings** → **API Keys**. Keep this tab open: you need the **Project URL** and the **Publishable key** in the next step.
