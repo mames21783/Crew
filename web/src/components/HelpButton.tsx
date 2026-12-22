@@ -154,7 +154,7 @@ export function HelpButton({ t, lang, variant, serverVoice = false }: { t: Dict;
                   <a href={`https://wa.me/${intl}`} target="_blank" rel="noopener" className="btn-secondary">🟢 {t.helpWhatsappUs}</a>
                 </div>
               )}
-              {digits && <p className="text-center text-xs text-muted">{brand.name} · {brand.contactPhone}</p>}
+              {digits && <p className="text-center text-xs text-muted">{brand.name} · <a href={`tel:+${intl}`}>{brand.contactPhone}</a></p>}
             </div>
           ) : (
             <ReportForm t={t} lang={lang} serverVoice={serverVoice} onDone={close} />
