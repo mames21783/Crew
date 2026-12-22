@@ -35,8 +35,9 @@ const NAMES = { es: "Spanish", en: "English" } as const;
  * Translate one piece of speech. The language decides who spoke: the owner's
  * language is the owner, the other one is the customer. Null when Claude
  * couldn't do it (no key, busy); the caller still shows the words heard.
+ * With `into`, always translates to that language, whichever one was spoken.
  */
-export async function translateSpoken(businessId: string, text: string, ownerLang: "es" | "en"): Promise<SpokenLine | null> {
+export async function translateSpoken(businessId: string, text: string, ownerLang: "es" | "en", into?: "es" | "en"): Promise<SpokenLine | null> {
   const input = text.trim().slice(0, 3000);
   if (!input || !aiConfigured) return null;
   const otherLang = ownerLang === "es" ? "en" : "es";
@@ -50,7 +51,9 @@ export async function translateSpoken(businessId: string, text: string, ownerLan
       system: [{ type: "text", text: SPOKEN_SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{
         role: "user",
-        content: `If this is in ${NAMES[ownerLang]}, translate it to ${NAMES[otherLang]}. If it is in ${NAMES[otherLang]} (or anything else), translate it to ${NAMES[ownerLang]}.\n<speech>\n${input}\n</speech>`,
+        content: `${into
+          ? `Translate this to ${NAMES[into]}. Anything already in ${NAMES[into]} stays in ${NAMES[into]}.`
+          : `If this is in ${NAMES[ownerLang]}, translate it to ${NAMES[otherLang]}. If it is in ${NAMES[otherLang]} (or anything else), translate it to ${NAMES[ownerLang]}.`}\n<speech>\n${input}\n</speech>`,
       }],
     });
     await logAiUsage(businessId, "ai_translate", res.usage);

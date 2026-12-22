@@ -16,9 +16,11 @@ export async function startTranslatedCall(_prev: CallState, form: FormData): Pro
   if (await isDemoViewer()) return { problem: "demo", ringing: false };
   const db = adminClient();
   const customer = await getCustomer(String(form.get("$customer") ?? ""));
+  const you = String(form.get("$you") ?? "");
+  const ownerLang = you === "es" || you === "en" ? you : (await getT()).lang;
   if (!db || !customer || customer.archived) return { problem: "other", ringing: false };
   try {
-    const out = await startCall(db, { business, customer, userId: (await getViewer()).id, origin: await siteOrigin(), ownerLang: (await getT()).lang });
+    const out = await startCall(db, { business, customer, userId: (await getViewer()).id, origin: await siteOrigin(), ownerLang });
     return out.ok ? { problem: null, ringing: true } : { problem: out.problem, ringing: false };
   } catch (error) {
     console.error("startTranslatedCall failed", error);
