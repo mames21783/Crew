@@ -12,8 +12,19 @@ import { errorFingerprint, isNoise } from "@/lib/health-rules";
 export const founderWhatsapp = waPhone(clean(process.env.FOUNDER_WHATSAPP, "FOUNDER_WHATSAPP") || brand.contactPhone);
 
 /** The live app's address for links in messages sent outside a visit (crons, server errors). */
+export const LIVE_ORIGIN = "https://cuadrix.app";
+
+/**
+ * Vercel calls cron jobs on the single deployment's address (crew-abc123-....vercel.app),
+ * which is behind Vercel's login, so on the live site links always use cuadrix.app,
+ * never the address the request came in on. Previews and the local click-through
+ * keep their own address so their links stay clickable there.
+ */
 export function publicOrigin(fallback?: string): string {
-  return clean(process.env.SITE_URL, "SITE_URL") || fallback || "https://cuadrix.app";
+  const set = clean(process.env.SITE_URL, "SITE_URL");
+  if (set) return set.replace(/\/+$/, "");
+  if (process.env.VERCEL_ENV === "production") return LIVE_ORIGIN;
+  return fallback || LIVE_ORIGIN;
 }
 
 /**

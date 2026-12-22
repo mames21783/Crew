@@ -54,7 +54,7 @@ export function DemoSendGuard({ title, note, close }: { title: string; note: str
         <p className="text-lg font-bold">📲 {title}</p>
         <p className="mt-1 text-sm text-muted">{preview.channel}{preview.to ? ` · ${preview.to}` : ""}</p>
         {preview.body && (
-          <p className="mt-3 max-h-[45dvh] overflow-y-auto rounded-2xl bg-[#e7ffdb] px-4 py-3 text-[15px] whitespace-pre-wrap">{preview.body}</p>
+          <p className="mt-3 max-h-[45dvh] overflow-y-auto rounded-2xl bg-[#e7ffdb] px-4 py-3 text-[15px] whitespace-pre-wrap wrap-anywhere">{preview.body}</p>
         )}
         <p className="mt-3 text-sm text-gray-700">{note}</p>
         <button type="button" onClick={() => setPreview(null)}

@@ -928,6 +928,9 @@ await step("auto-reminders-switch-on-and-preview", async () => {
   await page.getByTestId("reminder-next").waitFor();
   await see("¿pudo ver el presupuesto");
   await see("vamos mañana a las 9:00");
+  // Long links in the preview wrap: the page is never wider than the phone.
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (wide > 1) throw new Error(`page is ${wide}px wider than the phone`);
 });
 
 await step("auto-reminders-morning-run-sends-once", async () => {

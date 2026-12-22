@@ -24,6 +24,8 @@ body {
   background: var(--color-page);
   color: var(--color-ink);
   line-height: 1.4;
+  /* Long links (https://cuadrix.app/e/...) wrap instead of making the page wider than the phone. */
+  overflow-wrap: break-word;
 }
 
 /* Shared styles, so every screen looks the same. */
