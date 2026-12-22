@@ -7,6 +7,7 @@ import { MATERIALS, PACKS, getPack, runPack } from "./index.ts";
 import type { MaterialKind, PriceBook, Settings, Values } from "./types.ts";
 import { customLabel, type CustomItem } from "../custom-items.ts";
 import { builtInLine } from "../estimate-rows.ts";
+import { STANDARD_NOTE, emptyTitle, promisesEstimateLater } from "../estimate-words.ts";
 
 export type DraftCalculator = { pack: string; values: { field: string; value: string }[] };
 export type DraftExtraLine = {
@@ -137,10 +138,13 @@ export function draftToRows(
     });
   }
 
+  const title = clip(draft.title, 160);
+  const message = clip(draft.message, 2000);
   return {
     rows,
-    title: clip(draft.title, 160),
-    message: clip(draft.message, 2000),
+    // Left empty, saving names the estimate after its main work.
+    title: emptyTitle(title) ? "" : title,
+    message: promisesEstimateLater(message) ? STANDARD_NOTE[appLang] : message,
     toConfirm: draft.to_confirm.map((s) => clip(s, 200)).filter(Boolean).slice(0, 5),
     summaries,
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
@@ -158,6 +158,7 @@ export function EstimateForm({
   const [translatingNow, startTranslate] = useTransition();
   const [translateNote, setTranslateNote] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const drafted = useRef({ title: "", message: "" });
   // Building again replaces what the last build added (and lines from the same calculators),
   // so changing the description and tapping Build again doesn't list the work twice.
   const applyDraft = (d: DraftResult) => {
@@ -169,8 +170,12 @@ export function EstimateForm({
       const next = placeRows(all, added, (r) => Boolean(r.fromDraft) || same(r));
       return next.length ? next : [emptyRow()];
     });
-    if (!title.trim() && d.title) setTitle(d.title);
-    if (!message.trim() && d.message) setMessage(d.message);
+    // The last build's title and note are replaced too, unless the owner changed them.
+    const last = drafted.current;
+    const replaces = (now: string, before: string) => !now.trim() || now === before;
+    if (replaces(title, last.title)) setTitle(d.title);
+    if (replaces(message, last.message)) setMessage(d.message);
+    drafted.current = { title: d.title, message: d.message };
   };
 
   // English customers: lines written only in Spanish, or a message to put in English.
