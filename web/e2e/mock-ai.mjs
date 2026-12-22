@@ -13,6 +13,11 @@ function reply(body) {
     const english = /\b(I|the|want|and)\b/.test(speech);
     return { language: english ? "en" : "es", translation: `${english ? "[ES]" : "[EN]"} ${speech}` };
   }
+  if (system.includes("You are a live interpreter on a phone call")) {
+    const content = String(body.messages[0].content);
+    const speech = (content.match(/<speech>\n([\s\S]*)\n<\/speech>/) ?? [, ""])[1];
+    return `${content.includes("Translate it to Spanish") ? "[ES]" : "[EN]"} ${speech}`;
+  }
   if (system.includes("You read the transcript of a site visit")) {
     return {
       asked: ["Sala en gris claro TEST", "Molduras en blanco TEST"],
@@ -90,12 +95,25 @@ http.createServer((req, res) => {
   req.on("end", () => {
     const body = raw ? JSON.parse(raw) : {};
     const out = reply(body);
-    const text = out === null ? "ok" : JSON.stringify(out);
+    const text = out === null ? "ok" : typeof out === "string" ? out : JSON.stringify(out);
+    const usage = { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+    if (body.stream) {
+      // Word by word, like the real one.
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const event = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+      event("message_start", { message: { id: "msg_mock", type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, stop_sequence: null, usage } });
+      event("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+      for (const word of text.match(/\S+\s*/g) ?? []) event("content_block_delta", { index: 0, delta: { type: "text_delta", text: word } });
+      event("content_block_stop", { index: 0 });
+      event("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 50 } });
+      event("message_stop", {});
+      return res.end();
+    }
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({
       id: "msg_mock", type: "message", role: "assistant", model: body.model ?? "mock",
       content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null,
-      usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+      usage,
     }));
   });
 }).listen(port, "127.0.0.1", () => console.log(`mock AI on http://127.0.0.1:${port}`));
@@ -128,6 +146,14 @@ http.createServer((req, res) => {
       const sid = `SM${Date.now().toString(16)}${sent.length}`;
       sent.push({ sid, ...form });
       return json(201, { sid, status: "queued" });
+    }
+    // Phone calls: POST /Calls.json starts one, POST /Calls/CA….json changes one. GET /sent lists both.
+    const callPath = req.method === "POST" && req.url.match(/\/Calls(?:\/(CA\w+))?\.json$/);
+    if (callPath) {
+      const form = Object.fromEntries(new URLSearchParams(raw));
+      const sid = callPath[1] ?? `CA${Date.now().toString(16)}${sent.length}`;
+      sent.push({ sid, call: callPath[1] ? "change" : "start", ...form });
+      return json(callPath[1] ? 200 : 201, { sid, status: "queued" });
     }
     json(404, { message: "not mocked" });
   });
