@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { DraftResult } from "@/lib/packs/draft";
+import { NOTHING_SAID, type Said } from "@/lib/estimate-drafts";
 import { useDictation } from "@/components/useDictation";
 import { draftEstimate } from "./ai-actions";
 
@@ -14,6 +15,9 @@ export function AiDraft({
   hasCustomer,
   onResult,
   seed,
+  start = NOTHING_SAID,
+  onChange,
+  onBusy,
 }: {
   t: Dict;
   lang: Lang;
@@ -24,14 +28,20 @@ export function AiDraft({
   onResult: (r: DraftResult) => void;
   /** Text handed over from the conversation translator; replaces what's in the box. */
   seed?: { text: string; n: number };
+  /** What was in the box, assumed and asked when the owner left without saving. */
+  start?: Said;
+  /** Every change to those, so they are kept with the unfinished estimate. */
+  onChange?: (said: Said) => void;
+  /** Listening, writing down or building. */
+  onBusy?: (busy: boolean) => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(start.text);
   const [speechLang, setSpeechLang] = useState<Lang>(lang);
   const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [assumptions, setAssumptions] = useState<string[]>([]);
-  const [question, setQuestion] = useState("");
+  const [assumptions, setAssumptions] = useState<string[]>(start.assumptions);
+  const [question, setQuestion] = useState(start.question);
   // One question per estimate at most: once it's been asked, building again never asks another.
-  const asked = useRef("");
+  const asked = useRef(start.asked);
   const [pending, startTransition] = useTransition();
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -83,6 +93,8 @@ export function AiDraft({
   };
 
   const busy = listening || transcribing;
+  useEffect(() => onChange?.({ text, assumptions, question, asked: asked.current }), [text, assumptions, question, onChange]);
+  useEffect(() => onBusy?.(busy || pending), [busy, pending, onBusy]);
 
   return (
     <section id="ai-draft" className="card space-y-3 border-brand/40 bg-brand-light/40">

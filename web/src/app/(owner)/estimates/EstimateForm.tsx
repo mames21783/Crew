@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import type { EstimateWithItems } from "@/lib/data";
@@ -22,11 +21,13 @@ import { Conversation } from "./Conversation";
 import type { ConversationSummary } from "@/lib/conversation";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
+import { clearDraft, conversationKey, draftStore, dropDraft, keepDraft, NOTHING_SAID, savedRedirect, workIn, type EstimateDraft } from "@/lib/estimate-drafts";
+import { LeaveEstimate } from "./KeptEstimate";
 import { asWholeLine, lineMath, unitOf } from "@/lib/line-units";
 import { builtInLine, isEmptyRow, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
-type Row = ItemInput & { key: number; pack?: string; fromDraft?: boolean };
+export type Row = ItemInput & { key: number; pack?: string; fromDraft?: boolean };
 type CustomerOption = { id: string; name: string; language: "en" | "es"; tax?: TaxHint | null };
 
 // Rows added on the phone get keys from this counter. The first rows use fixed
@@ -42,7 +43,9 @@ const emptyRow = (key = nextKey++): Row => ({
   price: "",
 });
 
-function startingRows(state: FormState, estimate?: EstimateWithItems): Row[] {
+function startingRows(state: FormState, estimate?: EstimateWithItems, kept?: Row[]): Row[] {
+  // Fixed keys again: the kept ones could match new rows added after a reload.
+  if (kept?.length) return kept.map((r, n) => ({ ...r, key: -(n + 1) }));
   if (state.values?.$items) {
     try {
       const saved = JSON.parse(state.values.$items) as ItemInput[];
@@ -76,6 +79,9 @@ export function EstimateForm({
   cancelHref,
   serverVoice = false,
   note,
+  businessId,
+  draftId,
+  kept,
 }: {
   t: Dict;
   lang: Lang;
@@ -94,25 +100,52 @@ export function EstimateForm({
   serverVoice?: boolean;
   /** Shown at the top, e.g. that the customer already has this estimate. */
   note?: string;
+  businessId: string;
+  /** Where this estimate is kept on the phone while it isn't saved. */
+  draftId?: string;
+  /** What the owner had filled in before leaving without saving. */
+  kept?: EstimateDraft<Row>;
 }) {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
-  const [rows, setRows] = useState<Row[]>(() => startingRows(state, estimate));
+  const k = kept?.form;
+  // Once it's saved or thrown away, nothing may write the phone's copy again.
+  const closed = useRef(false);
+  const forget = () => {
+    closed.current = true;
+    if (draftId) dropDraft(draftStore(), businessId, draftId);
+  };
+  const [state, formAction, pending] = useActionState<FormState, FormData>(async (prev, data) => {
+    try {
+      return await action(prev, data);
+    } catch (e) {
+      // A saved estimate answers by moving to its own page. Anything else (no signal, signed out) keeps the copy.
+      if (savedRedirect(e)) forget();
+      throw e;
+    }
+  }, {});
+  const [rows, setRows] = useState<Row[]>(() => startingRows(state, estimate, k?.rows));
   const hintFor = (id: string) => customers.find((c) => c.id === id)?.tax ?? null;
   // A new estimate starts with the sales tax for the customer's area; the owner can change it.
   const [tax, setTax] = useState(() => {
+    if (k) return k.tax;
     if (state.values?.tax_percent !== undefined) return state.values.tax_percent;
     if (estimate) return estimate.tax_percent ? String(estimate.tax_percent) : "";
     const hint = hintFor(customerId ?? "");
     return hint ? String(hint.rate) : "";
   });
-  const [taxTouched, setTaxTouched] = useState(Boolean(estimate || state.values));
+  const [taxTouched, setTaxTouched] = useState(k?.taxTouched ?? Boolean(estimate || state.values));
   const [discountKind, setDiscountKind] = useState<"percent" | "amount">(
-    (state.values?.discount_kind as "percent" | "amount" | undefined) ?? estimate?.discount_kind ?? "percent",
+    k?.discountKind ?? (state.values?.discount_kind as "percent" | "amount" | undefined) ?? estimate?.discount_kind ?? "percent",
   );
   const [discount, setDiscount] = useState(
-    state.values?.discount_value ?? (estimate && estimate.discount_value ? String(estimate.discount_value) : ""),
+    k?.discount ?? state.values?.discount_value ?? (estimate && estimate.discount_value ? String(estimate.discount_value) : ""),
   );
-  const v: Record<string, string> = state.values ?? {
+  const v: Record<string, string> = state.values ?? (k && {
+    customer_id: customers.some((c) => c.id === k.customer_id) ? k.customer_id : "",
+    title: k.title,
+    message: k.message,
+    notes: k.notes,
+    valid_until: k.valid_until,
+  }) ?? {
     customer_id: estimate?.customer_id ?? customerId ?? "",
     title: estimate?.title ?? "",
     message: estimate?.message ?? "",
@@ -132,7 +165,7 @@ export function EstimateForm({
   const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id ?? "");
   const customerLang = customers.find((c) => c.id === selectedCustomer)?.language ?? "en";
   // The job's ZIP typed here, for a customer whose address has none.
-  const [jobZip, setJobZip] = useState("");
+  const [jobZip, setJobZip] = useState(k?.jobZip ?? "");
   const taxHint = hintFor(selectedCustomer) ?? taxForAddress(jobZip);
   const chooseCustomer = (id: string) => {
     setSelectedCustomer(id);
@@ -150,6 +183,11 @@ export function EstimateForm({
   };
   const [title, setTitle] = useState(v.title ?? "");
   const [notes, setNotes] = useState(v.notes ?? "");
+  const [validUntil, setValidUntil] = useState(v.valid_until ?? "");
+  const [said, setSaid] = useState(k?.said ?? NOTHING_SAID);
+  // Talking or building right now, or a conversation with the customer that isn't used yet.
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [talked, setTalked] = useState(false);
   const [seed, setSeed] = useState<{ text: string; n: number } | undefined>();
   // The translator's list goes in the private notes (only the owner sees them),
   // and the job description goes to the voice box to build the estimate.
@@ -166,7 +204,7 @@ export function EstimateForm({
   const [translatingNow, startTranslate] = useTransition();
   const [translateNote, setTranslateNote] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const drafted = useRef({ title: "", message: "" });
+  const drafted = useRef(k?.drafted ?? { title: "", message: "" });
   // Building again replaces what the last build added (and lines from the same calculators),
   // so changing the description and tapping Build again doesn't list the work twice.
   const applyDraft = (d: DraftResult) => {
@@ -271,6 +309,33 @@ export function EstimateForm({
   const priced = priceRows(rows);
   const sum = totals(priced, taxNumber(tax), { kind: discountKind, value: toNumber(discount) });
 
+  // Everything filled in is kept on the phone as it changes, until it's saved or thrown away.
+  const filled = {
+    customer_id: selectedCustomer, title, rows, discountKind, discount, tax, taxTouched, jobZip,
+    valid_until: validUntil, message, notes, said,
+  };
+  const [untouched] = useState(() => workIn({
+    customer_id: estimate?.customer_id ?? "", title: estimate?.title ?? "", rows: startingRows({}, estimate),
+    discountKind: estimate?.discount_kind ?? "percent", discount: estimate?.discount_value ? String(estimate.discount_value) : "",
+    tax: estimate?.tax_percent ? String(estimate.tax_percent) : "", taxTouched: false, jobZip: "",
+    valid_until: estimate?.valid_until ?? "", message: estimate?.message ?? "", notes: estimate?.notes ?? "", said: NOTHING_SAID,
+  }, Boolean(estimate)));
+  const unsaved = voiceBusy || talked || workIn(filled, Boolean(estimate)) !== untouched;
+  const [onPhone, setOnPhone] = useState(false);
+  useEffect(() => {
+    if (!draftId || closed.current) return;
+    const store = draftStore();
+    if (!unsaved) {
+      clearDraft(store, businessId, draftId);
+      return;
+    }
+    setOnPhone(keepDraft(store, businessId, {
+      v: 1, id: draftId, editing: Boolean(estimate), number: estimate?.number, at: Date.now(),
+      customerName: customers.find((c) => c.id === selectedCustomer)?.name ?? "", totalCents: sum.total, form: { ...filled, drafted: drafted.current },
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filled is made of the values listed here
+  }, [draftId, businessId, unsaved, selectedCustomer, title, rows, discountKind, discount, tax, taxTouched, jobZip, validUntil, message, notes, said]);
+
   // "Say what to change": the lines can change while the owner's words are being read, so use the newest ones.
   const now = { rows, title, discountKind, discount, tax, taxTouched };
   const latest = useRef(now);
@@ -351,8 +416,10 @@ export function EstimateForm({
 
       {!estimate && (
         <>
-          <Conversation t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} onUse={takeConversation} />
-          <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} seed={seed} />
+          <Conversation t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} onUse={takeConversation}
+            store={draftId ? conversationKey(businessId, draftId) : undefined} keep onChange={setTalked} />
+          <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} seed={seed}
+            start={k?.said} onChange={setSaid} onBusy={setVoiceBusy} />
         </>
       )}
 
@@ -546,7 +613,7 @@ export function EstimateForm({
         <div>
           <label htmlFor="valid_until" className="field-label">{t.validUntil}</label>
           <input id="valid_until" name="valid_until" type="date" className="field-input"
-            defaultValue={v.valid_until} aria-invalid={bad.valid_until} />
+            value={validUntil} onChange={(e) => setValidUntil(e.target.value)} aria-invalid={bad.valid_until} />
         </div>
       </div>
       {selectedCustomer && (
@@ -621,8 +688,9 @@ export function EstimateForm({
             : state.error === "estimateInvoiced" ? t.estimateInvoiced : t.errorGeneric}
         </p>
       )}
+      {unsaved && onPhone && <p className="text-center text-xs text-gray-500" data-testid="kept-on-phone">✓ {t.keptAuto}</p>}
       <div className="grid grid-cols-2 gap-3 pt-2">
-        <Link href={cancelHref} className="btn-secondary">{t.cancel}</Link>
+        <LeaveEstimate t={t} on={unsaved && !pending} kept={onPhone} editing={Boolean(estimate)} cancelHref={cancelHref} onDrop={forget} />
         <button className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
       </div>
     </form>
