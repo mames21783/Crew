@@ -31,6 +31,9 @@ function reply(body) {
     return { name: again ? "" : "Marta Voz TEST", phone: again ? "9145550177" : "9145550166", address: again ? "" : "12 Main", email: "", language: again ? "" : "es", source: again ? "" : "facebook", notes: "" };
   }
   if (system.includes("You change an estimate the way its owner asks")) {
+    // Answering what the app just asked for: only that line's price.
+    const asked = String(body.messages[0].content).match(/The app just asked for: the price of line (\d+)/);
+    if (asked) return { lines: [{ action: "update", line: Number(asked[1]), own_item: null, kind: null, es: null, en: null, quantity: null, unit_price_dollars: 450 }], title: null, discount: null, tax_percent: null, unclear: "" };
     const none = { own_item: null, kind: null, es: null, en: null, quantity: null, unit_price_dollars: null };
     return {
       lines: [

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyLineChanges, cleanHeard, customerReadback, spokenPhone, type HeardCustomer, type LineChange, type LineRow } from "./voice-forms.ts";
+import { applyLineChanges, cleanHeard, customerReadback, customerSaid, spokenPhone, type HeardCustomer, type LineChange, type LineRow } from "./voice-forms.ts";
 
 const heard = (more: Partial<HeardCustomer> = {}): HeardCustomer => ({ name: "", phone: "", address: "", email: "", language: "", source: "", notes: "", ...more });
 
@@ -56,4 +56,12 @@ test("taking off the last line leaves an empty one to write on", () => {
   const r = applyLineChanges([rows[0]], [1], [change({ action: "remove", line: 1 })], o);
   assert.equal(r.rows.length, 1);
   assert.equal(r.rows[0].description, "");
+});
+
+test("the customer is found by the name said, never guessed between two", () => {
+  const list = [{ name: "Ana López" }, { name: "Ana López Ruiz" }, { name: "John Smith" }, { name: "Mary Smith" }];
+  assert.equal(customerSaid("es para John", list)?.name, "John Smith");
+  assert.equal(customerSaid("Ana Lopez.", list)?.name, "Ana López");
+  assert.equal(customerSaid("Smith", list), null);
+  assert.equal(customerSaid("Pedro", list), null);
 });

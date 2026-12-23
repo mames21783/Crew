@@ -42,7 +42,7 @@ async function admin(pathname, { method = "GET", body, rest = false } = {}) {
 
 // A fake microphone (it beeps), for the customer translator.
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
-const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
+const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: Number(process.env.SHOT_SCALE) || 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
 // `page` is the phone. The laptop steps swap in a laptop-size page for a while.
 let page = await ctx.newPage();
 let problems = [];
@@ -64,14 +64,19 @@ page.on("console", (m) => {
 page.on("response", (r) => { if (r.status() >= 500) problems.push(`HTTP ${r.status()} ${r.url()}`); });
 }
 
-async function shot(name) {
+/** `screen`: only what the owner sees at that moment, not the whole page. */
+async function shot(name, screen = false) {
   shotNo += 1;
   const file = path.join(OUT, `${String(shotNo).padStart(2, "0")}-${name}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  await page.screenshot({ path: file, fullPage: !screen });
   return file;
 }
 
+/** E2E_ONLY="sign-in|onboarding|add-customer|my-step" runs just the steps whose name matches. */
+const ONLY = process.env.E2E_ONLY ? new RegExp(process.env.E2E_ONLY) : null;
+
 async function step(name, fn) {
+  if (ONLY && !ONLY.test(name)) return;
   problems = [];
   let error = null;
   try { await fn(); } catch (e) { error = e.message.split("\n").slice(0, process.env.E2E_VERBOSE ? 12 : 1).join("\n      "); }
@@ -756,6 +761,114 @@ await step("change-estimate-by-voice", async () => {
   const [after] = await admin(`estimates?select=total_cents&id=eq.${id}`, { rest: true });
   if (after.total_cents !== 90000) throw new Error(`total ${after.total_cents}`);
   await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
+});
+
+/** The box is the one highlighted, and it can really be seen: not behind the top bar, the tabs or the card. */
+const takenTo = async (id) => {
+  await page.locator(`[id="${id}"][data-missing="now"]`).waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${id} isn't highlighted`); });
+  // Once the page has stopped moving.
+  await page.evaluate(() => new Promise((done) => {
+    let y = -1, still = 0;
+    const look = () => {
+      still = window.scrollY === y ? still + 1 : 0;
+      y = window.scrollY;
+      if (still >= 4) done(); else setTimeout(look, 60);
+    };
+    look();
+  }));
+  await page.waitForFunction((i) => {
+    const b = document.getElementById(i);
+    const r = b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }, id, { timeout: 5000 }).catch(() => { throw new Error(`${id} is highlighted but can't be seen`); });
+};
+
+// Michael, Dec 22: a long estimate said only "This is required" and he had to look for what.
+await step("save-goes-to-what-is-missing", async () => {
+  await go("/estimates/new");
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  const guide = page.getByTestId("missing-guide");
+  const d = page.locator('[id^="d-"]');
+  const p = page.locator('input[id^="p-"]');
+  for (let n = 0; n < 9; n++) {
+    if (n) await tap(/Agregar otra línea/);
+    await d.nth(n).fill(`Trabajo ${n + 1} TEST`);
+    if (![2, 6].includes(n)) await p.nth(n).fill("100");
+  }
+  const third = await p.nth(2).getAttribute("id");
+  const seventh = await p.nth(6).getAttribute("id");
+  await page.fill("#notes", "x");
+  await page.locator('button:text-is("Guardar")').last().click();
+  // In English too.
+  await page.getByRole("button", { name: "EN", exact: true }).first().click();
+  await see("Add another line");
+  await page.locator('button:text-is("Save")').last().click();
+  await guide.getByText("Choose the customer").waitFor();
+  await takenTo("customer_id");
+  await shot("missing-customer-english", true);
+  await page.getByRole("button", { name: "ES", exact: true }).first().click();
+  await see("Agregar otra línea");
+  await page.locator('button:text-is("Guardar")').last().click();
+  // Three things: the customer first, then on to each price by itself.
+  await guide.getByText("Quedan 3 cosas").waitFor();
+  await guide.getByText("Falta escoger el cliente").waitFor();
+  await said(page, "Falta escoger el cliente");
+  await takenTo("customer_id");
+  await shot("missing-customer", true);
+  await page.selectOption("#customer_id", customerB);
+  await guide.getByText("Falta el precio de «Trabajo 3 TEST»").waitFor();
+  await takenTo(third);
+  await shot("missing-price", true);
+  // Said out loud: goes on that line only, is said back, and the next one comes.
+  await sayIt(guide);
+  await said(page, "Trabajo 3 TEST: precio 450 dólares");
+  await said(page, "Falta el precio de «Trabajo 7 TEST»");
+  if ((await p.nth(2).inputValue()) !== "450.00" || (await p.nth(6).inputValue()) !== "") throw new Error("the price went to the wrong line");
+  await takenTo(seventh);
+  // Typed: leaving the box is enough, and Save is right there.
+  await p.nth(6).fill("80");
+  await p.nth(6).blur();
+  await guide.getByText("Ya está todo").waitFor();
+  await shot("missing-all-set", true);
+  if (await page.locator("[data-missing]").count()) throw new Error("something is still highlighted");
+  await guide.getByRole("button", { name: "Guardar" }).click();
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await admin(`estimates?id=eq.${page.url().split("/").pop()}`, { method: "DELETE", rest: true });
+});
+
+await step("other-forms-name-what-is-missing", async () => {
+  const guide = page.getByTestId("missing-guide");
+  const save = () => page.locator('button:text-is("Guardar")').last().click();
+  await go("/customers/new");
+  await page.fill("#email", "no-es-correo");
+  await save();
+  await guide.getByText("Falta esto: Nombre").waitFor();
+  await takenTo("name");
+  await shot("missing-customer-name", true);
+  await page.fill("#name", "Borrar TEST");
+  await page.locator("#name").blur();
+  await guide.getByText(/Revisa esto: /).waitFor();
+  await takenTo("email");
+  await page.fill("#email", "ok@cuadrix-test.local");
+  await page.locator("#email").blur();
+  await guide.getByText("Ya está todo").waitFor();
+  // A job, with its name said out loud.
+  await go("/schedule/new");
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  await page.fill("#day", "");
+  await save();
+  await guide.getByText("Quedan 2 cosas").waitFor();
+  await takenTo("title");
+  await sayIt(guide);
+  await takenTo("day");
+  if (!(await page.inputValue("#title"))) throw new Error("the words aren't in the box");
+  await shot("missing-job-day", true);
+  // An agreement with a blank left in it.
+  await go(`/documents/new?kind=agreement&customer=${customerB}`);
+  await page.fill("#body", "Total: [total]");
+  await page.locator("form button.btn-primary").last().click();
+  await guide.getByText(/corchetes/).waitFor();
+  await takenTo("body");
 });
 
 // Too few details for the voice draft, then the owner types the lines: the customer must still get

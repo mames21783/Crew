@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
-import { speakAloud, unlockAloud } from "@/lib/aloud";
-import { canSpeak, micAllowed, playOutLoud } from "@/lib/device-voice";
+import { unlockAloud } from "@/lib/aloud";
+import { canSpeak } from "@/lib/device-voice";
 import { useDictation } from "./useDictation";
+import { useSayAll } from "./useSayAll";
 
 /** What the app understood: said out loud and shown, one sentence each. */
 export type VoiceAnswer = { ok: boolean; said: string[] };
@@ -29,37 +30,8 @@ export function VoiceCommand({ t, lang, serverVoice, title, help, onWords, onUnd
   const [heard, setHeard] = useState("");
   const [pending, startTransition] = useTransition();
   const words = useRef("");
-  const cut = useRef<(() => void) | null>(null);
+  const { sayAll, hush } = useSayAll(lang, serverVoice);
 
-  const hush = () => {
-    const c = cut.current;
-    cut.current = null;
-    c?.();
-  };
-  useEffect(() => () => {
-    const c = cut.current;
-    cut.current = null;
-    c?.();
-    micAllowed();
-  }, []);
-
-  const sayAll = (sentences: string[]) => {
-    hush();
-    if (!serverVoice && !canSpeak()) return;
-    playOutLoud();
-    let n = 0;
-    const next = () => {
-      if (n > 0 && !cut.current) return; // stopped
-      if (n >= sentences.length) {
-        cut.current = null;
-        micAllowed();
-        return;
-      }
-      const s = sentences[n++];
-      cut.current = speakAloud(s, lang, serverVoice, next);
-    };
-    next();
-  };
   const reply = (a: VoiceAnswer) => {
     setAnswer(a);
     sayAll(a.said);

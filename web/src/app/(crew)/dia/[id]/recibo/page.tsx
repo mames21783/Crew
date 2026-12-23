@@ -10,7 +10,7 @@ import { crewSaveExpense, crewScanReceipt } from "../../actions";
 /** A crew member files a store receipt on their job. */
 export default async function CrewReceiptPage({ params }: PageProps<"/dia/[id]/recibo">) {
   const { id } = await params;
-  const { t } = await getT();
+  const { t, lang } = await getT();
   const job = await crewJob(id);
   if (!job) notFound();
   return (
@@ -19,7 +19,7 @@ export default async function CrewReceiptPage({ params }: PageProps<"/dia/[id]/r
         <ChevronLeftIcon className="h-5 w-5" /> {t.back}
       </Link>
       <h1 className="px-4 text-2xl font-bold tracking-tight">{t.receiptSnap} · {job.title}</h1>
-      <ExpenseForm t={t} scan={crewScanReceipt} save={crewSaveExpense} jobId={job.id} today={todayIso()} cancelHref={`/dia/${job.id}`} />
+      <ExpenseForm t={t} lang={lang} scan={crewScanReceipt} save={crewSaveExpense} jobId={job.id} today={todayIso()} cancelHref={`/dia/${job.id}`} />
     </main>
   );
 }
