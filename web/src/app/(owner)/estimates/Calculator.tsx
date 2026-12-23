@@ -178,6 +178,7 @@ export function Calculator({ t, lang, prices, settings, trades, customItems = []
       ) : (
         <>
           <p className="rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark" aria-live="polite">{result.lines.length > 0 ? result.summary[lang] : t.customCalcTitle}</p>
+          {result.assumed?.map((a) => <p key={a.en} className="text-xs text-muted">{a[lang]}</p>)}
           <ul className="divide-y divide-line" aria-live="polite">
             {lines.map((l) => (
               <li key={l.key + l.why.en} className="flex gap-2 py-2 text-sm">

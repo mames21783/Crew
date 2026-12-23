@@ -79,6 +79,14 @@ async function step(name, fn) {
   const body = await page.innerText("body").catch(() => "");
   if (expectNotFound) { expectNotFound = false; problems = problems.filter((p) => !p.includes("404")); }
   else if (/Application error|Internal Server Error|This page could not be found|Something went wrong|Algo salió mal/i.test(body)) problems.push("error page shown");
+  // Nothing may stick out past the side of the phone: iPhones then shrink the page and leave a strip.
+  const wide = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    if (w > 500 || document.documentElement.scrollWidth <= w) return "";
+    const out = [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > w + 1).at(-1);
+    return `${document.documentElement.scrollWidth} > ${w}: ${out?.outerHTML.slice(0, 120) ?? ""}`;
+  }).catch(() => "");
+  if (wide) problems.push(`page wider than the phone: ${wide}`);
   const file = await shot(name).catch(() => "");
   const ok = !error && problems.length === 0;
   results.push({ name, ok, error, problems: [...problems], url: page.url(), file });
@@ -402,6 +410,9 @@ await step("voice-estimate-ai-draft", async () => {
   await page.fill("#ai-text", "pintar dos cuartos de 12 por 14, mover muebles 150");
   await tap(/Armar estimado/);
   await see("Listo");
+  // It says what it decided and asks nothing.
+  await see("Dos manos de pintura");
+  if (await page.getByTestId("ai-question").count()) throw new Error("asked a question it didn't need");
   await page.fill("#title", "Pintura interior TEST");
   // Every line needs a price before saving.
   const prices = page.locator('input[id^="p-"]');
@@ -417,6 +428,33 @@ await step("voice-estimate-ai-draft", async () => {
   await see("Pintura interior TEST");
 });
 
+// Sizes with no price, one question at most, and warnings that go away once fixed.
+await step("line-price-units", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  await page.fill("#ai-text", "MOLDURAS TEST 80 pies, y el techo a 2 dólares el pie");
+  await tap(/Armar estimado/);
+  await see("¿Cuántos cuartos?");
+  const text = (i) => page.locator('[id^="d-"]').nth(i).inputValue();
+  const box = (id, i) => page.locator(`input[id^="${id}-"]`).nth(i);
+  // No price yet: the size is in the text and one price covers it.
+  if ((await text(0)) !== "Pintar molduras (80 pies lineales)" || (await box("q", 0).inputValue()) !== "1") throw new Error(`trim: ${await text(0)}`);
+  await see("200 pies² × $2.00 = $400.00");
+  await see("Precio por pie²");
+  await shot("line-price-units");
+  await tap(/Guardar$/);
+  await see("Falta el precio");
+  await box("p", 0).fill("250");
+  if ((await page.innerText("body")).includes("Falta el precio")) throw new Error("the warning stayed after the price was typed");
+  // The ceiling as one price: same total.
+  await tap(/Poner un solo precio/);
+  if ((await text(1)) !== "Pintar techo (200 pies²)" || (await box("p", 1).inputValue()) !== "400.00") throw new Error(`ceiling: ${await text(1)}`);
+  // Building again keeps the typed price and never asks a second question.
+  await tap(/Armar estimado/);
+  await see("Listo");
+  if (await page.getByTestId("ai-question").count()) throw new Error("asked again");
+  if ((await box("p", 0).inputValue()) !== "250") throw new Error("the typed price was lost");
+});
+
 await step("manual-estimate", async () => {
   // The customer is picked by hand, not opened from their page.
   await go("/estimates/new");
@@ -428,7 +466,7 @@ await step("manual-estimate", async () => {
   await page.selectOption("#customer_id", customerB);
   await page.locator('select[id^="k-"]').first().selectOption("material");
   await tap(/^Guardar$/);
-  await see("Revisa el precio");
+  await see("Falta el precio");
   if ((await page.inputValue("#customer_id")) !== customerB) throw new Error("the customer was cleared after a missing price");
   if ((await page.locator('select[id^="k-"]').first().inputValue()) !== "material") throw new Error("the line's kind changed after a missing price");
   await page.locator('input[id^="p-"]').first().fill("800");
@@ -507,7 +545,7 @@ await step("vague-draft-still-reads-right", async () => {
   await go(`/estimates/new?customer=${customerA}`);
   await page.fill("#ai-text", "un estimado VAGO TEST");
   await tap(/Armar estimado/);
-  await see("Listo");
+  await see("¿Qué trabajo es?");
   if (await page.inputValue("#title")) throw new Error("placeholder title kept");
   await page.locator('[id^="d-"]').first().fill("Pintura interior (por pie²)");
   await page.locator('[id^="c-"]').first().fill("Interior painting (per sq ft)");

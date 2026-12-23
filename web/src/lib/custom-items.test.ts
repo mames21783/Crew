@@ -32,7 +32,7 @@ test("an own item becomes a calculator line with the owner's price", () => {
 test("the voice draft uses own items by id, with the owner's price", () => {
   const items = readCustomItems([{ id: "x", pack: "painting", name: "Caulk", unit: "tube", kind: "material", cents: 899 }]);
   const r = draftToRows(
-    { title: "t", calculators: [], extra_lines: [], custom_items: [{ id: "x", quantity: 4 }, { id: "nope", quantity: 1 }], to_confirm: [], message: "" },
+    { title: "t", calculators: [], extra_lines: [], custom_items: [{ id: "x", quantity: 4 }, { id: "nope", quantity: 1 }], assumptions: [], question: "", message: "" },
     "en", {}, {}, "4 tubes of caulk", items,
   );
   assert.equal(r.rows.length, 1);

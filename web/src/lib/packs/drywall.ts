@@ -1,4 +1,4 @@
-import { fmt, lines, round2, type Pack } from "./types.ts";
+import { ceilingGuess, ceilingOf, fmt, lines, round2, type Pack } from "./types.ts";
 
 export const drywall: Pack = {
   id: "drywall",
@@ -31,12 +31,13 @@ export const drywall: Pack = {
     { id: "doors", type: "number", value: 1, es: "Puertas", en: "Doors" },
     { id: "windows", type: "number", value: 1, es: "Ventanas", en: "Windows" },
     { id: "rooms", type: "number", value: 1, es: "Cuántos cuartos iguales", en: "How many identical rooms" },
-    { id: "wall_sqft", type: "number", value: null, es: "O escribe el área (pies²)", en: "Or type the area (sq ft)" },
+    { id: "wall_sqft", type: "number", value: null, es: "O escribe el área de las paredes de un cuarto (pies²)", en: "Or type the wall area of one room (sq ft)" },
     { id: "corners", type: "number", value: 0, es: "Esquinas de afuera", en: "Outside corners" },
     {
       id: "sheet", type: "choice", value: "4x8", es: "Tamaño de hoja", en: "Sheet size",
       options: [{ value: "4x8", es: "4×8", en: "4×8" }, { value: "4x12", es: "4×12", en: "4×12" }],
     },
+    { id: "ceiling_sqft", type: "number", value: null, es: "Techo de un cuarto (pies²), si lo sabes", en: "Ceiling of one room (sq ft), if you know it", showWhen: { field: "ceiling", values: ["true"] } },
     { id: "ceiling", type: "check", value: false, es: "Incluir el techo", en: "Include the ceiling" },
     { id: "texture", type: "check", value: false, es: "Textura", en: "Texture" },
   ],
@@ -48,7 +49,8 @@ export const drywall: Pack = {
     const openings = num("doors") * rule("dw_door_sqft") + num("windows") * rule("dw_window_sqft");
     const roomWalls = Math.max(0, 2 * (length + width) * height - openings);
     const wallArea = round2((num("wall_sqft") > 0 ? num("wall_sqft") : roomWalls) * rooms);
-    const ceilingArea = check("ceiling") ? round2(length * width * rooms) : 0;
+    const ceiling = check("ceiling") ? ceilingOf(num("ceiling_sqft"), length, width, num("wall_sqft"), num("height")) : { sqft: 0, guessed: false };
+    const ceilingArea = round2(ceiling.sqft * rooms);
     const area = round2(wallArea + ceilingArea);
     const big = text("sheet") === "4x12";
     const sheetSqft = big ? 48 : 32;
@@ -60,6 +62,7 @@ export const drywall: Pack = {
 
     return {
       numbers: { wallArea, ceilingArea, area, sheets, buckets, tape, screwBoxes, bead },
+      assumed: ceiling.guessed ? [ceilingGuess(ceiling.sqft)] : [],
       summary: {
         es: `${fmt(area)} pies² · ${sheets} hojas de ${big ? "4×12" : "4×8"}`,
         en: `${fmt(area)} sq ft · ${sheets} sheets of ${big ? "4×12" : "4×8"}`,
