@@ -24,6 +24,7 @@ export const drywall: Pack = {
     dw_door_sqft: { es: "Pies² de una puerta (drywall)", en: "Sq ft of a door (drywall)", value: 21 },
     dw_window_sqft: { es: "Pies² de una ventana (drywall)", en: "Sq ft of a window (drywall)", value: 15 },
   },
+  sizes: [["length", "width"], ["wall_sqft"], ["ceiling_sqft"]],
   fields: [
     { id: "length", type: "number", value: null, placeholder: "12", es: "Largo del cuarto (pies)", en: "Room length (ft)" },
     { id: "width", type: "number", value: null, placeholder: "14", es: "Ancho del cuarto (pies)", en: "Room width (ft)" },

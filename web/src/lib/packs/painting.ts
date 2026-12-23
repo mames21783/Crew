@@ -22,6 +22,7 @@ export const painting: Pack = {
     door_sqft: { es: "Pies² de una puerta", en: "Sq ft of a door", value: 21 },
     window_sqft: { es: "Pies² de una ventana", en: "Sq ft of a window", value: 15 },
   },
+  sizes: [["length", "width"], ["wall_sqft"], ["ceiling_sqft"]],
   fields: [
     { id: "length", type: "number", value: null, placeholder: "12", es: "Largo del cuarto (pies)", en: "Room length (ft)" },
     { id: "width", type: "number", value: null, placeholder: "14", es: "Ancho del cuarto (pies)", en: "Room width (ft)" },

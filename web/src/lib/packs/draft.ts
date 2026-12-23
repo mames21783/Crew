@@ -4,13 +4,21 @@
 // Kept free of server code so it can be unit tested.
 
 import { MATERIALS, PACKS, getPack, runPack } from "./index.ts";
-import type { MaterialKind, PriceBook, Settings, Values } from "./types.ts";
+import { round2, type MaterialKind, type PriceBook, type Settings, type Values } from "./types.ts";
 import { customLabel, type CustomItem } from "../custom-items.ts";
 import { builtInLine } from "../estimate-rows.ts";
 import { asWholeLine, withUnit, type Per } from "../line-units.ts";
 import { STANDARD_NOTE, emptyTitle, promisesEstimateLater } from "../estimate-words.ts";
 
-export type DraftCalculator = { pack: string; values: { field: string; value: string }[]; /** The customer buys the materials: only the labor is charged. */ labor_only?: boolean };
+export type DraftCalculator = { pack: string; values: { field: string; value: string }[]; /** The customer buys the materials: only the labor is charged. */ labor_only?: boolean;
+  /** This piece of work in a few words, so it can be told apart from others with the same calculator. */
+  es?: string;
+  en?: string;
+  /** The size the owner didn't give, as a short phrase: "the length of the fence". */
+  missing?: string;
+  /** The job is only the extras (a gate with no new fence), so no size is missing. */
+  extras_only?: boolean;
+};
 export type DraftExtraLine = {
   kind: MaterialKind;
   es: string;
@@ -18,6 +26,8 @@ export type DraftExtraLine = {
   quantity: number;
   /** What the quantity counts. */
   per?: Per;
+  /** The size the owner didn't give, as a short phrase. */
+  missing?: string;
   /** Only when the owner said a price. Null means the owner fills it in. */
   unit_price_dollars: number | null;
 };
@@ -58,6 +68,15 @@ export type DraftResult = {
 const KINDS: MaterialKind[] = ["labor", "material", "other"];
 const clip = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
 
+/** The one question, naming every size that's missing. Built here so it never gets forgotten. */
+export function askForSizes(missing: string[], lang: "en" | "es"): string {
+  const list = [...new Set(missing.map((m) => clip(m, 90).replace(/[\s.,;:?¿!]+$/, "")).filter(Boolean))].slice(0, 5);
+  if (!list.length) return "";
+  const last = list.pop()!;
+  const all = list.length ? `${list.join(", ")} ${lang === "es" ? "y" : "and"} ${last}` : last;
+  return `${lang === "es" ? "Solo me falta" : "I just need"}: ${all}.`;
+}
+
 /** Read one measurement the way the calculator screen would. Unknown or bad values are dropped. */
 function readValue(packId: string, field: string, raw: string): Values[string] | undefined {
   const f = getPack(packId)?.fields.find((x) => x.id === field);
@@ -95,28 +114,48 @@ export function draftToRows(
   const summaries: string[] = [];
   const assumed: string[] = [];
   const used = new Set<string>();
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  const runs = draft.calculators.slice(0, 10);
+  // The garage and the house can both use the painting calculator: the same material goes on one line.
+  const addPriced = (row: DraftRow) => {
+    const same = rows.find((r) => r.pack === row.pack && r.description === row.description && r.price && r.price === row.price);
+    if (same) same.quantity = String(round2(Number(same.quantity) + Number(row.quantity)));
+    else rows.push(row);
+  };
 
-  for (const calc of draft.calculators.slice(0, 6)) {
+  for (const calc of runs) {
     const pack = getPack(calc.pack);
-    if (!pack || used.has(pack.id)) continue;
+    if (!pack) continue;
     used.add(pack.id);
     const values: Values = {};
     for (const { field, value } of calc.values) {
       const v = readValue(pack.id, field, String(value ?? ""));
       if (v !== undefined) values[field] = v;
     }
+    const what = { es: clip(calc.es, 200) || pack.es, en: clip(calc.en, 200) || clip(calc.es, 200) || pack.en };
+    const again = JSON.stringify([pack.id, what.en.toLowerCase(), Object.entries(values).sort()]);
+    if (seen.has(again)) continue;
+    seen.add(again);
     const result = runPack(pack, values, settings, prices);
-    if (result.lines.length === 0) {
+    const has = (id: string) => Number(values[id]) > 0;
+    const unsized = result.lines.length === 0
+      || (Boolean(pack.sizes) && !calc.extras_only && !pack.sizes!.some((set) => set.every(has)));
+    if (unsized) {
       // No size to go on: keep the work on the estimate for the owner to price, never drop it silently.
-      rows.push({ kind: "labor", ...builtInLine(pack.es, pack.en, appLang, customerLang), quantity: "1", price: "", pack: pack.id });
-      continue;
+      rows.push({ kind: "labor", ...builtInLine(what.es, what.en, appLang, customerLang), quantity: "1", price: "", pack: pack.id });
+      missing.push(clip(calc.missing, 90) || (appLang === "es" ? `el tamaño de esto: ${what.es}` : `the size of this: ${what.en}`));
+      if (!pack.extrasStandAlone) continue;
     }
     assumed.push(...(result.assumed ?? []).map((a) => a[appLang]));
-    summaries.push(`${pack[appLang]}: ${result.summary[appLang]}`);
+    if (!unsized) {
+      const several = runs.filter((r) => r.pack === pack.id).length > 1;
+      summaries.push(`${several ? what[appLang] : pack[appLang]}: ${result.summary[appLang]}`);
+    }
     for (const l of result.lines) {
       const m = MATERIALS[l.key];
       if (calc.labor_only && m.kind === "material") continue;
-      rows.push({
+      addPriced({
         kind: m.kind,
         ...builtInLine(m.es, m.en, appLang, customerLang),
         quantity: String(l.quantity),
@@ -147,11 +186,14 @@ export function draftToRows(
     if (!es) continue;
     const q = Number(x.quantity);
     const p = sourceText === undefined || said.has(Number(x.unit_price_dollars)) ? x.unit_price_dollars : null;
-    const unit = x.per && x.per !== "job" && x.per !== "each" ? x.per : null;
+    // No size and no price: one line with one price, and the size goes in the question.
+    const noSize = p === null && Boolean(clip(x.missing, 90));
+    if (noSize) missing.push(clip(x.missing, 90));
+    const unit = !noSize && x.per && x.per !== "job" && x.per !== "each" ? x.per : null;
     const en = clip(x.en, 480);
     const line = {
       ...builtInLine(unit ? withUnit(clip(es, 480), unit, "es") : es, unit && en ? withUnit(en, unit, "en") : en, appLang, customerLang),
-      quantity: x.per !== "job" && Number.isFinite(q) && q > 0 && q < 1_000_000 ? String(Math.round(q * 100) / 100) : "1",
+      quantity: !noSize && x.per !== "job" && Number.isFinite(q) && q > 0 && q < 1_000_000 ? String(Math.round(q * 100) / 100) : "1",
       price: typeof p === "number" && Number.isFinite(p) && p >= 0 && p < 10_000_000 ? p.toFixed(2) : "",
     };
     // With no price yet, a size (200 sq ft) goes in the text and the owner types one price for the
@@ -168,7 +210,7 @@ export function draftToRows(
     message: promisesEstimateLater(message) ? STANDARD_NOTE[appLang] : message,
     // Statements only: a question here would be one more thing to answer.
     assumptions: [...assumed, ...draft.assumptions.map((s) => clip(s, 200)).filter((s) => s && !/[?¿]/.test(s))].slice(0, 4),
-    question: asked ? "" : clip(draft.question, 200),
+    question: asked ? "" : askForSizes(missing, appLang) || clip(draft.question, 200),
     summaries,
   };
 }
