@@ -2576,9 +2576,10 @@ await step("help-button-from-home", async () => {
   await see("¿En qué te ayudamos?");
   await see("Di lo que necesitas");
   await see("Pide que te llamen");
-  // No open phone line: only the number where Lupe takes a message, never Michael's cell.
+  // No open phone line: at most the number where Lupe takes a message (brand.messagePhoneOn), never Michael's cell.
+  const messagePhoneOn = /messagePhoneOn: true/.test(fs.readFileSync(new URL("../src/config/brand.ts", import.meta.url), "utf8"));
   const lines = await sheet().locator('a[href^="tel:"], a[href*="wa.me"]').evaluateAll((all) => all.map((a) => a.getAttribute("href")));
-  if (lines.join() !== "tel:+19146476987") throw new Error(`Help shows these phone lines: ${lines}`);
+  if (lines.join() !== (messagePhoneOn ? "tel:+19146476987" : "")) throw new Error(`Help shows these phone lines: ${lines}`);
   if (!(await sheet().locator('img[src="/lupe.svg"]').evaluate((i) => i.naturalWidth > 0))) throw new Error("Lupe's face didn't load");
   await shot("help-sheet-open");
   await sheet().getByRole("button", { name: /Cancelar/ }).click();

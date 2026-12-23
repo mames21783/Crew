@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { dict } from "./dictionary.ts";
 import { HELP_SCREENS, HELP_TOPICS } from "../config/help-content.ts";
+import { brand } from "../config/brand.ts";
 import { answerAllowed, goodLineUrl, helpText, hideContacts, labelNames, lineText, lupePrompt, mustBeAPerson, settle, talkText } from "./help-rules.ts";
 import { sentences } from "./sentences.ts";
 
@@ -80,4 +81,8 @@ test("Lupe never poses as a person, and the talk is kept for whoever takes over"
   for (const lang of ["es", "en"] as const) assert.match(lupePrompt(lang, helpText(dict[lang])), /not a person/);
   assert.equal(talkText([{ question: "¿Cómo cobro?", answer: "Toca Cobros.", reason: "" }, { question: "No sirve", answer: "", reason: "upset" }]),
     "They asked: ¿Cómo cobro?\nLupe: Toca Cobros.\n\nThey asked: No sirve\nLupe: (passed to a person: upset)");
+});
+
+test("Lupe gives out the message number only while it is switched on", () => {
+  for (const text of [helpText(dict.en), helpText(dict.es)]) assert.equal(text.includes(brand.messagePhone), brand.messagePhoneOn);
 });
