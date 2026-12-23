@@ -4,7 +4,7 @@ import { getT } from "@/lib/i18n";
 import { voiceConfigured } from "@/lib/voice";
 import { taxForAddress } from "@/lib/tax";
 import { PageHeader } from "@/components/PageHeader";
-import { EstimateForm } from "../../EstimateForm";
+import { KeptEstimate } from "../../KeptEstimate";
 import { saveEstimate } from "../../actions";
 
 export default async function EditEstimatePage({ params }: PageProps<"/estimates/[id]/edit">) {
@@ -31,7 +31,7 @@ export default async function EditEstimatePage({ params }: PageProps<"/estimates
   return (
     <main>
       <PageHeader title={`${t.estimateNo}${estimate.number}`} backHref={`/estimates/${id}`} backLabel={t.back} />
-      <EstimateForm t={t} lang={lang} action={saveEstimate} customers={options} trades={business.trades ?? []}
+      <KeptEstimate businessId={business.id} t={t} lang={lang} action={saveEstimate} customers={options} trades={business.trades ?? []}
           prices={business.price_book} settings={business.calc_settings} customItems={business.custom_items}
         estimate={estimate} cancelHref={`/estimates/${id}`} note={note} serverVoice={voiceConfigured} />
     </main>

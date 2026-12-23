@@ -14,6 +14,9 @@ export function AiDraft({
   hasCustomer,
   onResult,
   seed,
+  startText = "",
+  onText,
+  onBusy,
 }: {
   t: Dict;
   lang: Lang;
@@ -24,8 +27,14 @@ export function AiDraft({
   onResult: (r: DraftResult) => void;
   /** Text handed over from the conversation translator; replaces what's in the box. */
   seed?: { text: string; n: number };
+  /** What was in the box when the owner left without saving. */
+  startText?: string;
+  /** Every change to the box, so it is kept with the unfinished estimate. */
+  onText?: (text: string) => void;
+  /** Listening, writing down or building. */
+  onBusy?: (busy: boolean) => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(startText);
   const [speechLang, setSpeechLang] = useState<Lang>(lang);
   const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [confirm, setConfirm] = useState<string[]>([]);
@@ -69,6 +78,8 @@ export function AiDraft({
   };
 
   const busy = listening || transcribing;
+  useEffect(() => onText?.(text), [text, onText]);
+  useEffect(() => onBusy?.(busy || pending), [busy, pending, onBusy]);
 
   return (
     <section id="ai-draft" className="card space-y-3 border-brand/40 bg-brand-light/40">
