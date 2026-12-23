@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { callablePhone, type CallLang } from "./call-rules";
 import { EMAIL_COST, smsCostMicros, whatsappCostMicros } from "./costs";
 import { sendEmail } from "./email";
+import { OWNER_LINK } from "./next-path";
 import { smsReply } from "./phone-message-rules";
 import { escapeHtml } from "./problem-rules";
 import { notifyBusiness } from "./push";
@@ -25,7 +26,7 @@ async function ownerEmail(db: SupabaseClient, businessId: string): Promise<strin
  * Returns how it went out ("WhatsApp, email"), or "" when it is only in Help.
  */
 export async function answerOwner(db: SupabaseClient, v: { businessId: string | null; phone: string; name: string; lang: CallLang; text: string; origin: string }): Promise<string> {
-  const link = `${v.origin}/help`;
+  const link = `${v.origin}/help?${OWNER_LINK}`;
   const es = v.lang === "es";
   const phone = callablePhone(v.phone);
 

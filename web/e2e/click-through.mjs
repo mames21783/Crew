@@ -1323,7 +1323,7 @@ if (MOCK_TWILIO) {
     if (row.status !== "fixed" || row.told_by !== "WhatsApp, email" || !row.reply.includes("Precios TEST") || row.callback_phone) throw new Error(JSON.stringify(row));
     const sent = await twilioSent();
     if (!sent.some((m) => String(m.To) === `whatsapp:${ownerPhone}` && String(m.ContentVariables).includes("Precios TEST"))) throw new Error("no answer by WhatsApp");
-    if (!sent.some((m) => m.email && m.text.includes("Precios TEST") && m.text.includes("/help") && String(m.to) !== "mames@cuadrix.app")) throw new Error("no answer by email");
+    if (!sent.some((m) => m.email && m.text.includes("Precios TEST") && m.text.includes("/help?link=1") && String(m.to) !== "mames@cuadrix.app")) throw new Error("no answer by email");
     if (!(await (await fetch(`${MOCK_TWILIO}/deleted`)).json()).some((u) => u.includes("REprices1"))) throw new Error("the recording was kept");
   });
   await step("phone-message-still-needs-help", async () => {
