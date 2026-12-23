@@ -8,7 +8,8 @@ export const metadata: Metadata = {
   title: brand.name,
   description: brand.tagline.en,
   applicationName: brand.name,
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  // iPhones don't take an SVG for the home screen: without a PNG they show a plain letter.
+  icons: { icon: "/icon.svg", apple: "/icon-180.png" },
   // iPhones turn phone numbers and dates in plain text into links before React starts,
   // which breaks the page's first load (React error 418). Numbers people should tap are real tel: links.
   formatDetection: { telephone: false, date: false, address: false, email: false, url: false },

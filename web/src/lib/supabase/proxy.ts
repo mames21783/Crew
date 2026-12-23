@@ -5,7 +5,7 @@ import { isDemoEmail } from "@/lib/demo";
 import { safeNext } from "@/lib/next-path";
 
 /** Pages anyone can open without signing in. */
-const PUBLIC_PATHS = ["/login", "/auth", "/setup", "/e", "/i", "/s", "/r", "/unirse", "/privacy", "/terms", "/cambiate", "/switch", "/cita", "/book", "/api/stripe", "/api/twilio", "/api/cron", "/api/client-error", "/demo"];
+const PUBLIC_PATHS = ["/login", "/hola", "/empezar", "/auth", "/setup", "/e", "/i", "/s", "/r", "/unirse", "/privacy", "/terms", "/cambiate", "/switch", "/cita", "/book", "/api/stripe", "/api/twilio", "/api/cron", "/api/client-error", "/demo"];
 
 export async function updateSession(request: NextRequest) {
   try {

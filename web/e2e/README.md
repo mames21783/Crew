@@ -28,6 +28,14 @@ It ends with "164 of 164 steps passed" in local mode (fewer in test mode, which 
 - Each run makes a new owner (`owner-<random>@cuadrix-test.local`), so runs don't collide. Never point it at the real database or the live app; the script refuses `crew-jet-nine`.
 - **Accepting and signing by voice.** The name goes in with one tap, the terms and documents are read out loud, and nothing is signed without the customer's own check mark and initials.
 
+## Lesson pictures
+
+The picture lessons (`/learn`, `src/config/lessons.ts`) show real screens of a demo business, in `public/guide/`. After changing a screen that a lesson shows, make them again and look at them:
+
+```bash
+bash e2e/run-local.sh pictures
+```
+
 ## Adding a step
 
 Add a `await step("name", async () => { ... })` block in `click-through.mjs`. Helpers: `go(path)`, `see(text)` (waits for visible text, any case), `tap(/button name/)`, `link(/link name/)`.

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireFounder } from "@/lib/founder";
 import { isPaying, loadSnapshot, type OwnerRow } from "@/lib/founder-data";
 import { microsToCents } from "@/lib/costs";
+import { siteOrigin } from "@/lib/origin";
+import { InviteOwner } from "./InviteOwner";
 import { PlanBadge, ago, shortDate, usd } from "../ui";
 
 const FILTERS: { key: string; label: string; test: (o: OwnerRow) => boolean }[] = [
@@ -48,6 +50,7 @@ export default async function OwnersPage({ searchParams }: PageProps<"/founder/o
 
   return (
     <main className="space-y-4">
+      <InviteOwner origin={await siteOrigin()} />
       <div className="flex flex-wrap items-center gap-2">
         <form className="flex min-w-0 flex-1 gap-2">
           <input type="hidden" name="filter" value={filterKey} />

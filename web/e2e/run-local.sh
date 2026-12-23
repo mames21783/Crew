@@ -2,12 +2,15 @@
 # Click through every main screen of Cuadrix at phone size, before a merge.
 #
 #   bash e2e/run-local.sh          # private local database (needs Docker)
+#   bash e2e/run-local.sh pictures # only make the lesson pictures again (public/guide)
 #   bash e2e/run-local.sh test     # the cuadrix-test Supabase project
 #
 # Never the real database: "test" mode reads TEST_SUPABASE_* only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE="${1:-local}"
+SCRIPT=e2e/click-through.mjs
+[ "$MODE" != pictures ] || SCRIPT=e2e/guide-pictures.mjs
 
 if [ "$MODE" = "test" ]; then
   : "${TEST_SUPABASE_URL:?set TEST_SUPABASE_URL}" "${TEST_SUPABASE_PUBLISHABLE_KEY:?}" "${TEST_SUPABASE_SECRET_KEY:?}"
@@ -69,4 +72,4 @@ CLAUDE_HELP_LINE_URL=http://127.0.0.1:4020/claude-line CLAUDE_HELP_LINE_TOKEN=te
 trap 'kill $MOCK 2>/dev/null; kill -- -$APP 2>/dev/null || kill $APP 2>/dev/null || true' EXIT
 for _ in $(seq 60); do curl -s -o /dev/null http://localhost:3000/login && break; sleep 1; done
 
-CRON_SECRET=e2e-cron-secret TWILIO_AUTH_TOKEN=test-token MOCK_TWILIO=http://127.0.0.1:4020 PHONE_LOGIN="$PHONE_LOGIN" FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" node e2e/click-through.mjs
+CRON_SECRET=e2e-cron-secret TWILIO_AUTH_TOKEN=test-token MOCK_TWILIO=http://127.0.0.1:4020 PHONE_LOGIN="$PHONE_LOGIN" FOUNDER_EMAIL=founder@cuadrix-test.local SUPABASE_URL="$SB_URL" SUPABASE_PUBLISHABLE_KEY="$SB_PUB" SUPABASE_SECRET_KEY="$SB_SECRET" node "$SCRIPT"

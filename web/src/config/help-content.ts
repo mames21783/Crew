@@ -34,6 +34,7 @@ export const HELP_SCREENS = {
   referrals: "/referrals",
   agreement: "/agreement",
   privacy: "/privacy",
+  learn: "/learn",
 } as const;
 
 export type HelpScreen = keyof typeof HELP_SCREENS;
@@ -47,6 +48,14 @@ export const HELP_TOPICS: HelpTopic[] = [
       "On a phone, the tabs at the bottom are {tabHome}, {tabEstimate}, {tabCustomers}, {tabMessages} and {tabMoney}. {settings} is the gear at the top. On a laptop, everything is in the menu on the left.",
       "The app's language is changed with the ES / EN switch: at the top on a phone, under the business name on a laptop. It changes only what the owner sees. Each customer still gets their own language.",
       "Expenses, the business report and the QuickBooks export are linked from {tabMoney}. The team and hours are linked from {scheduleTitle}. Paperwork, prices, reminders and the team are in {settings}.",
+    ],
+  },
+  {
+    title: "Learning to use Cuadrix",
+    facts: [
+      "{learnTitle}, in the {helpButton} button, has short lessons with pictures and voice: adding a customer, making an estimate by talking, sending it, getting paid, messages, and putting Cuadrix on the phone.",
+      "A new owner sees {firstTitle} on {tabHome}. It says to add themselves as a customer and practice, so nothing goes to a real customer. Each step checks itself off, and the list goes away after they send an estimate. A practice customer or estimate can be deleted afterwards.",
+      "To put Cuadrix on the phone like an app, open the lesson {installTitle}: it shows what to tap on that phone. On an iPhone, it asks for a sign-in code again the first time it's opened from its new icon. The information is the same.",
     ],
   },
   {
@@ -232,7 +241,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Business name, logo and phone",
     facts: [
       "The business name, the owner's name, the phone and the logo are at the top of {settings}. Tap {save} after changing the text. The logo can be a photo, PNG or JPG.",
-      "The kinds of work are in {settings}, under {yourTrades}. They decide which calculators and quick lines show.",
+      "The kinds of work are in {settings}, under {yourTrades}: tap the box, check off the ones the business does, and tap {save}. They decide which calculators and quick lines show.",
     ],
   },
   {
