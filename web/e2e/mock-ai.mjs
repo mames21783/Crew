@@ -75,17 +75,27 @@ function reply(body) {
   // Too few details: the kind of placeholder the real AI once wrote. The app must not keep it.
   if (JSON.stringify(body.messages ?? "").includes("VAGO TEST")) {
     return {
-      title: "New estimate", calculators: [], extra_lines: [], custom_items: [], to_confirm: ["¿Qué trabajo es?"],
+      title: "New estimate", calculators: [], extra_lines: [], custom_items: [], assumptions: [], question: "¿Qué trabajo es?",
       message: "Thank you for considering us for your project. We'll send you a detailed estimate as soon as we confirm the job details.",
+    };
+  }
+  // A size with no price, for the "one price for the whole line" check.
+  if (JSON.stringify(body.messages ?? "").includes("MOLDURAS TEST")) {
+    return {
+      title: "Molduras TEST", calculators: [], custom_items: [], assumptions: [], question: "¿Cuántos cuartos?", message: "",
+      extra_lines: [
+        { kind: "labor", es: "Pintar molduras", en: "Paint trim", quantity: 80, per: "linear_ft", unit_price_dollars: null },
+        { kind: "labor", es: "Pintar techo", en: "Paint ceiling", quantity: 200, per: "sq_ft", unit_price_dollars: 2 },
+      ],
     };
   }
   return {
     title: "Interior painting, 2 bedrooms",
-    calculators: [{ pack: "painting", values: [{ field: "length", value: "12" }, { field: "width", value: "14" }, { field: "rooms", value: "2" }] }],
-    extra_lines: [{ kind: "labor", es: "Mover muebles", en: "Move furniture", quantity: 1, unit_price_dollars: 150 }],
+    calculators: [{ pack: "painting", values: [{ field: "length", value: "12" }, { field: "width", value: "14" }, { field: "rooms", value: "2" }], labor_only: false }],
+    extra_lines: [{ kind: "labor", es: "Mover muebles", en: "Move furniture", quantity: 1, per: "job", unit_price_dollars: 150 }],
     // The owner's own items, when the app listed any: use the first one.
     custom_items: [...JSON.stringify(body.messages ?? "").matchAll(/id \\"(\w+)\\"/g)].slice(0, 1).map((m) => ({ id: m[1], quantity: 2 })),
-    to_confirm: ["¿Pintan también el techo?"],
+    assumptions: ["Dos manos de pintura."], question: "",
     message: "Thank you for the opportunity. Here is your estimate.",
   };
 }

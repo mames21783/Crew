@@ -79,13 +79,32 @@ async function step(name, fn) {
   const body = await page.innerText("body").catch(() => "");
   if (expectNotFound) { expectNotFound = false; problems = problems.filter((p) => !p.includes("404")); }
   else if (/Application error|Internal Server Error|This page could not be found|Something went wrong|Algo salió mal/i.test(body)) problems.push("error page shown");
+  // Nothing may stick out past the side of the phone: iPhones then shrink the page and leave a strip.
+  const wide = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    if (w > 500 || document.documentElement.scrollWidth <= w) return "";
+    const out = [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > w + 1).at(-1);
+    return `${document.documentElement.scrollWidth} > ${w}: ${out?.outerHTML.slice(0, 120) ?? ""}`;
+  }).catch(() => "");
+  if (wide) problems.push(`page wider than the phone: ${wide}`);
   const file = await shot(name).catch(() => "");
   const ok = !error && problems.length === 0;
   results.push({ name, ok, error, problems: [...problems], url: page.url(), file });
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${error ? `\n      ${error}` : ""}${problems.map((p) => `\n      ${p}`).join("")}`);
 }
 
-const go = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
+// Each step starts with an empty estimate, not one an earlier step left unfinished. The steps
+// about unfinished estimates use page.goto themselves.
+const forgetDrafts = () => page.evaluate(() => Object.keys(localStorage)
+  .filter((k) => /^cuadrix-(estimate-draft|visit-conversation):/.test(k)).forEach((k) => localStorage.removeItem(k))).catch(() => {});
+const go = async (p) => {
+  if (/^\/estimates\/(new|[^/]+\/edit)/.test(p)) {
+    // Leave an open estimate first, or it would keep itself again.
+    if (page.url().includes("/estimates/")) await page.goto(`${BASE}/estimates`, { waitUntil: "networkidle" });
+    await forgetDrafts();
+  }
+  return page.goto(BASE + p, { waitUntil: "networkidle" });
+};
 /** Wait until the page's visible text contains this. */
 async function see(text, on = page, ms = 10000) {
   const until = Date.now() + ms;
@@ -287,6 +306,102 @@ await step("estimate-tax-from-zip", async () => {
   await tax("5");
 });
 
+// A tap on the tabs or the back arrow must not lose an estimate that isn't saved.
+await step("unfinished-estimate-stays", async () => {
+  const again = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
+  const sheet = page.getByTestId("leave-estimate");
+  const tab = (name) => page.locator("nav.fixed").getByRole("link", { name }).click();
+  await go("/estimates/new");
+  // Nothing filled in yet: leaving doesn't ask.
+  await page.selectOption("#customer_id", customerA);
+  await tab(/Inicio/);
+  await page.waitForURL(/\/home$/);
+  if (await page.getByTestId("unfinished-estimates").count()) throw new Error("kept an empty estimate");
+
+  await go("/estimates/new");
+  await page.selectOption("#customer_id", customerA);
+  await page.fill("#ai-text", "pintar la sala SIN TERMINAR");
+  await page.fill("#title", "Sala SIN TERMINAR");
+  await page.locator('[id^="d-"]').first().fill("Pintar la sala");
+  await page.locator('input[id^="p-"]').first().fill("450");
+  await page.fill("#valid_until", "2030-01-15");
+  await page.fill("#notes", "llave con el vecino");
+  await page.getByTestId("kept-on-phone").waitFor();
+  // The tab asks and stays.
+  await tab(/Clientes/);
+  await sheet.waitFor();
+  await shot("leave-estimate");
+  await sheet.getByRole("button", { name: /Seguir trabajando/ }).click();
+  if (!/\/estimates\/new/.test(page.url()) || (await page.inputValue("#title")) !== "Sala SIN TERMINAR") throw new Error("the tap closed the estimate");
+  // Same for the back arrow and Cancelar.
+  await page.getByRole("link", { name: "Atrás" }).first().click();
+  await sheet.getByRole("button", { name: /Seguir trabajando/ }).click();
+  await tap(/^Cancelar$/);
+  await sheet.getByRole("button", { name: /terminarlo después/ }).click();
+  await page.waitForURL(/\/estimates$/);
+  await page.getByTestId("unfinished-estimates").getByText("Sala SIN TERMINAR").first().waitFor();
+  await shot("unfinished-in-list");
+  await again("/home");
+  await page.getByTestId("unfinished-estimates").getByRole("link", { name: "Seguir" }).click();
+  await page.getByTestId("estimate-restored").waitFor();
+  const back = async () => {
+    const got = await Promise.all(["#customer_id", "#title", "#ai-text", "#valid_until", "#notes"].map((s) => page.inputValue(s)));
+    const price = await page.locator('input[id^="p-"]').first().inputValue();
+    if (JSON.stringify([...got, price]) !== JSON.stringify([customerA, "Sala SIN TERMINAR", "pintar la sala SIN TERMINAR", "2030-01-15", "llave con el vecino", "450"])) throw new Error(`came back different: ${got} ${price}`);
+  };
+  await back();
+  // The phone closes the app, and the owner opens a new estimate: it's there.
+  await again("/estimates/new");
+  await page.getByTestId("estimate-restored").waitFor();
+  await back();
+  await shot("estimate-restored");
+  // Changing the app's language keeps it too.
+  await page.getByRole("button", { name: "EN", exact: true }).first().click();
+  await see("Here's the estimate you didn't finish");
+  await back();
+  await tab(/Customers/);
+  await see("This estimate isn't finished");
+  await shot("leave-estimate-english");
+  await sheet.getByRole("button", { name: /Keep working/ }).click();
+  await page.getByRole("button", { name: "ES", exact: true }).first().click();
+  await see("Aquí está el estimado");
+  // Another estimate can be started without losing this one.
+  await page.getByRole("button", { name: /Empezar otro/ }).click();
+  if (await page.inputValue("#title")) throw new Error("the other estimate isn't empty");
+  await page.fill("#title", "Otro TEST");
+  await page.getByTestId("kept-on-phone").waitFor();
+  await tap(/^Cancelar$/);
+  await sheet.getByRole("button", { name: /Borrar este estimado/ }).click();
+  await page.waitForURL(/\/estimates$/);
+  await page.getByTestId("unfinished-estimates").getByRole("link", { name: "Seguir" }).click();
+  await page.getByTestId("estimate-restored").waitFor();
+  await back();
+  // A refused save keeps it; a good save clears it from the phone.
+  await page.locator('input[id^="p-"]').first().fill("");
+  await tap(/^Guardar$/);
+  await see("Revisa el precio");
+  await again("/estimates/new");
+  await page.getByTestId("estimate-restored").waitFor();
+  await page.locator('input[id^="p-"]').first().fill("450");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop();
+  if (await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("cuadrix-estimate-draft:")))) throw new Error("a saved estimate is still kept as unfinished");
+
+  // Changes to a saved estimate are kept the same way.
+  await again(`/estimates/${id}/edit`);
+  await page.waitForTimeout(500);
+  if (await page.getByTestId("estimate-restored").count()) throw new Error("nothing was changed yet");
+  await page.fill("#title", "Sala CAMBIADA");
+  await page.getByTestId("kept-on-phone").waitFor();
+  await again(`/estimates/${id}/edit`);
+  await page.getByTestId("estimate-restored").waitFor();
+  if ((await page.inputValue("#title")) !== "Sala CAMBIADA") throw new Error("the change was lost");
+  await page.getByRole("button", { name: /volver a lo guardado/ }).click();
+  if ((await page.inputValue("#title")) !== "Sala SIN TERMINAR") throw new Error("didn't go back to the saved version");
+  await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
+});
+
 await step("own-item-add", async () => {
   await go("/settings/prices");
   const box = page.locator("#pack-painting");
@@ -402,6 +517,9 @@ await step("voice-estimate-ai-draft", async () => {
   await page.fill("#ai-text", "pintar dos cuartos de 12 por 14, mover muebles 150");
   await tap(/Armar estimado/);
   await see("Listo");
+  // It says what it decided and asks nothing.
+  await see("Dos manos de pintura");
+  if (await page.getByTestId("ai-question").count()) throw new Error("asked a question it didn't need");
   await page.fill("#title", "Pintura interior TEST");
   // Every line needs a price before saving.
   const prices = page.locator('input[id^="p-"]');
@@ -417,6 +535,33 @@ await step("voice-estimate-ai-draft", async () => {
   await see("Pintura interior TEST");
 });
 
+// Sizes with no price, one question at most, and warnings that go away once fixed.
+await step("line-price-units", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  await page.fill("#ai-text", "MOLDURAS TEST 80 pies, y el techo a 2 dólares el pie");
+  await tap(/Armar estimado/);
+  await see("¿Cuántos cuartos?");
+  const text = (i) => page.locator('[id^="d-"]').nth(i).inputValue();
+  const box = (id, i) => page.locator(`input[id^="${id}-"]`).nth(i);
+  // No price yet: the size is in the text and one price covers it.
+  if ((await text(0)) !== "Pintar molduras (80 pies lineales)" || (await box("q", 0).inputValue()) !== "1") throw new Error(`trim: ${await text(0)}`);
+  await see("200 pies² × $2.00 = $400.00");
+  await see("Precio por pie²");
+  await shot("line-price-units");
+  await tap(/Guardar$/);
+  await see("Falta el precio");
+  await box("p", 0).fill("250");
+  if ((await page.innerText("body")).includes("Falta el precio")) throw new Error("the warning stayed after the price was typed");
+  // The ceiling as one price: same total.
+  await tap(/Poner un solo precio/);
+  if ((await text(1)) !== "Pintar techo (200 pies²)" || (await box("p", 1).inputValue()) !== "400.00") throw new Error(`ceiling: ${await text(1)}`);
+  // Building again keeps the typed price and never asks a second question.
+  await tap(/Armar estimado/);
+  await see("Listo");
+  if (await page.getByTestId("ai-question").count()) throw new Error("asked again");
+  if ((await box("p", 0).inputValue()) !== "250") throw new Error("the typed price was lost");
+});
+
 await step("manual-estimate", async () => {
   // The customer is picked by hand, not opened from their page.
   await go("/estimates/new");
@@ -428,7 +573,7 @@ await step("manual-estimate", async () => {
   await page.selectOption("#customer_id", customerB);
   await page.locator('select[id^="k-"]').first().selectOption("material");
   await tap(/^Guardar$/);
-  await see("Revisa el precio");
+  await see("Falta el precio");
   if ((await page.inputValue("#customer_id")) !== customerB) throw new Error("the customer was cleared after a missing price");
   if ((await page.locator('select[id^="k-"]').first().inputValue()) !== "material") throw new Error("the line's kind changed after a missing price");
   await page.locator('input[id^="p-"]').first().fill("800");
@@ -507,7 +652,7 @@ await step("vague-draft-still-reads-right", async () => {
   await go(`/estimates/new?customer=${customerA}`);
   await page.fill("#ai-text", "un estimado VAGO TEST");
   await tap(/Armar estimado/);
-  await see("Listo");
+  await see("¿Qué trabajo es?");
   if (await page.inputValue("#title")) throw new Error("placeholder title kept");
   await page.locator('[id^="d-"]').first().fill("Pintura interior (por pie²)");
   await page.locator('[id^="c-"]').first().fill("Interior painting (per sq ft)");

@@ -4,6 +4,10 @@
 
 export type DraftRow = { key: number; kind: string; description: string; description_customer: string; quantity: string; price: string };
 
+/** The voice box: the owner's words, and what the last build assumed and asked. */
+export type Said = { text: string; assumptions: string[]; question: string; asked: string };
+export const NOTHING_SAID: Said = { text: "", assumptions: [], question: "", asked: "" };
+
 /** Everything the owner can fill in on the estimate screen. */
 export type DraftForm<R extends DraftRow = DraftRow> = {
   customer_id: string;
@@ -18,7 +22,7 @@ export type DraftForm<R extends DraftRow = DraftRow> = {
   message: string;
   notes: string;
   /** What was said or typed in the voice box, also before "Build". */
-  said: string;
+  said: Said;
   /** The title and note the last build wrote, so building again may replace them. */
   drafted: { title: string; message: string };
 };
@@ -118,7 +122,7 @@ export function workIn(form: Omit<DraftForm, "drafted">, editing: boolean): stri
   const rows = form.rows
     .filter((r) => r.description.trim() || r.description_customer.trim() || r.price.trim())
     .map((r) => [r.kind, r.description.trim(), r.description_customer.trim(), r.quantity.trim(), r.price.trim()]);
-  const own = [form.title, form.message, form.notes, form.valid_until, form.said].map((s) => s.trim());
+  const own = [form.title, form.message, form.notes, form.valid_until, form.said.text].map((s) => s.trim());
   const discount = form.discount.trim() ? [form.discountKind, form.discount.trim()] : [];
   return JSON.stringify([rows, own, discount, editing ? [form.customer_id, form.tax.trim()] : []]);
 }

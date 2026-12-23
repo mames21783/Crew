@@ -21,8 +21,9 @@ import { Conversation } from "./Conversation";
 import type { ConversationSummary } from "@/lib/conversation";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
-import { conversationKey, draftStore, dropDraft, keepDraft, savedRedirect, workIn, type EstimateDraft } from "@/lib/estimate-drafts";
+import { conversationKey, draftStore, dropDraft, keepDraft, NOTHING_SAID, savedRedirect, workIn, type EstimateDraft } from "@/lib/estimate-drafts";
 import { LeaveEstimate } from "./KeptEstimate";
+import { asWholeLine, lineMath, unitOf } from "@/lib/line-units";
 import { builtInLine, isEmptyRow, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -155,9 +156,11 @@ export function EstimateForm({
   // Line errors come back by position; remember which line was where when saving,
   // so an error stays on the right line even after lines are added or removed.
   const [savedKeys, setSavedKeys] = useState<number[]>([]);
-  const lineError = (key: number, field: "description" | "quantity" | "price") => {
-    const index = savedKeys.indexOf(key);
-    return index >= 0 && Boolean(bad[`item-${index}-${field}`]);
+  // The warning goes away as soon as the box is right, not at the next save.
+  const lineError = (row: Row, field: "description" | "quantity" | "price") => {
+    const index = savedKeys.indexOf(row.key);
+    if (index < 0 || !bad[`item-${index}-${field}`]) return false;
+    return field === "description" ? !row.description.trim() : field === "price" ? parseMoney(row.price) === null : parseQuantity(row.quantity || "1") === null;
   };
   const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id ?? "");
   const customerLang = customers.find((c) => c.id === selectedCustomer)?.language ?? "en";
@@ -181,7 +184,7 @@ export function EstimateForm({
   const [title, setTitle] = useState(v.title ?? "");
   const [notes, setNotes] = useState(v.notes ?? "");
   const [validUntil, setValidUntil] = useState(v.valid_until ?? "");
-  const [said, setSaid] = useState(k?.said ?? "");
+  const [said, setSaid] = useState(k?.said ?? NOTHING_SAID);
   // Talking or building right now, or a conversation with the customer that isn't used yet.
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [talked, setTalked] = useState(false);
@@ -206,7 +209,9 @@ export function EstimateForm({
   // so changing the description and tapping Build again doesn't list the work twice.
   const applyDraft = (d: DraftResult) => {
     setRows((all) => {
-      const added: Row[] = d.rows.map((r) => ({ ...r, key: nextKey++, fromDraft: true }));
+      // A price the owner already typed for a line the app can't price is kept, so they never type it twice.
+      const typed = new Map(all.filter((r) => r.fromDraft && r.price.trim()).map((r) => [r.description.trim(), r.price]));
+      const added: Row[] = d.rows.map((r) => ({ ...r, price: r.price || (typed.get(r.description.trim()) ?? ""), key: nextKey++, fromDraft: true }));
       const packs = new Set(d.rows.flatMap((r) => (r.pack ? [r.pack] : [])));
       const names = new Set(d.rows.filter((r) => r.pack).map((r) => r.description.trim()));
       const same = fromSameCalculator(packs, names);
@@ -313,7 +318,7 @@ export function EstimateForm({
     customer_id: estimate?.customer_id ?? "", title: estimate?.title ?? "", rows: startingRows({}, estimate),
     discountKind: estimate?.discount_kind ?? "percent", discount: estimate?.discount_value ? String(estimate.discount_value) : "",
     tax: estimate?.tax_percent ? String(estimate.tax_percent) : "", taxTouched: false, jobZip: "",
-    valid_until: estimate?.valid_until ?? "", message: estimate?.message ?? "", notes: estimate?.notes ?? "", said: "",
+    valid_until: estimate?.valid_until ?? "", message: estimate?.message ?? "", notes: estimate?.notes ?? "", said: NOTHING_SAID,
   }, Boolean(estimate)));
   const unsaved = voiceBusy || talked || workIn(filled, Boolean(estimate)) !== untouched;
   const [onPhone, setOnPhone] = useState(false);
@@ -392,7 +397,7 @@ export function EstimateForm({
   ] as const;
 
   return (
-    <form action={formAction} onSubmit={() => setSavedKeys(rows.map((r) => r.key))} className="space-y-4 px-4 pb-6">
+    <form action={formAction} onSubmit={() => setSavedKeys(rows.map((r) => r.key))} className="space-y-4 overflow-x-clip px-4 pb-6">
       {estimate && <input type="hidden" name="$id" value={estimate.id} />}
       {note && <p role="note" className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{note}</p>}
       <input type="hidden" name="$items" value={JSON.stringify(rows.map((r) => ({ kind: r.kind, description: r.description, description_customer: r.description_customer, quantity: r.quantity, price: r.price })))} />
@@ -415,7 +420,7 @@ export function EstimateForm({
           <Conversation t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} onUse={takeConversation}
             store={draftId ? conversationKey(businessId, draftId) : undefined} keep onChange={setTalked} />
           <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} seed={seed}
-            startText={k?.said} onText={setSaid} onBusy={setVoiceBusy} />
+            start={k?.said} onChange={setSaid} onBusy={setVoiceBusy} />
         </>
       )}
 
@@ -446,6 +451,9 @@ export function EstimateForm({
           </div>
         )}
         {rows.map((row, index) => {
+          const unit = unitOf(row.description);
+          const many = parseQuantity(row.quantity || "1") !== 1;
+          const math = lineMath(row, lang);
           const lineCents = Math.round(priced[index].quantity * priced[index].unit_price_cents);
           return (
             <div key={row.key} className={`card space-y-3 p-3 ${repeated.has(row.key) ? "border-amber-400" : ""}`}>
@@ -454,9 +462,9 @@ export function EstimateForm({
                 <label htmlFor={`d-${row.key}`} className="sr-only">{t.lineDescription}</label>
                 <textarea id={`d-${row.key}`} rows={2} className="field-input" value={row.description}
                   placeholder={t.lineDescriptionPh} maxLength={500}
-                  aria-invalid={lineError(row.key, "description")}
+                  aria-invalid={lineError(row, "description")}
                   onChange={(e) => update(row.key, { description: e.target.value })} />
-                {lineError(row.key, "description") && (
+                {lineError(row, "description") && (
                   <p className="mt-1 text-sm text-red-600">{t.required}</p>
                 )}
               </div>
@@ -468,7 +476,7 @@ export function EstimateForm({
                   placeholder={t.lineCustomerTextPh} maxLength={500} autoComplete="off"
                   onChange={(e) => update(row.key, { description_customer: e.target.value })} />
               </div>
-              <div className="grid grid-cols-[1fr_4.5rem_6rem] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_6rem] items-end gap-2">
                 <div>
                   <label htmlFor={`k-${row.key}`} className="text-xs font-semibold text-gray-500">&nbsp;</label>
                   <KeptSelect id={`k-${row.key}`} aria-label={t.lines} className="field-input px-2 py-2 text-sm"
@@ -482,27 +490,42 @@ export function EstimateForm({
                 <div>
                   <label htmlFor={`q-${row.key}`} className="text-xs font-semibold text-gray-500">{t.quantity}</label>
                   <input id={`q-${row.key}`} inputMode="decimal" className="field-input px-2 py-2 text-sm"
-                    value={row.quantity} aria-invalid={lineError(row.key, "quantity")}
+                    value={row.quantity} aria-invalid={lineError(row, "quantity")}
                     onChange={(e) => update(row.key, { quantity: e.target.value })} />
                 </div>
                 <div>
-                  <label htmlFor={`p-${row.key}`} className="text-xs font-semibold text-gray-500">{t.unitPrice}</label>
+                  <label htmlFor={`p-${row.key}`} className="text-xs font-semibold text-gray-500">
+                    {unit ? t.unitPricePer.replace("{unit}", () => unit) : many ? t.unitPriceEach : t.unitPrice}
+                  </label>
                   <input id={`p-${row.key}`} inputMode="decimal" className="field-input px-2 py-2 text-sm"
-                    value={row.price} placeholder="0.00" aria-invalid={lineError(row.key, "price")}
+                    value={row.price} placeholder="0.00" aria-invalid={lineError(row, "price")}
                     onChange={(e) => update(row.key, { price: e.target.value })} />
                 </div>
               </div>
-              {(lineError(row.key, "price") || lineError(row.key, "quantity")) && (
+              {(lineError(row, "price") || lineError(row, "quantity")) && (
                 <p className="text-sm text-red-600">
-                  {lineError(row.key, "price") ? t.badPrice : t.badQuantity}
+                  {lineError(row, "price") ? (row.price.trim() ? t.badPrice : t.needPrice) : t.badQuantity}
                 </p>
               )}
-              <div className="flex items-center justify-between">
+              {/* Materials are counted (5 gallons); work is often one price for all of it. */}
+              {many && row.kind !== "material" && (
+                <button type="button" onClick={() => {
+                  update(row.key, asWholeLine(row));
+                  document.getElementById(`p-${row.key}`)?.focus();
+                }}
+                  className="min-h-11 w-full rounded-xl border border-brand/40 bg-white px-3 text-sm font-bold text-brand-dark active:bg-brand-light">
+                  {t.wholeLinePrice}
+                </button>
+              )}
+              <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={() => remove(row.key)}
                   className="rounded-lg px-2 py-1 text-sm font-semibold text-red-600 active:bg-red-50">
                   {t.removeLine}
                 </button>
-                <span className="font-semibold tabular-nums">{formatMoney(lineCents, lang)}</span>
+                <span className="text-right tabular-nums">
+                  {math && <span className="text-sm text-gray-500">{math} = </span>}
+                  <span className="font-semibold">{formatMoney(lineCents, lang)}</span>
+                </span>
               </div>
             </div>
           );

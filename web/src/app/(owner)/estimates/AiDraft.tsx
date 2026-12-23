@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { DraftResult } from "@/lib/packs/draft";
+import { NOTHING_SAID, type Said } from "@/lib/estimate-drafts";
 import { useDictation } from "@/components/useDictation";
 import { draftEstimate } from "./ai-actions";
 
@@ -14,8 +15,8 @@ export function AiDraft({
   hasCustomer,
   onResult,
   seed,
-  startText = "",
-  onText,
+  start = NOTHING_SAID,
+  onChange,
   onBusy,
 }: {
   t: Dict;
@@ -27,17 +28,20 @@ export function AiDraft({
   onResult: (r: DraftResult) => void;
   /** Text handed over from the conversation translator; replaces what's in the box. */
   seed?: { text: string; n: number };
-  /** What was in the box when the owner left without saving. */
-  startText?: string;
-  /** Every change to the box, so it is kept with the unfinished estimate. */
-  onText?: (text: string) => void;
+  /** What was in the box, assumed and asked when the owner left without saving. */
+  start?: Said;
+  /** Every change to those, so they are kept with the unfinished estimate. */
+  onChange?: (said: Said) => void;
   /** Listening, writing down or building. */
   onBusy?: (busy: boolean) => void;
 }) {
-  const [text, setText] = useState(startText);
+  const [text, setText] = useState(start.text);
   const [speechLang, setSpeechLang] = useState<Lang>(lang);
   const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [confirm, setConfirm] = useState<string[]>([]);
+  const [assumptions, setAssumptions] = useState<string[]>(start.assumptions);
+  const [question, setQuestion] = useState(start.question);
+  // One question per estimate at most: once it's been asked, building again never asks another.
+  const asked = useRef(start.asked);
   const [pending, startTransition] = useTransition();
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -63,22 +67,33 @@ export function AiDraft({
     }
     if (listening) toggleMic();
     setNote(null);
-    setConfirm([]);
+    setAssumptions([]);
+    setQuestion("");
     startTransition(async () => {
-      const res = await draftEstimate(text, customerLang);
+      const res = await draftEstimate(text, customerLang, asked.current);
       if (!res.ok) {
         const msg = res.problem === "tooShort" ? t.aiErrShort : res.problem === "busy" ? t.aiErrBusy : t.aiErrOff;
         setNote({ kind: "error", text: msg });
         return;
       }
       onResult(res);
-      setConfirm(res.toConfirm);
-      setNote({ kind: "ok", text: [t.aiDone, ...res.summaries].join("\n") });
+      setAssumptions(res.assumptions);
+      setQuestion(res.question);
+      if (res.question) asked.current = res.question;
+      if (!res.rows.length) {
+        if (!res.question) setNote({ kind: "error", text: t.aiErrShort });
+        return;
+      }
+      const noPrice = res.rows.filter((r) => !r.price).map((r) => r.description);
+      setNote({
+        kind: "ok",
+        text: [t.aiDone, ...res.summaries, ...(noPrice.length ? [t.aiNeedPrice.replace("{lines}", () => noPrice.join(", "))] : [])].join("\n"),
+      });
     });
   };
 
   const busy = listening || transcribing;
-  useEffect(() => onText?.(text), [text, onText]);
+  useEffect(() => onChange?.({ text, assumptions, question, asked: asked.current }), [text, assumptions, question, onChange]);
   useEffect(() => onBusy?.(busy || pending), [busy, pending, onBusy]);
 
   return (
@@ -121,12 +136,19 @@ export function AiDraft({
           {note.text}
         </p>
       )}
-      {confirm.length > 0 && (
-        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          <p className="font-semibold">{t.aiConfirm}</p>
+      {question && (
+        <div role="status" className="rounded-xl bg-amber-50 p-3 text-amber-900" data-testid="ai-question">
+          <p className="font-semibold">{question}</p>
+          <p className="mt-1 text-sm">{t.aiAnswerHow}</p>
+        </div>
+      )}
+      {assumptions.length > 0 && (
+        <div className="rounded-xl bg-white p-3 text-sm text-gray-700" data-testid="ai-assumed">
+          <p className="font-semibold">{t.aiAssumed}</p>
           <ul className="mt-1 list-disc pl-5">
-            {confirm.map((q) => <li key={q}>{q}</li>)}
+            {assumptions.map((a) => <li key={a}>{a}</li>)}
           </ul>
+          <p className="mt-2 text-xs text-gray-500">{t.aiAssumedFix}</p>
         </div>
       )}
     </section>

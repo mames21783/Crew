@@ -222,6 +222,7 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
         {estimates.length === 0 ? (
           <p className="text-sm text-muted">No estimates yet.</p>
         ) : (
+          <div className="overflow-x-auto">
           <table className="f-table">
             <tbody>
               {estimates.map((e) => (
@@ -235,6 +236,7 @@ export default async function OwnerDetail({ params, searchParams }: PageProps<"/
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </main>

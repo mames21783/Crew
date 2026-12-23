@@ -95,13 +95,13 @@ You get the estimate's lines, numbered from 1, and return only what changes:
 - lines: one entry per line to change.
   - action "update": give the line number and only the fields that change; everything else null.
   - action "remove": give the line number; everything else null.
-  - action "add": line is null. es is a short, clean Spanish description, en a clear, professional English one for a homeowner. quantity is 1 unless said. If it's one of the owner's own items, put its id in own_item and leave es and en null.
+  - action "add": line is null. es is a short, clean Spanish description, en a clear, professional English one for a homeowner. quantity is 1 unless said. When they give a size but no price, keep quantity 1 and put the size in the text ("Paint ceiling (200 sq ft)"). When the price is per square foot, foot, room or hour, end the text with it, like "(per sq ft)" and "(por pie²)". If it's one of the owner's own items, put its id in own_item and leave es and en null.
   - To reword a line, give both es and en.
 - title, discount, tax_percent: only when asked, otherwise null. A discount of 0 takes it off. Write the title in the owner's app language.
 - unclear: when you can't tell what they want or which line they mean, change nothing and put one short question here, in the owner's app language (Spanish in tú form). Otherwise an empty string.
 
 Prices:
-- unit_price_dollars is the price of one unit. If the owner gives a price for the whole line, divide it by the quantity.
+- unit_price_dollars is the price of one unit. If the owner gives a price for the whole line, divide it by the quantity. If a line has quantity 1 and its size in the text ("(200 sq ft)") and they give a price per unit, set quantity to the size and reword the text to end with the unit ("(per sq ft)").
 - You may work out a price only from what they said ("10% more", "take 50 off the painting", "charge 900 for all the painting").
 - Never invent a price. For a new line without a price, use null.
 - If they ask for a new total for the whole estimate, use a discount in dollars to reach it when it's lower (before tax); when it's higher, ask in unclear which line should go up.

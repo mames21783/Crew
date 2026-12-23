@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conversationKey, dropDraft, keepDraft, listDrafts, pickDraft, readDraft, savedRedirect, workIn, type DraftForm, type EstimateDraft } from "./estimate-drafts.ts";
+import { conversationKey, dropDraft, keepDraft, listDrafts, NOTHING_SAID, pickDraft, readDraft, savedRedirect, workIn, type DraftForm, type EstimateDraft } from "./estimate-drafts.ts";
 
 function memory(full = false) {
   const m = new Map<string, string>();
@@ -15,7 +15,7 @@ function memory(full = false) {
 const row = { key: -1, kind: "labor", description: "", description_customer: "", quantity: "1", price: "" };
 const form = (over: Partial<DraftForm> = {}): DraftForm => ({
   customer_id: "", title: "", rows: [row], discountKind: "percent", discount: "", tax: "", taxTouched: false, jobZip: "",
-  valid_until: "", message: "", notes: "", said: "", drafted: { title: "", message: "" }, ...over,
+  valid_until: "", message: "", notes: "", said: NOTHING_SAID, drafted: { title: "", message: "" }, ...over,
 });
 const draft = (id: string, over: Partial<EstimateDraft> = {}): EstimateDraft =>
   ({ v: 1, id, editing: false, at: 1, customerName: "", totalCents: 0, form: form(), ...over });
@@ -60,7 +60,7 @@ test("picking a customer isn't work on a new estimate, but it is on a saved one"
   const picked = form({ customer_id: "1", tax: "8.375", jobZip: "10601" });
   assert.equal(workIn(picked, false), workIn(form(), false));
   assert.notEqual(workIn(picked, true), workIn(form(), true));
-  assert.notEqual(workIn(form({ said: "paint two rooms" }), false), workIn(form(), false));
+  assert.notEqual(workIn(form({ said: { ...NOTHING_SAID, text: "paint two rooms" } }), false), workIn(form(), false));
   assert.equal(workIn(form({ rows: [row, { ...row, key: 5 }] }), false), workIn(form(), false));
 });
 
