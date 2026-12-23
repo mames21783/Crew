@@ -96,7 +96,7 @@ export function CheckedForm({ t, lang, serverVoice, errors, check, onWords, pend
     const value = isMoney(b) ? text.match(/\d[\d,]*(\.\d{1,2})?/)?.[0].replace(/,/g, "") : b.tagName === "INPUT" ? text.replace(/[.\s]+$/, "") : text;
     if (!value) return { ok: false, said: [t.missNotCaught] };
     typeIn(b, "maxLength" in b && b.maxLength > 0 ? value.slice(0, b.maxLength) : value);
-    return { ok: true, said: [`${nameOf(b)}: ${value}.`] };
+    return { ok: true, said: [value] };
   };
 
   return (

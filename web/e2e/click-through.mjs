@@ -42,7 +42,7 @@ async function admin(pathname, { method = "GET", body, rest = false } = {}) {
 
 // A fake microphone (it beeps), for the customer translator.
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
-const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
+const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: Number(process.env.SHOT_SCALE) || 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
 // `page` is the phone. The laptop steps swap in a laptop-size page for a while.
 let page = await ctx.newPage();
 let problems = [];
@@ -64,14 +64,19 @@ page.on("console", (m) => {
 page.on("response", (r) => { if (r.status() >= 500) problems.push(`HTTP ${r.status()} ${r.url()}`); });
 }
 
-async function shot(name) {
+/** `screen`: only what the owner sees at that moment, not the whole page. */
+async function shot(name, screen = false) {
   shotNo += 1;
   const file = path.join(OUT, `${String(shotNo).padStart(2, "0")}-${name}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  await page.screenshot({ path: file, fullPage: !screen });
   return file;
 }
 
+/** E2E_ONLY="sign-in|onboarding|add-customer|my-step" runs just the steps whose name matches. */
+const ONLY = process.env.E2E_ONLY ? new RegExp(process.env.E2E_ONLY) : null;
+
 async function step(name, fn) {
+  if (ONLY && !ONLY.test(name)) return;
   problems = [];
   let error = null;
   try { await fn(); } catch (e) { error = e.message.split("\n").slice(0, process.env.E2E_VERBOSE ? 12 : 1).join("\n      "); }
@@ -741,6 +746,16 @@ await step("change-estimate-by-voice", async () => {
 /** The box is the one highlighted, and it can really be seen: not behind the top bar, the tabs or the card. */
 const takenTo = async (id) => {
   await page.locator(`[id="${id}"][data-missing="now"]`).waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${id} isn't highlighted`); });
+  // Once the page has stopped moving.
+  await page.evaluate(() => new Promise((done) => {
+    let y = -1, still = 0;
+    const look = () => {
+      still = window.scrollY === y ? still + 1 : 0;
+      y = window.scrollY;
+      if (still >= 4) done(); else setTimeout(look, 60);
+    };
+    look();
+  }));
   await page.waitForFunction((i) => {
     const b = document.getElementById(i);
     const r = b.getBoundingClientRect();
@@ -756,7 +771,7 @@ await step("save-goes-to-what-is-missing", async () => {
   const d = page.locator('[id^="d-"]');
   const p = page.locator('input[id^="p-"]');
   for (let n = 0; n < 9; n++) {
-    if (n) await tap(/Agregar línea/);
+    if (n) await tap(/Agregar otra línea/);
     await d.nth(n).fill(`Trabajo ${n + 1} TEST`);
     if (![2, 6].includes(n)) await p.nth(n).fill("100");
   }
@@ -764,16 +779,26 @@ await step("save-goes-to-what-is-missing", async () => {
   const seventh = await p.nth(6).getAttribute("id");
   await page.fill("#notes", "x");
   await page.locator('button:text-is("Guardar")').last().click();
+  // In English too.
+  await page.getByRole("button", { name: "EN", exact: true }).first().click();
+  await see("Add another line");
+  await page.locator('button:text-is("Save")').last().click();
+  await guide.getByText("Choose the customer").waitFor();
+  await takenTo("customer_id");
+  await shot("missing-customer-english", true);
+  await page.getByRole("button", { name: "ES", exact: true }).first().click();
+  await see("Agregar otra línea");
+  await page.locator('button:text-is("Guardar")').last().click();
   // Three things: the customer first, then on to each price by itself.
   await guide.getByText("Quedan 3 cosas").waitFor();
   await guide.getByText("Falta escoger el cliente").waitFor();
   await said(page, "Falta escoger el cliente");
   await takenTo("customer_id");
-  await shot("missing-customer");
+  await shot("missing-customer", true);
   await page.selectOption("#customer_id", customerB);
   await guide.getByText("Falta el precio de «Trabajo 3 TEST»").waitFor();
   await takenTo(third);
-  await shot("missing-price");
+  await shot("missing-price", true);
   // Said out loud: goes on that line only, is said back, and the next one comes.
   await sayIt(guide);
   await said(page, "Trabajo 3 TEST: precio 450 dólares");
@@ -784,7 +809,7 @@ await step("save-goes-to-what-is-missing", async () => {
   await p.nth(6).fill("80");
   await p.nth(6).blur();
   await guide.getByText("Ya está todo").waitFor();
-  await shot("missing-all-set");
+  await shot("missing-all-set", true);
   if (await page.locator("[data-missing]").count()) throw new Error("something is still highlighted");
   await guide.getByRole("button", { name: "Guardar" }).click();
   await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
@@ -799,7 +824,7 @@ await step("other-forms-name-what-is-missing", async () => {
   await save();
   await guide.getByText("Falta esto: Nombre").waitFor();
   await takenTo("name");
-  await shot("missing-customer-name");
+  await shot("missing-customer-name", true);
   await page.fill("#name", "Borrar TEST");
   await page.locator("#name").blur();
   await guide.getByText(/Revisa esto: /).waitFor();
@@ -817,7 +842,7 @@ await step("other-forms-name-what-is-missing", async () => {
   await sayIt(guide);
   await takenTo("day");
   if (!(await page.inputValue("#title"))) throw new Error("the words aren't in the box");
-  await shot("missing-job-day");
+  await shot("missing-job-day", true);
   // An agreement with a blank left in it.
   await go(`/documents/new?kind=agreement&customer=${customerB}`);
   await page.fill("#body", "Total: [total]");
