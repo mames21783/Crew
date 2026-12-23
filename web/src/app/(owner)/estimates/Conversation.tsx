@@ -90,6 +90,8 @@ export function Conversation({
   onUse,
   call = false,
   store = STORE,
+  keep = false,
+  onChange,
 }: {
   t: Dict;
   lang: Lang;
@@ -106,6 +108,10 @@ export function Conversation({
   call?: boolean;
   /** Where the conversation is kept until cleared (so a reload doesn't lose it). */
   store?: string;
+  /** Keep it also when the phone closes the app (an unfinished estimate). */
+  keep?: boolean;
+  /** Whether there is a conversation going or waiting to be used. */
+  onChange?: (going: boolean) => void;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [listening, setListening] = useState(false);
@@ -163,7 +169,7 @@ export function Conversation({
       }
     } catch {}
     try {
-      const saved = JSON.parse(sessionStorage.getItem(store) ?? "null") as { lines?: Line[]; summary?: ConversationSummary } | null;
+      const saved = JSON.parse((keep ? localStorage : sessionStorage).getItem(store) ?? "null") as { lines?: Line[]; summary?: ConversationSummary } | null;
       if (saved?.lines?.length) {
         const kept = saved.lines.filter((l) => l.state === "done" || l.text);
         setLines(kept.map((l) => (l.state === "working" ? { ...l, state: "failed" } : l)));
@@ -171,13 +177,15 @@ export function Conversation({
       }
       if (saved?.summary) setSummary(saved.summary);
     } catch {}
-  }, [serverVoice, store, call]);
+  }, [serverVoice, store, call, keep]);
   useEffect(() => {
     try {
-      if (lines.length || summary) sessionStorage.setItem(store, JSON.stringify({ lines, summary }));
-      else sessionStorage.removeItem(store);
+      const box = keep ? localStorage : sessionStorage;
+      if (lines.length || summary) box.setItem(store, JSON.stringify({ lines, summary }));
+      else box.removeItem(store);
     } catch {}
-  }, [lines, summary, store]);
+  }, [lines, summary, store, keep]);
+  useEffect(() => onChange?.(listening || lines.length > 0 || summary !== null), [listening, lines.length, summary, onChange]);
   useEffect(() => () => stopAll.current?.(), []);
   useEffect(() => {
     // Some browsers load their voices late; asking once makes them ready for the first line.

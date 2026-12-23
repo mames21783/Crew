@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { DraftResult } from "@/lib/packs/draft";
+import { NOTHING_SAID, type Said } from "@/lib/estimate-drafts";
+import { canSpeak, micAllowed, playOutLoud, speakOnDevice, unlockVoice } from "@/lib/device-voice";
+import { TELL_ME, jobChoices } from "@/config/tell-me";
+import { tradeLabel, type TradeKey } from "@/config/trades";
 import { useDictation } from "@/components/useDictation";
 import { draftEstimate } from "./ai-actions";
 
@@ -12,8 +16,12 @@ export function AiDraft({
   serverVoice,
   customerLang,
   hasCustomer,
+  trades,
   onResult,
   seed,
+  start = NOTHING_SAID,
+  onChange,
+  onBusy,
 }: {
   t: Dict;
   lang: Lang;
@@ -21,36 +29,105 @@ export function AiDraft({
   serverVoice: boolean;
   customerLang: "en" | "es";
   hasCustomer: boolean;
-  onResult: (r: DraftResult) => void;
+  /** The business's kinds of work, for the reminder of what to say. */
+  trades: TradeKey[];
+  /** Puts the lines on the estimate; returns the ones that still need the owner's price. */
+  onResult: (r: DraftResult) => string[];
   /** Text handed over from the conversation translator; replaces what's in the box. */
   seed?: { text: string; n: number };
+  /** What was in the box, assumed and asked when the owner left without saving. */
+  start?: Said;
+  /** Every change to those, so they are kept with the unfinished estimate. */
+  onChange?: (said: Said) => void;
+  /** Listening, writing down or building. */
+  onBusy?: (busy: boolean) => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(start.text);
   const [speechLang, setSpeechLang] = useState<Lang>(lang);
   const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [assumptions, setAssumptions] = useState<string[]>([]);
-  const [question, setQuestion] = useState("");
+  const [assumptions, setAssumptions] = useState<string[]>(start.assumptions);
+  const [question, setQuestion] = useState(start.question);
   // One question per estimate at most: once it's been asked, building again never asks another.
-  const asked = useRef("");
+  const asked = useRef(start.asked);
   const [pending, startTransition] = useTransition();
+  const [trade, setTrade] = useState<TradeKey>(trades[0] ?? "other");
+  const jobs = jobChoices(trades);
+  const tell = TELL_ME[trade][lang];
+  // The reminder and the question are said out loud too, for owners who'd rather listen.
+  const cut = useRef<(() => void) | null>(null);
+  const hush = () => {
+    const c = cut.current;
+    cut.current = null;
+    c?.();
+    micAllowed();
+  };
+  useEffect(() => () => {
+    const c = cut.current;
+    cut.current = null;
+    c?.();
+    micAllowed();
+  }, []);
+  const say = (words: string) => {
+    hush();
+    if (!canSpeak()) return;
+    playOutLoud();
+    const stop = speakOnDevice(words, lang, () => {
+      if (cut.current !== stop) return;
+      cut.current = null;
+      micAllowed();
+    });
+    cut.current = stop;
+  };
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (seed?.text) setText(seed.text.slice(0, 4000));
   }, [seed]);
+  // Answering the question: the words go in the box and the estimate is built again by itself.
+  const [answering, setAnswering] = useState(false);
+  const answer = useRef("");
+  const join = (s: string, m: string) => (s.trim() ? `${s.trimEnd()} ${m}` : m);
   const addText = (more: string) => {
     const m = more.trim();
-    if (m) setText((s) => (s.trim() ? `${s.trimEnd()} ${m}` : m));
+    if (!m) return;
+    if (answering) answer.current = join(answer.current, m);
+    else setText((s) => join(s, m));
   };
 
   const { mode, listening, transcribing, interim, toggle } = useDictation({
-    t, serverVoice, speechLang, onText: addText, onError: (m) => setNote({ kind: "error", text: m }),
+    t, serverVoice, speechLang, onText: addText,
+    onEnd: () => {
+      if (!answering) return;
+      setAnswering(false);
+      if (!answer.current) return setNote({ kind: "error", text: t.voiceNothing });
+      // On its own line, so the AI can tell the answer from the job.
+      const all = `${text.trimEnd()}\n${answer.current}`.slice(0, 4000);
+      setText(all);
+      build(all);
+    },
+    onError: (m) => {
+      setAnswering(false);
+      setNote({ kind: "error", text: m });
+    },
   });
   const toggleMic = () => {
-    if (!listening) setNote(null);
+    if (!listening) {
+      hush();
+      setNote(null);
+    }
     toggle();
   };
+  const busy = listening || transcribing;
+  const tapAnswer = () => {
+    if (!listening) {
+      answer.current = "";
+      setAnswering(true);
+      // Building again starts by itself after this, and its answer may be spoken.
+      unlockVoice();
+    }
+    toggleMic();
+  };
 
-  const build = () => {
+  const build = (job = text) => {
     if (!hasCustomer) {
       setNote({ kind: "error", text: t.aiPickCustomer });
       return;
@@ -60,21 +137,23 @@ export function AiDraft({
     setAssumptions([]);
     setQuestion("");
     startTransition(async () => {
-      const res = await draftEstimate(text, customerLang, asked.current);
+      const res = await draftEstimate(job, customerLang, asked.current);
       if (!res.ok) {
         const msg = res.problem === "tooShort" ? t.aiErrShort : res.problem === "busy" ? t.aiErrBusy : t.aiErrOff;
         setNote({ kind: "error", text: msg });
         return;
       }
-      onResult(res);
+      const noPrice = onResult(res);
       setAssumptions(res.assumptions);
       setQuestion(res.question);
-      if (res.question) asked.current = res.question;
+      if (res.question) {
+        asked.current = res.question;
+        say(res.question);
+      }
       if (!res.rows.length) {
         if (!res.question) setNote({ kind: "error", text: t.aiErrShort });
         return;
       }
-      const noPrice = res.rows.filter((r) => !r.price).map((r) => r.description);
       setNote({
         kind: "ok",
         text: [t.aiDone, ...res.summaries, ...(noPrice.length ? [t.aiNeedPrice.replace("{lines}", () => noPrice.join(", "))] : [])].join("\n"),
@@ -82,7 +161,8 @@ export function AiDraft({
     });
   };
 
-  const busy = listening || transcribing;
+  useEffect(() => onChange?.({ text, assumptions, question, asked: asked.current }), [text, assumptions, question, onChange]);
+  useEffect(() => onBusy?.(busy || pending), [busy, pending, onBusy]);
 
   return (
     <section id="ai-draft" className="card space-y-3 border-brand/40 bg-brand-light/40">
@@ -90,8 +170,32 @@ export function AiDraft({
         <h2 className="text-[17px] font-bold">🎙️ {t.aiTitle}</h2>
         <p className="text-sm text-gray-600">{t.aiHelp}</p>
       </div>
+      <div className="space-y-2 rounded-xl bg-white p-3" data-testid="ai-tell">
+        {jobs.length > 1 && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.aiJobKind}>
+            {jobs.map((k) => (
+              <button key={k} type="button" aria-pressed={k === trade} onClick={() => setTrade(k)}
+                className={`rounded-full px-3 py-1.5 text-[13px] font-bold ${k === trade ? "bg-brand text-white" : "bg-[#eef1ef] text-muted"}`}>
+                {tradeLabel(lang, k)}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex items-start gap-2">
+          <div className="flex-1">
+            <p className="text-sm font-bold">{t.aiTell}</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[15px]">
+              {tell.map((x) => <li key={x}>{x}</li>)}
+            </ul>
+          </div>
+          <button type="button" onClick={() => say(`${t.aiTell} ${tell.join(", ")}.`)} disabled={busy} aria-label={t.aiHear}
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-brand/40 bg-white text-xl disabled:opacity-50">
+            <span aria-hidden="true">🔊</span>
+          </button>
+        </div>
+      </div>
       <label htmlFor="ai-text" className="sr-only">{t.aiTitle}</label>
-      <textarea id="ai-text" rows={4} className="field-input" value={listening && interim ? `${text} ${interim}`.trim() : text}
+      <textarea id="ai-text" rows={4} className="field-input" value={listening && interim && !answering ? `${text} ${interim}`.trim() : text}
         placeholder={t.aiPlaceholder} maxLength={4000} readOnly={busy}
         onChange={(e) => setText(e.target.value)} />
       {mode === "browser" && !listening && (
@@ -109,12 +213,15 @@ export function AiDraft({
       {transcribing && <p className="text-sm font-semibold text-brand-dark" aria-live="polite">{t.aiTranscribing}</p>}
       <div className="grid grid-cols-[auto_1fr] gap-2.5">
         {mode && (
-          <button type="button" onClick={toggleMic} aria-pressed={listening} disabled={transcribing}
-            className={`rounded-xl border px-4 py-3 font-bold ${listening ? "border-red-300 bg-red-50 text-red-700" : "border-brand/40 bg-white text-brand-dark"}`}>
-            {listening ? `■ ${t.aiStop}` : `🎙️ ${t.aiTalk}`}
+          <button type="button" onClick={toggleMic} aria-pressed={listening && !answering} disabled={transcribing || answering || pending}
+            className={`rounded-xl border px-4 py-3 font-bold ${listening && !answering ? "border-red-300 bg-red-50 text-red-700" : "border-brand/40 bg-white text-brand-dark"}`}>
+            {listening && !answering ? `■ ${t.aiStop}` : `🎙️ ${t.aiTalk}`}
           </button>
         )}
-        <button type="button" className="btn-primary" onClick={build} disabled={pending || transcribing || text.trim().length === 0}>
+        <button type="button" className="btn-primary" onClick={() => {
+          unlockVoice();
+          build();
+        }} disabled={pending || transcribing || answering || text.trim().length === 0}>
           {pending ? t.aiBuilding : `✨ ${t.aiBuild}`}
         </button>
       </div>
@@ -127,7 +234,22 @@ export function AiDraft({
       {question && (
         <div role="status" className="rounded-xl bg-amber-50 p-3 text-amber-900" data-testid="ai-question">
           <p className="font-semibold">{question}</p>
-          <p className="mt-1 text-sm">{t.aiAnswerHow}</p>
+          {!mode && <p className="mt-1 text-sm">{t.aiAnswerHow}</p>}
+          {answering && interim && <p className="mt-1 text-sm">“{interim}”</p>}
+          <div className="mt-2 flex gap-2">
+            {mode && (
+              <button type="button" onClick={tapAnswer} disabled={transcribing || (listening && !answering)} aria-pressed={answering}
+                className={`min-h-11 flex-1 rounded-xl border px-4 font-bold disabled:opacity-60 ${answering ? "border-red-300 bg-red-50 text-red-700" : "border-amber-300 bg-white text-amber-900"}`}>
+                {answering ? `■ ${t.voiceDone}` : `🎙️ ${t.aiAnswer}`}
+              </button>
+            )}
+            <button type="button" disabled={busy} onClick={() => {
+              hush();
+              setQuestion("");
+            }} className="min-h-11 rounded-xl px-4 font-bold text-amber-900 underline disabled:opacity-50">
+              {t.aiSkip}
+            </button>
+          </div>
         </div>
       )}
       {assumptions.length > 0 && (

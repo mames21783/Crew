@@ -16,6 +16,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { HomeSide } from "./HomeSide";
+import { UnfinishedEstimates } from "../estimates/UnfinishedEstimates";
 import { listJobs } from "@/lib/jobs";
 import { jobsForDay, todayIso } from "@/lib/schedule";
 import { JobCard } from "../schedule/JobCard";
@@ -120,6 +121,8 @@ export default async function HomePage() {
           <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#25d366] px-1.5 text-xs font-bold text-white">{unread}</span>
         </Link>
       )}
+
+      <UnfinishedEstimates t={t} lang={lang} businessId={business.id} max={1} className="mt-3" />
 
       <div className="mt-3.5 grid grid-cols-2 gap-2">
         <Link href="/estimates" className="rounded-[14px] border border-line bg-white p-2.5 active:bg-gray-50">

@@ -3,12 +3,12 @@ import { listCustomers, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { taxForAddress } from "@/lib/tax";
 import { PageHeader } from "@/components/PageHeader";
-import { EstimateForm } from "../EstimateForm";
+import { KeptEstimate } from "../KeptEstimate";
 import { saveEstimate } from "../actions";
 import { voiceConfigured } from "@/lib/voice";
 
 export default async function NewEstimatePage({ searchParams }: PageProps<"/estimates/new">) {
-  const { customer } = await searchParams;
+  const { customer, draft } = await searchParams;
   const customerId = typeof customer === "string" ? customer : undefined;
   const { t, lang } = await getT();
   const [{ business }, customers] = await Promise.all([requireBusiness(), listCustomers()]);
@@ -23,7 +23,9 @@ export default async function NewEstimatePage({ searchParams }: PageProps<"/esti
           <Link href="/customers/new" className="btn-primary mt-4">{t.newCustomer}</Link>
         </div>
       ) : (
-        <EstimateForm
+        <KeptEstimate
+          businessId={business.id}
+          draftId={typeof draft === "string" ? draft : undefined}
           t={t}
           lang={lang}
           action={saveEstimate}

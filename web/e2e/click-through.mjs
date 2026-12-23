@@ -93,7 +93,18 @@ async function step(name, fn) {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${error ? `\n      ${error}` : ""}${problems.map((p) => `\n      ${p}`).join("")}`);
 }
 
-const go = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
+// Each step starts with an empty estimate, not one an earlier step left unfinished. The steps
+// about unfinished estimates use page.goto themselves.
+const forgetDrafts = () => page.evaluate(() => Object.keys(localStorage)
+  .filter((k) => /^cuadrix-(estimate-draft|visit-conversation):/.test(k)).forEach((k) => localStorage.removeItem(k))).catch(() => {});
+const go = async (p) => {
+  if (/^\/estimates\/(new|[^/]+\/edit)/.test(p)) {
+    // Leave an open estimate first, or it would keep itself again.
+    if (page.url().includes("/estimates/")) await page.goto(`${BASE}/estimates`, { waitUntil: "networkidle" });
+    await forgetDrafts();
+  }
+  return page.goto(BASE + p, { waitUntil: "networkidle" });
+};
 /** Wait until the page's visible text contains this. */
 async function see(text, on = page, ms = 10000) {
   const until = Date.now() + ms;
@@ -295,6 +306,121 @@ await step("estimate-tax-from-zip", async () => {
   await tax("5");
 });
 
+// A tap on the tabs or the back arrow must not lose an estimate that isn't saved.
+await step("unfinished-estimate-stays", async () => {
+  const again = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
+  const sheet = page.getByTestId("leave-estimate");
+  const tab = (name) => page.locator("nav.fixed").getByRole("link", { name }).evaluate((a) => a.click()); // the dev badge covers the first tab
+  await go("/estimates/new");
+  // Nothing filled in yet: leaving doesn't ask.
+  await page.selectOption("#customer_id", customerA);
+  await tab(/Inicio/);
+  await page.waitForURL(/\/home$/);
+  if (await page.getByTestId("unfinished-estimates").count()) throw new Error("kept an empty estimate");
+
+  await go("/estimates/new");
+  await page.selectOption("#customer_id", customerA);
+  await page.fill("#ai-text", "pintar la sala SIN TERMINAR");
+  await page.fill("#title", "Sala SIN TERMINAR");
+  await page.locator('[id^="d-"]').first().fill("Pintar la sala");
+  await page.locator('input[id^="p-"]').first().fill("450");
+  await page.fill("#valid_until", "2030-01-15");
+  await page.fill("#notes", "llave con el vecino");
+  await page.getByTestId("kept-on-phone").waitFor();
+  // The tab asks and stays.
+  await tab(/Clientes/);
+  await sheet.waitFor();
+  await shot("leave-estimate");
+  await sheet.getByRole("button", { name: /Seguir trabajando/ }).click();
+  if (!/\/estimates\/new/.test(page.url()) || (await page.inputValue("#title")) !== "Sala SIN TERMINAR") throw new Error("the tap closed the estimate");
+  // Same for the back arrow and Cancelar.
+  await page.getByRole("link", { name: "Atrás" }).first().click();
+  await sheet.getByRole("button", { name: /Seguir trabajando/ }).click();
+  await tap(/^Cancelar$/);
+  await sheet.getByRole("button", { name: /terminarlo después/ }).click();
+  await page.waitForURL(/\/estimates$/);
+  await page.getByTestId("unfinished-estimates").getByText("Sala SIN TERMINAR").first().waitFor();
+  await shot("unfinished-in-list");
+  await again("/home");
+  await page.getByTestId("unfinished-estimates").getByRole("link", { name: "Seguir" }).click();
+  await page.getByTestId("estimate-restored").waitFor();
+  const back = async () => {
+    const got = await Promise.all(["#customer_id", "#title", "#ai-text", "#valid_until", "#notes"].map((s) => page.inputValue(s)));
+    const price = await page.locator('input[id^="p-"]').first().inputValue();
+    if (JSON.stringify([...got, price]) !== JSON.stringify([customerA, "Sala SIN TERMINAR", "pintar la sala SIN TERMINAR", "2030-01-15", "llave con el vecino", "450"])) throw new Error(`came back different: ${got} ${price}`);
+  };
+  await back();
+  // The phone closes the app, and the owner opens a new estimate: it's there.
+  await again("/estimates/new");
+  await page.getByTestId("estimate-restored").waitFor();
+  await back();
+  await shot("estimate-restored");
+  // Changing the app's language keeps it too.
+  await page.getByRole("button", { name: "EN", exact: true }).first().click();
+  await see("Here's the estimate you didn't finish");
+  await back();
+  await tab(/Customers/);
+  await see("This estimate isn't finished");
+  await shot("leave-estimate-english");
+  await sheet.getByRole("button", { name: /Keep working/ }).click();
+  await page.getByRole("button", { name: "ES", exact: true }).first().click();
+  await see("Aquí está el estimado");
+  // Another estimate can be started without losing this one.
+  await page.getByRole("button", { name: /Empezar otro/ }).click();
+  if (await page.inputValue("#title")) throw new Error("the other estimate isn't empty");
+  await page.fill("#title", "Otro TEST");
+  await page.getByTestId("kept-on-phone").waitFor();
+  await tap(/^Cancelar$/);
+  await sheet.getByRole("button", { name: /Borrar este estimado/ }).click();
+  await page.waitForURL(/\/estimates$/);
+  await page.getByTestId("unfinished-estimates").getByRole("link", { name: "Seguir" }).click();
+  await page.getByTestId("estimate-restored").waitFor();
+  await back();
+  // A refused save keeps it; a good save clears it from the phone.
+  await page.locator('input[id^="p-"]').first().fill("");
+  await tap(/^Guardar$/);
+  await see("Falta el precio");
+  await again("/estimates/new");
+  await page.getByTestId("estimate-restored").waitFor();
+  await page.locator('input[id^="p-"]').first().fill("450");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop();
+  if (await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("cuadrix-estimate-draft:")))) throw new Error("a saved estimate is still kept as unfinished");
+
+  // Changes to a saved estimate are kept the same way.
+  await again(`/estimates/${id}/edit`);
+  await page.waitForTimeout(500);
+  if (await page.getByTestId("estimate-restored").count()) throw new Error("nothing was changed yet");
+  await page.fill("#title", "Sala CAMBIADA");
+  await page.getByTestId("kept-on-phone").waitFor();
+  await again(`/estimates/${id}/edit`);
+  await page.getByTestId("estimate-restored").waitFor();
+  if ((await page.inputValue("#title")) !== "Sala CAMBIADA") throw new Error("the change was lost");
+  await page.getByRole("button", { name: /volver a lo guardado/ }).click();
+  if ((await page.inputValue("#title")) !== "Sala SIN TERMINAR") throw new Error("didn't go back to the saved version");
+  await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
+});
+
+// A translator conversation is kept even when nothing else was filled in.
+await step("unfinished-conversation-stays", async () => {
+  await go("/estimates/new");
+  await page.selectOption("#customer_id", customerA);
+  await page.fill("#title","x"); await page.getByTestId("kept-on-phone").waitFor();
+  const put = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.startsWith("cuadrix-estimate-draft:"));
+    const d = JSON.parse(localStorage[k]); d.form.title = ""; const c = k.replace("cuadrix-estimate-draft:", "cuadrix-visit-conversation:");
+    window.addEventListener("pagehide", () => { localStorage[k] = JSON.stringify(d); localStorage[c] = JSON.stringify({ lines: [{ id: 1, who: "customer", text: "I want the hall", translation: "Quiero el pasillo", state: "done" }], summary: null }); }); });
+  await put();
+  for (let n = 0; n < 2; n++) {
+    await page.goto(BASE + "/estimates/new", { waitUntil: "networkidle" });
+    await see("Quiero el pasillo");
+  }
+  await page.locator("nav.fixed").getByRole("link", { name: /Clientes/ }).click();
+  await page.getByTestId("leave-estimate").getByRole("button", { name: /Borrar/ }).click();
+  await page.waitForURL(/customers$/);
+  if (await page.evaluate(() => Object.keys(localStorage).some((k) => /estimate-draft:|visit-conversation:/.test(k)))) throw new Error("deleted, but still on the phone");
+});
+
 await step("own-item-add", async () => {
   await go("/settings/prices");
   const box = page.locator("#pack-painting");
@@ -490,9 +616,17 @@ await step("voice-estimate-ai-draft", async () => {
 // Sizes with no price, one question at most, and warnings that go away once fixed.
 await step("line-price-units", async () => {
   await go(`/estimates/new?customer=${customerA}`);
+  // The short list of what to say for a painter, read out loud on a tap.
+  await fakeVoice(page);
+  await page.reload({ waitUntil: "networkidle" });
+  const tell = page.getByTestId("ai-tell");
+  if (!(await tell.innerText()).includes("Quién compra la pintura")) throw new Error("no painting list");
+  await tell.getByRole("button", { name: "Escuchar qué decir" }).click();
+  await said(page, "Cuántas manos");
   await page.fill("#ai-text", "MOLDURAS TEST 80 pies, y el techo a 2 dólares el pie");
   await tap(/Armar estimado/);
   await see("¿Cuántos cuartos?");
+  await said(page, "¿Cuántos cuartos?");
   const text = (i) => page.locator('[id^="d-"]').nth(i).inputValue();
   const box = (id, i) => page.locator(`input[id^="${id}-"]`).nth(i);
   // No price yet: the size is in the text and one price covers it.
@@ -507,9 +641,15 @@ await step("line-price-units", async () => {
   // The ceiling as one price: same total.
   await tap(/Poner un solo precio/);
   if ((await text(1)) !== "Pintar techo (200 pies²)" || (await box("p", 1).inputValue()) !== "400.00") throw new Error(`ceiling: ${await text(1)}`);
-  // Building again keeps the typed price and never asks a second question.
-  await tap(/Armar estimado/);
-  await see("Listo");
+  // Answering by voice builds again by itself, keeps the typed price and never asks a second question.
+  const ask = page.getByTestId("ai-question");
+  await ask.getByRole("button", { name: /Contestar/ }).click();
+  await page.waitForTimeout(1200);
+  await ask.getByRole("button", { name: /Listo, ya lo dije/ }).click();
+  await ask.waitFor({ state: "detached", timeout: 15000 });
+  await see("Listo. Tu estimado está abajo.");
+  if ((await page.innerText("body")).includes("Falta tu precio en")) throw new Error("asked for a price that was already typed");
+  if ((await page.inputValue("#ai-text")).split("\n").length !== 2) throw new Error("the answer isn't in the box");
   if (await page.getByTestId("ai-question").count()) throw new Error("asked again");
   if ((await box("p", 0).inputValue()) !== "250") throw new Error("the typed price was lost");
 });
@@ -605,6 +745,8 @@ await step("vague-draft-still-reads-right", async () => {
   await page.fill("#ai-text", "un estimado VAGO TEST");
   await tap(/Armar estimado/);
   await see("¿Qué trabajo es?");
+  await tap(/Saltar/);
+  if (await page.getByTestId("ai-question").count()) throw new Error("Skip left the question");
   if (await page.inputValue("#title")) throw new Error("placeholder title kept");
   await page.locator('[id^="d-"]').first().fill("Pintura interior (por pie²)");
   await page.locator('[id^="c-"]').first().fill("Interior painting (per sq ft)");
@@ -2469,6 +2611,8 @@ await step("demo-hear-it-matches-its-label", async () => {
   const heard = async (label) => {
     const button = page.getByRole("button", { name: label }).first();
     const [request] = await Promise.all([page.waitForRequest(/part=speech/), button.click()]);
+    // The first tap makes the sound file. Let it finish: asking twice at once made the local file storage answer 500.
+    await (await request.response())?.finished().catch(() => {});
     const res = await page.request.get(request.url());
     if (!res.ok()) throw new Error(`"${label}" answered ${res.status()}`);
     return (await res.body()).toString();
