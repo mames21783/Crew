@@ -319,6 +319,7 @@ const fakeVoice = (on) => on.addInitScript(() => {
   const fake = {
     speak(u) {
       if (u.volume === 0) return;
+      u.onstart?.();
       window.__said.push(u.text);
       timer = setTimeout(() => u.onend?.(), window.__voiceMs ?? 1500);
     },
@@ -326,8 +327,24 @@ const fakeVoice = (on) => on.addInitScript(() => {
     getVoices: () => [], speaking: false, pending: false,
   };
   Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+  // The natural voice from /api/speak: the stand-in's "mp3" says which voice reads which words.
+  const pause = HTMLMediaElement.prototype.pause;
+  let playing = 0;
+  HTMLMediaElement.prototype.play = async function () {
+    if (!this.src.startsWith("blob:")) return;
+    this.onerror = null; // it isn't real sound
+    const words = await (await fetch(this.src)).text();
+    if (!words.startsWith("ID3")) return; // the silent sound that unlocks the player
+    window.__said.push(words);
+    playing = setTimeout(() => this.onended?.(), window.__voiceMs ?? 1500);
+  };
+  HTMLMediaElement.prototype.pause = function () {
+    clearTimeout(playing);
+    window.__cut = (window.__cut ?? 0) + 1;
+    pause.call(this);
+  };
 });
-const said = (on, text, ms = 15000) => on.waitForFunction((t) => window.__said?.some((s) => s.includes(t)), text, { timeout: ms })
+const said = (on, text, ms = 15000) => on.waitForFunction((t) => window.__said?.some((s) => (typeof t === "string" ? s.includes(t) : new RegExp(t.re).test(s))), text instanceof RegExp ? { re: text.source } : text, { timeout: ms })
   .catch(() => { throw new Error(`never said out loud: "${text}"`); });
 
 await step("customer-translator-at-visit", async () => {
@@ -340,8 +357,8 @@ await step("customer-translator-at-visit", async () => {
   await see("[ES] I want the living room", page, 30000);
   await see("[EN] Sí, también", page, 30000);
   // Both sides are said out loud: the customer's words for the owner and the owner's for the customer.
-  await said(page, "[ES] I want the living room");
-  await said(page, "[EN] Sí, también");
+  await said(page, /-es: \[ES\] I want the living room/);
+  await said(page, /-en: \[EN\] Sí, también/);
   // The test phone is an iPhone, which closes the microphone to talk: it must be listening again after.
   const before = await box.getByTestId("conversation-lines").locator("> div").count();
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid="conversation-lines"] > div').length > n, before, { timeout: 40000 })
@@ -351,7 +368,7 @@ await step("customer-translator-at-visit", async () => {
   await page.waitForFunction(() => !document.querySelector('[data-testid="say-again"]').disabled, null, { timeout: 15000 });
   const count = await page.evaluate(() => window.__said.length);
   await page.getByTestId("say-again").click();
-  if ((await page.evaluate(() => window.__said.length)) !== count + 1) throw new Error("Repetir didn't say it again");
+  await page.waitForFunction((n) => window.__said.length === n + 1, count, { timeout: 5000 }).catch(() => { throw new Error("Repetir didn't say it again"); });
   await shot("translator-voice-on");
   // Voice off: cuts what's being said, and stays off after a reload.
   await page.getByTestId("voice-switch").click();
@@ -374,6 +391,48 @@ await step("customer-translator-at-visit", async () => {
   await box.getByRole("button", { name: /Borrar conversación/ }).click();
   await page.reload({ waitUntil: "networkidle" });
   if ((await page.innerText("body")).includes("Sala en gris claro TEST")) throw new Error("cleared conversation came back");
+});
+
+// The way Michael uses it: the owner speaks English, the customer Spanish. And if the natural
+// voice can't be made, the phone's own says it; if neither can, the screen says so.
+await step("customer-translator-owner-speaks-english", async () => {
+  await go("/home");
+  await page.getByRole("button", { name: "EN" }).first().click();
+  await see("Customers");
+  await go("/estimates/new");
+  const box = page.getByTestId("conversation");
+  const lines = [
+    { text: "What color do you want", who: "owner", translation: "¿De qué color lo quiere?" },
+    { text: "Blanco por favor", who: "customer", translation: "White, please." },
+  ];
+  await page.route("**/api/converse?*", (r) => {
+    if (!r.request().url().endsWith("lang=en")) throw new Error("translator isn't in the app's language");
+    const l = lines.shift();
+    return r.fulfill({ json: { ok: true, ...(l ?? { text: "" }) } });
+  });
+  await box.getByRole("button", { name: /Start/ }).click();
+  await said(page, /-es: ¿De qué color lo quiere\?/, 30000);
+  await said(page, /-en: White, please\./, 30000);
+  await box.getByRole("button", { name: /Pause/ }).click();
+  await page.unroute("**/api/converse?*");
+  // The natural voice is down: the phone's own voice reads it. A reload forgets the voices already made.
+  await page.route("**/api/speak", (r) => r.fulfill({ status: 503 }));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByTestId("say-again").click();
+  await page.waitForFunction(() => window.__said.includes("White, please."), null, { timeout: 5000 })
+    .catch(() => { throw new Error("the phone's own voice didn't step in"); });
+  // Neither makes a sound: the screen says so.
+  await page.evaluate(() => { window.speechSynthesis.speak = (u) => u.volume !== 0 && setTimeout(() => u.onerror?.(), 50); });
+  await page.waitForFunction(() => !document.querySelector('[data-testid="say-again"]').disabled);
+  await page.getByTestId("say-again").click();
+  await see("The voice didn't play");
+  await shot("translator-no-sound");
+  await page.unroute("**/api/speak");
+  problems = problems.filter((p) => !p.includes("503")); // the ones made here on purpose
+  await box.getByRole("button", { name: /Clear conversation/ }).click();
+  await go("/home");
+  await page.getByRole("button", { name: "ES" }).first().click();
+  await see("Clientes");
 });
 
 await step("translated-call", async () => {
