@@ -1212,6 +1212,11 @@ await step("crew-member-joins-from-invite", async () => {
   await see("Gasto guardado", p);
   await p.goto(`${BASE}/dia`, { waitUntil: "networkidle" });
   await see("Trabajando desde", p);
+  // The crew has the Help button too, without the owner's Help page.
+  await p.getByTestId("help-button").click();
+  await p.locator("dialog[open]").getByTestId("help-talk").waitFor();
+  if (await p.locator('dialog[open] a[href="/help"]').count()) throw new Error("crew sent to the owner's Help page");
+  await p.keyboard.press("Escape");
   // The crew never reaches the owner's screens: money, estimates, customers.
   for (const path of ["/money", "/estimates", "/customers", "/home", "/team"]) {
     await p.goto(BASE + path, { waitUntil: "networkidle" });
@@ -1906,6 +1911,14 @@ const appears = async (testId) => page.getByTestId(testId).first().waitFor({ sta
     await en.click();
     await menu.getByRole("link", { name: "Estimates", exact: true }).waitFor();
   });
+  await step("laptop-help-under-home", async () => {
+    const items = await page.getByTestId("side-nav").locator("nav li").allInnerTexts();
+    if (!/Home/.test(items[0]) || !/Help/.test(items[1])) throw new Error(`Help is not right under Home: ${items.slice(0, 3)}`);
+    await page.getByTestId("help-button-side").click();
+    await page.locator("dialog[open]").getByTestId("help-talk").waitFor();
+    await shot("laptop-help-sheet");
+    await page.keyboard.press("Escape");
+  });
   await step("laptop-language-switch-back", async () => {
     const menu = page.getByTestId("side-nav");
     await menu.getByRole("button", { name: "ES" }).click();
@@ -2063,7 +2076,8 @@ await step("help-by-talking", async () => {
 });
 await step("help-lists-my-problem", async () => {
   await go("/help");
-  await see("Problemas que reportaste");
+  await see("Lo que nos pediste");
+  await page.getByTestId("help-page-open").waitFor();
   await see("el total no cambió");
   await see("Recibido");
 });
@@ -2524,16 +2538,17 @@ if (FOUNDER_EMAIL) {
     await go("/founder/problems");
     await see("el total no cambió");
     const item = page.getByTestId("problem-item").filter({ hasText: "el total no cambió" }).first();
+    if (!(await item.getByTestId("help-summary").innerText()).startsWith("[EN SUMMARY]")) throw new Error("no English summary in HQ");
     if (!(await item.getByAltText("Screenshot").count())) throw new Error("no screenshot in HQ");
     const src = await item.getByAltText("Screenshot").getAttribute("src");
     const img = await page.request.get(src);
     if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
     await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
-    await item.getByRole("button", { name: /Fixed/ }).click();
+    await item.getByRole("button", { name: /Done/ }).click();
     // Wait for the save itself, not just the page: the button posts in the background.
     let rows = [];
     for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(300)) {
-      rows = await admin(`problem_reports?select=status,reply&note=like.PRUEBA*`, { rest: true });
+      rows = await admin(`problem_reports?select=status,reply&note=like.*PRUEBA*`, { rest: true });
       if (rows[0]?.status === "fixed") break;
     }
     if (rows[0]?.status !== "fixed" || rows[0]?.reply !== "¡Ya quedó, gracias!") throw new Error(`not marked fixed: ${JSON.stringify(rows)}`);
@@ -2567,7 +2582,7 @@ if (FOUNDER_EMAIL) {
   });
   await step("owner-sees-problem-fixed", async () => {
     await go("/help");
-    await see("Arreglado");
+    await see("Listo");
     await see("¡Ya quedó, gracias!");
   });
   // The hidden safety ceiling: a business that costs $25+ in a day pauses on its own.
