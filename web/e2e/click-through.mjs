@@ -2038,6 +2038,21 @@ const appears = async (testId) => page.getByTestId(testId).first().waitFor({ sta
     if (!(await appears("home-report"))) throw new Error("no Tu negocio numbers on Home");
     await see("Tu negocio este mes");
   });
+  await step("laptop-language-switch-under-name", async () => {
+    const menu = page.getByTestId("side-nav");
+    const en = menu.getByRole("button", { name: "EN" });
+    const [name, sw, home] = await Promise.all([
+      menu.locator('a[href="/home"]').first().boundingBox(), en.boundingBox(), menu.locator("nav").boundingBox(),
+    ]);
+    if (!name || !sw || !home || sw.y < name.y + name.height || sw.y + sw.height > home.y) throw new Error("ES/EN is not between the business name and the menu");
+    await en.click();
+    await menu.getByRole("link", { name: "Estimates", exact: true }).waitFor();
+  });
+  await step("laptop-language-switch-back", async () => {
+    const menu = page.getByTestId("side-nav");
+    await menu.getByRole("button", { name: "ES" }).click();
+    await menu.getByRole("link", { name: "Estimados", exact: true }).waitFor();
+  });
   await step("laptop-estimates-table", async () => {
     await page.getByTestId("side-nav").getByRole("link", { name: "Estimados" }).click();
     await page.waitForURL(/\/estimates$/);
