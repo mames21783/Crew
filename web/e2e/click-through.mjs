@@ -310,7 +310,7 @@ await step("estimate-tax-from-zip", async () => {
 await step("unfinished-estimate-stays", async () => {
   const again = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
   const sheet = page.getByTestId("leave-estimate");
-  const tab = (name) => page.locator("nav.fixed").getByRole("link", { name }).click();
+  const tab = (name) => page.locator("nav.fixed").getByRole("link", { name }).evaluate((a) => a.click()); // the dev badge covers the first tab
   await go("/estimates/new");
   // Nothing filled in yet: leaving doesn't ask.
   await page.selectOption("#customer_id", customerA);
@@ -379,7 +379,7 @@ await step("unfinished-estimate-stays", async () => {
   // A refused save keeps it; a good save clears it from the phone.
   await page.locator('input[id^="p-"]').first().fill("");
   await tap(/^Guardar$/);
-  await see("Revisa el precio");
+  await see("Falta el precio");
   await again("/estimates/new");
   await page.getByTestId("estimate-restored").waitFor();
   await page.locator('input[id^="p-"]').first().fill("450");
@@ -400,6 +400,25 @@ await step("unfinished-estimate-stays", async () => {
   await page.getByRole("button", { name: /volver a lo guardado/ }).click();
   if ((await page.inputValue("#title")) !== "Sala SIN TERMINAR") throw new Error("didn't go back to the saved version");
   await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
+});
+
+// A translator conversation is kept even when nothing else was filled in.
+await step("unfinished-conversation-stays", async () => {
+  await go("/estimates/new");
+  await page.selectOption("#customer_id", customerA);
+  await page.fill("#title","x"); await page.getByTestId("kept-on-phone").waitFor();
+  const put = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.startsWith("cuadrix-estimate-draft:"));
+    const d = JSON.parse(localStorage[k]); d.form.title = ""; const c = k.replace("cuadrix-estimate-draft:", "cuadrix-visit-conversation:");
+    window.addEventListener("pagehide", () => { localStorage[k] = JSON.stringify(d); localStorage[c] = JSON.stringify({ lines: [{ id: 1, who: "customer", text: "I want the hall", translation: "Quiero el pasillo", state: "done" }], summary: null }); }); });
+  await put();
+  for (let n = 0; n < 2; n++) {
+    await page.goto(BASE + "/estimates/new", { waitUntil: "networkidle" });
+    await see("Quiero el pasillo");
+  }
+  await page.locator("nav.fixed").getByRole("link", { name: /Clientes/ }).click();
+  await page.getByTestId("leave-estimate").getByRole("button", { name: /Borrar/ }).click();
+  await page.waitForURL(/customers$/);
+  if (await page.evaluate(() => Object.keys(localStorage).some((k) => /estimate-draft:|visit-conversation:/.test(k)))) throw new Error("deleted, but still on the phone");
 });
 
 await step("own-item-add", async () => {

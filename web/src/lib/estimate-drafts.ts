@@ -82,10 +82,17 @@ export function keepDraft(store: Store | null, businessId: string, draft: Estima
   }
 }
 
-/** Saved or thrown away: nothing of it stays on the phone. */
-export function dropDraft(store: Store | null, businessId: string, id: string) {
+/** Nothing filled in (any more): off the list. A conversation with the customer is left alone. */
+export function clearDraft(store: Store | null, businessId: string, id: string) {
   try {
     store?.removeItem(keyOf(businessId, id));
+  } catch {}
+}
+
+/** Saved or thrown away: nothing of it stays on the phone. */
+export function dropDraft(store: Store | null, businessId: string, id: string) {
+  clearDraft(store, businessId, id);
+  try {
     store?.removeItem(conversationKey(businessId, id));
   } catch {}
 }

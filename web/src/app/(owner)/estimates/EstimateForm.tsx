@@ -21,7 +21,7 @@ import { Conversation } from "./Conversation";
 import type { ConversationSummary } from "@/lib/conversation";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
-import { conversationKey, draftStore, dropDraft, keepDraft, NOTHING_SAID, savedRedirect, workIn, type EstimateDraft } from "@/lib/estimate-drafts";
+import { clearDraft, conversationKey, draftStore, dropDraft, keepDraft, NOTHING_SAID, savedRedirect, workIn, type EstimateDraft } from "@/lib/estimate-drafts";
 import { LeaveEstimate } from "./KeptEstimate";
 import { asWholeLine, lineMath, unitOf } from "@/lib/line-units";
 import { builtInLine, isEmptyRow, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
@@ -326,10 +326,9 @@ export function EstimateForm({
     if (!draftId || closed.current) return;
     const store = draftStore();
     if (!unsaved) {
-      dropDraft(store, businessId, draftId);
+      clearDraft(store, businessId, draftId);
       return;
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- tells the owner whether the phone really kept it
     setOnPhone(keepDraft(store, businessId, {
       v: 1, id: draftId, editing: Boolean(estimate), number: estimate?.number, at: Date.now(),
       customerName: customers.find((c) => c.id === selectedCustomer)?.name ?? "", totalCents: sum.total, form: { ...filled, drafted: drafted.current },
