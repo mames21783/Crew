@@ -2133,6 +2133,88 @@ await step("help-by-talking", async () => {
   const [r] = await admin(`problem_reports?select=page_path,screenshot_path,note&order=created_at.desc&limit=1`, { rest: true });
   if (r?.page_path !== "/estimates" || r.screenshot_path || !r.note) throw new Error(`spoken request not saved right: ${JSON.stringify(r)}`);
 });
+// ---------- Lupe, the automatic helper ----------
+const sentBy = async (find, ms = 10000) => {
+  for (const until = Date.now() + ms; Date.now() < until; await page.waitForTimeout(300)) {
+    const hit = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).find(find);
+    if (hit) return hit;
+  }
+};
+const askLupe = async (question, first = true) => {
+  if (first) {
+    await page.getByTestId("help-button").click();
+    await sheet().getByTestId("help-form").click();
+    await sheet().getByTestId("help-kind-question").click();
+  }
+  await sheet().getByTestId("help-answer-first").fill(question);
+  await sheet().getByTestId("problem-send").click();
+};
+await step("lupe-answers-out-loud-and-remembers", async () => {
+  await go("/estimates");
+  await page.getByTestId("help-button").click();
+  await see("No es una persona");
+  await shot("lupe-intro");
+  await page.keyboard.press("Escape");
+  const before = (await admin(`problem_reports?select=id`, { rest: true })).length;
+  await askLupe("¿Dónde puedo subir mis precios?");
+  await see("Toca Ajustes y luego Precios TEST", page, 15000);
+  await said(page, "Toca Ajustes y luego Precios TEST");
+  await shot("lupe-answer");
+  // A follow-up only makes sense with the first question.
+  await sheet().getByTestId("lupe-again").click();
+  await askLupe("¿Y eso cambia los que ya mandé?", false);
+  await see("Solo los presupuestos nuevos TEST", page, 15000);
+  await sheet().getByTestId("lupe-solved").click();
+  await sheet().getByTestId("lupe-glad").waitFor();
+  await page.locator("dialog[open]").waitFor({ state: "detached", timeout: 5000 });
+  let rows = [];
+  for (const until = Date.now() + 10000; Date.now() < until; await page.waitForTimeout(300)) {
+    rows = await admin(`help_answers?select=status,answer_en,page_path&order=created_at.desc&limit=2`, { rest: true });
+    if (rows.every((r) => r.status === "solved" && r.answer_en.startsWith("[EN]"))) break;
+  }
+  if (rows.length !== 2 || rows.some((r) => r.status !== "solved" || !r.answer_en.startsWith("[EN]") || r.page_path !== "/estimates")) throw new Error(`answers not kept right: ${JSON.stringify(rows)}`);
+  if ((await admin(`problem_reports?select=id`, { rest: true })).length !== before) throw new Error("a solved question was still sent to a person");
+});
+await step("lupe-opens-the-right-screen", async () => {
+  await go("/estimates");
+  await askLupe("¿Dónde puedo subir mis precios?");
+  await sheet().getByTestId("lupe-go").click({ timeout: 15000 });
+  await page.waitForURL("**/settings/prices");
+  if (await sheet().count()) throw new Error("the help sheet stayed open");
+});
+await step("lupe-passes-on-what-a-person-must-see", async () => {
+  await go("/estimates");
+  // A refund never gets an automatic answer.
+  await askLupe("Quiero un reembolso TEST, llámame al 914-555-0123");
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  await see("Esto lo tiene que ver una persona");
+  await shot("lupe-passed-on");
+  await page.keyboard.press("Escape");
+  // A made-up discount never reaches the owner either.
+  await askLupe("¿Me dan un descuento TEST?");
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  if ((await page.innerText("body")).includes("35%")) throw new Error("Lupe promised a discount");
+  await page.keyboard.press("Escape");
+  if (MOCK_TWILIO) {
+    const line = await sentBy((m) => m.line && m.text.includes("reembolso TEST"));
+    if (!line) throw new Error("Claude wasn't told");
+    if (line.auth !== "Bearer test-line" || !line.version) throw new Error("the line has no key or version");
+    if (line.text.includes("0123") || !line.text.includes("Why a person is needed: billing") || !line.text.includes("Screen: /estimates")) throw new Error(`line says the wrong things: ${line.text}`);
+  }
+});
+await step("lupe-hands-over-when-asked", async () => {
+  await go("/estimates");
+  await askLupe("Otra vez, ¿dónde puedo subir mis precios?");
+  await sheet().getByTestId("lupe-person").click({ timeout: 15000 });
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  let r;
+  for (const until = Date.now() + 10000; Date.now() < until; await page.waitForTimeout(300)) {
+    [r] = await admin(`problem_reports?select=note,helper_talk&order=created_at.desc&limit=1`, { rest: true });
+    if (r?.helper_talk) break;
+  }
+  if (!r?.note.includes("Otra vez") || !r.helper_talk.includes("Lupe: Toca Ajustes")) throw new Error(`the person can't see what Lupe said: ${JSON.stringify(r)}`);
+  if (MOCK_TWILIO && !(await sentBy((m) => m.email && m.text.includes("What Lupe told them first")))) throw new Error("the email misses Lupe's answer");
+});
 await step("help-lists-my-problem", async () => {
   await go("/help");
   await see("Lo que nos pediste");
@@ -2631,6 +2713,12 @@ if (FOUNDER_EMAIL) {
     if (credits.length !== 1 || credits[0].amount_cents !== 59700) throw new Error(`wrong credit: ${JSON.stringify(credits)}`);
     await go("/founder/referrals?status=counted");
     await see("paid 3 of 3 months");
+  });
+  await step("founder-reads-lupes-answers", async () => {
+    await go("/founder/lupe");
+    await see("[EN] Toca Ajustes y luego Precios TEST");
+    await see("Passed to you: billing or refund");
+    await shot("founder-lupe");
   });
   await step("owner-sees-referral-credit", async () => {
     await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);

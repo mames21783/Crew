@@ -18,6 +18,8 @@ type Report = {
   // Added by 0057; missing until it runs.
   summary?: string;
   kind?: string;
+  // Added by 0058.
+  helper_talk?: string;
   page_path: string;
   page_title: string;
   device: string;
@@ -123,6 +125,12 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
                       {r.summary && <p className="text-xs font-semibold text-muted">Their own words</p>}
                       <p className="text-[15px] whitespace-pre-wrap">{r.note || <span className="text-muted">(no words, picture only)</span>}</p>
                     </div>
+                    {r.helper_talk && (
+                      <details className="text-sm" data-testid="helper-talk">
+                        <summary className="cursor-pointer font-semibold text-brand">What Lupe told them first</summary>
+                        <p className="mt-1 rounded-xl bg-page p-2.5 whitespace-pre-wrap">{r.helper_talk}</p>
+                      </details>
+                    )}
                     <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
                       <dt className="text-muted">Screen</dt>
                       <dd className="break-words font-mono">{r.page_path || "—"}{r.page_title ? <span className="font-sans text-muted"> · {r.page_title}</span> : null}</dd>

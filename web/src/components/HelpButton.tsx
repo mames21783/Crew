@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { brand } from "@/config/brand";
+import { LupeAnswer, LupeBadge, LupePassedOn, askLupe, type LupeSays } from "@/components/LupeAnswer";
+import { unlockAloud } from "@/lib/aloud";
 import { micAllowed } from "@/lib/device-voice";
 import type { Dict, Lang } from "@/lib/dictionary";
 
@@ -13,7 +15,8 @@ import type { Dict, Lang } from "@/lib/dictionary";
 //   - Say what you need: talk in Spanish or English.
 //   - Answer a few questions: the same, typed.
 //   - Talk to a person: call or WhatsApp Cuadrix.
-// Either way it sends their words, a picture of the screen (they see it first and
+// An owner's question goes to Lupe, the automatic helper, first, who answers in
+// seconds (LupeAnswer.tsx). When a person is needed, or for the crew, it sends their words, a picture of the screen (they see it first and
 // can leave it out), the page, the device and the time -> Cuadrix HQ -> Help
 // requests, where the server adds a short summary in English.
 
@@ -143,6 +146,12 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
         <div className="px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {view === "menu" ? (
             <div className="space-y-2.5">
+              {!crew && (
+                <div className="flex items-center gap-3 px-1 pb-1" data-testid="lupe-intro">
+                  <LupeBadge />
+                  <p className="flex-1 text-sm">{t.lupeIntro}</p>
+                </div>
+              )}
               <button type="button" onClick={() => setView("talk")} data-testid="help-talk"
                 className="flex w-full items-center gap-3.5 rounded-2xl bg-brand px-4 py-5 text-left text-white active:bg-brand-dark">
                 <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/20 text-3xl" aria-hidden="true">🎙️</span>
@@ -183,17 +192,24 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
   );
 }
 
+/** A random id for one open sheet. (crypto.randomUUID needs https, which a phone on a test address doesn't have.) */
+function newTalkId(): string {
+  const hex = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 type Kind = "problem" | "question" | "other";
 
 /**
  * Sends one request to Cuadrix (HQ, WhatsApp and email), with the page, the device
  * and the errors this browser saw. Returns null when it went, or what went wrong.
  */
-export async function sendHelpRequest(v: { words: string; lang: Lang; kind?: Kind; screenshot?: Blob; photo?: Blob }): Promise<string | null> {
+export async function sendHelpRequest(v: { words: string; lang: Lang; kind?: Kind; screenshot?: Blob; photo?: Blob; talk?: string }): Promise<string | null> {
   const form = new FormData();
   form.set("note", v.words);
   // "Something else" says little, so the summary decides.
   if (v.kind && v.kind !== "other") form.set("kind", v.kind);
+  if (v.talk) form.set("talk", v.talk);
   form.set("path", window.location.pathname + window.location.search);
   form.set("title", document.title);
   form.set("lang", v.lang);
@@ -223,7 +239,12 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
   const [answers, setAnswers] = useState({ first: "", second: "" });
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
-  const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
+  const [status, setStatus] = useState<"idle" | "asking" | "sending" | "sent" | "solved">("idle");
+  const [says, setSays] = useState<LupeSays | null>(null);
+  /** Lupe passed it to a person: "bug" when something seems broken. */
+  const [passed, setPassed] = useState<"bug" | "person" | null>(null);
+  const talkId = useRef("");
+  const asked = useRef<string[]>([]);
   const [error, setError] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
   const recognition = useRef<Recognition | null>(null);
@@ -350,9 +371,40 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
     ? said.trim()
     : questions.filter((q) => answers[q.key].trim()).map((q) => `${q.label}\n${answers[q.key].trim()}`).join("\n\n");
 
-  const send = async () => {
+  const ask = async () => {
+    const question = words();
+    // A picture alone is for a person to look at.
+    if (!question) return send();
     setError("");
-    const note = words();
+    unlockAloud(serverVoice);
+    setStatus("asking");
+    talkId.current ||= newTalkId();
+    const answer = await askLupe({ talk: talkId.current, question, lang, photo: Boolean(photo) });
+    if (gone.current) return;
+    asked.current.push(question);
+    if ("person" in answer) return send(answer.bug ? "bug" : "person");
+    setSays(answer);
+    setStatus("idle");
+  };
+
+  const askAgain = () => {
+    setSays(null);
+    setSaid("");
+    setAnswers({ first: "", second: "" });
+    if (talk) listen();
+  };
+
+  const solved = () => {
+    setStatus("solved");
+    void fetch("/api/help/answer", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ talk: talkId.current }), keepalive: true }).catch(() => {});
+    setTimeout(() => !gone.current && onDone(), 1500);
+  };
+
+  /** To Cuadrix. `passedOn` when Lupe decided a person has to see it. */
+  const send = async (passedOn?: "bug" | "person") => {
+    setError("");
+    // After Lupe: everything they asked in this sheet, plus anything not asked yet.
+    const note = [...new Set([...asked.current, words()])].filter(Boolean).join("\n\n").slice(0, 4000);
     const hasShot = includeShot && shot && typeof shot === "object";
     if (!note && !photo) {
       setError(t.problemErrEmpty);
@@ -362,17 +414,38 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
     const problem = await sendHelpRequest({
       words: note, lang, kind: !talk && kind ? kind : undefined,
       screenshot: hasShot ? shot.blob : undefined, photo: photo?.blob,
+      talk: talkId.current || undefined,
     });
     if (problem) {
       setStatus("idle");
+      setSays(null);
       setError(problem === "tooMany" ? t.problemErrTooMany : problem === "notReady" ? t.problemErrNotReady : problem === "empty" ? t.problemErrEmpty : t.errorGeneric);
       return;
     }
+    setPassed(passedOn ?? null);
     setStatus("sent");
     router.refresh();
+    if (passedOn) return; // stays open while it's read out loud
     setTimeout(() => !gone.current && onDone(), 2500);
   };
 
+  if (status === "sent" && passed) return <LupePassedOn t={t} lang={lang} natural={serverVoice} bug={passed === "bug"} />;
+  if (status === "solved") {
+    return <p role="status" data-testid="lupe-glad" className="rounded-2xl bg-brand-light p-4 text-center text-lg font-bold text-brand-dark">👍 {t.lupeGlad}</p>;
+  }
+  if (status === "asking") {
+    return (
+      <div role="status" data-testid="lupe-thinking" className="card flex animate-pulse items-center gap-3">
+        <LupeBadge />
+        <p className="flex-1 text-[16px] font-semibold">{t.lupeThinking}</p>
+      </div>
+    );
+  }
+  if (says && status !== "sent") {
+    return status === "sending"
+      ? <p role="status" className="card text-center text-sm text-muted">{t.problemSending}</p>
+      : <LupeAnswer t={t} says={says} natural={serverVoice} onSolved={solved} onAgain={askAgain} onPerson={() => void send()} onLeave={onDone} />;
+  }
   if (status === "sent") {
     return (
       <p role="status" data-testid="problem-sent" className="rounded-2xl bg-brand-light p-4 text-center text-[15px] font-semibold text-brand-dark">
@@ -442,7 +515,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
                   <img src={shot.url} alt="" data-testid="problem-shot"
                     className={`h-32 w-20 shrink-0 rounded-lg border border-line object-cover object-top ${includeShot ? "" : "opacity-40"}`} />
                   <span className="space-y-2.5 pt-1 text-sm">
-                    <span className="block">{includeShot ? t.problemShotGoes : t.problemShotStays}</span>
+                    <span className="block">{includeShot ? (crew ? t.problemShotGoes : t.lupeShotGoes) : t.problemShotStays}</span>
                     <span className="flex items-center gap-2 font-semibold">
                       <input type="checkbox" checked={includeShot} onChange={(e) => setIncludeShot(e.target.checked)} className="h-5 w-5 accent-[var(--color-brand)]" />
                       {t.problemShotInclude}
@@ -477,9 +550,14 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
       {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
       {ready && (
         <>
-          <button type="button" onClick={send} data-testid="problem-send" disabled={status === "sending" || shot === "taking"} className="btn-primary">
-            {status === "sending" ? t.problemSending : `📨 ${t.problemSend}`}
+          <button type="button" onClick={() => void (crew ? send() : ask())} data-testid="problem-send" disabled={status === "sending" || shot === "taking"} className="btn-primary">
+            {status === "sending" ? t.problemSending : crew ? `📨 ${t.problemSend}` : t.lupeAsk}
           </button>
+          {!crew && (
+            <button type="button" onClick={() => void send()} data-testid="help-skip-lupe" disabled={status === "sending" || shot === "taking"} className="btn-secondary">
+              {t.lupeSkip}
+            </button>
+          )}
           <p className="text-center text-xs text-muted">{t.helpAlso}</p>
         </>
       )}

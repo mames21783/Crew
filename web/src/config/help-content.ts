@@ -1,0 +1,261 @@
+// ============================================================
+//  HELP CONTENT: everything the instant help answers may say.
+//  An answer is written only from these facts, so:
+//   * write only what the app really does today, checked on the screen;
+//   * when a screen changes, change its topic here too;
+//   * put on-screen words in {curly} dictionary names, so they always
+//     match the button the owner sees, in Spanish or English
+//     (lib/help-rules.test.ts fails when a name no longer exists);
+//   * no promises: no dates, refunds, or features that aren't live.
+// ============================================================
+
+/** Screens an answer can offer to open. */
+export const HELP_SCREENS = {
+  home: "/home",
+  new_estimate: "/estimates/new",
+  estimates: "/estimates",
+  customers: "/customers",
+  new_customer: "/customers/new",
+  import: "/import",
+  messages: "/messages",
+  payments: "/money",
+  today: "/today",
+  schedule: "/schedule",
+  team: "/team",
+  hours: "/hours",
+  expenses: "/expenses",
+  report: "/report",
+  paperwork: "/papers",
+  settings: "/settings",
+  prices: "/settings/prices",
+  reminders: "/settings/reminders",
+  export: "/settings/export",
+  plan: "/plan",
+  referrals: "/referrals",
+  agreement: "/agreement",
+  privacy: "/privacy",
+} as const;
+
+export type HelpScreen = keyof typeof HELP_SCREENS;
+
+export type HelpTopic = { title: string; facts: string[] };
+
+export const HELP_TOPICS: HelpTopic[] = [
+  {
+    title: "Finding your way around",
+    facts: [
+      "On a phone, the tabs at the bottom are {tabHome}, {tabEstimate}, {tabCustomers}, {tabMessages} and {tabMoney}. {settings} is the gear at the top. On a laptop, everything is in the menu on the left.",
+      "The app's language is changed with the ES / EN switch: at the top on a phone, under the business name on a laptop. It changes only what the owner sees. Each customer still gets their own language.",
+      "Expenses, the business report and the QuickBooks export are linked from {tabMoney}. The team and hours are linked from {scheduleTitle}. Paperwork, prices, reminders and the team are in {settings}.",
+    ],
+  },
+  {
+    title: "Signing in",
+    facts: [
+      "There is no password. The owner gets a code by email or by text and types it in. A code sent by text works for 10 minutes; one sent by email works for one hour. Only the newest code works.",
+      "If the email doesn't arrive, look in spam.",
+      "An email and a cell number are two separate accounts unless they are joined. To join them, sign in the usual way and add the other one in {settings}, under {waysIn}.",
+      "If the app says a number or email already has its own Cuadrix account, only the Cuadrix team can join the two: pass it to a person.",
+    ],
+  },
+  {
+    title: "Making an estimate",
+    facts: [
+      "Tap {tabEstimate}, then {newEstimate}. Choose the customer first.",
+      "By talking: in the box {aiTitle}, tap {aiTalk}, describe the job, tap {aiStop}, then {aiBuild}. Cuadrix fills in the lines. Check every line and price, then tap {save}.",
+      "If something came out wrong, say or type the change in the same box and tap {aiBuild} again, or change the line by hand.",
+      "By hand: fill in {lineDescription}, {quantity} and {unitPrice}, and use {addLine} for more lines.",
+      "{calcOpen} turns measurements into materials with prices, for the owner's trades. {addToEstimate} puts them on the estimate.",
+      "A line with no price shows {needPrice}. The estimate needs at least one line with a description and a price.",
+      "To write one line for the whole job instead of per foot, tap {wholeLinePrice} on that line.",
+      "There is a box for a discount and one for {validUntil}. {privateNotes} never reach the customer.",
+    ],
+  },
+  {
+    title: "Changing or deleting an estimate",
+    facts: [
+      "Open the estimate. If the customer hasn't answered, tap {editEstimate}, change it and tap {save}. The customer sees the change at the same link. Send it again to let them know.",
+      "If the customer already answered, tap {changeAndResend}. Saving clears their answer, and they approve it again at the same link. An unpaid invoice made from it is removed.",
+      "If an invoice for the estimate is paid or being paid, the estimate can't be changed. For extra work, use a change order.",
+      "To delete it, use {delete} at the bottom of the estimate. It can't be undone.",
+      "When editing an estimate, the box {voiceChangeTitle} lets the owner say the change out loud.",
+    ],
+  },
+  {
+    title: "Sending an estimate or invoice",
+    facts: [
+      "Open the estimate or invoice. {sendByCuadrix} sends it from the Cuadrix WhatsApp number, in the customer's language, and the replies come back to {tabMessages}, translated.",
+      "Other ways: {sendByOwnWhatsApp}, {sendByText}, {sendByEmail} or {copyLink}. Those open the owner's own app with the message ready.",
+      "The customer needs a phone number for WhatsApp or text. Add it on the customer's page with {edit}.",
+      "{seeAsCustomer} shows exactly what the customer sees.",
+      "The estimate shows {viewedByCustomer} once the customer opens it.",
+      "The customer accepts and signs from their own phone, with no app and no account. While signed in as the business, the owner can't accept or pay for the customer.",
+    ],
+  },
+  {
+    title: "Customers",
+    facts: [
+      "To add one: {tabCustomers}, then {newCustomer}. The owner can type it, or use {voiceCustomerTitle} and say the name, phone and address.",
+      "To change one: open the customer and tap {edit}. The customer's page also has their history, notes, photos and {delete}.",
+      "{customerLanguage} decides the language of the estimates, invoices and messages that customer gets.",
+      "To bring customers from Jobber, Housecall Pro, QuickBooks, Square, phone contacts or Excel: {tabCustomers}, then {importLink}. It takes CSV, Excel (.xlsx) or contacts (.vcf) files, up to 3,000 rows each. Old .xls files must be saved as .xlsx first.",
+    ],
+  },
+  {
+    title: "Messages and translation",
+    facts: [
+      "In {tabMessages}, pick the customer or tap {newMessage}. The owner writes or taps {chatTalk} in their own language, and the customer gets it in theirs. Replies come back translated.",
+      "Tap {chatHearEs} or {chatHearEn} under a message to hear it.",
+      "Voice notes and photos the customer sends also arrive there.",
+      "If a message says {chatStatusFailed}, check that the number is right and is on WhatsApp.",
+      "WhatsApp has a rule: a voice note can go only if the customer wrote in the last 24 hours. Otherwise the message goes as text.",
+      "Regular text messages (SMS) go only to customers who asked for them on their estimate or invoice, or who texted first.",
+    ],
+  },
+  {
+    title: "Translator at a visit and on calls",
+    facts: [
+      "At a visit: start a {newEstimate} and open {convTitle}. Tap {convStart}, put the phone between the two people and talk. It says each side out loud in the other language. {convSummarize} makes the list for the estimate. The audio isn't kept. Tell the customer that the app is translating.",
+      "On the phone: open the customer and tap {callOpen}, then {call1Button}. The owner's own phone rings; answer and press 1. Cuadrix then calls the customer. Speak in short sentences and wait for the translation. Calls aren't recorded.",
+      "The owner's cell number must be in {settings} first, because Cuadrix calls that number.",
+      "For a video call, use a second device next to the phone. The steps are on the same screen, under {callTwoTitle}.",
+    ],
+  },
+  {
+    title: "Microphone doesn't work",
+    facts: [
+      "The phone must allow the microphone for Cuadrix. If the app asks, tap Allow.",
+      "If it was blocked before: on an iPhone, open the iPhone's Settings, find Safari (or the browser used), then Microphone, and choose Allow. On Android, in Chrome tap the icon to the left of the web address, then Permissions, and turn on Microphone. Then close Cuadrix and open it again.",
+      "The app can't use the microphone during a phone call or video call on the same phone.",
+      "Everything can also be typed.",
+      "If the microphone is allowed and it still doesn't work, that's a problem for a person to look at.",
+    ],
+  },
+  {
+    title: "Invoices and deposits",
+    facts: [
+      "When a customer accepts, open the estimate and tap {createInvoice}. Then send it the same way as an estimate.",
+      "For money up front: open the accepted estimate, open {askDeposit}, choose a percent or an amount, and tap {createDeposit}. When the job is done, tap {billRest}.",
+      "Some states limit deposits. In California the most is 10% or $1,000, whichever is less.",
+      "If the customer paid with cash, a check, Zelle or Venmo: open the invoice, open {markPaidTitle}, choose how they paid and tap {markPaid}. {markUnpaid} takes it back.",
+      "An unpaid invoice can be deleted from its page. It can't be undone.",
+    ],
+  },
+  {
+    title: "Taking card and bank payments",
+    facts: [
+      "In {tabMoney}, the business owner taps {connectButton} and fills in the form from Stripe, the payment company. It takes about 10 minutes, once. Only the owner can do it, not office staff.",
+      "If {tabMoney} says {connectFinish}, tap {connectFinishButton}: the screen lists what Stripe still needs.",
+      "If it says Stripe is checking the details, there is nothing to do but wait. It usually takes a few minutes.",
+      "Until it's connected, the customer can't pay from the invoice. The owner can still send invoices and record other payments.",
+      "Fees: by card, Stripe takes 2.9% plus 30 cents and Cuadrix 0.5%. By bank, Stripe takes 0.8%, at most $5, and Cuadrix takes nothing. The invoice shows what the owner will get.",
+      "A bank payment takes 3 to 5 business days. The invoice says {invStatusProcessing} meanwhile.",
+      "The money goes to the owner's own bank through Stripe. {stripeDashboard} in {tabMoney} shows each payout.",
+      "A payment that is missing, wrong, charged twice, disputed or needs to be returned: pass it to a person.",
+    ],
+  },
+  {
+    title: "Prices, materials and sales tax",
+    facts: [
+      "The owner's prices are in {settings}, then {pricesLink}. The starting prices are US averages, so change them to what the owner pays and charges. New estimates use them.",
+      "On that same screen, {customAddTitle} saves the owner's own items.",
+      "On an estimate, sales tax is suggested from the ZIP code in the customer's address. The owner can change it or tap {taxNone}.",
+      "Whether a job is taxed depends on the state and the work. Cuadrix doesn't give tax advice: tell them to check with their accountant.",
+      "{priceCheckTitle} on an estimate compares its prices with typical ones. Only the owner sees it.",
+      "{shopButton}, on an estimate with materials, makes the list for the store.",
+    ],
+  },
+  {
+    title: "Change orders, agreements and signatures",
+    facts: [
+      "When the work or price changes after the customer accepted: open the estimate and tap {docChangeOrderNew}. The customer approves it with a signature, on their phone or on the owner's.",
+      "For the owner's own contract: open the customer and tap {docAgreementNew}. Fill in the parts in [brackets]. Cuadrix doesn't give legal advice.",
+      "After the customer signs an agreement, the owner signs it too. Then both can download the signed PDF.",
+      "The owner's own agreement with Cuadrix is in {settings}, under {agreementLink}. Questions about what it means: pass to a person.",
+    ],
+  },
+  {
+    title: "Photos",
+    facts: [
+      "On an estimate, {photosTitle} takes photos and notes. Each photo has a box, {photoCustomerSees}, that decides if the customer sees it.",
+      "On a job in {scheduleTitle}, {jobPhotosTitle} are taken when arriving and finishing. The customer sees the marked ones with their final invoice.",
+    ],
+  },
+  {
+    title: "Schedule and jobs",
+    facts: [
+      "To put a job on the calendar: {scheduleTitle}, then {jobNew}. Or open an accepted estimate and tap {jobScheduleIt}. Choose the day, the time and who is going.",
+      "Open the job to change it with {edit}, tell the crew with {jobNotifyCrew}, or tap {jobStart} and {jobFinish}.",
+      "The job page also shows {profitTitle}: the price minus expenses and crew hours. It needs the job price and each person's pay.",
+    ],
+  },
+  {
+    title: "Team, hours and pay",
+    facts: [
+      "To add someone: {settings}, then {teamTitle}, then fill in {teamAdd} and tap {teamAddButton}.",
+      "{crewInvite} makes a link. The person opens it and signs in with their own number or email. Workers see only their own jobs, never prices or money. {roleOffice} is for someone who helps run the business.",
+      "Each plan covers a number of people with the app. The team screen shows how many are used. Changing the plan is in {myPlan}.",
+      "The crew clocks in and out from their phone. {hoursTitle} shows who is working, the week's hours and the pay, and has {hoursExport}.",
+      "If someone forgot to clock in, use {hoursAddShift} in {hoursTitle}.",
+      "Set each person's pay, per hour or per day, in {teamTitle}.",
+      "To take someone off, tap {crewRemove} next to their name in {teamTitle}.",
+    ],
+  },
+  {
+    title: "Expenses, report and accountant",
+    facts: [
+      "To save a receipt: {tabMoney}, then {expensesLink}, then {expenseNew}. Tap {receiptSnap}, and Cuadrix reads the store and the total. Check it and save.",
+      "{reportTitle} shows what was collected, what is owed, estimates won and where customers come from. It opens from {tabMoney}.",
+      "{qbTitle} is in {settings} and in {tabMoney}. It downloads customers, invoices, payments and expenses as files for QuickBooks or an accountant. That is also how to download a copy of the data.",
+      "Crew pay for the year and 1099 totals are in {settings}, {papersLink}. Cuadrix doesn't file 1099s.",
+    ],
+  },
+  {
+    title: "Paperwork reminders",
+    facts: [
+      "{settings}, then {papersLink}, then {paperAddShort}. Put in the license, insurance or permit and its date. Cuadrix warns the owner on WhatsApp 30 days before, 7 days before and when it expires.",
+    ],
+  },
+  {
+    title: "Automatic reminders to customers and reviews",
+    facts: [
+      "They are off until the owner turns them on: {settings}, then {remindTitle}.",
+      "The owner chooses which go out: unanswered estimates (after 3 days, at most 2), unpaid invoices (after 5 days, at most 3), tomorrow's visit, and a request for a Google review. They go out every morning, in the customer's language.",
+      "For reviews, the owner first pastes their Google review link on that same screen.",
+      "{todayTitle} lists who to write to today. {todayDone} hides someone for a few days.",
+      "{weeklyTitle} can be turned on or off in {settings}.",
+    ],
+  },
+  {
+    title: "Business name, logo and phone",
+    facts: [
+      "The business name, the owner's name, the phone and the logo are at the top of {settings}. Tap {save} after changing the text. The logo can be a photo, PNG or JPG.",
+      "The kinds of work are in {settings}, under {yourTrades}. They decide which calculators and quick lines show.",
+    ],
+  },
+  {
+    title: "Plan and referrals",
+    facts: [
+      "The plan, its price and what it includes are in {myPlan}, inside {settings}. {planManage} is there too, for owners with a paid plan. Only the business owner can change the plan.",
+      "During the free pilot nothing is charged, and no plan starts unless the owner picks one.",
+      "Say where the plan screen is, but don't quote prices, discounts or renewal terms.",
+      "To recommend Cuadrix: {settings}, then {referLink}. That screen explains what the owner earns and shows each friend's status.",
+      "A charge the owner doesn't recognize, a refund, a wrong bill or a missing credit: pass to a person.",
+    ],
+  },
+  {
+    title: "Privacy and support visits",
+    facts: [
+      "Each business sees only its own information. The full privacy note is in {settings}, under {privacyLink}.",
+      "The Cuadrix team can open an owner's account to help. It can't see money, bank, plan or personal details, and can't message customers. Every visit is listed in {helpTitle}, under {supportLogTitle}.",
+      "Deleting the whole account or a customer's request to have their data erased: pass to a person.",
+    ],
+  },
+  {
+    title: "When a screen looks stuck",
+    facts: [
+      "Check the internet connection, then close Cuadrix completely and open it again.",
+      "If it happens again, it's a problem for a person to look at.",
+    ],
+  },
+];

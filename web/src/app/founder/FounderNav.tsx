@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/founder/money", label: "Money" },
   { href: "/founder/usage", label: "Costs" },
   { href: "/founder/problems", label: "Help requests" },
+  { href: "/founder/lupe", label: "Lupe" },
   { href: "/founder/errors", label: "Errors" },
   { href: "/founder/support", label: "Support" },
   { href: "/founder/referrals", label: "Referrals" },
