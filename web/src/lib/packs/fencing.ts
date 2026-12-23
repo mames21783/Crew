@@ -133,6 +133,7 @@ export const fencing: Pack = {
     fence_farm_post_spacing: { es: "Distancia entre postes T (pies)", en: "T-post spacing (ft)", value: 10 },
     fence_farm_clips_per_post: { es: "Clips por poste T", en: "Clips per T-post", value: 5 },
   },
+  sizes: [["linear_feet"]],
   fields: [
     { id: "linear_feet", type: "number", value: null, placeholder: "200", es: "Largo total con puertas (pies lineales)", en: "Total length with gates (linear ft)" },
     {
@@ -312,7 +313,9 @@ export const fencing: Pack = {
     const result = lines(...out);
     return {
       numbers,
-      summary: result.length
+      summary: result.length && length <= 0
+        ? { es: `${name.es}: solo puertas, falta el largo de la cerca`, en: `${name.en}: gates only, no fence length yet` }
+        : result.length
         ? {
             es: `${name.es}: ${main.es}, ${posts} postes, ${concreteBags} bolsas de concreto`,
             en: `${name.en}: ${main.en}, ${posts} posts, ${concreteBags} bags of concrete`,

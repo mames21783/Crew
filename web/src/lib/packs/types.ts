@@ -61,6 +61,13 @@ export type Pack = Words & {
   materials: Record<string, Material>;
   settings: Record<string, Setting>;
   fields: Field[];
+  /**
+   * The sizes a voice estimate can't do without, as sets of fields: one full set is enough. Only for
+   * calculators that would still price something without them (two gate posts for a fence of no length).
+   */
+  sizes?: string[][];
+  /** True when the rest is still right without the size (shrubs, when only the mulch area is missing). */
+  extrasStandAlone?: boolean;
   compute: (input: Inputs) => PackResult;
 };
 
