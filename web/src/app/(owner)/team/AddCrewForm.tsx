@@ -1,17 +1,19 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
-import type { Dict } from "@/lib/dictionary";
+import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
+import { CheckedForm } from "@/components/CheckedForm";
 import { addCrewMember } from "./actions";
 
-export function AddCrewForm({ t, canAddOffice }: { t: Dict; canAddOffice: boolean }) {
+export function AddCrewForm({ t, lang, serverVoice, canAddOffice }: { t: Dict; lang: Lang; serverVoice: boolean; canAddOffice: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addCrewMember, {});
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state.ok) form.current?.reset(); }, [state]);
   const roles: [string, string][] = [["worker", t.roleWorker], ["crew_lead", t.roleCrewLead], ...(canAddOffice ? [["office", t.roleOffice] as [string, string]] : [])];
   return (
-    <form ref={form} action={action} className="card space-y-3" data-testid="add-crew-form">
+    <CheckedForm ref={form} action={action} className="card space-y-3" data-testid="add-crew-form"
+      t={t} lang={lang} serverVoice={serverVoice} errors={state.fieldErrors} pending={pending}>
       <h2 className="font-bold">➕ {t.teamAdd}</h2>
       <div>
         <label htmlFor="crew-name" className="field-label">{t.name}</label>
@@ -44,8 +46,8 @@ export function AddCrewForm({ t, canAddOffice }: { t: Dict; canAddOffice: boolea
           ))}
         </div>
       </fieldset>
-      {state.error && <p className="text-sm text-red-600">{state.error === "required" ? t.required : t.errorGeneric}</p>}
+      {state.error && <p className="text-sm text-red-600">{state.error === "required" ? t.missField.replace("{field}", t.name) : t.errorGeneric}</p>}
       <button className="btn-primary w-full" disabled={pending}>{pending ? t.saving : t.teamAddButton}</button>
-    </form>
+    </CheckedForm>
   );
 }

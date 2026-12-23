@@ -5,17 +5,18 @@ import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
 import { JobForm } from "../../JobForm";
 import { updateJob } from "../../actions";
+import { voiceConfigured } from "@/lib/voice";
 
 export default async function EditJobPage({ params }: PageProps<"/schedule/[id]/edit">) {
   await requireBusiness();
   const { id } = await params;
-  const { t } = await getT();
+  const { t, lang } = await getT();
   const [job, customers, crew] = await Promise.all([getJob(id), listCustomers(), listCrew()]);
   if (!job) notFound();
   return (
     <main className="pb-6">
       <PageHeader title={t.jobEdit} backHref={`/schedule/${id}`} backLabel={t.back} />
-      <JobForm t={t} action={updateJob} cancelHref={`/schedule/${id}`}
+      <JobForm t={t} lang={lang} serverVoice={voiceConfigured} action={updateJob} cancelHref={`/schedule/${id}`}
         customers={customers.map((c) => ({ id: c.id, name: c.name, address: c.address }))}
         crew={crew.map((c) => ({ id: c.id, name: c.name, role: c.role }))}
         job={{

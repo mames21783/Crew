@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
+import { CheckedForm } from "@/components/CheckedForm";
 import { TradePicker } from "@/components/TradePicker";
 import { createBusiness } from "./actions";
 
@@ -12,13 +13,13 @@ export function OnboardingForm({ t, lang }: { t: Dict; lang: Lang }) {
   const bad = state.fieldErrors ?? {};
 
   return (
-    <form action={action} className="mt-5 space-y-4">
+    <CheckedForm action={action} className="mt-5 space-y-4" t={t} lang={lang} errors={state.fieldErrors} pending={pending}>
       <input type="hidden" name="lang" value={lang} />
       <div>
         <label htmlFor="name" className="field-label">{t.businessName}</label>
         <input id="name" name="name" className="field-input" placeholder={t.businessNamePh}
           defaultValue={v.name} required maxLength={120} aria-invalid={bad.name} />
-        {bad.name && <p className="mt-1 text-sm text-red-600">{t.required}</p>}
+        {bad.name && <p className="mt-1 text-sm text-red-600">{t.missField.replace("{field}", t.businessName)}</p>}
       </div>
       <div>
         <label htmlFor="owner_name" className="field-label">{t.ownerName}</label>
@@ -39,6 +40,6 @@ export function OnboardingForm({ t, lang }: { t: Dict; lang: Lang }) {
       <button className="btn-primary" disabled={pending}>
         {pending ? t.saving : t.saveContinue}
       </button>
-    </form>
+    </CheckedForm>
   );
 }
