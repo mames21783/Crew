@@ -5,7 +5,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { formatMoney } from "@/lib/money";
 import { siteOrigin } from "@/lib/origin";
 import { ensureReferralCode } from "@/lib/referrals";
-import { nextReward } from "@/lib/referral-rules";
+import { nextReward, totalCreditCents } from "@/lib/referral-rules";
+import { PLANS, planName } from "@/config/plans";
 import { referFriend } from "./actions";
 import { ShareLink } from "./ShareLink";
 import { SendButton } from "./SendButton";
@@ -37,6 +38,7 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/referr
   const earned = (credits ?? []).reduce((sum, c) => sum + Number(c.amount_cents), 0);
   const waiting = (credits ?? []).some((c) => !c.applied_at && Number(c.amount_cents) > 0);
   const next = nextReward(counted);
+  const wholeMoney = (cents: number) => formatMoney(cents, lang).replace(/\.00$/, "");
   const link = code ? `${origin}/r/${code}` : "";
   const statusLabel: Record<string, string> = {
     new: t.referStatusNew,
@@ -66,8 +68,14 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/referr
             <li>🎁 {t.referTier5}</li>
             <li>➕ {t.referTierMore}</li>
           </ul>
-          <p className="text-xs text-muted">{t.referHowCredit}</p>
-          <p className="text-xs font-semibold text-brand-dark">{t.referFriendGets}</p>
+          <h2 className="pt-1 text-sm font-bold">{t.referHowTitle}</h2>
+          <p className="text-sm text-gray-700" data-testid="referral-example">
+            {t.referHowCredit
+              .replace("{price}", wholeMoney(PLANS.solo.priceCents))
+              .replace("{plan}", planName("solo", lang))
+              .replace("{total}", wholeMoney(totalCreditCents([PLANS.solo.priceCents])))}
+          </p>
+          <p className="text-sm text-gray-700">{t.referHowMixed}</p>
         </section>
 
         {!ready ? (
@@ -76,20 +84,23 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/referr
           <>
             {(counted > 0 || earned > 0 || pending > 0) && (
               <section className="card space-y-1" data-testid="referral-progress">
-                {(counted > 0 || earned > 0) && <p className="font-bold">{t.referCounted.replace("{n}", String(counted))}</p>}
+                {(counted > 0 || earned > 0) && <p className="font-bold">{counted === 1 ? t.referCountedOne : t.referCounted.replace("{n}", String(counted))}</p>}
                 {pending > 0 && (
                   <p className="text-sm" data-testid="referral-pending">
-                    <span className="font-bold">⏳ {t.referPending.replace("{n}", String(pending))}</span>{" "}
+                    <span className="font-bold">⏳ {pending === 1 ? t.referPendingOne : t.referPending.replace("{n}", String(pending))}</span>{" "}
                     <span className="text-muted">{t.referPendingWhy}</span>
                   </p>
                 )}
                 {earned > 0 && <p className="text-sm font-semibold text-brand-dark">{t.referEarned.replace("{amount}", formatMoney(earned, lang))}</p>}
                 {waiting && <p className="text-xs text-muted">{t.referEarnedWaiting}</p>}
+                {counted > 0 && (
+                  <p className="text-sm text-gray-700">
+                    {counted >= 5 ? t.referNextMore
+                      : (next.more === 1 ? t.referNextOne : t.referNext).replace("{more}", String(next.more)).replace("{months}", String(next.months))}
+                  </p>
+                )}
               </section>
             )}
-            <p className="text-sm font-medium text-brand-dark">
-              {counted >= 5 ? t.referNextMore : t.referNext.replace("{more}", String(next.more)).replace("{months}", String(next.months))}
-            </p>
 
             <form action={referFriend} className="card space-y-3">
               <h2 className="font-bold">{t.referFormTitle}</h2>

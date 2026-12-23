@@ -2372,12 +2372,13 @@ await step("refer-a-friend-form", async () => {
   await go("/home");
   await page.getByTestId("home-refer").click();
   await page.waitForURL(/\/referrals/);
-  await see("1 amigo = 3 meses gratis");
+  await see("1 amigo = 3 meses de crédito");
+  await see("3 meses son $117 menos en tu cuenta");
   for (const [name, phone] of [["Ana Amiga TEST", "(914) 555-0177"], ["Beto Link TEST", "(914) 555-0188"]]) {
     await page.fill('input[name="friend_name"]', name);
     await page.fill('input[name="friend_phone"]', phone);
     await tap(/Enviar a Cuadrix/);
-    await see("Lo vamos a contactar pronto");
+    await see("Vamos a contactar a tu amigo pronto");
   }
   await see("Ana Amiga TEST");
   await see("Beto Link TEST");
@@ -2388,7 +2389,7 @@ await step("refer-a-friend-form", async () => {
 await step("refer-same-friend-twice-saves-one", async () => {
   // Sent but not counting yet shows as pending, so it doesn't look lost.
   await page.getByTestId("referral-pending").waitFor();
-  await see("2 en espera");
+  await see("2 amigos todavía no cuentan");
   // Michael's report: one friend showed up twice. Sending again, or a double tap, keeps one.
   await page.fill('input[name="friend_name"]', "Ana Amiga TEST");
   await page.fill('input[name="friend_phone"]', "914-555-0177");
@@ -2404,7 +2405,7 @@ await step("refer-same-friend-twice-saves-one", async () => {
     const rows = await admin(`referrals?select=id&friend_name=eq.${name}`, { rest: true });
     if (rows.length !== n) throw new Error(`${decodeURIComponent(name)} saved ${rows.length} times`);
   }
-  await see("3 en espera");
+  await see("3 amigos todavía no cuentan");
 });
 await step("refer-a-friend-needs-a-phone-or-email", async () => {
   await page.fill('input[name="friend_name"]', "Sin Contacto TEST");
@@ -2440,7 +2441,7 @@ await step("referred-friend-signs-up-and-is-linked", async () => {
 });
 await step("owner-sees-friend-joined", async () => {
   await go("/referrals");
-  await see("Se unió. Cuenta cuando lleve 3 meses pagando");
+  await see("Ya se registró. Cuenta después de pagar 3 meses");
   // Beto signs up under another name and phone, picks Empresa and pays 3 months (Stripe's part is faked here).
   const [biz] = await admin("businesses", { method: "POST", rest: true, body: { name: "Beto Builders TEST", phone: "(212) 555-0101" } });
   betoBusinessId = biz.id;
@@ -2867,9 +2868,10 @@ if (FOUNDER_EMAIL) {
   await step("owner-sees-referral-credit", async () => {
     await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
     await go("/referrals");
-    await see("Amigos que cuentan: 1");
-    await see("Crédito ganado: $597.00");
-    await see("¡Contó!");
+    await see("1 amigo ya cuenta");
+    await see("Has ganado $597.00 de descuento");
+    await see("¡Ya cuenta!");
+    await see("Cuando cuenten 2 amigos más, tu total sube a 6 meses de crédito");
   });
   await step("owner-sees-problem-fixed", async () => {
     await go("/help");
