@@ -78,7 +78,7 @@ async function step(name, fn) {
   await page.waitForTimeout(300);
   const body = await page.innerText("body").catch(() => "");
   if (expectNotFound) { expectNotFound = false; problems = problems.filter((p) => !p.includes("404")); }
-  else if (/Application error|Internal Server Error|This page could not be found|Something went wrong|Algo salió mal/i.test(body)) problems.push("error page shown");
+  else if (/Application error|Internal Server Error|This page could not be found|Something went wrong|Algo salió mal/i.test(body) || await page.getByTestId("not-found").count()) problems.push("error page shown");
   // Nothing may stick out past the side of the phone: iPhones then shrink the page and leave a strip.
   const wide = await page.evaluate(() => {
     const w = document.documentElement.clientWidth;
@@ -256,9 +256,9 @@ await step("broken-customer-link-shows-not-found", async () => {
   expectNotFound = true;
   // Owner screens stream (loading.tsx), so the response may already be 200
   // when "not found" is known. Then the not-found page is shown inside the app.
-  if (res.status() === 404) return;
-  await page.waitForLoadState("networkidle");
-  if (!/could not be found/i.test(await page.locator("body").innerText())) throw new Error(`expected not-found page, got ${res.status()}`);
+  if (![200, 404].includes(res.status())) throw new Error(`expected the not-found page, got ${res.status()}`);
+  await see("No encontramos esto en esta cuenta");
+  await page.getByRole("link", { name: "Ir al inicio" }).waitFor();
 });
 
 await step("customers-list-and-search", async () => {
@@ -2513,6 +2513,69 @@ await step("demo-back-to-owner", async () => {
   await see("Miguel");
   if ((await page.innerText("body")).includes("Demo:")) throw new Error("still in the demo");
 });
+await step("message-link-opened-in-the-demo", async () => {
+  await go("/demo");
+  await page.waitForURL(/\/home/);
+  // Like the "new message" link in WhatsApp: it's about the owner's real customer, not the demo.
+  await go(`/messages/${customerA}`);
+  await see("Aquí estás en la demo");
+  if ((await page.innerText("body")).includes("Testcustomer")) throw new Error("the demo shows the real customer's name");
+  await shot("link-opened-in-demo");
+  await tap(/Ir a mi cuenta y abrirlo/);
+  await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+  await see("Jane Testcustomer");
+  if ((await page.innerText("body")).includes("Demo:")) throw new Error("still in the demo");
+});
+await step("report-link-opened-in-the-demo", async () => {
+  await go("/demo");
+  await page.waitForURL(/\/home/);
+  await go("/report?link=1");
+  await see("Aquí estás en la demo");
+  await tap(/Ir a mi cuenta y abrirlo/);
+  await page.waitForURL(/\/report$/);
+  await see("Rivera Painting TEST");
+});
+/** Runs with a new phone that isn't signed in. */
+async function onNewPhone(fn) {
+  const other = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US" });
+  const phone = page;
+  page = await other.newPage();
+  try { await fn(); } finally { await other.close(); page = phone; }
+}
+/** Signs in with the emailed code on the sign-in page that is open. */
+async function typeCode(email) {
+  const made = await admin("generate_link", { method: "POST", body: { type: "magiclink", email } });
+  await typeEmail(email);
+  await tap(/Ya tengo un código/);
+  await page.getByLabel("Código").fill(made.email_otp ?? made.properties?.email_otp);
+  await page.getByRole("button", { name: /^Entrar$/ }).click();
+}
+await step("message-link-opens-after-signing-in-with-a-code", () => onNewPhone(async () => {
+  await go(`/messages/${customerA}`);
+  await page.waitForURL(/\/login\?next=/);
+  await see("Entra y te llevamos directo");
+  await shot("link-opened-signed-out");
+  await typeCode(EMAIL);
+  await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+  await see("Jane Testcustomer");
+}));
+await step("message-link-opens-after-signing-in-with-the-emailed-link", () => onNewPhone(async () => {
+  await go(`/messages/${customerA}`);
+  await page.waitForURL(/\/login\?next=/);
+  await fakeOtp(200, {});
+  await typeEmail(EMAIL);
+  await tap(/Enviar código/);
+  await page.getByLabel("Código").waitFor();
+  await page.unroute(OTP);
+  await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+  await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+  await see("Jane Testcustomer");
+}));
+await step("sign-in-never-leaves-this-site", () => onNewPhone(async () => {
+  await go("/login?next=//example.com/x");
+  await typeCode(EMAIL);
+  await page.waitForURL(`${BASE}/home`);
+}));
 await step("signed-in-on-a-second-phone", async () => {
   const other = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US" });
   secondPhone = await other.newPage();
@@ -2595,6 +2658,18 @@ if (PHONE_LOGIN) {
     await page.waitForURL(/\/login/);
     await page.evaluate(() => localStorage.clear());
   });
+  await step("message-link-opened-in-another-owners-account", async () => onNewPhone(async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(`wa-${run}@cuadrix-test.local`)}&type=magiclink`);
+    await go(`/messages/${customerA}`);
+    await see("No encontramos esto en esta cuenta");
+    if ((await page.innerText("body")).includes("Testcustomer")) throw new Error("another owner sees the customer's name");
+    await shot("link-opened-in-another-account");
+    await tap(/Entrar con otra cuenta/);
+    await page.waitForURL(/\/login\?next=/);
+    await typeCode(EMAIL);
+    await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+    await see("Jane Testcustomer");
+  }));
 }
 
 // ---------- Cuadrix HQ and admin mode (run-local.sh makes FOUNDER_EMAIL the founder) ----------
@@ -2649,6 +2724,15 @@ if (FOUNDER_EMAIL) {
     await go("/report");
     await see("is private");
   });
+  await step("admin-mode-own-link-leaves-admin-mode", async () => {
+    await go(`/messages/${businessId}`);
+    await page.getByTestId("not-found").getByRole("button").waitFor();
+    await go(`/founder/owners/${businessId}?link=1`);
+    await page.getByTestId("not-found").getByRole("button").click();
+    await page.waitForURL(new RegExp(`/founder/owners/${businessId}$`));
+    await tap(/Open their app/);
+    await page.waitForURL(/\/home/);
+  });
   await step("admin-mode-exit", async () => {
     await link(/^Exit$/);
     await page.waitForURL(/\/founder\/owners\//);
@@ -2668,7 +2752,7 @@ if (FOUNDER_EMAIL) {
     if (MOCK_TWILIO) {
       // The owner gets their signed copy on WhatsApp right away.
       const last = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).at(-1);
-      if (last?.To !== "whatsapp:+19145550100" || !JSON.parse(last.ContentVariables ?? "{}")["2"]?.endsWith("/agreement")) {
+      if (last?.To !== "whatsapp:+19145550100" || !JSON.parse(last.ContentVariables ?? "{}")["2"]?.endsWith("/agreement?link=1")) {
         throw new Error(`owner not sent their signed copy: ${JSON.stringify(last)}`);
       }
       await see("Signed copy sent to the owner on WhatsApp");
