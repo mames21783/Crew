@@ -10,6 +10,8 @@ import { templateValue } from "@/lib/whatsapp-rules";
 import { founderWhatsapp } from "@/lib/health";
 import { sendEmail } from "@/lib/email";
 import { summarizeHelp } from "@/lib/help-summary";
+import { tellClaude } from "@/lib/claude-line";
+import { isTalkId, talkText, type HelpTurn } from "@/lib/help-rules";
 import { brand } from "@/config/brand";
 import {
   DEMO_PROBLEM_DAILY_LIMIT, MAX_PROBLEM_IMAGE_BYTES, PROBLEM_DAILY_LIMIT,
@@ -26,7 +28,8 @@ const fail = (problem: Problem, status: number) => NextResponse.json({ ok: false
 /**
  * The Help button: their words, a screenshot, the page, the device and the time,
  * from anyone signed in. Lands in Cuadrix HQ -> Help requests. After they see
- * "Sent", it gets a short English summary and goes to Michael by WhatsApp and email.
+ * "Sent", it gets a short English summary and goes to Michael by WhatsApp and email,
+ * and to Claude, which starts looking for the cause (lib/claude-line.ts).
  */
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -114,7 +117,22 @@ export async function POST(request: NextRequest) {
   const origin = await siteOrigin();
   const to = founderWhatsapp;
   const picked = helpKind(form.get("kind"));
+  const talkId = form.get("talk");
   after(async () => {
+    // What Lupe said first, from our own records, never from the browser.
+    let turns: HelpTurn[] = [];
+    if (isTalkId(talkId)) {
+      const { data } = await db.from("help_answers").select("question, answer, reason").eq("talk_id", talkId).eq("asked_by", userId).order("created_at").limit(20);
+      turns = (data ?? []) as HelpTurn[];
+      // They asked for a person after reading an answer.
+      await db.from("help_answers").update({ status: "person" }).eq("talk_id", talkId).eq("asked_by", userId).eq("status", "answered");
+    }
+    const answered = turns.some((v) => v.answer);
+    const helperTalk = answered ? talkText(turns) : "";
+    if (helperTalk) {
+      const { error: talkError } = await db.from("problem_reports").update({ helper_talk: helperTalk }).eq("id", id);
+      if (talkError) console.error("lupe's answers not saved with the request", talkError.message);
+    }
     const made = await summarizeHelp(row.business_id, { note, page: [row.page_path, row.page_title].filter(Boolean).join(" · ") });
     const summary = made?.summary ?? "";
     const kind = picked || made?.kind || "";
@@ -131,8 +149,12 @@ export async function POST(request: NextRequest) {
       to: brand.contactEmail, fromName: "Help",
       ...helpEmail({
         id, summary, kind, note, who: whoReported(reporter, row.business_name), role, page: row.page_path, pageTitle: row.page_title,
-        device: row.device, userAgent, appLang: row.app_lang, localTime: row.local_time, errors: row.errors, hasPicture: Boolean(screenshotPath || photoPath), link,
+        device: row.device, userAgent, appLang: row.app_lang, localTime: row.local_time, errors: row.errors, hasPicture: Boolean(screenshotPath || photoPath), link, helperTalk,
       }),
+    });
+    const line = tellClaude({
+      id, words: note, summary, kind, talk: helperTalk, reason: turns.at(-1)?.reason || (turns.length ? "asked_for_person" : ""), page: row.page_path,
+      device: row.device, lang: row.app_lang, errors: row.errors, hasPicture: Boolean(screenshotPath || photoPath), link,
     });
     if (to && origin.startsWith("https://")) {
       const values = {
@@ -150,7 +172,7 @@ export async function POST(request: NextRequest) {
       }
       if (sent.ok) await db.from("problem_reports").update({ whatsapp_sent: true }).eq("id", id);
     }
-    await email;
+    await Promise.all([email, line]);
   });
 
   return NextResponse.json({ ok: true, id });

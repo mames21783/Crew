@@ -51,6 +51,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Si su cliente acepta recibir textos de Cuadrix: su número, la fecha y hora en que aceptó y la página donde lo hizo, como prueba. Si escribe STOP, la fecha en que pidió no recibir más.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Si usa el botón de Ayuda: lo que escribe o dice, la foto de la pantalla en ese momento si la deja puesta, la página de la app, los errores que vio el navegador y el tipo de teléfono o computadora. La foto solo la ve el equipo de Cuadrix, para ayudarle. Nos llega una copia de lo que escribió o dijo por correo, sin la foto.",
+          "Lo que le pregunta a Lupe, la ayudante automática, y lo que Lupe le contesta, para poder seguir la conversación y revisar que conteste bien.",
           "Cuándo abrió la app por última vez y, si la app falla, el error, la página y el tipo de teléfono o computadora, para arreglarlo.",
           "Cuando recomienda a un amigo: el nombre, teléfono, correo, negocio y oficio que escriba. Solo lo usamos para contactarlo sobre Cuadrix y para darle crédito a usted si se une.",
           "Cuántas veces usa la IA y la voz, para saber lo que nos cuesta. No guardamos sus grabaciones.",
@@ -82,8 +83,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Anthropic (Claude)",
-        does: "IA que prepara borradores de presupuestos y traduce los mensajes y las conversaciones con sus clientes",
-        gets: "Lo que usted escribe o dice para ese presupuesto o para llenar los datos de un cliente (como su nombre, teléfono y dirección), cada mensaje que hay que traducir y, si usa el traductor en la visita o en una llamada, el texto de lo que dicen usted y su cliente. Si pide ayuda, lo que escribe o dice, para resumirlo en inglés para nuestro equipo. No se usa para entrenar su IA.",
+        does: "IA que prepara borradores de presupuestos y traduce los mensajes y las conversaciones con sus clientes, y contesta sus preguntas de Ayuda (Lupe)",
+        gets: "Lo que usted escribe o dice para ese presupuesto o para llenar los datos de un cliente (como su nombre, teléfono y dirección), cada mensaje que hay que traducir y, si usa el traductor en la visita o en una llamada, el texto de lo que dicen usted y su cliente. Si pide ayuda, lo que escribe o dice, para que Lupe le conteste y para resumirlo en inglés para nuestro equipo; y si algo no funciona, también la página, el tipo de teléfono o computadora y los errores del navegador, para encontrar la causa, sin su nombre ni la foto. No se usa para entrenar su IA.",
       },
       {
         name: "Resend",
@@ -175,6 +176,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "If your customer agrees to get texts from Cuadrix: their number, the date and time they agreed and the page where they did it, as proof. If they text STOP, the date they asked us to stop.",
           "The messages you send us in Help, and our answers.",
           "If you use the Help button: what you type or say, the picture of the screen at that moment if you leave it on, the app page, any errors the browser saw and the kind of phone or computer. Only the Cuadrix team sees the picture, to help you. We also get a copy of what you typed or said by email, without the picture.",
+          "What you ask Lupe, the automatic helper, and what Lupe answers, so it can follow the conversation and we can check the answers are right.",
           "When you last opened the app and, if the app crashes, the error, the page and the kind of phone or computer, so we can fix it.",
           "When you refer a friend: the name, phone, email, business and trade you type in. We use it only to contact them about Cuadrix, and to give you credit if they join.",
           "How often you use the AI and voice features, so we know what they cost us. We don't keep your recordings.",
@@ -206,8 +208,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Anthropic (Claude)",
-        does: "AI that drafts estimates and translates messages and conversations with your customers",
-        gets: "What you type or say for that estimate or to fill in a customer's details (like their name, phone and address), each message that needs translating and, if you use the translator at a visit or on a call, the text of what you and your customer say. If you ask for help, what you type or say, to sum it up in English for our team. It is not used to train their AI.",
+        does: "AI that drafts estimates and translates messages and conversations with your customers, and answers your Help questions (Lupe)",
+        gets: "What you type or say for that estimate or to fill in a customer's details (like their name, phone and address), each message that needs translating and, if you use the translator at a visit or on a call, the text of what you and your customer say. If you ask for help, what you type or say, so Lupe can answer you and to sum it up in English for our team; and if something isn't working, also the page, the kind of phone or computer and the errors the browser saw, to find the cause, without your name or the picture. It is not used to train their AI.",
       },
       {
         name: "Resend",

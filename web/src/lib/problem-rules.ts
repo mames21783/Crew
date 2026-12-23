@@ -80,6 +80,8 @@ export function helpKind(value: unknown): HelpKind | "" {
 export type HelpEmail = {
   id: string; summary: string; kind: string; note: string; who: string; role: string; page: string; pageTitle: string;
   device: string; userAgent: string; appLang: string; localTime: string; errors: string; hasPicture: boolean; link: string;
+  /** What Lupe, the automatic helper, told them first. */
+  helperTalk?: string;
 };
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -94,6 +96,7 @@ export function helpEmail(v: HelpEmail): { subject: string; text: string; html: 
   const sections: [string, string][] = [
     ["What they need", v.summary || "(no summary was made, read their own words)"],
     ["Their own words", v.note || "(none)"],
+    ...(v.helperTalk ? [["What Lupe told them first", v.helperTalk] as [string, string]] : []),
     ["From", [v.who, v.role].filter(Boolean).join(" · ")],
     ["Screen", [v.page || "unknown", v.pageTitle].filter(Boolean).join(" · ")],
     ["Device", [v.device, v.userAgent].filter(Boolean).join("\n")],
