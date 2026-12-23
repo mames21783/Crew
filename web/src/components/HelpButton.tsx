@@ -473,7 +473,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
           ) : (
             <div>
               <label htmlFor="help-said" className="field-label">{said ? t.helpHeard : t.problemErrEmpty}</label>
-              <textarea id="help-said" data-testid="help-said" value={said} onChange={(e) => setSaid(e.target.value)} rows={4} maxLength={4000} className="field-input" />
+              <textarea id="help-said" data-testid="help-said" value={said} onChange={(e) => { setSaid(e.target.value); setError(""); }} rows={4} maxLength={4000} className="field-input" />
               <button type="button" onClick={listen} className="mt-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-ink shadow-sm">🎙️ {t.helpTalkMore}</button>
             </div>
           )}
@@ -495,7 +495,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
             <div key={q.key}>
               <label htmlFor={`help-${q.key}`} className="field-label">{q.label}</label>
               <textarea id={`help-${q.key}`} data-testid={`help-answer-${q.key}`} value={answers[q.key]} rows={2} maxLength={1900}
-                onChange={(e) => setAnswers((a) => ({ ...a, [q.key]: e.target.value }))} className="field-input" />
+                onChange={(e) => { setAnswers((a) => ({ ...a, [q.key]: e.target.value })); setError(""); }} className="field-input" />
             </div>
           ))}
         </>
