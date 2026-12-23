@@ -1,5 +1,8 @@
+import { after } from "next/server";
 import { customerPickedUp, dialFinished, endCall, findBySid, incomingCall, incomingPick, ownerPickedUp, ownerReady, relayFailed } from "@/lib/calls";
-import { HANGUP, twiml } from "@/lib/call-rules";
+import { HANGUP, sayTag, twiml } from "@/lib/call-rules";
+import { messageWords } from "@/lib/phone-message-rules";
+import { askForMessage, handleMessage, saveMessage } from "@/lib/phone-messages";
 import { adminClient } from "@/lib/supabase/admin";
 import { readTwilioForm, requestOrigin } from "@/lib/twilio-request";
 
@@ -8,7 +11,8 @@ import { readTwilioForm, requestOrigin } from "@/lib/twilio-request";
 // Webhook https://cuadrix.app/api/twilio/voice/incoming (POST), and "Call status changes":
 // https://cuadrix.app/api/twilio/voice/status (POST), so the owner's side ends when a caller
 // hangs up. The other addresses go out with each call.
-export const maxDuration = 60;
+// A message left for Cuadrix is written down and answered after the call, so there is time for that.
+export const maxDuration = 300;
 
 const reply = (body: string) => new Response(body, { headers: { "Content-Type": "text/xml" } });
 /** The call (or just one side of it) is over. */
@@ -27,6 +31,18 @@ export async function POST(request: Request, { params }: RouteContext<"/api/twil
     switch (step) {
       case "incoming": return reply(await incomingCall(db, form.From ?? "", form.CallSid ?? "", origin));
       case "incoming-key": return reply(await incomingPick(db, form.From ?? "", form.CallSid ?? "", query.get("pick") ?? "", form.Digits ?? "", origin));
+      // An unknown caller who uses Cuadrix: 1 in English, 2 in Spanish.
+      case "help-key": {
+        const lang = form.Digits === "1" ? "en" : form.Digits === "2" ? "es" : null;
+        return reply(lang ? await askForMessage(db, form.From ?? "", lang, origin) : twiml(HANGUP));
+      }
+      // The message for Cuadrix is recorded (or they hung up after talking).
+      case "message": {
+        const lang = query.get("lang") === "en" ? "en" : "es";
+        const saved = await saveMessage(db, form, lang);
+        if (saved) after(() => handleMessage(db, saved, origin).catch((e) => console.error("phone message failed", e)));
+        return reply(twiml(sayTag(lang, messageWords.thanks[lang]), HANGUP));
+      }
       case "owner": return reply(await ownerPickedUp(db, callId, origin));
       case "owner-key": return reply(await ownerReady(db, callId, origin));
       case "customer": return reply(await customerPickedUp(db, callId, origin));

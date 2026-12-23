@@ -102,7 +102,7 @@ export function validTwilioSignature(authToken: string, signature: string | null
 // Templates: the messages Meta must approve before Cuadrix can start a chat.
 // ----------------------------------------------------------------------------
 
-export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report" | "owner_weekly" | "founder_alert" | "owner_paperwork";
+export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report" | "owner_weekly" | "founder_alert" | "owner_paperwork" | "help_reply";
 export type TemplateLang = "en" | "es";
 
 export type TemplateDef = {
@@ -195,6 +195,17 @@ export const TEMPLATES: TemplateDef[] = [
     key: "owner_paperwork", lang: "en", name: `cuadrix_owner_paperwork_en_${V}`,
     body: "Hi {{1}}, a notice from Cuadrix: {{2}}, {{3}}.\n\nRenew it in time to keep working without problems. See it here: {{4}}\n\nWhen you renew it, update the date in Cuadrix.",
     sample: { "1": "Luis", "2": "Liability insurance (Progressive)", "3": "expires on January 15", "4": "https://cuadrix.app/papers" },
+  },
+  // To the owner: the answer to what they asked in Help or in a phone message (0060).
+  {
+    key: "help_reply", lang: "es", name: `cuadrix_help_reply_es_${V}`,
+    body: "Hola {{1}}, esta es la respuesta a tu mensaje a Cuadrix:\n\n{{2}}\n\nMírala aquí, o dinos si todavía necesitas ayuda: {{3}}\n\nEste chat es automático.",
+    sample: { "1": "Luis", "2": "Toca Ajustes y luego Precios. Cambia el precio y guarda.", "3": "https://cuadrix.app/help" },
+  },
+  {
+    key: "help_reply", lang: "en", name: `cuadrix_help_reply_en_${V}`,
+    body: "Hi {{1}}, here is the answer to your message to Cuadrix:\n\n{{2}}\n\nSee it here, or tell us if you still need help: {{3}}\n\nThis chat is automatic.",
+    sample: { "1": "Luis", "2": "Tap Settings and then Prices. Change the price and save.", "3": "https://cuadrix.app/help" },
   },
   // To Michael only: app crashes and the daily check (quiet owners, new reports). English only.
   {

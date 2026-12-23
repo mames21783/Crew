@@ -12,7 +12,8 @@ export type PushEvent =
   | { kind: "invoicePaid"; customer: string; amount: string; url: string }
   | { kind: "paymentProcessing"; customer: string; amount: string; url: string }
   | { kind: "customerMessage"; customer: string; text: string; url: string }
-  | { kind: "missedCall"; customer: string; url: string };
+  | { kind: "missedCall"; customer: string; url: string }
+  | { kind: "helpReply"; text: string; url: string };
 
 export type PushMessage = { title: string; body: string; url: string };
 
@@ -23,7 +24,7 @@ const clip = (s: string, max: number) => {
 
 /** The words on the phone's lock screen, in the language that phone uses Cuadrix in. */
 export function pushText(event: PushEvent, lang: PushLang): PushMessage {
-  const name = clip(event.customer || (lang === "es" ? "Un cliente" : "A customer"), 60);
+  const name = clip(("customer" in event && event.customer) || (lang === "es" ? "Un cliente" : "A customer"), 60);
   const es = lang === "es";
   switch (event.kind) {
     case "estimateAccepted":
@@ -38,6 +39,8 @@ export function pushText(event: PushEvent, lang: PushLang): PushMessage {
       return { title: name, body: clip(event.text || "📎", 180), url: event.url };
     case "missedCall":
       return { title: es ? "📞 Llamada perdida" : "📞 Missed call", body: es ? `${name} te llamó por Cuadrix.` : `${name} called you through Cuadrix.`, url: event.url };
+    case "helpReply":
+      return { title: es ? "Respuesta de Cuadrix" : "An answer from Cuadrix", body: clip(event.text, 180), url: event.url };
   }
 }
 

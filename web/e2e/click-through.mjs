@@ -1161,6 +1161,73 @@ if (MOCK_TWILIO) {
     await voice(`${BASE}/api/twilio/voice/status`, { CallSid: "CAcallback4", CallStatus: "completed" });
   });
 
+  // ---------- An owner calls the Cuadrix number and leaves Lupe a message ----------
+  const incomingUrl = `${BASE}/api/twilio/voice/incoming`;
+  /** Calls, talks after the tone and hangs up. Twilio's part, with the recording's id deciding the words. */
+  const leavesMessage = async (from, recording, xml, seconds = "8") => {
+    const form = { From: from, To: "+19146476987", CallSid: `CA${recording}`, CallStatus: "completed", RecordingSid: recording, RecordingUrl: `${MOCK_TWILIO}/2010-04-01/Accounts/ACtest/Recordings/${recording}`, RecordingDuration: seconds };
+    const thanks = await voice(attr(xml, "action"), form);
+    if (!thanks.includes("Hangup")) throw new Error(thanks);
+    // Twilio may ask twice.
+    await voice(attr(xml, "action"), form);
+  };
+  const messageRow = (recording, ready) => until(`message ${recording}`, async () => {
+    const rows = await admin(`problem_reports?select=*&recording_sid=eq.${recording}`, { rest: true });
+    if (rows.length > 1) throw new Error("the message was saved twice");
+    return rows[0] && ready(rows[0]) ? rows[0] : null;
+  }, 30000);
+  let ownerPhone = "";
+  await step("phone-message-gets-the-steps", async () => {
+    await go("/settings");
+    const [b] = (await admin("businesses?select=name,phone&order=created_at", { rest: true })).filter((x) => /Rivera Painting/.test(x.name) && x.phone);
+    ownerPhone = `+1${b.phone.replace(/\D/g, "").slice(-10)}`;
+    const xml = await voice(incomingUrl, { From: ownerPhone, To: "+19146476987", CallSid: "CAREprices1", CallStatus: "ringing" });
+    if (!xml.includes("ayudante automática") || !/<Record /.test(xml)) throw new Error(xml);
+    await leavesMessage(ownerPhone, "REprices1", xml);
+    const row = await messageRow("REprices1", (r) => r.told_by);
+    if (row.status !== "fixed" || row.told_by !== "WhatsApp, email" || !row.reply.includes("Precios TEST") || row.callback_phone) throw new Error(JSON.stringify(row));
+    const sent = await twilioSent();
+    if (!sent.some((m) => String(m.To) === `whatsapp:${ownerPhone}` && String(m.ContentVariables).includes("Precios TEST"))) throw new Error("no answer by WhatsApp");
+    if (!sent.some((m) => m.email && m.text.includes("Precios TEST") && m.text.includes("/help") && String(m.to) !== "mames@cuadrix.app")) throw new Error("no answer by email");
+    if (!(await (await fetch(`${MOCK_TWILIO}/deleted`)).json()).some((u) => u.includes("REprices1"))) throw new Error("the recording was kept");
+  });
+  await step("phone-message-still-needs-help", async () => {
+    await go("/help");
+    const item = page.getByTestId("help-problems").locator("li").filter({ hasText: "Precios TEST" }).first();
+    await item.getByTestId("still-need-help").click();
+    await see("Le avisamos a una persona");
+    await shot("help-still-needs-help");
+    await messageRow("REprices1", (r) => r.status === "new" && r.reopened);
+    await until("the alert", async () => (await twilioSent()).some((m) => m.email && m.text.includes("Still needs help after our answer")));
+  });
+  await step("phone-message-bug-and-refund", async () => {
+    const ring = (sid) => voice(incomingUrl, { From: ownerPhone, To: "+19146476987", CallSid: sid, CallStatus: "ringing" });
+    await leavesMessage(ownerPhone, "REbugsave1", await ring("CAREbugsave1"));
+    const bug = await messageRow("REbugsave1", (r) => r.told_by);
+    if (bug.status !== "new" || bug.kind !== "problem" || !bug.reply.includes("estamos revisando") || !bug.reply.includes("¿Qué botón tocaste TEST?") || bug.callback_phone) throw new Error(JSON.stringify(bug));
+    await until("Claude's line", async () => (await twilioSent()).some((m) => m.line && m.text.includes("no sirve el botón de guardar")));
+    await leavesMessage(ownerPhone, "RErefund1", await ring("CARErefund1"));
+    const refund = await messageRow("RErefund1", (r) => r.told_by);
+    if (!refund.reply.includes("te va a llamar") || refund.callback_phone !== ownerPhone) throw new Error(JSON.stringify(refund));
+    // The words couldn't be made out: Michael still knows whom to call, and the recording stays.
+    await leavesMessage(ownerPhone, "REbroken1", await ring("CAREbroken1"));
+    const broken = await messageRow("REbroken1", (r) => r.told_by);
+    if (!broken.summary.includes("couldn't be written down") || broken.callback_phone !== ownerPhone) throw new Error(JSON.stringify(broken));
+    if ((await (await fetch(`${MOCK_TWILIO}/deleted`)).json()).some((u) => u.includes("REbroken1"))) throw new Error("the only copy was deleted");
+    // Hung up at the tone: nothing to answer.
+    await leavesMessage(ownerPhone, "REempty1", await ring("CAREempty1"), "2");
+    await until("the empty message to go", async () => !(await admin("problem_reports?select=id&recording_sid=eq.REempty1", { rest: true })).length);
+  });
+  await step("phone-message-unknown-number", async () => {
+    const menu = await voice(incomingUrl, { From: "+19145550998", To: "+19146476987", CallSid: "CAREstranger1", CallStatus: "ringing" });
+    if (/<Record/.test(menu)) throw new Error("an unknown number can leave a message without pressing a key");
+    const xml = await voice(attr(menu, "action"), { From: "+19145550998", To: "+19146476987", CallSid: "CAREstranger1", Digits: "1" });
+    if (!xml.includes("automatic helper")) throw new Error(xml);
+    await leavesMessage("+19145550998", "REstranger1", xml);
+    const row = await messageRow("REstranger1", (r) => r.told_by);
+    if (row.business_id || row.told_by !== "WhatsApp" || !row.reply.includes("will call you back")) throw new Error(JSON.stringify(row));
+  });
+
   /** A customer's text (SMS), signed the way Twilio signs it. */
   async function customerTexts(from, body, sid) {
     const url = `${BASE}/api/twilio/sms`;
@@ -2218,8 +2285,9 @@ await step("home-help-card", async () => {
   await see("¿En qué te ayudamos?");
   await see("Di lo que necesitas");
   await see("Pide que te llamen");
-  // No open phone line: nobody can call or write to Michael's cell from here.
-  if (await sheet().locator('a[href^="tel:"], a[href*="wa.me"]').count()) throw new Error("Help still shows a phone line");
+  // No open phone line: only the number where Lupe takes a message, never Michael's cell.
+  const lines = await sheet().locator('a[href^="tel:"], a[href*="wa.me"]').evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+  if (lines.join() !== "tel:+19146476987") throw new Error(`Help shows these phone lines: ${lines}`);
   if (!(await sheet().locator('img[src="/lupe.svg"]').evaluate((i) => i.naturalWidth > 0))) throw new Error("Lupe's face didn't load");
   await shot("help-sheet-open");
   await sheet().getByRole("button", { name: /Cancelar/ }).click();
@@ -2341,7 +2409,7 @@ await step("lupe-passes-on-what-a-person-must-see", async () => {
   if ((await page.innerText("body")).includes("35%")) throw new Error("Lupe promised a discount");
   await page.keyboard.press("Escape");
   if (MOCK_TWILIO) {
-    const line = await sentBy((m) => m.line && m.text.includes("reembolso TEST"));
+    const line = await sentBy((m) => m.line && m.text.includes("reembolso TEST") && !m.text.includes("Phone message"));
     if (!line) throw new Error("Claude wasn't told");
     if (line.auth !== "Bearer test-line" || !line.version) throw new Error("the line has no key or version");
     if (line.text.includes("0123") || !line.text.includes("Why a person is needed: billing") || !line.text.includes("Screen: /estimates")) throw new Error(`line says the wrong things: ${line.text}`);
@@ -2884,7 +2952,7 @@ if (FOUNDER_EMAIL) {
     const src = await item.getByAltText("Screenshot").getAttribute("src");
     const img = await page.request.get(src);
     if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
-    await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
+    await item.locator('textarea[name="reply"]').fill("I want to thank you, it works now");
     await item.getByRole("button", { name: /Done/ }).click();
     // Wait for the save itself, not just the page: the button posts in the background.
     let rows = [];
@@ -2892,7 +2960,7 @@ if (FOUNDER_EMAIL) {
       rows = await admin(`problem_reports?select=status,reply&note=like.*PRUEBA*`, { rest: true });
       if (rows[0]?.status === "fixed") break;
     }
-    if (rows[0]?.status !== "fixed" || rows[0]?.reply !== "¡Ya quedó, gracias!") throw new Error(`not marked fixed: ${JSON.stringify(rows)}`);
+    if (rows[0]?.status !== "fixed" || !rows[0]?.reply.startsWith("[ES] I want to thank you")) throw new Error(`not marked fixed: ${JSON.stringify(rows)}`);
     await go("/founder/problems?status=fixed");
     await see("el total no cambió");
   });
@@ -2934,7 +3002,7 @@ if (FOUNDER_EMAIL) {
   await step("owner-sees-problem-fixed", async () => {
     await go("/help");
     await see("Listo");
-    await see("¡Ya quedó, gracias!");
+    await see("[ES] I want to thank you, it works now");
   });
   // The hidden safety ceiling: a business that costs $25+ in a day pauses on its own.
   const transcribe = () => page.request.post(`${BASE}/api/transcribe`, { headers: { "content-type": "audio/webm" }, data: Buffer.from("fake audio") });

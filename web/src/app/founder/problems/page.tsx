@@ -5,6 +5,7 @@ import { updateProblem } from "../actions";
 import { callbackText } from "@/lib/callback-rules";
 import { fixFor } from "@/lib/fix-rules";
 import { recentPulls } from "@/lib/fixes";
+import { formatPhone } from "@/lib/phone";
 import { Notice, dateTime } from "../ui";
 
 // Everything sent with the Help button in the app, oldest new one first, so Michael can
@@ -26,6 +27,11 @@ type Report = {
   // Added by 0059.
   callback_phone?: string;
   callback_time?: string;
+  // Added by 0060.
+  from_phone?: string;
+  reply_en?: string;
+  told_by?: string;
+  reopened?: boolean;
   page_path: string;
   page_title: string;
   device: string;
@@ -101,7 +107,7 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
       </div>
       {error && <Notice>Help requests appear after you run 0035_problem_reports.sql in Supabase.</Notice>}
       <p className="text-xs text-muted">
-        From the Help button in the app. The summary is written for you in English; their own words are under it. Your answer shows to them in Help, with the status. Times are New York time.
+        From the Help button in the app, and from messages left on the Cuadrix number. The summary is written for you in English; their own words are under it. Write your answer in English: they get it in their language by WhatsApp or text, by email, and in Help. Done on a problem tells them it&apos;s fixed. Times are New York time.
       </p>
       {reports.length === 0 ? (
         <p className="card text-sm text-muted">{status === "new" ? "No new requests. 🎉" : "Nothing here."}</p>
@@ -121,6 +127,7 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
                   ) : (
                     <span className="font-bold">{r.business_name || "No business"}</span>
                   )}
+                  {r.reopened && r.status !== "fixed" && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-800">Still needs help after our answer</span>}
                   {r.is_demo && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">demo</span>}
                   <span className="text-xs text-muted">
                     {r.reporter}{r.role ? ` · ${r.role}` : ""} · {dateTime(r.created_at)}{r.whatsapp_sent ? " · 📲 WhatsApp sent" : ""}
@@ -144,7 +151,7 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
                     {r.summary && <p data-testid="help-summary" className="text-[16px] font-semibold whitespace-pre-wrap">{r.summary}</p>}
                     <div className={r.summary ? "rounded-xl bg-page p-2.5" : ""}>
                       {r.summary && <p className="text-xs font-semibold text-muted">Their own words</p>}
-                      <p className="text-[15px] whitespace-pre-wrap">{r.note || <span className="text-muted">(no words, picture only)</span>}</p>
+                      <p className="text-[15px] whitespace-pre-wrap">{r.note || <span className="text-muted">{r.from_phone ? "(a phone message)" : "(no words, picture only)"}</span>}</p>
                     </div>
                     {r.helper_talk && (
                       <details className="text-sm" data-testid="helper-talk">
@@ -155,6 +162,7 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
                     <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
                       <dt className="text-muted">Screen</dt>
                       <dd className="break-words font-mono">{r.page_path || "—"}{r.page_title ? <span className="font-sans text-muted"> · {r.page_title}</span> : null}</dd>
+                      {r.from_phone && <><dt className="text-muted">Called from</dt><dd><a href={`tel:${r.from_phone}`} className="font-semibold text-brand">{formatPhone(r.from_phone)}</a></dd></>}
                       <dt className="text-muted">Device</dt>
                       <dd className="break-words" title={r.user_agent}>{r.device || "—"}</dd>
                       <dt className="text-muted">Their time</dt>
@@ -189,8 +197,9 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
 
                 <form action={updateProblem} className="space-y-2">
                   <input type="hidden" name="$id" value={r.id} />
-                  <textarea name="reply" rows={2} maxLength={4000} defaultValue={r.reply} className="f-input"
-                    placeholder={r.app_lang === "en" ? "Answer them (optional): Fixed, thanks!" : "Respuesta (opcional): ¡Ya quedó, gracias!"} />
+                  <textarea name="reply" rows={2} maxLength={4000} defaultValue={r.reply_en || r.reply} className="f-input"
+                    placeholder="Answer them in English (optional)" />
+                  {r.reply && <p data-testid="told-by" className="text-xs text-muted">{r.told_by ? `📨 They got this answer by ${r.told_by}.` : "This answer is in their Help. It wasn't sent by WhatsApp, text or email."}</p>}
                   <div className="flex flex-wrap gap-2">
                     {STATUS_BUTTONS.filter((b) => b.key !== r.status).map((b) => (
                       <button key={b.key} name="status" value={b.key} className={b.key === "fixed" ? "f-btn" : "f-btn-light"}>{b.label}</button>

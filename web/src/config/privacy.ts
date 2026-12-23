@@ -52,6 +52,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Si usa el botón de Ayuda: lo que escribe o dice, la foto de la pantalla en ese momento si la deja puesta, la página de la app, los errores que vio el navegador y el tipo de teléfono o computadora. La foto solo la ve el equipo de Cuadrix, para ayudarle. Nos llega una copia de lo que escribió o dijo por correo, sin la foto.",
           "Lo que le pregunta a Lupe, la ayudante automática, y lo que Lupe le contesta, para poder seguir la conversación y revisar que conteste bien.",
+          "Si llama al número de Cuadrix y nos deja un mensaje: su número y lo que dijo, por escrito. La grabación se borra en cuanto queda escrita. Si no se puede escribir, la guardamos hasta contestarle.",
           "Si pide que le llamemos: el número y la hora que nos dé, solo para esa llamada.",
           "Cuándo abrió la app por última vez y, si la app falla, el error, la página y el tipo de teléfono o computadora, para arreglarlo.",
           "Cuando recomienda a un amigo: el nombre, teléfono, correo, negocio y oficio que escriba. Solo lo usamos para contactarlo sobre Cuadrix y para darle crédito a usted si se une.",
@@ -79,7 +80,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Vercel", does: "Aloja la app", gets: "Las páginas que usted abre" },
       {
         name: "Twilio",
-        does: "Envía su código para entrar por texto o WhatsApp, si usted lo elige, y envía y recibe los mensajes de WhatsApp y de texto con sus clientes desde el número de Cuadrix. También conecta las llamadas con traductor: convierte la voz en texto y dice la traducción, con sus proveedores de voz (Deepgram y ElevenLabs)",
+        does: "Envía su código para entrar por texto o WhatsApp, si usted lo elige, y envía y recibe los mensajes de WhatsApp y de texto con sus clientes desde el número de Cuadrix. También conecta las llamadas con traductor: convierte la voz en texto y dice la traducción, con sus proveedores de voz (Deepgram y ElevenLabs), y graba el mensaje que usted nos deja si llama al número de Cuadrix",
         gets: "Su número de celular y el código. El número de su cliente y cada mensaje que usted le manda o que su cliente le contesta. En una llamada con traductor, la voz de los dos mientras dura la llamada y el texto de la traducción.",
       },
       {
@@ -89,13 +90,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Resend",
-        does: "Envía correos: recordatorios a sus clientes, si usted los activa, y nuestra copia de lo que usted pide en Ayuda",
+        does: "Envía correos: recordatorios a sus clientes, si usted los activa, nuestras respuestas a usted y nuestra copia de lo que usted pide en Ayuda",
         gets: "El correo de su cliente y el texto del recordatorio. Si pide ayuda: su nombre y negocio, el número para llamarle si lo pide, lo que escribió o dijo, la página de la app y el tipo de teléfono o computadora. Nunca la foto de la pantalla.",
       },
       {
         name: "Deepgram",
         does: "Convierte la voz en texto y lee en voz alta los mensajes traducidos y lo que Cuadrix le contesta",
-        gets: "Su grabación de voz para esa sola solicitud; si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas, y el texto de la traducción para decirla en voz alta; las notas de voz que le mandan sus clientes; y el texto que usted pide escuchar o que se manda como nota de voz. No se guarda para entrenamiento.",
+        gets: "Su grabación de voz para esa sola solicitud; si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas, y el texto de la traducción para decirla en voz alta; las notas de voz que le mandan sus clientes; el mensaje que nos deja por teléfono; y el texto que usted pide escuchar o que se manda como nota de voz. No se guarda para entrenamiento.",
       },
       {
         name: "Geoapify",
@@ -178,6 +179,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "The messages you send us in Help, and our answers.",
           "If you use the Help button: what you type or say, the picture of the screen at that moment if you leave it on, the app page, any errors the browser saw and the kind of phone or computer. Only the Cuadrix team sees the picture, to help you. We also get a copy of what you typed or said by email, without the picture.",
           "What you ask Lupe, the automatic helper, and what Lupe answers, so it can follow the conversation and we can check the answers are right.",
+          "If you call the Cuadrix number and leave us a message: your number and what you said, in writing. The recording is deleted as soon as it is written down. If it can't be written down, we keep it until we answer you.",
           "If you ask us to call you back: the number and time you give us, only for that call.",
           "When you last opened the app and, if the app crashes, the error, the page and the kind of phone or computer, so we can fix it.",
           "When you refer a friend: the name, phone, email, business and trade you type in. We use it only to contact them about Cuadrix, and to give you credit if they join.",
@@ -205,7 +207,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       { name: "Vercel", does: "Hosts the app", gets: "Pages you open" },
       {
         name: "Twilio",
-        does: "Sends your sign-in code by text or WhatsApp, if you choose that, and sends and receives WhatsApp and text messages with your customers from the Cuadrix number. It also connects translated calls: it turns speech into text and says the translation, with its voice providers (Deepgram and ElevenLabs)",
+        does: "Sends your sign-in code by text or WhatsApp, if you choose that, and sends and receives WhatsApp and text messages with your customers from the Cuadrix number. It also connects translated calls: it turns speech into text and says the translation, with its voice providers (Deepgram and ElevenLabs), and records the message you leave us if you call the Cuadrix number",
         gets: "Your cell number and the code. Your customer's number and each message you send them or they send back. On a translated call, both voices during the call and the text of the translation.",
       },
       {
@@ -215,13 +217,13 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Resend",
-        does: "Sends emails: reminders to your customers, if you turn them on, and our copy of what you ask in Help",
+        does: "Sends emails: reminders to your customers, if you turn them on, our answers to you, and our copy of what you ask in Help",
         gets: "Your customer's email and the text of the reminder. If you ask for help: your name and business, the number to call you back if you ask for that, what you typed or said, the app page and the kind of phone or computer. Never the picture of the screen.",
       },
       {
         name: "Deepgram",
         does: "Turns voice into text and reads translated messages and Cuadrix's spoken answers out loud",
-        gets: "Your voice recording for that one request; if you use the translator at a visit, your voice and your customer's, in short pieces, and the text of the translation to say it out loud; the voice notes your customers send you; and the text you ask to hear or send as a voice note. It is not kept for training.",
+        gets: "Your voice recording for that one request; if you use the translator at a visit, your voice and your customer's, in short pieces, and the text of the translation to say it out loud; the voice notes your customers send you; the message you leave us by phone; and the text you ask to hear or send as a voice note. It is not kept for training.",
       },
       {
         name: "Geoapify",
