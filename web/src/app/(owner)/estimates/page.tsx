@@ -1,14 +1,15 @@
 import Link from "next/link";
-import { countCustomers, listEstimates } from "@/lib/data";
+import { countCustomers, listEstimates, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
 import { PlusIcon } from "@/components/Icons";
 import { EstimateList } from "./EstimateList";
 import { EstimateTable } from "./EstimateTable";
+import { UnfinishedEstimates } from "./UnfinishedEstimates";
 
 export default async function EstimatesPage() {
   const { t, lang } = await getT();
-  const [estimates, customerCount] = await Promise.all([listEstimates(), countCustomers()]);
+  const [{ business }, estimates, customerCount] = await Promise.all([requireBusiness(), listEstimates(), countCustomers()]);
 
   return (
     <main>
@@ -22,6 +23,7 @@ export default async function EstimatesPage() {
         }
       />
       <div className="px-4">
+        <UnfinishedEstimates t={t} lang={lang} businessId={business.id} className="mb-3 lg:max-w-md" />
         {estimates.length === 0 ? (
           <div className="card text-center">
             <p className="font-semibold">{t.noEstimates}</p>

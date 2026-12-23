@@ -62,17 +62,21 @@ export function micAllowed() {
 // Chrome can drop an utterance nobody holds, and then never says it finished.
 const holding = new Set<SpeechSynthesisUtterance>();
 
-/** Says one text. `onEnd` runs exactly once, however it ends. Returns a function that cuts it off. */
-export function speakOnDevice(text: string, lang: Lang, onEnd: () => void): () => void {
+/**
+ * Says one text. `onEnd` runs exactly once, however it ends; `heard` is false when the voice
+ * never started. Returns a function that cuts it off.
+ */
+export function speakOnDevice(text: string, lang: Lang, onEnd: (heard: boolean) => void): () => void {
   const said = speakable(text, lang);
   let finished = false;
+  let started = false;
   let u: SpeechSynthesisUtterance | null = null;
   const done = () => {
     if (finished) return;
     finished = true;
     clearTimeout(guard);
     if (u) holding.delete(u);
-    onEnd();
+    onEnd(started);
   };
   // Some browsers never say they finished; don't wait for them forever.
   const guard = setTimeout(done, 4000 + said.length * 120);
@@ -82,6 +86,7 @@ export function speakOnDevice(text: string, lang: Lang, onEnd: () => void): () =
     return done;
   }
   u = utterance(said, lang);
+  u.onstart = () => { started = true; };
   u.onend = done;
   u.onerror = done;
   holding.add(u);

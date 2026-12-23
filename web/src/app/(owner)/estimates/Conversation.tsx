@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { ConversationSummary, Speaker } from "@/lib/conversation";
-import { canSpeak, micAllowed, unlockVoice } from "@/lib/device-voice";
+import { unlockAloud } from "@/lib/aloud";
+import { canSpeak, micAllowed, playOutLoud } from "@/lib/device-voice";
 import { useVoiceQueue } from "@/components/useVoiceQueue";
 import { summarizeVisit, translateHeard } from "./conversation-actions";
 
@@ -89,6 +90,8 @@ export function Conversation({
   onUse,
   call = false,
   store = STORE,
+  keep = false,
+  onChange,
 }: {
   t: Dict;
   lang: Lang;
@@ -105,6 +108,10 @@ export function Conversation({
   call?: boolean;
   /** Where the conversation is kept until cleared (so a reload doesn't lose it). */
   store?: string;
+  /** Keep it also when the phone closes the app (an unfinished estimate). */
+  keep?: boolean;
+  /** Whether there is a conversation going or waiting to be used. */
+  onChange?: (going: boolean) => void;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [listening, setListening] = useState(false);
@@ -121,13 +128,18 @@ export function Conversation({
   // While the phone is talking, the mic would hear it: listening pauses until then.
   const speaking = useRef(false);
   const quietUntil = useRef(0);
-  const { setMic, say, pump, hush, talking } = useVoiceQueue();
+  const { setMic, say, pump, hush, talking, silent } = useVoiceQueue(serverVoice);
   const [hasVoice, setHasVoice] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
   const voiceOnNow = useRef(true);
 
   const saidAloud = (l: Pick<Line, "who" | "translation">) => Boolean(l.translation) && (!call || l.who === "owner");
   const sayLine = (l: Pick<Line, "who" | "translation">) => say(l.translation, l.who === "owner" ? otherLang : lang);
+  /** The owner tapped to hear a line. */
+  const sayAgain = (l: Pick<Line, "who" | "translation">) => {
+    unlockAloud(serverVoice);
+    sayLine(l);
+  };
   /** A new translation: said by itself unless the owner turned the voice off. */
   const announce = (l: Pick<Line, "who" | "translation">) => {
     if (saidAloud(l) && voiceOnNow.current) sayLine(l);
@@ -136,7 +148,7 @@ export function Conversation({
     const on = !voiceOn;
     setVoiceOn(on);
     voiceOnNow.current = on;
-    if (on) unlockVoice();
+    if (on) unlockAloud(serverVoice);
     else hush();
     try {
       if (on) localStorage.removeItem(VOICE_OFF);
@@ -148,7 +160,7 @@ export function Conversation({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMode(serverVoice && canRecord() ? "server" : recognitionCtor() ? "browser" : null);
-    setHasVoice(canSpeak());
+    setHasVoice(serverVoice || canSpeak());
     try {
       // A call only works out loud, so it has no off switch.
       if (!call && localStorage.getItem(VOICE_OFF)) {
@@ -157,7 +169,7 @@ export function Conversation({
       }
     } catch {}
     try {
-      const saved = JSON.parse(sessionStorage.getItem(store) ?? "null") as { lines?: Line[]; summary?: ConversationSummary } | null;
+      const saved = JSON.parse((keep ? localStorage : sessionStorage).getItem(store) ?? "null") as { lines?: Line[]; summary?: ConversationSummary } | null;
       if (saved?.lines?.length) {
         const kept = saved.lines.filter((l) => l.state === "done" || l.text);
         setLines(kept.map((l) => (l.state === "working" ? { ...l, state: "failed" } : l)));
@@ -165,13 +177,15 @@ export function Conversation({
       }
       if (saved?.summary) setSummary(saved.summary);
     } catch {}
-  }, [serverVoice, store, call]);
+  }, [serverVoice, store, call, keep]);
   useEffect(() => {
     try {
-      if (lines.length || summary) sessionStorage.setItem(store, JSON.stringify({ lines, summary }));
-      else sessionStorage.removeItem(store);
+      const box = keep ? localStorage : sessionStorage;
+      if (lines.length || summary) box.setItem(store, JSON.stringify({ lines, summary }));
+      else box.removeItem(store);
     } catch {}
-  }, [lines, summary, store]);
+  }, [lines, summary, store, keep]);
+  useEffect(() => onChange?.(listening || lines.length > 0 || summary !== null), [listening, lines.length, summary, onChange]);
   useEffect(() => () => stopAll.current?.(), []);
   useEffect(() => {
     // Some browsers load their voices late; asking once makes them ready for the first line.
@@ -306,7 +320,10 @@ export function Conversation({
       someoneTalking: () => open !== null && !speaking.current && speech > 0 && performance.now() - lastVoice < 500,
       pause: () => {
         speaking.current = true;
-        if (closeToTalk) release();
+        if (!closeToTalk) return;
+        release();
+        // Be heard even with the iPhone's side switch on silent. Opening the microphone sets it back.
+        playOutLoud();
       },
       resume: () => {
         speaking.current = false;
@@ -459,7 +476,7 @@ export function Conversation({
   const start = () => {
     setNote(null);
     // iPhones only talk by themselves after they've talked once from a tap.
-    unlockVoice();
+    unlockAloud(serverVoice);
     if (mode === "server") void startServer();
     else startBrowser(who);
   };
@@ -543,7 +560,7 @@ export function Conversation({
               <div className="flex items-start justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{l.who === "owner" ? t.convYou : t.convCustomer}</p>
                 {hasVoice && saidAloud(l) && l.id !== lastSaid?.id && (
-                  <button type="button" onClick={() => sayLine(l)} aria-label={t.convSayLine}
+                  <button type="button" onClick={() => sayAgain(l)} aria-label={t.convSayLine}
                     className="-my-2 -mr-2 grid h-11 w-11 place-items-center rounded-full text-xl active:bg-black/5">🔊</button>
                 )}
               </div>
@@ -568,13 +585,13 @@ export function Conversation({
         </div>
       )}
       {(listening || talking) && (talking
-        ? <p className="text-sm font-semibold text-brand-dark">🔊 {t.callSpeaking}</p>
+        ? <p className="text-sm font-semibold text-brand-dark">🔊 {t.callSpeaking} <span className="font-normal text-gray-600">{t.convVolume}</span></p>
         : <p className="text-sm font-semibold text-brand-dark">● {t.convListening}</p>)}
       {!listening && heard.length === 0 && <p className="text-xs text-gray-500">{t.convTell}</p>}
 
       {hasVoice && !call && (
         <div className="grid grid-cols-[1fr_auto] gap-2.5">
-          <button type="button" onClick={() => lastSaid && sayLine(lastSaid)} disabled={!lastSaid || talking} data-testid="say-again"
+          <button type="button" onClick={() => lastSaid && sayAgain(lastSaid)} disabled={!lastSaid || talking} data-testid="say-again"
             className="rounded-xl bg-brand px-4 py-4 text-lg font-bold text-white active:bg-brand-dark disabled:opacity-40">
             🔁 {t.convSayAgain}
           </button>
@@ -595,6 +612,10 @@ export function Conversation({
           {pending ? t.convSummarizing : `📋 ${t.convSummarize}`}
         </button>
       </div>
+
+      {silent && !talking && voiceOn && (
+        <p role="alert" className="rounded-xl bg-amber-50 p-3 text-[15px] font-semibold text-amber-900">🔇 {t.convNoSound}</p>
+      )}
 
       {note && (
         <p role={note.kind === "error" ? "alert" : "status"}

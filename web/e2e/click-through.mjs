@@ -93,7 +93,18 @@ async function step(name, fn) {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${error ? `\n      ${error}` : ""}${problems.map((p) => `\n      ${p}`).join("")}`);
 }
 
-const go = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
+// Each step starts with an empty estimate, not one an earlier step left unfinished. The steps
+// about unfinished estimates use page.goto themselves.
+const forgetDrafts = () => page.evaluate(() => Object.keys(localStorage)
+  .filter((k) => /^cuadrix-(estimate-draft|visit-conversation):/.test(k)).forEach((k) => localStorage.removeItem(k))).catch(() => {});
+const go = async (p) => {
+  if (/^\/estimates\/(new|[^/]+\/edit)/.test(p)) {
+    // Leave an open estimate first, or it would keep itself again.
+    if (page.url().includes("/estimates/")) await page.goto(`${BASE}/estimates`, { waitUntil: "networkidle" });
+    await forgetDrafts();
+  }
+  return page.goto(BASE + p, { waitUntil: "networkidle" });
+};
 /** Wait until the page's visible text contains this. */
 async function see(text, on = page, ms = 10000) {
   const until = Date.now() + ms;
@@ -295,6 +306,121 @@ await step("estimate-tax-from-zip", async () => {
   await tax("5");
 });
 
+// A tap on the tabs or the back arrow must not lose an estimate that isn't saved.
+await step("unfinished-estimate-stays", async () => {
+  const again = (p) => page.goto(BASE + p, { waitUntil: "networkidle" });
+  const sheet = page.getByTestId("leave-estimate");
+  const tab = (name) => page.locator("nav.fixed").getByRole("link", { name }).evaluate((a) => a.click()); // the dev badge covers the first tab
+  await go("/estimates/new");
+  // Nothing filled in yet: leaving doesn't ask.
+  await page.selectOption("#customer_id", customerA);
+  await tab(/Inicio/);
+  await page.waitForURL(/\/home$/);
+  if (await page.getByTestId("unfinished-estimates").count()) throw new Error("kept an empty estimate");
+
+  await go("/estimates/new");
+  await page.selectOption("#customer_id", customerA);
+  await page.fill("#ai-text", "pintar la sala SIN TERMINAR");
+  await page.fill("#title", "Sala SIN TERMINAR");
+  await page.locator('[id^="d-"]').first().fill("Pintar la sala");
+  await page.locator('input[id^="p-"]').first().fill("450");
+  await page.fill("#valid_until", "2030-01-15");
+  await page.fill("#notes", "llave con el vecino");
+  await page.getByTestId("kept-on-phone").waitFor();
+  // The tab asks and stays.
+  await tab(/Clientes/);
+  await sheet.waitFor();
+  await shot("leave-estimate");
+  await sheet.getByRole("button", { name: /Seguir trabajando/ }).click();
+  if (!/\/estimates\/new/.test(page.url()) || (await page.inputValue("#title")) !== "Sala SIN TERMINAR") throw new Error("the tap closed the estimate");
+  // Same for the back arrow and Cancelar.
+  await page.getByRole("link", { name: "Atrás" }).first().click();
+  await sheet.getByRole("button", { name: /Seguir trabajando/ }).click();
+  await tap(/^Cancelar$/);
+  await sheet.getByRole("button", { name: /terminarlo después/ }).click();
+  await page.waitForURL(/\/estimates$/);
+  await page.getByTestId("unfinished-estimates").getByText("Sala SIN TERMINAR").first().waitFor();
+  await shot("unfinished-in-list");
+  await again("/home");
+  await page.getByTestId("unfinished-estimates").getByRole("link", { name: "Seguir" }).click();
+  await page.getByTestId("estimate-restored").waitFor();
+  const back = async () => {
+    const got = await Promise.all(["#customer_id", "#title", "#ai-text", "#valid_until", "#notes"].map((s) => page.inputValue(s)));
+    const price = await page.locator('input[id^="p-"]').first().inputValue();
+    if (JSON.stringify([...got, price]) !== JSON.stringify([customerA, "Sala SIN TERMINAR", "pintar la sala SIN TERMINAR", "2030-01-15", "llave con el vecino", "450"])) throw new Error(`came back different: ${got} ${price}`);
+  };
+  await back();
+  // The phone closes the app, and the owner opens a new estimate: it's there.
+  await again("/estimates/new");
+  await page.getByTestId("estimate-restored").waitFor();
+  await back();
+  await shot("estimate-restored");
+  // Changing the app's language keeps it too.
+  await page.getByRole("button", { name: "EN", exact: true }).first().click();
+  await see("Here's the estimate you didn't finish");
+  await back();
+  await tab(/Customers/);
+  await see("This estimate isn't finished");
+  await shot("leave-estimate-english");
+  await sheet.getByRole("button", { name: /Keep working/ }).click();
+  await page.getByRole("button", { name: "ES", exact: true }).first().click();
+  await see("Aquí está el estimado");
+  // Another estimate can be started without losing this one.
+  await page.getByRole("button", { name: /Empezar otro/ }).click();
+  if (await page.inputValue("#title")) throw new Error("the other estimate isn't empty");
+  await page.fill("#title", "Otro TEST");
+  await page.getByTestId("kept-on-phone").waitFor();
+  await tap(/^Cancelar$/);
+  await sheet.getByRole("button", { name: /Borrar este estimado/ }).click();
+  await page.waitForURL(/\/estimates$/);
+  await page.getByTestId("unfinished-estimates").getByRole("link", { name: "Seguir" }).click();
+  await page.getByTestId("estimate-restored").waitFor();
+  await back();
+  // A refused save keeps it; a good save clears it from the phone.
+  await page.locator('input[id^="p-"]').first().fill("");
+  await tap(/^Guardar$/);
+  await see("Falta el precio");
+  await again("/estimates/new");
+  await page.getByTestId("estimate-restored").waitFor();
+  await page.locator('input[id^="p-"]').first().fill("450");
+  await tap(/^Guardar$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop();
+  if (await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("cuadrix-estimate-draft:")))) throw new Error("a saved estimate is still kept as unfinished");
+
+  // Changes to a saved estimate are kept the same way.
+  await again(`/estimates/${id}/edit`);
+  await page.waitForTimeout(500);
+  if (await page.getByTestId("estimate-restored").count()) throw new Error("nothing was changed yet");
+  await page.fill("#title", "Sala CAMBIADA");
+  await page.getByTestId("kept-on-phone").waitFor();
+  await again(`/estimates/${id}/edit`);
+  await page.getByTestId("estimate-restored").waitFor();
+  if ((await page.inputValue("#title")) !== "Sala CAMBIADA") throw new Error("the change was lost");
+  await page.getByRole("button", { name: /volver a lo guardado/ }).click();
+  if ((await page.inputValue("#title")) !== "Sala SIN TERMINAR") throw new Error("didn't go back to the saved version");
+  await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
+});
+
+// A translator conversation is kept even when nothing else was filled in.
+await step("unfinished-conversation-stays", async () => {
+  await go("/estimates/new");
+  await page.selectOption("#customer_id", customerA);
+  await page.fill("#title","x"); await page.getByTestId("kept-on-phone").waitFor();
+  const put = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.startsWith("cuadrix-estimate-draft:"));
+    const d = JSON.parse(localStorage[k]); d.form.title = ""; const c = k.replace("cuadrix-estimate-draft:", "cuadrix-visit-conversation:");
+    window.addEventListener("pagehide", () => { localStorage[k] = JSON.stringify(d); localStorage[c] = JSON.stringify({ lines: [{ id: 1, who: "customer", text: "I want the hall", translation: "Quiero el pasillo", state: "done" }], summary: null }); }); });
+  await put();
+  for (let n = 0; n < 2; n++) {
+    await page.goto(BASE + "/estimates/new", { waitUntil: "networkidle" });
+    await see("Quiero el pasillo");
+  }
+  await page.locator("nav.fixed").getByRole("link", { name: /Clientes/ }).click();
+  await page.getByTestId("leave-estimate").getByRole("button", { name: /Borrar/ }).click();
+  await page.waitForURL(/customers$/);
+  if (await page.evaluate(() => Object.keys(localStorage).some((k) => /estimate-draft:|visit-conversation:/.test(k)))) throw new Error("deleted, but still on the phone");
+});
+
 await step("own-item-add", async () => {
   await go("/settings/prices");
   const box = page.locator("#pack-painting");
@@ -327,6 +453,7 @@ const fakeVoice = (on) => on.addInitScript(() => {
   const fake = {
     speak(u) {
       if (u.volume === 0) return;
+      u.onstart?.();
       window.__said.push(u.text);
       timer = setTimeout(() => u.onend?.(), window.__voiceMs ?? 1500);
     },
@@ -334,8 +461,24 @@ const fakeVoice = (on) => on.addInitScript(() => {
     getVoices: () => [], speaking: false, pending: false,
   };
   Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+  // The natural voice from /api/speak: the stand-in's "mp3" says which voice reads which words.
+  const pause = HTMLMediaElement.prototype.pause;
+  let playing = 0;
+  HTMLMediaElement.prototype.play = async function () {
+    if (!this.src.startsWith("blob:")) return;
+    this.onerror = null; // it isn't real sound
+    const words = await (await fetch(this.src)).text();
+    if (!words.startsWith("ID3")) return; // the silent sound that unlocks the player
+    window.__said.push(words);
+    playing = setTimeout(() => this.onended?.(), window.__voiceMs ?? 1500);
+  };
+  HTMLMediaElement.prototype.pause = function () {
+    clearTimeout(playing);
+    window.__cut = (window.__cut ?? 0) + 1;
+    pause.call(this);
+  };
 });
-const said = (on, text, ms = 15000) => on.waitForFunction((t) => window.__said?.some((s) => s.includes(t)), text, { timeout: ms })
+const said = (on, text, ms = 15000) => on.waitForFunction((t) => window.__said?.some((s) => (typeof t === "string" ? s.includes(t) : new RegExp(t.re).test(s))), text instanceof RegExp ? { re: text.source } : text, { timeout: ms })
   .catch(() => { throw new Error(`never said out loud: "${text}"`); });
 
 await step("customer-translator-at-visit", async () => {
@@ -348,8 +491,8 @@ await step("customer-translator-at-visit", async () => {
   await see("[ES] I want the living room", page, 30000);
   await see("[EN] Sí, también", page, 30000);
   // Both sides are said out loud: the customer's words for the owner and the owner's for the customer.
-  await said(page, "[ES] I want the living room");
-  await said(page, "[EN] Sí, también");
+  await said(page, /-es: \[ES\] I want the living room/);
+  await said(page, /-en: \[EN\] Sí, también/);
   // The test phone is an iPhone, which closes the microphone to talk: it must be listening again after.
   const before = await box.getByTestId("conversation-lines").locator("> div").count();
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid="conversation-lines"] > div').length > n, before, { timeout: 40000 })
@@ -359,7 +502,7 @@ await step("customer-translator-at-visit", async () => {
   await page.waitForFunction(() => !document.querySelector('[data-testid="say-again"]').disabled, null, { timeout: 15000 });
   const count = await page.evaluate(() => window.__said.length);
   await page.getByTestId("say-again").click();
-  if ((await page.evaluate(() => window.__said.length)) !== count + 1) throw new Error("Repetir didn't say it again");
+  await page.waitForFunction((n) => window.__said.length === n + 1, count, { timeout: 5000 }).catch(() => { throw new Error("Repetir didn't say it again"); });
   await shot("translator-voice-on");
   // Voice off: cuts what's being said, and stays off after a reload.
   await page.getByTestId("voice-switch").click();
@@ -382,6 +525,48 @@ await step("customer-translator-at-visit", async () => {
   await box.getByRole("button", { name: /Borrar conversación/ }).click();
   await page.reload({ waitUntil: "networkidle" });
   if ((await page.innerText("body")).includes("Sala en gris claro TEST")) throw new Error("cleared conversation came back");
+});
+
+// The way Michael uses it: the owner speaks English, the customer Spanish. And if the natural
+// voice can't be made, the phone's own says it; if neither can, the screen says so.
+await step("customer-translator-owner-speaks-english", async () => {
+  await go("/home");
+  await page.getByRole("button", { name: "EN" }).first().click();
+  await see("Customers");
+  await go("/estimates/new");
+  const box = page.getByTestId("conversation");
+  const lines = [
+    { text: "What color do you want", who: "owner", translation: "¿De qué color lo quiere?" },
+    { text: "Blanco por favor", who: "customer", translation: "White, please." },
+  ];
+  await page.route("**/api/converse?*", (r) => {
+    if (!r.request().url().endsWith("lang=en")) throw new Error("translator isn't in the app's language");
+    const l = lines.shift();
+    return r.fulfill({ json: { ok: true, ...(l ?? { text: "" }) } });
+  });
+  await box.getByRole("button", { name: /Start/ }).click();
+  await said(page, /-es: ¿De qué color lo quiere\?/, 30000);
+  await said(page, /-en: White, please\./, 30000);
+  await box.getByRole("button", { name: /Pause/ }).click();
+  await page.unroute("**/api/converse?*");
+  // The natural voice is down: the phone's own voice reads it. A reload forgets the voices already made.
+  await page.route("**/api/speak", (r) => r.fulfill({ status: 503 }));
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByTestId("say-again").click();
+  await page.waitForFunction(() => window.__said.includes("White, please."), null, { timeout: 5000 })
+    .catch(() => { throw new Error("the phone's own voice didn't step in"); });
+  // Neither makes a sound: the screen says so.
+  await page.evaluate(() => { window.speechSynthesis.speak = (u) => u.volume !== 0 && setTimeout(() => u.onerror?.(), 50); });
+  await page.waitForFunction(() => !document.querySelector('[data-testid="say-again"]').disabled);
+  await page.getByTestId("say-again").click();
+  await see("The voice didn't play");
+  await shot("translator-no-sound");
+  await page.unroute("**/api/speak");
+  problems = problems.filter((p) => !p.includes("503")); // the ones made here on purpose
+  await box.getByRole("button", { name: /Clear conversation/ }).click();
+  await go("/home");
+  await page.getByRole("button", { name: "ES" }).first().click();
+  await see("Clientes");
 });
 
 await step("translated-call", async () => {
@@ -431,9 +616,17 @@ await step("voice-estimate-ai-draft", async () => {
 // Sizes with no price, one question at most, and warnings that go away once fixed.
 await step("line-price-units", async () => {
   await go(`/estimates/new?customer=${customerA}`);
+  // The short list of what to say for a painter, read out loud on a tap.
+  await fakeVoice(page);
+  await page.reload({ waitUntil: "networkidle" });
+  const tell = page.getByTestId("ai-tell");
+  if (!(await tell.innerText()).includes("Quién compra la pintura")) throw new Error("no painting list");
+  await tell.getByRole("button", { name: "Escuchar qué decir" }).click();
+  await said(page, "Cuántas manos");
   await page.fill("#ai-text", "MOLDURAS TEST 80 pies, y el techo a 2 dólares el pie");
   await tap(/Armar estimado/);
   await see("¿Cuántos cuartos?");
+  await said(page, "¿Cuántos cuartos?");
   const text = (i) => page.locator('[id^="d-"]').nth(i).inputValue();
   const box = (id, i) => page.locator(`input[id^="${id}-"]`).nth(i);
   // No price yet: the size is in the text and one price covers it.
@@ -448,9 +641,15 @@ await step("line-price-units", async () => {
   // The ceiling as one price: same total.
   await tap(/Poner un solo precio/);
   if ((await text(1)) !== "Pintar techo (200 pies²)" || (await box("p", 1).inputValue()) !== "400.00") throw new Error(`ceiling: ${await text(1)}`);
-  // Building again keeps the typed price and never asks a second question.
-  await tap(/Armar estimado/);
-  await see("Listo");
+  // Answering by voice builds again by itself, keeps the typed price and never asks a second question.
+  const ask = page.getByTestId("ai-question");
+  await ask.getByRole("button", { name: /Contestar/ }).click();
+  await page.waitForTimeout(1200);
+  await ask.getByRole("button", { name: /Listo, ya lo dije/ }).click();
+  await ask.waitFor({ state: "detached", timeout: 15000 });
+  await see("Listo. Tu estimado está abajo.");
+  if ((await page.innerText("body")).includes("Falta tu precio en")) throw new Error("asked for a price that was already typed");
+  if ((await page.inputValue("#ai-text")).split("\n").length !== 2) throw new Error("the answer isn't in the box");
   if (await page.getByTestId("ai-question").count()) throw new Error("asked again");
   if ((await box("p", 0).inputValue()) !== "250") throw new Error("the typed price was lost");
 });
@@ -546,6 +745,8 @@ await step("vague-draft-still-reads-right", async () => {
   await page.fill("#ai-text", "un estimado VAGO TEST");
   await tap(/Armar estimado/);
   await see("¿Qué trabajo es?");
+  await tap(/Saltar/);
+  if (await page.getByTestId("ai-question").count()) throw new Error("Skip left the question");
   if (await page.inputValue("#title")) throw new Error("placeholder title kept");
   await page.locator('[id^="d-"]').first().fill("Pintura interior (por pie²)");
   await page.locator('[id^="c-"]').first().fill("Interior painting (per sq ft)");
@@ -2328,6 +2529,8 @@ await step("demo-hear-it-matches-its-label", async () => {
   const heard = async (label) => {
     const button = page.getByRole("button", { name: label }).first();
     const [request] = await Promise.all([page.waitForRequest(/part=speech/), button.click()]);
+    // The first tap makes the sound file. Let it finish: asking twice at once made the local file storage answer 500.
+    await (await request.response())?.finished().catch(() => {});
     const res = await page.request.get(request.url());
     if (!res.ok()) throw new Error(`"${label}" answered ${res.status()}`);
     return (await res.body()).toString();
