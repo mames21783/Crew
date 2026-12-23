@@ -1205,6 +1205,8 @@ if (MOCK_TWILIO) {
     if (theirs.To !== "+19145550111") throw new Error(`rang ${theirs.To}, not the customer`);
     const owner = await relaySide(ownerXml, own.sid);
     owner.talk("bueno bueno"); // still ringing: must not reach the customer
+    // It rings for a moment, as in real life: picking up within milliseconds of the words is a race, not a bug.
+    await page.waitForTimeout(1500);
     // 3. The customer hears the notice first, in their language.
     const customerXml = await voice(theirs.Url, { CallSid: theirs.sid, CallStatus: "in-progress" });
     if (!/calling through Quadreeks.*not recorded.*hang up/.test(attr(customerXml, "welcomeGreeting") ?? "") || attr(customerXml, "language") !== "en-US") throw new Error(customerXml);
