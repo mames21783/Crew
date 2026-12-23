@@ -2389,7 +2389,7 @@ await step("refer-a-friend-form", async () => {
 await step("refer-same-friend-twice-saves-one", async () => {
   // Sent but not counting yet shows as pending, so it doesn't look lost.
   await page.getByTestId("referral-pending").waitFor();
-  await see("2 amigos todavía no cuentan");
+  await see("2 amigos en camino");
   // Michael's report: one friend showed up twice. Sending again, or a double tap, keeps one.
   await page.fill('input[name="friend_name"]', "Ana Amiga TEST");
   await page.fill('input[name="friend_phone"]', "914-555-0177");
@@ -2405,7 +2405,7 @@ await step("refer-same-friend-twice-saves-one", async () => {
     const rows = await admin(`referrals?select=id&friend_name=eq.${name}`, { rest: true });
     if (rows.length !== n) throw new Error(`${decodeURIComponent(name)} saved ${rows.length} times`);
   }
-  await see("3 amigos todavía no cuentan");
+  await see("3 amigos en camino");
 });
 await step("refer-a-friend-needs-a-phone-or-email", async () => {
   await page.fill('input[name="friend_name"]', "Sin Contacto TEST");
