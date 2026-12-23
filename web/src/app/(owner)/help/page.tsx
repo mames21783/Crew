@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { HelpButton } from "@/components/HelpButton";
 import { voiceConfigured } from "@/lib/voice";
 import { formatDayTime } from "@/lib/dates";
+import { stillNeedHelp } from "./actions";
 
 type Ticket = { id: string; body: string; status: string; reply: string; replied_at: string | null; created_at: string };
 
@@ -28,11 +29,11 @@ export default async function HelpPage() {
   // What they asked with the Help button. Nothing shows before 0035 is run.
   const { data: problemRows } = await supabase
     .from("problem_reports")
-    .select("id, note, status, reply, page_path, created_at")
+    .select("*")
     .eq("business_id", business.id)
     .order("created_at", { ascending: false })
     .limit(30);
-  const problems = (problemRows ?? []) as { id: string; note: string; status: string; reply: string; page_path: string; created_at: string }[];
+  const problems = (problemRows ?? []) as { id: string; note: string; status: string; reply: string; page_path: string; created_at: string; reopened?: boolean }[];
   const problemStatus: Record<string, string> = {
     new: t.problemStatusNew, fixing: t.problemStatusFixing, fixed: t.problemStatusFixed, wont_fix: t.problemStatusWontFix,
   };
@@ -97,6 +98,14 @@ export default async function HelpPage() {
                       {p.reply}
                     </p>
                   )}
+                  {/* `reopened` is missing until 0060 runs. */}
+                  {p.reopened !== undefined && (p.status === "fixed" || p.status === "wont_fix") && (
+                    <form action={stillNeedHelp}>
+                      <input type="hidden" name="id" value={p.id} />
+                      <button className="btn-secondary w-full" data-testid="still-need-help">{t.helpStillNeed}</button>
+                    </form>
+                  )}
+                  {p.reopened && p.status === "new" && <p className="text-sm font-semibold text-brand">{t.helpStillNeedSent}</p>}
                 </li>
               ))}
             </ul>

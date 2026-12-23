@@ -180,6 +180,20 @@ http.createServer((req, res) => {
     });
     return;
   }
+  // A phone message for Cuadrix (audio/mpeg).
+  if (req.method === "POST" && req.url?.startsWith("/v1/listen") && req.headers["content-type"] === "audio/mpeg") {
+    const parts = [];
+    req.on("data", (c) => parts.push(c));
+    req.on("end", () => {
+      const id = Buffer.concat(parts).toString();
+      if (id.startsWith("REbroken")) { res.writeHead(400); return res.end("{}"); }
+      const transcript = id.startsWith("REprices") ? "¿Cómo puedo subir mis precios?" : id.startsWith("REbug") ? "Aquí no sirve el botón de guardar TEST"
+        : id.startsWith("RErefund") ? "Quiero un reembolso TEST" : id.startsWith("REstranger") ? "I can't get in TEST" : "";
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ metadata: { duration: 8 }, results: { channels: [{ alternatives: [{ transcript }] }] } }));
+    });
+    return;
+  }
   if (req.method === "POST" && req.url?.startsWith("/v1/listen")) {
     req.resume();
     req.on("end", () => {
@@ -225,7 +239,7 @@ const sent = [];
 const deleted = [];
 // A 2x2 green PNG, for a customer's photo.
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGPgq4kCIgYIBQAXzgORRdwGpQAAAABJRU5ErkJggg==";
-const templateNames = ["estimate", "invoice", "message", "owner_alert", "agreement_signed", "problem_report", "owner_weekly", "founder_alert", "owner_paperwork"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
+const templateNames = ["estimate", "invoice", "message", "owner_alert", "agreement_signed", "problem_report", "owner_weekly", "founder_alert", "owner_paperwork", "help_reply"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
 http.createServer((req, res) => {
   let raw = "";
   req.on("data", (c) => (raw += c));
@@ -238,6 +252,18 @@ http.createServer((req, res) => {
       return json(200, { type: "routine_fire" });
     }
     if (req.method === "GET" && req.url === "/deleted") return json(200, deleted);
+    // A phone message: the mp3 holds the words the "caller" said, taken from its id.
+    const recording = req.url.match(/\/Recordings\/(RE\w+)\.(mp3|json)$/);
+    if (recording && !req.headers.authorization?.startsWith("Basic ")) return json(401, { message: "no password" });
+    if (recording && req.method === "DELETE") {
+      deleted.push(req.url);
+      res.writeHead(204);
+      return res.end();
+    }
+    if (recording && req.method === "GET") {
+      res.writeHead(200, { "content-type": "audio/mpeg" });
+      return res.end(recording[1]);
+    }
     // A customer's voice note, photo or file: Twilio's link redirects to its file store,
     // which must be fetched WITHOUT the Twilio password.
     const media = req.url.match(/\/Messages\/[^/]+\/Media\/([a-z]+)[^/]*$/);

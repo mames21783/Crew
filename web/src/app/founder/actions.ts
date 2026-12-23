@@ -6,6 +6,10 @@ import { isPaidPlan } from "@/config/plans";
 import { requireFounder } from "@/lib/founder";
 import { parseMoney } from "@/lib/money";
 import { liftCeiling } from "@/lib/safety";
+import { translateSpoken } from "@/lib/conversation";
+import { answerOwner } from "@/lib/owner-reply";
+import { FIXED, ownerNews } from "@/lib/phone-message-rules";
+import { siteOrigin } from "@/lib/origin";
 import { deleteAccountNow } from "@/lib/account-deletion";
 
 // Every action checks again that the founder is signed in: a server action
@@ -55,12 +59,37 @@ export async function updateProblem(form: FormData) {
   const id = text(form, "$id", 40);
   const status = text(form, "status", 20);
   if (!isUuid(id)) return;
+  const { data: old } = await client.from("problem_reports").select("*").eq("id", id).maybeSingle();
+  if (!old) return;
   const patch: Record<string, string> = {};
   if (["new", "fixing", "fixed", "wont_fix"].includes(status)) patch.status = status;
-  if (form.has("reply")) patch.reply = text(form, "reply", 4000);
+  const wrote = form.has("reply") ? text(form, "reply", 4000) : "";
+  const before = (old.reply_en || old.reply) as string;
+  // Before 0060 runs, an answer is only shown in Help, as he wrote it.
+  const canTell = old.told_by !== undefined;
+  if (form.has("reply") && wrote !== before) {
+    patch.reply = wrote;
+    if (canTell) Object.assign(patch, { reply_en: "", told_by: "" });
+  }
+  const lang = old.app_lang === "en" ? "en" : "es";
+  const news = canTell ? ownerNews({ status: patch.status ?? old.status, oldStatus: old.status, reply: wrote, oldReply: before, kind: old.kind ?? "" }) : null;
+  if (news === "reply" && lang === "es") {
+    const inSpanish = await translateSpoken(old.business_id, wrote, "es", "es");
+    if (inSpanish?.translation) Object.assign(patch, { reply: inSpanish.translation, reply_en: wrote });
+  }
+  // "We're looking into it" is what it said until now.
+  if (news === "fixed") Object.assign(patch, { reply: FIXED[lang], reply_en: FIXED.en });
   if (!Object.keys(patch).length) return;
   const { error } = await client.from("problem_reports").update(patch).eq("id", id);
   if (error) console.error("updateProblem failed", error.message);
+  if (!error && news && !old.is_demo) {
+    const { data: business } = old.business_id ? await client.from("businesses").select("owner_name, phone").eq("id", old.business_id).maybeSingle() : { data: null };
+    const toldBy = await answerOwner(client, {
+      businessId: old.business_id, phone: old.callback_phone || old.from_phone || business?.phone || "", lang, origin: await siteOrigin(),
+      name: String(business?.owner_name ?? "").split(" ")[0], text: patch.reply ?? old.reply,
+    });
+    if (toldBy) await client.from("problem_reports").update({ told_by: toldBy }).eq("id", id);
+  }
   revalidatePath("/founder/problems");
   revalidatePath("/founder", "layout");
 }
