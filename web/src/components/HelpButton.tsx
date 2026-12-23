@@ -189,7 +189,7 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
                   </div>
                 </div>
               )}
-              {!crew && !digits && brand.messagePhone && (
+              {!crew && !digits && brand.messagePhoneOn && (
                 <p className="px-1 pt-1 text-center text-[13px] text-muted" data-testid="help-message-line">
                   {t.helpMessageLine} <a href={`tel:+1${brand.messagePhone.replace(/\D/g, "")}`} className="font-semibold whitespace-nowrap text-brand">{brand.messagePhone}</a>
                 </p>

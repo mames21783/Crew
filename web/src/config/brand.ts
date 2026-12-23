@@ -24,8 +24,11 @@ export const brand = {
   // the support line above.
   supportPhoneLine: false as boolean,
   // The Cuadrix number, where Lupe takes a message from an owner who would rather call
-  // (Dec 22 2026). Shown at the bottom of Help. Empty hides it; the number still answers.
+  // (Dec 22 2026). Shown at the bottom of Help while messagePhoneOn is true; the number answers either way.
   messagePhone: "(914) 647-6987",
+  // Shows that number in Help and lets Lupe give it out. Off since Dec 23 2026: calls to it
+  // stop at the phone company. Turn it on once a real call gets through; nothing else to change.
+  messagePhoneOn: false as boolean,
   // Michael's Google Calendar booking page, opened from cuadrix.app/cita.
   // While empty, that page offers WhatsApp instead, so the link always works.
   bookingUrl: "",

@@ -9,6 +9,8 @@
 //   * no promises: no dates, refunds, or features that aren't live.
 // ============================================================
 
+import { brand } from "./brand.ts";
+
 /** Screens an answer can offer to open. */
 export const HELP_SCREENS = {
   home: "/home",
@@ -267,7 +269,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Talking to a person at Cuadrix",
     facts: [
-      "An owner who would rather call can leave Lupe a message at (914) 647-6987. It is written down and answered by WhatsApp, text or email. Nobody picks up live.",
+      brand.messagePhoneOn
+        ? `An owner who would rather call can leave Lupe a message at ${brand.messagePhone}. It is written down and answered by WhatsApp, text or email. Nobody picks up live.`
+        : "There is no phone number to call Cuadrix right now.",
       "In {helpButton}, {callbackMenu} sends what the owner needs, the number to call and a good time of day, and a person calls them back. Never say when.",
       "Answers from the team also show in {helpTitle}, under {problemListTitle}. If an answer there didn't solve it, {helpStillNeed} brings in a person.",
     ],
