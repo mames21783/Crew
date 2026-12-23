@@ -738,6 +738,94 @@ await step("change-estimate-by-voice", async () => {
   await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
 });
 
+/** The box is the one highlighted, and it can really be seen: not behind the top bar, the tabs or the card. */
+const takenTo = async (id) => {
+  await page.locator(`[id="${id}"][data-missing="now"]`).waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${id} isn't highlighted`); });
+  await page.waitForFunction((i) => {
+    const b = document.getElementById(i);
+    const r = b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }, id, { timeout: 5000 }).catch(() => { throw new Error(`${id} is highlighted but can't be seen`); });
+};
+
+// Michael, Dec 22: a long estimate said only "This is required" and he had to look for what.
+await step("save-goes-to-what-is-missing", async () => {
+  await go("/estimates/new");
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  const guide = page.getByTestId("missing-guide");
+  const d = page.locator('[id^="d-"]');
+  const p = page.locator('input[id^="p-"]');
+  for (let n = 0; n < 9; n++) {
+    if (n) await tap(/Agregar línea/);
+    await d.nth(n).fill(`Trabajo ${n + 1} TEST`);
+    if (![2, 6].includes(n)) await p.nth(n).fill("100");
+  }
+  const third = await p.nth(2).getAttribute("id");
+  const seventh = await p.nth(6).getAttribute("id");
+  await page.fill("#notes", "x");
+  await page.locator('button:text-is("Guardar")').last().click();
+  // Three things: the customer first, then on to each price by itself.
+  await guide.getByText("Quedan 3 cosas").waitFor();
+  await guide.getByText("Falta escoger el cliente").waitFor();
+  await said(page, "Falta escoger el cliente");
+  await takenTo("customer_id");
+  await shot("missing-customer");
+  await page.selectOption("#customer_id", customerB);
+  await guide.getByText("Falta el precio de «Trabajo 3 TEST»").waitFor();
+  await takenTo(third);
+  await shot("missing-price");
+  // Said out loud: goes on that line only, is said back, and the next one comes.
+  await sayIt(guide);
+  await said(page, "Trabajo 3 TEST: precio 450 dólares");
+  await said(page, "Falta el precio de «Trabajo 7 TEST»");
+  if ((await p.nth(2).inputValue()) !== "450.00" || (await p.nth(6).inputValue()) !== "") throw new Error("the price went to the wrong line");
+  await takenTo(seventh);
+  // Typed: leaving the box is enough, and Save is right there.
+  await p.nth(6).fill("80");
+  await p.nth(6).blur();
+  await guide.getByText("Ya está todo").waitFor();
+  await shot("missing-all-set");
+  if (await page.locator("[data-missing]").count()) throw new Error("something is still highlighted");
+  await guide.getByRole("button", { name: "Guardar" }).click();
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await admin(`estimates?id=eq.${page.url().split("/").pop()}`, { method: "DELETE", rest: true });
+});
+
+await step("other-forms-name-what-is-missing", async () => {
+  const guide = page.getByTestId("missing-guide");
+  const save = () => page.locator('button:text-is("Guardar")').last().click();
+  await go("/customers/new");
+  await page.fill("#email", "no-es-correo");
+  await save();
+  await guide.getByText("Falta esto: Nombre").waitFor();
+  await takenTo("name");
+  await shot("missing-customer-name");
+  await page.fill("#name", "Borrar TEST");
+  await page.locator("#name").blur();
+  await guide.getByText(/Revisa esto: /).waitFor();
+  await takenTo("email");
+  await page.fill("#email", "ok@cuadrix-test.local");
+  await page.locator("#email").blur();
+  await guide.getByText("Ya está todo").waitFor();
+  // A job, with its name said out loud.
+  await go("/schedule/new");
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  await page.fill("#day", "");
+  await save();
+  await guide.getByText("Quedan 2 cosas").waitFor();
+  await takenTo("title");
+  await sayIt(guide);
+  await takenTo("day");
+  if (!(await page.inputValue("#title"))) throw new Error("the words aren't in the box");
+  await shot("missing-job-day");
+  // An agreement with a blank left in it.
+  await go(`/documents/new?kind=agreement&customer=${customerB}`);
+  await page.fill("#body", "Total: [total]");
+  await page.locator("form button.btn-primary").last().click();
+  await guide.getByText(/corchetes/).waitFor();
+  await takenTo("body");
+});
+
 // Too few details for the voice draft, then the owner types the lines: the customer must still get
 // a title that names the work and a note that doesn't promise an estimate later.
 await step("vague-draft-still-reads-right", async () => {

@@ -14,7 +14,10 @@ import { customLabel, findCustom, type CustomItem } from "@/lib/custom-items";
 import { AiDraft } from "./AiDraft";
 import { VoiceCommand, type VoiceAnswer } from "@/components/VoiceCommand";
 import { KeptSelect } from "@/components/KeptSelect";
-import { applyLineChanges } from "@/lib/voice-forms";
+import { MissingGuide, type MissingItem } from "@/components/MissingGuide";
+import { unlockAloud } from "@/lib/aloud";
+import { estimateProblems, type EstimateProblem } from "@/lib/estimate-check";
+import { applyLineChanges, customerSaid } from "@/lib/voice-forms";
 import { spokenMoney } from "@/lib/speakable";
 import { hearEstimateChange } from "../voice-actions";
 import { Conversation } from "./Conversation";
@@ -34,6 +37,7 @@ type CustomerOption = { id: string; name: string; language: "en" | "es"; tax?: T
 // keys (-1, -2...) instead, so the server and the phone draw the same page
 // (a shared counter differs between them and breaks the labels' links).
 let nextKey = 1;
+const rightNow = () => Date.now();
 const emptyRow = (key = nextKey++): Row => ({
   key,
   kind: "labor",
@@ -153,15 +157,6 @@ export function EstimateForm({
     valid_until: estimate?.valid_until ?? "",
   };
   const bad = state.fieldErrors ?? {};
-  // Line errors come back by position; remember which line was where when saving,
-  // so an error stays on the right line even after lines are added or removed.
-  const [savedKeys, setSavedKeys] = useState<number[]>([]);
-  // The warning goes away as soon as the box is right, not at the next save.
-  const lineError = (row: Row, field: "description" | "quantity" | "price") => {
-    const index = savedKeys.indexOf(row.key);
-    if (index < 0 || !bad[`item-${index}-${field}`]) return false;
-    return field === "description" ? !row.description.trim() : field === "price" ? parseMoney(row.price) === null : parseQuantity(row.quantity || "1") === null;
-  };
   const [selectedCustomer, setSelectedCustomer] = useState(v.customer_id ?? "");
   const customerLang = customers.find((c) => c.id === selectedCustomer)?.language ?? "en";
   // The job's ZIP typed here, for a customer whose address has none.
@@ -317,6 +312,36 @@ export function EstimateForm({
     customer_id: selectedCustomer, title, rows, discountKind, discount, tax, taxTouched, jobZip,
     valid_until: validUntil, message, notes, said,
   };
+  // What the last Save was missing. Each one goes away as soon as its box is right, and a line
+  // the owner is still writing isn't called wrong before the next Save.
+  const [flagged, setFlagged] = useState<ReadonlySet<string>>(new Set());
+  const [refusals, setRefusals] = useState(0);
+  const problems = estimateProblems(filled);
+  const missing = problems.filter((p) => flagged.has(p.id));
+  const isMissing = (id: string) => missing.some((p) => p.id === id);
+  const lineError = (row: Row, field: "description" | "quantity" | "price") => isMissing(`${field[0]}-${row.key}`);
+  const problemText = (p: EstimateProblem): string => {
+    const at = rows.findIndex((r) => r.key === p.row);
+    const name = (rows[at]?.description.trim() || rows[at]?.description_customer.trim() || `${at + 1}`).split("\n")[0];
+    const line = name.length > 70 ? `${name.slice(0, 67).trimEnd()}…` : name;
+    switch (p.field) {
+      case "customer": return t.missCustomer;
+      case "noLines": return t.needOneLine;
+      case "description": return t.missWhat.replace("{n}", String(at + 1));
+      case "quantity": return t.missQuantity.replace("{line}", () => line);
+      case "price": return (p.why === "missing" ? t.missPrice : t.missPriceBad).replace("{line}", () => line);
+      case "discount": return t.badDiscount;
+      default: {
+        const label = { title: t.estimateTitle, tax: t.taxPercent, validUntil: t.validUntil, message: t.messageToCustomer, notes: t.privateNotes }[p.field];
+        return (p.why === "long" ? t.missLong : t.missFix).replace("{field}", () => label);
+      }
+    }
+  };
+  const toFix: MissingItem[] = missing.map((p) => ({ id: p.id, text: problemText(p), talk: !["validUntil", "message", "notes"].includes(p.field) }));
+  // If the server ever refuses something the check above let through, say which boxes it means.
+  const refusedNames = [...new Set(Object.keys(bad).map((k) => k.startsWith("item-")
+    ? (k.endsWith("price") ? t.unitPrice : k.endsWith("quantity") ? t.quantity : t.lineDescription)
+    : { customer_id: t.customer, title: t.estimateTitle, discount_value: t.discount, tax_percent: t.taxPercent, valid_until: t.validUntil, message: t.messageToCustomer, notes: t.privateNotes }[k] ?? k))].join(", ");
   const [untouched] = useState(() => workIn({
     customer_id: estimate?.customer_id ?? "", title: estimate?.title ?? "", rows: startingRows({}, estimate),
     discountKind: estimate?.discount_kind ?? "percent", discount: estimate?.discount_value ? String(estimate.discount_value) : "",
@@ -333,7 +358,7 @@ export function EstimateForm({
       return;
     }
     setOnPhone(keepDraft(store, businessId, {
-      v: 1, id: draftId, editing: Boolean(estimate), number: estimate?.number, at: Date.now(),
+      v: 1, id: draftId, editing: Boolean(estimate), number: estimate?.number, at: rightNow(),
       customerName: customers.find((c) => c.id === selectedCustomer)?.name ?? "", totalCents: sum.total, form: { ...filled, drafted: drafted.current },
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filled is made of the values listed here
@@ -354,12 +379,16 @@ export function EstimateForm({
     setTax(e.tax);
     setTaxTouched(e.taxTouched);
   };
-  const changeBySaying = async (text: string): Promise<VoiceAnswer> => {
+  /** `asked`: what the app just asked for, when the words answer that; then only the answer is said back. */
+  const changeBySaying = async (text: string, asked?: EstimateProblem[]): Promise<VoiceAnswer> => {
     const seen = latest.current.rows.filter((r) => !isEmptyRow(r));
     const res = await hearEstimateChange(text, {
       lines: seen.map((r) => ({ description: r.description, customer: r.description_customer, kind: r.kind, quantity: r.quantity, price: r.price })),
       title, discount: discount.trim() ? `${discount}${discountKind === "percent" ? "%" : " dollars"}` : "none", tax_percent: tax,
-    });
+    }, asked?.map((p) => {
+      const line = seen.findIndex((r) => r.key === p.row) + 1;
+      return p.field === "noLines" ? "the work and its price, as a new line" : line ? `the ${p.field} of line ${line}` : `the ${p.field}`;
+    }));
     if (!res.ok) return { ok: false, said: [res.problem === "tooShort" ? t.voiceNothing : res.problem === "busy" ? t.aiErrBusy : t.errorGeneric] };
     const c = res.change;
     const old = latest.current;
@@ -386,10 +415,22 @@ export function EstimateForm({
     if (!said.length) return { ok: false, said: [c.unclear.trim().slice(0, 300) || t.voiceChangeUnclear] };
     setBefore(old);
     put(next);
+    if (asked) return { ok: true, said: c.unclear.trim() ? [...said, c.unclear.trim().slice(0, 300)] : said };
     const total = totals(priceRows(next.rows), taxNumber(next.tax), { kind: next.discountKind, value: toNumber(next.discount) }).total;
     said.push(t.voiceNewTotal.replace("{total}", spokenMoney(total, lang)));
     if (c.unclear.trim()) said.push(c.unclear.trim().slice(0, 300));
     return { ok: true, said: [...said, t.voiceSaveNow] };
+  };
+  /** The owner said what was missing. */
+  const answerMissing = async (text: string, item: MissingItem): Promise<VoiceAnswer> => {
+    if (item.id !== "customer_id") {
+      const first = missing.filter((p) => p.id === item.id);
+      return changeBySaying(text, [...first, ...missing.filter((p) => p.id !== item.id && p.field !== "customer")]);
+    }
+    const who = customerSaid(text, customers);
+    if (!who) return { ok: false, said: [t.missNoCustomer] };
+    chooseCustomer(who.id);
+    return { ok: true, said: [`${t.customer}: ${who.name}.`] };
   };
   const fill = (text: string, hint: TaxHint) => text.replace("{place}", hint.place).replace("{rate}", String(hint.rate));
   const kinds = [
@@ -399,7 +440,13 @@ export function EstimateForm({
   ] as const;
 
   return (
-    <form action={formAction} onSubmit={() => setSavedKeys(rows.map((r) => r.key))} className="space-y-4 overflow-x-clip px-4 pb-6">
+    <form action={formAction} noValidate onSubmit={(e) => {
+      setFlagged(new Set(problems.map((p) => p.id)));
+      if (!problems.length) return setRefusals(0);
+      e.preventDefault();
+      unlockAloud(serverVoice);
+      setRefusals((n) => n + 1);
+    }} className="space-y-4 overflow-x-clip px-4 pb-6">
       {estimate && <input type="hidden" name="$id" value={estimate.id} />}
       {note && <p role="note" className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{note}</p>}
       <input type="hidden" name="$items" value={JSON.stringify(rows.map((r) => ({ kind: r.kind, description: r.description, description_customer: r.description_customer, quantity: r.quantity, price: r.price })))} />
@@ -408,13 +455,13 @@ export function EstimateForm({
         <label htmlFor="customer_id" className="field-label">{t.customer}</label>
         {/* Keeps the choice when the form comes back with an error. */}
         <KeptSelect id="customer_id" name="customer_id" className="field-input" value={selectedCustomer}
-          required aria-invalid={bad.customer_id} onChange={(e) => chooseCustomer(e.target.value)}>
+          required aria-invalid={isMissing("customer_id")} onChange={(e) => chooseCustomer(e.target.value)}>
           <option value="" disabled>{t.chooseCustomer}</option>
           {customers.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </KeptSelect>
-        {bad.customer_id && <p className="mt-1 text-sm text-red-600">{t.required}</p>}
+        {isMissing("customer_id") && <p className="mt-1 text-sm text-red-600">{t.missCustomer}</p>}
       </div>
 
       {!estimate && (
@@ -435,7 +482,7 @@ export function EstimateForm({
       {/* On a new estimate it shows once there's something to change. */}
       {(before || rows.some((r) => !isEmptyRow(r))) && (
         <VoiceCommand t={t} lang={lang} serverVoice={serverVoice} title={t.voiceChangeTitle} help={t.voiceChangeHelp}
-          onWords={changeBySaying} testId="voice-change"
+          onWords={(text) => changeBySaying(text)} testId="voice-change"
           onUndo={before && (() => {
             put(before);
             setBefore(null);
@@ -467,7 +514,7 @@ export function EstimateForm({
                   aria-invalid={lineError(row, "description")}
                   onChange={(e) => update(row.key, { description: e.target.value })} />
                 {lineError(row, "description") && (
-                  <p className="mt-1 text-sm text-red-600">{t.required}</p>
+                  <p className="mt-1 text-sm text-red-600">{t.missWhatShort}</p>
                 )}
               </div>
               <div>
@@ -588,7 +635,7 @@ export function EstimateForm({
         <input type="hidden" name="discount_kind" value={discountKind} />
         <div className="flex gap-2">
           <input id="discount_value" name="discount_value" inputMode="decimal" className="field-input"
-            value={discount} placeholder="0" aria-invalid={bad.discount_value}
+            value={discount} placeholder="0" aria-invalid={isMissing("discount_value")}
             onChange={(e) => setDiscount(e.target.value)} />
           <div role="group" aria-label={t.discount} className="flex shrink-0 overflow-hidden rounded-xl border border-gray-300">
             {(["percent", "amount"] as const).map((k) => (
@@ -599,7 +646,7 @@ export function EstimateForm({
             ))}
           </div>
         </div>
-        {bad.discount_value ? (
+        {isMissing("discount_value") ? (
           <p className="mt-1 text-sm text-red-600">{t.badDiscount}</p>
         ) : (
           <p className="mt-1 text-xs text-gray-500">{t.discountHelp}</p>
@@ -610,13 +657,13 @@ export function EstimateForm({
         <div>
           <label htmlFor="tax_percent" className="field-label">{t.taxPercent}</label>
           <input id="tax_percent" name="tax_percent" inputMode="decimal" className="field-input"
-            value={tax} placeholder="0" aria-invalid={bad.tax_percent}
+            value={tax} placeholder="0" aria-invalid={isMissing("tax_percent")}
             onChange={(e) => { setTax(e.target.value); setTaxTouched(true); }} />
         </div>
         <div>
           <label htmlFor="valid_until" className="field-label">{t.validUntil}</label>
           <input id="valid_until" name="valid_until" type="date" className="field-input"
-            value={validUntil} onChange={(e) => setValidUntil(e.target.value)} aria-invalid={bad.valid_until} />
+            value={validUntil} onChange={(e) => setValidUntil(e.target.value)} aria-invalid={isMissing("valid_until")} />
         </div>
       </div>
       {selectedCustomer && (
@@ -687,7 +734,7 @@ export function EstimateForm({
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-red-600">
-          {state.error === "needOneLine" ? t.needOneLine : state.error === "required" ? t.required
+          {state.error === "needOneLine" ? t.needOneLine : state.error === "required" ? t.missFix.replace("{field}", () => refusedNames)
             : state.error === "estimateInvoiced" ? t.estimateInvoiced : t.errorGeneric}
         </p>
       )}
@@ -696,6 +743,7 @@ export function EstimateForm({
         <LeaveEstimate t={t} on={unsaved && !pending} kept={onPhone} editing={Boolean(estimate)} cancelHref={cancelHref} onDrop={forget} />
         <button className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
       </div>
+      <MissingGuide t={t} lang={lang} serverVoice={serverVoice} items={toFix} run={refusals} pending={pending} onWords={answerMissing} />
     </form>
   );
 }

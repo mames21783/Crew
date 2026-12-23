@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { SupportLocked } from "../SupportLocked";
 import { AddCrewForm } from "./AddCrewForm";
 import { inviteCrewMember, removeCrewMember, updateCrewPay } from "./actions";
+import { voiceConfigured } from "@/lib/voice";
 
 /** Tu equipo: the roster, who has the app, invite links and pay per hour. */
 export default async function TeamPage() {
@@ -89,7 +90,7 @@ export default async function TeamPage() {
             })}
           </ul>
         )}
-        {role === "owner" || role === "office" ? <AddCrewForm t={t} canAddOffice={role === "owner"} /> : null}
+        {role === "owner" || role === "office" ? <AddCrewForm t={t} lang={lang} serverVoice={voiceConfigured} canAddOffice={role === "owner"} /> : null}
       </div>
     </main>
   );

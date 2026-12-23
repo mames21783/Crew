@@ -2,14 +2,17 @@
 
 import { useActionState, useState } from "react";
 import { formatMoney, parseMoney } from "@/lib/money";
+import { CheckedForm } from "@/components/CheckedForm";
+import type { Dict, Lang } from "@/lib/dictionary";
 import { createDocument, type DocFormState } from "../actions";
 
 type Words = Record<"docWhat" | "docWhatPh" | "docAmount" | "docAmountHelp" | "docJobTotal" | "docTitle" | "docTitleAgreementPh"
   | "docBody" | "docBodyHelp" | "docInitialEach" | "docInitialChange" | "docCreate" | "docError" | "docNotReady" | "docBrackets" | "saving", string>;
 
-export function DocForm({ kind, customer, estimate, jobTotal, title, body, lang, words }: {
+export function DocForm({ kind, customer, estimate, jobTotal, title, body, lang, words, t, appLang, serverVoice }: {
   kind: "change_order" | "agreement"; customer: string; estimate?: string; jobTotal?: number;
   title?: string; body?: string; lang: "es" | "en"; words: Words;
+  t: Dict; appLang: Lang; serverVoice: boolean;
 }) {
   const [state, action, pending] = useActionState<DocFormState, FormData>(createDocument, {});
   const [amount, setAmount] = useState("");
@@ -17,8 +20,14 @@ export function DocForm({ kind, customer, estimate, jobTotal, title, body, lang,
   const cents = parseMoney(raw.replace(/^[-−–+]\s*/, "") || "0");
   const change = cents === null ? null : /^[-−–]/.test(raw) ? -cents : cents;
 
+  // The same things createDocument refuses, named before it's sent.
+  const check = (f: HTMLFormElement): Record<string, string> => ({
+    ...(/\[[^\]\n]{1,60}\]/.test((f.elements.namedItem("body") as HTMLTextAreaElement).value) ? { body: words.docBrackets } : {}),
+    ...(kind === "change_order" && cents === null ? { amount: t.missFix.replace("{field}", words.docAmount) } : {}),
+  });
+
   return (
-    <form action={action} className="card mx-4 space-y-3">
+    <CheckedForm action={action} className="card mx-4 space-y-3" t={t} lang={appLang} serverVoice={serverVoice} pending={pending} check={check}>
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="customer" value={customer} />
       {estimate && <input type="hidden" name="estimate" value={estimate} />}
@@ -52,6 +61,6 @@ export function DocForm({ kind, customer, estimate, jobTotal, title, body, lang,
       </label>
       {state.error && <p role="alert" className="text-sm font-medium text-red-600">{words[state.error]}</p>}
       <button className="btn-primary" disabled={pending}>{pending ? words.saving : `✍️ ${words.docCreate}`}</button>
-    </form>
+    </CheckedForm>
   );
 }

@@ -7,6 +7,7 @@ import type { FormState } from "@/lib/forms";
 import type { Customer } from "@/lib/data";
 import { CUSTOMER_SOURCES } from "@/config/sources";
 import { AddressInput } from "@/components/AddressInput";
+import { CheckedForm } from "@/components/CheckedForm";
 import { VoiceCommand, type VoiceAnswer } from "@/components/VoiceCommand";
 import { customerReadback } from "@/lib/voice-forms";
 import { hearCustomer } from "../voice-actions";
@@ -55,11 +56,18 @@ export function CustomerForm({
       const choice = h[k] && f.querySelector<HTMLInputElement>(`input[name="${k}"][value="${h[k]}"]`);
       if (choice) choice.checked = true;
     }
+    // The boxes were filled by code: let the list of what's missing know.
+    f.dispatchEvent(new Event("input", { bubbles: true }));
     return { ok: Object.values(h).some(Boolean), said: customerReadback(h, box("name").value, appLang) };
   };
 
   return (
-    <form ref={form} action={formAction} className="space-y-4 px-4">
+    <CheckedForm ref={form} action={formAction} className="space-y-4 px-4" t={t} lang={appLang} serverVoice={serverVoice}
+      errors={state.fieldErrors} pending={pending} onWords={async (text) => {
+        const a = await fillIn(text);
+        // The last sentence says what to do next; the card says that itself.
+        return a.ok ? { ...a, said: a.said.slice(0, -1) } : a;
+      }}>
       <VoiceCommand t={t} lang={appLang} serverVoice={serverVoice} title={t.voiceCustomerTitle} help={t.voiceCustomerHelp}
         onWords={fillIn} testId="voice-customer" />
       {customer && <input type="hidden" name="$id" value={customer.id} />}
@@ -67,7 +75,7 @@ export function CustomerForm({
         <label htmlFor="name" className="field-label">{t.name}</label>
         <input id="name" name="name" className="field-input" defaultValue={v.name}
           required maxLength={120} autoComplete="off" aria-invalid={bad.name} />
-        {bad.name && <p className="mt-1 text-sm text-red-600">{t.required}</p>}
+        {bad.name && <p className="mt-1 text-sm text-red-600">{t.missField.replace("{field}", t.name)}</p>}
       </div>
       <div>
         <label htmlFor="phone" className="field-label">{t.phone}</label>
@@ -84,7 +92,7 @@ export function CustomerForm({
         <label htmlFor="email" className="field-label">{t.email}</label>
         <input id="email" name="email" type="email" inputMode="email" className="field-input"
           defaultValue={v.email} maxLength={200} aria-invalid={bad.email} />
-        {bad.email && <p className="mt-1 text-sm text-red-600">{t.errorGeneric}</p>}
+        {bad.email && <p className="mt-1 text-sm text-red-600">{t.missFix.replace("{field}", t.email)}</p>}
       </div>
       <fieldset>
         <legend className="field-label">{t.customerLanguage}</legend>
@@ -123,6 +131,6 @@ export function CustomerForm({
         <Link href={cancelHref} className="btn-secondary">{t.cancel}</Link>
         <button className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
       </div>
-    </form>
+    </CheckedForm>
   );
 }

@@ -43,7 +43,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             <label htmlFor="name" className="field-label">{t.businessName}</label>
             <input id="name" name="name" className="field-input" defaultValue={business.name}
               required maxLength={120} aria-invalid={error === "business"} />
-            {error === "business" && <p className="mt-1 text-sm text-red-600">{t.required}</p>}
+            {error === "business" && <p className="mt-1 text-sm text-red-600">{t.missField.replace("{field}", t.businessName)}</p>}
           </div>
           <div>
             <label htmlFor="owner_name" className="field-label">{t.ownerName}</label>

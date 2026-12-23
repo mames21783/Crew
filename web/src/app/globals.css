@@ -44,6 +44,13 @@ body {
   .field-input::-webkit-date-and-time-value {
     @apply text-left;
   }
+  /* What a refused save still needs (MissingGuide): all of them yellow, the one being asked for with a ring. */
+  [data-missing] {
+    @apply border-amber-500 bg-amber-50;
+  }
+  [data-missing="now"] {
+    @apply ring-4 ring-amber-400 outline-none;
+  }
   .btn-primary {
     @apply inline-flex w-full items-center justify-center gap-2 rounded-[14px] bg-brand px-4 py-3.5 text-base font-bold text-white active:scale-[.985] active:bg-brand-dark disabled:opacity-50;
   }

@@ -5,6 +5,7 @@ import { getT } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { PageHeader } from "@/components/PageHeader";
 import { DocForm } from "./DocForm";
+import { voiceConfigured } from "@/lib/voice";
 
 export default async function NewDocumentPage({ searchParams }: PageProps<"/documents/new">) {
   const q = await searchParams;
@@ -37,7 +38,7 @@ export default async function NewDocumentPage({ searchParams }: PageProps<"/docu
       {role === "support" ? (
         <p className="card mx-4 text-sm text-muted">🔒 Admin mode can&apos;t send anything to customers.</p>
       ) : (
-        <DocForm kind={kind} customer={customer.id} estimate={estimate?.id} jobTotal={jobTotal} lang={customer.language}
+        <DocForm t={t} appLang={lang} serverVoice={voiceConfigured} kind={kind} customer={customer.id} estimate={estimate?.id} jobTotal={jobTotal} lang={customer.language}
           title={starter?.title} body={starter?.body}
           words={{
             docWhat: t.docWhat, docWhatPh: t.docWhatPh, docAmount: t.docAmount, docAmountHelp: t.docAmountHelp, docJobTotal: t.docJobTotal,

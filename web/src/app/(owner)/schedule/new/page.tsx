@@ -5,11 +5,12 @@ import { PageHeader } from "@/components/PageHeader";
 import { isIsoDay, todayIso } from "@/lib/schedule";
 import { JobForm } from "../JobForm";
 import { createJob } from "../actions";
+import { voiceConfigured } from "@/lib/voice";
 
 /** New job. From an accepted estimate (?estimate=), a customer (?customer=) or a day on the agenda (?dia=). */
 export default async function NewJobPage({ searchParams }: PageProps<"/schedule/new">) {
   await requireBusiness();
-  const { t } = await getT();
+  const { t, lang } = await getT();
   const params = await searchParams;
   const str = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : "");
   const [estimate, customerParam, customers, crew] = await Promise.all([
@@ -24,7 +25,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/schedule/
   return (
     <main className="pb-6">
       <PageHeader title={t.jobNew} backHref={back} backLabel={t.back} />
-      <JobForm t={t} action={createJob} cancelHref={back}
+      <JobForm t={t} lang={lang} serverVoice={voiceConfigured} action={createJob} cancelHref={back}
         customers={customers.map((c) => ({ id: c.id, name: c.name, address: c.address }))}
         crew={crew.map((c) => ({ id: c.id, name: c.name, role: c.role }))}
         job={{

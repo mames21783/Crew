@@ -156,3 +156,21 @@ export function applyLineChanges<T extends LineRow>(
   }
   return { rows: out.length ? out : [o.make()], said };
 }
+
+// ---------- Answering "which customer?" ----------
+
+const plainWords = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+/** The customer whose name was said, or null when none or more than one fits. */
+export function customerSaid<T extends { name: string }>(text: string, customers: T[]): T | null {
+  const said = new Set(plainWords(text));
+  const scored = customers.map((c) => {
+    const name = plainWords(c.name);
+    return { c, hits: name.filter((w) => w.length > 1 && said.has(w)).length, of: name.length };
+  }).filter((s) => s.hits > 0);
+  const most = Math.max(0, ...scored.map((s) => s.hits));
+  let best = scored.filter((s) => s.hits === most);
+  // "Ana López" fits Ana López better than Ana López Ruiz.
+  if (best.length > 1) best = best.filter((s) => s.hits === s.of);
+  return best.length === 1 ? best[0].c : null;
+}
