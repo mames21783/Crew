@@ -43,6 +43,24 @@ function reply(body) {
   if (system.includes("You read photos of purchase receipts")) {
     return { is_receipt: true, vendor: "Home Depot TEST", total_dollars: 187.43, date: "", category: "materials" };
   }
+  if (system.includes("You are Lupe, the automatic helper")) {
+    const question = (String(body.messages.at(-1).content).match(/<question>\n([\s\S]*)\n<\/question>/) ?? [, ""])[1];
+    const answer = { outcome: "answer", reason: "none", language: "es" };
+    if (question.includes("subir mis precios")) return { ...answer, answer: "Toca Ajustes y luego Precios TEST. Cambia el precio y guarda.", screen: "prices" };
+    // Only makes sense when the first question came along too.
+    if (question.includes("Y eso cambia")) return { ...answer, answer: body.messages.length > 1 ? "Solo los presupuestos nuevos TEST." : "SIN MEMORIA", screen: "none" };
+    // A made-up price: the app must not show it.
+    if (question.includes("descuento")) return { ...answer, answer: "Te damos 35% de descuento TEST.", screen: "none" };
+    return { outcome: "person", reason: "bug", answer: "", language: "es", screen: "none" };
+  }
+  if (system.includes("You translate a help question and its answer")) {
+    const { question, answer } = JSON.parse(body.messages[0].content);
+    return { question: `[EN] ${question}`, answer: `[EN] ${answer}` };
+  }
+  if (system.includes("You rewrite help requests from users of Cuadrix")) {
+    const said = (String(body.messages[0].content).match(/<request>\n([\s\S]*)\n<\/request>/) ?? [, ""])[1];
+    return { summary: `[EN SUMMARY] ${said.replace(/\s+/g, " ")}`, kind: "problem" };
+  }
   if (system.includes("You summarize WhatsApp conversations")) {
     return { summary: "• Resumen TEST: el cliente quiere empezar el lunes." };
   }
@@ -209,6 +227,11 @@ http.createServer((req, res) => {
   req.on("end", () => {
     const json = (status, data) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(data)); };
     if (req.method === "GET" && req.url === "/sent") return json(200, sent);
+    // Stand-in for the line that starts Michael's Claude task.
+    if (req.method === "POST" && req.url === "/claude-line") {
+      sent.push({ line: true, auth: req.headers.authorization, version: req.headers["anthropic-version"], ...JSON.parse(raw) });
+      return json(200, { type: "routine_fire" });
+    }
     if (req.method === "GET" && req.url === "/deleted") return json(200, deleted);
     // A customer's voice note, photo or file: Twilio's link redirects to its file store,
     // which must be fetched WITHOUT the Twilio password.
