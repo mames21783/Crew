@@ -5,6 +5,7 @@ import { brand } from "@/config/brand";
 import { getMembership } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { HelpButton } from "@/components/HelpButton";
 import { OnboardingForm } from "./OnboardingForm";
 
 export default async function OnboardingPage() {
@@ -17,7 +18,11 @@ export default async function OnboardingPage() {
     <main className="mx-auto max-w-md px-5 pt-[max(env(safe-area-inset-top),2rem)] pb-10">
       <div className="flex items-center justify-between">
         <span className="text-2xl font-extrabold tracking-tight text-brand">{brand.name}</span>
-        <LanguageSwitch lang={lang} />
+        <span className="flex items-center gap-2">
+          <LanguageSwitch lang={lang} />
+          {/* No business yet, so no Help page to read answers on and no server voice. */}
+          <HelpButton t={t} lang={lang} variant="topbar" crew />
+        </span>
       </div>
       <div className="card mt-6">
         <h1 className="text-xl font-bold">{t.onboardTitle}</h1>

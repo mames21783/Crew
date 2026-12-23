@@ -25,7 +25,7 @@ export type PrivacyNote = {
 };
 
 /** Date of the last change, shown on the page (YYYY-MM-DD). */
-export const privacyUpdated = "2026-12-22";
+export const privacyUpdated = "2026-12-23";
 
 export const privacy: Record<Lang, PrivacyNote> = {
   es: {
@@ -50,7 +50,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Las llamadas con traductor por el número de Cuadrix: quién llamó a quién, cuándo y cuánto duró. No grabamos la llamada ni guardamos lo que se dijo.",
           "Si su cliente acepta recibir textos de Cuadrix: su número, la fecha y hora en que aceptó y la página donde lo hizo, como prueba. Si escribe STOP, la fecha en que pidió no recibir más.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
-          "Si usa \"Reportar un problema\": su nota, una foto de la pantalla en ese momento, la página de la app y el tipo de teléfono o computadora. Solo el equipo de Cuadrix la ve, para arreglar el problema.",
+          "Si usa el botón de Ayuda: lo que escribe o dice, la foto de la pantalla en ese momento si la deja puesta, la página de la app, los errores que vio el navegador y el tipo de teléfono o computadora. La foto solo la ve el equipo de Cuadrix, para ayudarle. Nos llega una copia de lo que escribió o dijo por correo, sin la foto.",
           "Cuándo abrió la app por última vez y, si la app falla, el error, la página y el tipo de teléfono o computadora, para arreglarlo.",
           "Cuando recomienda a un amigo: el nombre, teléfono, correo, negocio y oficio que escriba. Solo lo usamos para contactarlo sobre Cuadrix y para darle crédito a usted si se une.",
           "Cuántas veces usa la IA y la voz, para saber lo que nos cuesta. No guardamos sus grabaciones.",
@@ -83,7 +83,12 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Anthropic (Claude)",
         does: "IA que prepara borradores de presupuestos y traduce los mensajes y las conversaciones con sus clientes",
-        gets: "Lo que usted escribe o dice para ese presupuesto o para llenar los datos de un cliente (como su nombre, teléfono y dirección), cada mensaje que hay que traducir y, si usa el traductor en la visita o en una llamada, el texto de lo que dicen usted y su cliente. No se usa para entrenar su IA.",
+        gets: "Lo que usted escribe o dice para ese presupuesto o para llenar los datos de un cliente (como su nombre, teléfono y dirección), cada mensaje que hay que traducir y, si usa el traductor en la visita o en una llamada, el texto de lo que dicen usted y su cliente. Si pide ayuda, lo que escribe o dice, para resumirlo en inglés para nuestro equipo. No se usa para entrenar su IA.",
+      },
+      {
+        name: "Resend",
+        does: "Envía correos: recordatorios a sus clientes, si usted los activa, y nuestra copia de lo que usted pide en Ayuda",
+        gets: "El correo de su cliente y el texto del recordatorio. Si pide ayuda: su nombre y negocio, lo que escribió o dijo, la página de la app y el tipo de teléfono o computadora. Nunca la foto de la pantalla.",
       },
       {
         name: "Deepgram",
@@ -169,7 +174,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Translated phone calls through the Cuadrix number: who called whom, when and for how long. We don't record the call or keep what was said.",
           "If your customer agrees to get texts from Cuadrix: their number, the date and time they agreed and the page where they did it, as proof. If they text STOP, the date they asked us to stop.",
           "The messages you send us in Help, and our answers.",
-          "If you use \"Report a problem\": your note, a picture of the screen at that moment, the app page and the kind of phone or computer. Only the Cuadrix team sees it, to fix the problem.",
+          "If you use the Help button: what you type or say, the picture of the screen at that moment if you leave it on, the app page, any errors the browser saw and the kind of phone or computer. Only the Cuadrix team sees the picture, to help you. We also get a copy of what you typed or said by email, without the picture.",
           "When you last opened the app and, if the app crashes, the error, the page and the kind of phone or computer, so we can fix it.",
           "When you refer a friend: the name, phone, email, business and trade you type in. We use it only to contact them about Cuadrix, and to give you credit if they join.",
           "How often you use the AI and voice features, so we know what they cost us. We don't keep your recordings.",
@@ -202,7 +207,12 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Anthropic (Claude)",
         does: "AI that drafts estimates and translates messages and conversations with your customers",
-        gets: "What you type or say for that estimate or to fill in a customer's details (like their name, phone and address), each message that needs translating and, if you use the translator at a visit or on a call, the text of what you and your customer say. It is not used to train their AI.",
+        gets: "What you type or say for that estimate or to fill in a customer's details (like their name, phone and address), each message that needs translating and, if you use the translator at a visit or on a call, the text of what you and your customer say. If you ask for help, what you type or say, to sum it up in English for our team. It is not used to train their AI.",
+      },
+      {
+        name: "Resend",
+        does: "Sends emails: reminders to your customers, if you turn them on, and our copy of what you ask in Help",
+        gets: "Your customer's email and the text of the reminder. If you ask for help: your name and business, what you typed or said, the app page and the kind of phone or computer. Never the picture of the screen.",
       },
       {
         name: "Deepgram",

@@ -43,6 +43,10 @@ function reply(body) {
   if (system.includes("You read photos of purchase receipts")) {
     return { is_receipt: true, vendor: "Home Depot TEST", total_dollars: 187.43, date: "", category: "materials" };
   }
+  if (system.includes("You rewrite help requests from users of Cuadrix")) {
+    const said = (String(body.messages[0].content).match(/<request>\n([\s\S]*)\n<\/request>/) ?? [, ""])[1];
+    return { summary: `[EN SUMMARY] ${said.replace(/\s+/g, " ")}`, kind: "problem" };
+  }
   if (system.includes("You summarize WhatsApp conversations")) {
     return { summary: "• Resumen TEST: el cliente quiere empezar el lunes." };
   }

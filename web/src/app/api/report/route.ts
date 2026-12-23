@@ -8,12 +8,15 @@ import { siteOrigin } from "@/lib/origin";
 import { sendWhatsApp } from "@/lib/whatsapp";
 import { templateValue } from "@/lib/whatsapp-rules";
 import { founderWhatsapp } from "@/lib/health";
+import { sendEmail } from "@/lib/email";
+import { summarizeHelp } from "@/lib/help-summary";
+import { brand } from "@/config/brand";
 import {
   DEMO_PROBLEM_DAILY_LIMIT, MAX_PROBLEM_IMAGE_BYTES, PROBLEM_DAILY_LIMIT,
-  describeDevice, field, imageExtension, safePath, whoReported,
+  describeDevice, field, helpEmail, helpKind, imageExtension, safePath, whoReported,
 } from "@/lib/problem-rules";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const BUCKET = "problem-reports";
 
@@ -21,8 +24,9 @@ type Problem = "notAllowed" | "notReady" | "tooMany" | "empty" | "other";
 const fail = (problem: Problem, status: number) => NextResponse.json({ ok: false, problem }, { status });
 
 /**
- * "Report a problem": a screenshot, the page, the device, the time and a note,
- * from anyone signed in to a business. Lands in Cuadrix HQ -> Problems.
+ * The Help button: their words, a screenshot, the page, the device and the time,
+ * from anyone signed in. Lands in Cuadrix HQ -> Help requests. After they see
+ * "Sent", it gets a short English summary and goes to Michael by WhatsApp and email.
  */
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -43,7 +47,8 @@ export async function POST(request: NextRequest) {
     return fail("other", 400);
   }
 
-  const note = String(form.get("note") ?? "").trim().slice(0, 4000);
+  // Browsers send line breaks in a form as \r\n.
+  const note = String(form.get("note") ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 4000);
   const screenshot = form.get("screenshot");
   const photo = form.get("photo");
   const hasImage = (f: FormDataEntryValue | null): f is File => f instanceof File && f.size > 0;
@@ -106,28 +111,47 @@ export async function POST(request: NextRequest) {
     return fail("other", 500);
   }
 
-  // Tell Michael on WhatsApp, after the person already sees "Sent".
-  // Not for demo visitors or Michael himself in support mode.
   const origin = await siteOrigin();
   const to = founderWhatsapp;
-  if (!demo && role !== "support" && to && origin.startsWith("https://")) {
-    after(async () => {
+  const picked = helpKind(form.get("kind"));
+  after(async () => {
+    const made = await summarizeHelp(row.business_id, { note, page: [row.page_path, row.page_title].filter(Boolean).join(" · ") });
+    const summary = made?.summary ?? "";
+    const kind = picked || made?.kind || "";
+    // Saved apart from the request itself, so a request is never lost to a summary that failed.
+    if (summary || kind) {
+      const { error: summaryError } = await db.from("problem_reports").update({ summary, kind }).eq("id", id);
+      if (summaryError) console.error("help summary not saved", summaryError.message);
+    }
+
+    // Tell Michael. Not for demo visitors or Michael himself in support mode.
+    if (demo || role === "support") return;
+    const link = `${origin}/founder/problems`;
+    const email = sendEmail({
+      to: brand.contactEmail, fromName: "Help",
+      ...helpEmail({
+        id, summary, kind, note, who: whoReported(reporter, row.business_name), role, page: row.page_path, pageTitle: row.page_title,
+        device: row.device, userAgent, appLang: row.app_lang, localTime: row.local_time, errors: row.errors, hasPicture: Boolean(screenshotPath || photoPath), link,
+      }),
+    });
+    if (to && origin.startsWith("https://")) {
       const values = {
         "1": templateValue(whoReported(reporter, row.business_name), "Someone", 200),
         "2": templateValue(row.page_path, "unknown", 200),
-        "3": templateValue(note, screenshotPath ? "(screenshot only)" : "(no note)", 500),
-        "4": `${origin}/founder/problems`,
+        "3": templateValue(summary || note, screenshotPath ? "(screenshot only)" : "(no note)", 500),
+        "4": link,
       };
       let sent = await sendWhatsApp(to, { template: "problem_report", lang: "en", values });
       // Until Meta approves the template, free text still works if Michael wrote to the number in the last 24 hours.
       if (!sent.ok && sent.problem === "template") {
         sent = await sendWhatsApp(to, {
-          text: `🐞 New problem report from ${values["1"]} on ${values["2"]}:\n\n${values["3"]}\n\n${values["4"]}`,
+          text: `🙋 New help request from ${values["1"]} on ${values["2"]}:\n\n${values["3"]}\n\n${values["4"]}`,
         });
       }
       if (sent.ok) await db.from("problem_reports").update({ whatsapp_sent: true }).eq("id", id);
-    });
-  }
+    }
+    await email;
+  });
 
   return NextResponse.json({ ok: true, id });
 }
