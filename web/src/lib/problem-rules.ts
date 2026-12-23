@@ -68,3 +68,48 @@ export function whoReported(reporter: string, business: string): string {
   if (r && b && r !== b) return `${r} (${b})`;
   return r || b || "Someone";
 }
+
+export const HELP_KINDS = ["problem", "question", "other"] as const;
+export type HelpKind = (typeof HELP_KINDS)[number];
+
+/** The kind they picked in the form, or "" (they talked, or picked "Something else"). */
+export function helpKind(value: unknown): HelpKind | "" {
+  return (HELP_KINDS as readonly unknown[]).includes(value) ? (value as HelpKind) : "";
+}
+
+export type HelpEmail = {
+  id: string; summary: string; kind: string; note: string; who: string; role: string; page: string; pageTitle: string;
+  device: string; userAgent: string; appLang: string; localTime: string; errors: string; hasPicture: boolean; link: string;
+  /** What Lupe, the automatic helper, told them first. */
+  helperTalk?: string;
+};
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * The copy of a help request that goes to Cuadrix's own mailbox. The picture is
+ * never in it: it can show an owner's customers, so it stays behind the HQ sign-in.
+ */
+export function helpEmail(v: HelpEmail): { subject: string; text: string; html: string } {
+  const label = v.kind === "problem" ? "Problem" : v.kind === "question" ? "Question" : "Help request";
+  const first = field(v.summary || v.note || "(no words, picture only)", 90);
+  const sections: [string, string][] = [
+    ["What they need", v.summary || "(no summary was made, read their own words)"],
+    ["Their own words", v.note || "(none)"],
+    ...(v.helperTalk ? [["What Lupe told them first", v.helperTalk] as [string, string]] : []),
+    ["From", [v.who, v.role].filter(Boolean).join(" · ")],
+    ["Screen", [v.page || "unknown", v.pageTitle].filter(Boolean).join(" · ")],
+    ["Device", [v.device, v.userAgent].filter(Boolean).join("\n")],
+    ["App language", v.appLang === "en" ? "English" : v.appLang === "es" ? "Spanish" : "unknown"],
+    ["Their time", v.localTime || "unknown"],
+    ["Errors the browser saw", v.errors || "(none)"],
+    ["Picture of their screen", v.hasPicture ? "Yes, in HQ (sign-in needed)" : "None"],
+    ["Open in HQ", v.link],
+    ["Request id", v.id],
+  ];
+  return {
+    subject: `Help: ${label} from ${field(v.who, 80)}: ${first}`,
+    text: sections.map(([k, s]) => `${k}:\n${s}`).join("\n\n"),
+    html: sections.map(([k, s]) => `<p><strong>${k}</strong><br>${escapeHtml(s).replace(/\n/g, "<br>")}</p>`).join("\n"),
+  };
+}

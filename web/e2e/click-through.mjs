@@ -1526,6 +1526,11 @@ await step("crew-member-joins-from-invite", async () => {
   await see("Gasto guardado", p);
   await p.goto(`${BASE}/dia`, { waitUntil: "networkidle" });
   await see("Trabajando desde", p);
+  // The crew has the Help button too, without the owner's Help page.
+  await p.getByTestId("help-button").click();
+  await p.locator("dialog[open]").getByTestId("help-talk").waitFor();
+  if (await p.locator('dialog[open] a[href="/help"]').count()) throw new Error("crew sent to the owner's Help page");
+  await p.keyboard.press("Escape");
   // The crew never reaches the owner's screens: money, estimates, customers.
   for (const path of ["/money", "/estimates", "/customers", "/home", "/team"]) {
     await p.goto(BASE + path, { waitUntil: "networkidle" });
@@ -2220,6 +2225,14 @@ const appears = async (testId) => page.getByTestId(testId).first().waitFor({ sta
     await en.click();
     await menu.getByRole("link", { name: "Estimates", exact: true }).waitFor();
   });
+  await step("laptop-help-under-home", async () => {
+    const items = await page.getByTestId("side-nav").locator("nav li").allInnerTexts();
+    if (!/Home/.test(items[0]) || !/Help/.test(items[1])) throw new Error(`Help is not right under Home: ${items.slice(0, 3)}`);
+    await page.getByTestId("help-button-side").click();
+    await page.locator("dialog[open]").getByTestId("help-talk").waitFor();
+    await shot("laptop-help-sheet");
+    await page.keyboard.press("Escape");
+  });
   await step("laptop-language-switch-back", async () => {
     const menu = page.getByTestId("side-nav");
     await menu.getByRole("button", { name: "ES" }).click();
@@ -2310,32 +2323,157 @@ await step("settings-prices", async () => { await go("/settings/prices"); });
 await step("plan", async () => { await go("/plan"); await see("Te cambiaste de Jobber"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
 
-// ---------- Report a problem (the ❓ button) ----------
+// ---------- The Help button ----------
+const sheet = () => page.locator("dialog[open]");
 await step("home-help-card", async () => {
   await go("/home");
   await page.getByTestId("home-help").click();
   await see("¿En qué te ayudamos?");
+  await see("Di lo que necesitas");
   await see("Llamar");
   await shot("help-sheet-open");
-  await page.locator("dialog[open]").getByRole("button", { name: /Cancelar/ }).click();
-  if (await page.locator("dialog[open]").count()) throw new Error("help sheet did not close");
+  await sheet().getByRole("button", { name: /Cancelar/ }).click();
+  if (await sheet().count()) throw new Error("help sheet did not close");
 });
-await step("report-a-problem-with-screenshot", async () => {
+await step("help-by-questions-with-screenshot", async () => {
   await go(`/customers/${customerA}`);
   await page.getByTestId("help-button").click();
-  await page.locator("dialog[open]").getByTestId("help-report").click();
-  await page.locator("dialog[open]").getByTestId("problem-shot").waitFor({ timeout: 20000 });
-  await page.locator("dialog[open]").getByTestId("problem-note").fill("PRUEBA: el total no cambió después de editar el precio");
+  await sheet().getByTestId("help-form").click();
+  await sheet().getByTestId("help-kind-problem").click();
+  await sheet().getByTestId("problem-shot").waitFor({ timeout: 20000 });
+  await see("Esta foto de tu pantalla va con tu mensaje");
+  // Nothing written yet: it asks for words instead of sending only a picture.
+  await sheet().getByTestId("problem-send").click();
+  await see("Di o escribe lo que necesitas");
+  await sheet().getByTestId("help-answer-first").fill("PRUEBA: cambiar el precio");
+  await sheet().getByTestId("help-answer-second").fill("el total no cambió después de editar el precio");
   await shot("report-form-filled");
-  await page.locator("dialog[open]").getByTestId("problem-send").click();
-  await page.locator("dialog[open]").getByTestId("problem-sent").waitFor({ timeout: 15000 });
-  const rows = await admin(`problem_reports?select=page_path,screenshot_path,device,note,status&note=like.PRUEBA*&order=created_at.desc&limit=1`, { rest: true });
-  const r = rows[0];
-  if (!r || r.page_path !== `/customers/${customerA}` || !r.screenshot_path || !r.device || r.status !== "new") throw new Error(`report not saved right: ${JSON.stringify(rows)}`);
+  await sheet().getByTestId("problem-send").click();
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  // The summary is written just after they see "sent".
+  let r;
+  for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(300)) {
+    r = (await admin(`problem_reports?select=page_path,screenshot_path,device,note,status,summary,kind&note=like.*PRUEBA*&order=created_at.desc&limit=1`, { rest: true }))[0];
+    if (r?.summary) break;
+  }
+  if (!r || r.page_path !== `/customers/${customerA}` || !r.screenshot_path || !r.device || r.status !== "new" || r.kind !== "problem" || !r.summary.startsWith("[EN SUMMARY]") || !r.note.includes("¿Qué querías hacer?\nPRUEBA")) throw new Error(`request not saved right: ${JSON.stringify(r)}`);
+  if (MOCK_TWILIO) {
+    let mail;
+    for (const until = Date.now() + 10000; Date.now() < until && !mail; await page.waitForTimeout(300)) {
+      mail = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).find((m) => m.email && m.to?.[0] === "mames@cuadrix.app" && m.text.includes("el total no cambió"));
+    }
+    if (!mail) throw new Error("no email copy of the request");
+    for (const part of ["[EN SUMMARY]", `/customers/${customerA}`, "/founder/problems", "sign-in needed"]) if (!mail.text.includes(part)) throw new Error(`email misses "${part}": ${mail.text}`);
+    if (mail.attachments || /<img/.test(mail.html)) throw new Error("the picture left in the email");
+  }
+});
+await step("help-by-talking", async () => {
+  await go("/estimates");
+  await page.getByTestId("help-button").click();
+  await sheet().getByTestId("help-talk").click();
+  // It listens right away: no second tap.
+  await sheet().getByTestId("help-stop").waitFor();
+  await page.waitForTimeout(700);
+  await shot("help-listening");
+  await sheet().getByTestId("help-stop").click();
+  const said = sheet().getByTestId("help-said");
+  await said.waitFor({ timeout: 15000 });
+  if (!(await said.inputValue()).trim()) throw new Error("nothing was written down");
+  await sheet().getByTestId("problem-shot").waitFor({ timeout: 20000 });
+  await sheet().getByRole("checkbox").uncheck();
+  await see("La foto no se va a mandar");
+  await shot("help-talked");
+  await sheet().getByTestId("problem-send").click();
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  const [r] = await admin(`problem_reports?select=page_path,screenshot_path,note&order=created_at.desc&limit=1`, { rest: true });
+  if (r?.page_path !== "/estimates" || r.screenshot_path || !r.note) throw new Error(`spoken request not saved right: ${JSON.stringify(r)}`);
+});
+// ---------- Lupe, the automatic helper ----------
+const sentBy = async (find, ms = 10000) => {
+  for (const until = Date.now() + ms; Date.now() < until; await page.waitForTimeout(300)) {
+    const hit = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).find(find);
+    if (hit) return hit;
+  }
+};
+const askLupe = async (question, first = true) => {
+  if (first) {
+    await page.getByTestId("help-button").click();
+    await sheet().getByTestId("help-form").click();
+    await sheet().getByTestId("help-kind-question").click();
+  }
+  await sheet().getByTestId("help-answer-first").fill(question);
+  await sheet().getByTestId("problem-send").click();
+};
+await step("lupe-answers-out-loud-and-remembers", async () => {
+  await go("/estimates");
+  await page.getByTestId("help-button").click();
+  await see("No es una persona");
+  await shot("lupe-intro");
+  await page.keyboard.press("Escape");
+  const before = (await admin(`problem_reports?select=id`, { rest: true })).length;
+  await askLupe("¿Dónde puedo subir mis precios?");
+  await see("Toca Ajustes y luego Precios TEST", page, 15000);
+  await said(page, "Toca Ajustes y luego Precios TEST");
+  await shot("lupe-answer");
+  // A follow-up only makes sense with the first question.
+  await sheet().getByTestId("lupe-again").click();
+  await askLupe("¿Y eso cambia los que ya mandé?", false);
+  await see("Solo los presupuestos nuevos TEST", page, 15000);
+  await sheet().getByTestId("lupe-solved").click();
+  await sheet().getByTestId("lupe-glad").waitFor();
+  await page.locator("dialog[open]").waitFor({ state: "detached", timeout: 5000 });
+  let rows = [];
+  for (const until = Date.now() + 10000; Date.now() < until; await page.waitForTimeout(300)) {
+    rows = await admin(`help_answers?select=status,answer_en,page_path&order=created_at.desc&limit=2`, { rest: true });
+    if (rows.every((r) => r.status === "solved" && r.answer_en.startsWith("[EN]"))) break;
+  }
+  if (rows.length !== 2 || rows.some((r) => r.status !== "solved" || !r.answer_en.startsWith("[EN]") || r.page_path !== "/estimates")) throw new Error(`answers not kept right: ${JSON.stringify(rows)}`);
+  if ((await admin(`problem_reports?select=id`, { rest: true })).length !== before) throw new Error("a solved question was still sent to a person");
+});
+await step("lupe-opens-the-right-screen", async () => {
+  await go("/estimates");
+  await askLupe("¿Dónde puedo subir mis precios?");
+  await sheet().getByTestId("lupe-go").click({ timeout: 15000 });
+  await page.waitForURL("**/settings/prices");
+  if (await sheet().count()) throw new Error("the help sheet stayed open");
+});
+await step("lupe-passes-on-what-a-person-must-see", async () => {
+  await go("/estimates");
+  // A refund never gets an automatic answer.
+  await askLupe("Quiero un reembolso TEST, llámame al 914-555-0123");
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  await see("Esto lo tiene que ver una persona");
+  await shot("lupe-passed-on");
+  await page.keyboard.press("Escape");
+  // A made-up discount never reaches the owner either.
+  await askLupe("¿Me dan un descuento TEST?");
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  if ((await page.innerText("body")).includes("35%")) throw new Error("Lupe promised a discount");
+  await page.keyboard.press("Escape");
+  if (MOCK_TWILIO) {
+    const line = await sentBy((m) => m.line && m.text.includes("reembolso TEST"));
+    if (!line) throw new Error("Claude wasn't told");
+    if (line.auth !== "Bearer test-line" || !line.version) throw new Error("the line has no key or version");
+    if (line.text.includes("0123") || !line.text.includes("Why a person is needed: billing") || !line.text.includes("Screen: /estimates")) throw new Error(`line says the wrong things: ${line.text}`);
+  }
+});
+await step("lupe-hands-over-when-asked", async () => {
+  await go("/estimates");
+  await askLupe("Otra vez, ¿dónde puedo subir mis precios?");
+  await sheet().getByTestId("lupe-person").click({ timeout: 15000 });
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  let r;
+  for (const until = Date.now() + 10000; Date.now() < until; await page.waitForTimeout(300)) {
+    [r] = await admin(`problem_reports?select=note,helper_talk&order=created_at.desc&limit=1`, { rest: true });
+    if (r?.helper_talk) break;
+  }
+  if (!r?.note.includes("Otra vez") || !r.helper_talk.includes("Lupe: Toca Ajustes")) throw new Error(`the person can't see what Lupe said: ${JSON.stringify(r)}`);
+  if (MOCK_TWILIO && !(await sentBy((m) => m.email && m.text.includes("What Lupe told them first")))) throw new Error("the email misses Lupe's answer");
 });
 await step("help-lists-my-problem", async () => {
   await go("/help");
-  await see("Problemas que reportaste");
+  await see("Lo que nos pediste");
+  await page.getByTestId("help-page-open").waitFor();
   await see("el total no cambió");
   await see("Recibido");
 });
@@ -2798,16 +2936,17 @@ if (FOUNDER_EMAIL) {
     await go("/founder/problems");
     await see("el total no cambió");
     const item = page.getByTestId("problem-item").filter({ hasText: "el total no cambió" }).first();
+    if (!(await item.getByTestId("help-summary").innerText()).startsWith("[EN SUMMARY]")) throw new Error("no English summary in HQ");
     if (!(await item.getByAltText("Screenshot").count())) throw new Error("no screenshot in HQ");
     const src = await item.getByAltText("Screenshot").getAttribute("src");
     const img = await page.request.get(src);
     if (!img.ok() || !String(img.headers()["content-type"]).startsWith("image/")) throw new Error(`screenshot link broken (${img.status()})`);
     await item.locator('textarea[name="reply"]').fill("¡Ya quedó, gracias!");
-    await item.getByRole("button", { name: /Fixed/ }).click();
+    await item.getByRole("button", { name: /Done/ }).click();
     // Wait for the save itself, not just the page: the button posts in the background.
     let rows = [];
     for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(300)) {
-      rows = await admin(`problem_reports?select=status,reply&note=like.PRUEBA*`, { rest: true });
+      rows = await admin(`problem_reports?select=status,reply&note=like.*PRUEBA*`, { rest: true });
       if (rows[0]?.status === "fixed") break;
     }
     if (rows[0]?.status !== "fixed" || rows[0]?.reply !== "¡Ya quedó, gracias!") throw new Error(`not marked fixed: ${JSON.stringify(rows)}`);
@@ -2832,6 +2971,12 @@ if (FOUNDER_EMAIL) {
     await go("/founder/referrals?status=counted");
     await see("paid 3 of 3 months");
   });
+  await step("founder-reads-lupes-answers", async () => {
+    await go("/founder/lupe");
+    await see("[EN] Toca Ajustes y luego Precios TEST");
+    await see("Passed to you: billing or refund");
+    await shot("founder-lupe");
+  });
   await step("owner-sees-referral-credit", async () => {
     await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
     await go("/referrals");
@@ -2841,7 +2986,7 @@ if (FOUNDER_EMAIL) {
   });
   await step("owner-sees-problem-fixed", async () => {
     await go("/help");
-    await see("Arreglado");
+    await see("Listo");
     await see("¡Ya quedó, gracias!");
   });
   // The hidden safety ceiling: a business that costs $25+ in a day pauses on its own.

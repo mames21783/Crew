@@ -38,13 +38,14 @@ async function agreementCard(businessId: string, role: string): Promise<"sign" |
 async function hasNewReply(businessId: string) {
   const supabase = await readDb();
   const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
-  const { count, error } = await supabase
-    .from("support_tickets")
-    .select("id", { count: "exact", head: true })
-    .eq("business_id", businessId)
-    .eq("status", "answered")
-    .gte("replied_at", weekAgo);
-  return !error && (count ?? 0) > 0;
+  const [tickets, requests] = await Promise.all([
+    supabase.from("support_tickets").select("id", { count: "exact", head: true })
+      .eq("business_id", businessId).eq("status", "answered").gte("replied_at", weekAgo),
+    // What they asked with the Help button.
+    supabase.from("problem_reports").select("id", { count: "exact", head: true })
+      .eq("business_id", businessId).neq("reply", "").gte("updated_at", weekAgo),
+  ]);
+  return (tickets.count ?? 0) + (requests.count ?? 0) > 0;
 }
 
 /** Customer replies the owner hasn't opened yet. 0 before 0016 is run. */
