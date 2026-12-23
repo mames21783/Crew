@@ -2457,6 +2457,8 @@ await step("demo-hear-it-matches-its-label", async () => {
   const heard = async (label) => {
     const button = page.getByRole("button", { name: label }).first();
     const [request] = await Promise.all([page.waitForRequest(/part=speech/), button.click()]);
+    // The first tap makes the sound file. Let it finish: asking twice at once made the local file storage answer 500.
+    await (await request.response())?.finished().catch(() => {});
     const res = await page.request.get(request.url());
     if (!res.ok()) throw new Error(`"${label}" answered ${res.status()}`);
     return (await res.body()).toString();
