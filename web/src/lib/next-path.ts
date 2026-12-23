@@ -7,7 +7,7 @@ export const NEXT_COOKIE = "cx-next";
 export const OWNER_LINK = "link=1";
 
 /** Never a place to land after signing in. */
-const NOT_SCREENS = ["/login", "/auth", "/setup", "/api", "/demo", "/onboarding", "/other-account"];
+const NOT_SCREENS = ["/login", "/auth", "/setup", "/api", "/demo", "/onboarding", "/other-account", "/hola", "/empezar"];
 
 /** The screen to open, as a path on this site, or null if it isn't one. */
 export function safeNext(value: unknown): string | null {

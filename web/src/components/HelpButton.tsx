@@ -178,6 +178,16 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
                   <span className="block text-[13px] text-muted">{t.callbackMenuSub}</span>
                 </span>
               </button>
+              {!crew && (
+                <Link href="/learn" onClick={close} data-testid="help-learn"
+                  className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-3.5 py-3 text-left active:bg-gray-50">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">🎓</span>
+                  <span className="flex-1">
+                    <span className="block text-[15px] font-bold">{t.learnTitle}</span>
+                    <span className="block text-[13px] text-muted">{t.learnSub}</span>
+                  </span>
+                </Link>
+              )}
               {digits && (
                 <div className="pt-2">
                   <p className="mb-1.5 text-center text-[13px] font-semibold text-muted">
