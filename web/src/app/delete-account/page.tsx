@@ -11,7 +11,7 @@ export default async function DeleteAccountPage() {
   const crew = membership?.role === "crew_lead" || membership?.role === "worker";
   return (
     <main className="mx-auto min-h-dvh max-w-md bg-page pb-8">
-      <PageHeader title={t.deleteTitle} backHref={crew ? "/dia" : "/settings"} backLabel={t.back} />
+      <PageHeader title={t.deleteTitle} backHref={crew ? "/dia" : "/settings?open=account"} backLabel={t.back} />
       <div className="space-y-3 px-4">
         <p className="rounded-2xl bg-red-50 p-3.5 text-sm font-medium text-red-800">{t.deleteWhat}</p>
         <p className="text-sm text-gray-700">{t.deleteWhen}</p>

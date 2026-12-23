@@ -82,14 +82,6 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
         title={`${t.estimateNo}${estimate.number}`}
         backHref="/estimates"
         backLabel={t.back}
-        action={
-          !answered && (
-            <Link href={`/estimates/${estimate.id}/edit`}
-              className="rounded-full px-3 py-1.5 font-semibold text-brand active:bg-black/5">
-              {t.edit}
-            </Link>
-          )
-        }
       />
 
       <div className="card mx-4">
@@ -195,6 +187,24 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           {check?.area && <p className="mt-2 text-xs text-muted" data-testid="price-check-area">📍 {t.priceCheckArea.replace("{area}", check.area.name)}</p>}
           <p className="mt-2 text-xs text-muted">{t.priceCheckOnlyYou}</p>
         </section>
+      )}
+
+      {/* Sending is what this page is for, so it comes before the photos and notes. */}
+      {!answered && (
+        <div className="mx-4 mt-4">
+          {justUpdated && (
+            <p role="status" className="mb-3 rounded-xl bg-brand-light p-3 text-sm font-semibold text-brand-dark">
+              {t.updatedSendAgain.replace("{name}", firstName || t.customer)}
+            </p>
+          )}
+          {role === "support" ? (
+            <p className="text-sm text-muted">🔒 Admin mode can&apos;t send estimates. The owner sends it from their phone.</p>
+          ) : (
+            <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
+              cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
+          )}
+          <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-2">✏️ {t.editEstimate}</Link>
+        </div>
       )}
 
       {photos && (canEditPhotos || photos.length > 0) && (
@@ -312,7 +322,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
             {invoiceFailed && <p role="alert" className="text-sm font-medium text-red-600">{t.invoiceError}</p>}
           </div>
         )}
-        {answered ? (
+        {answered && (
           <>
             {locked ? (
               <p className="text-sm text-gray-600">{t.estimateInvoiced}</p>
@@ -324,21 +334,6 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
               </>
             )}
             <a href={`${url}?vista=1`} className="btn-secondary mt-3">{t.seeAsCustomer}</a>
-          </>
-        ) : (
-          <>
-            {justUpdated && (
-              <p role="status" className="mb-3 rounded-xl bg-brand-light p-3 text-sm font-semibold text-brand-dark">
-                {t.updatedSendAgain.replace("{name}", firstName || t.customer)}
-              </p>
-            )}
-            {role === "support" ? (
-              <p className="text-sm text-muted">🔒 Admin mode can&apos;t send estimates. The owner sends it from their phone.</p>
-            ) : (
-              <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
-                cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
-            )}
-            <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-2">✏️ {t.editEstimate}</Link>
           </>
         )}
       </div>

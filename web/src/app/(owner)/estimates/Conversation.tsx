@@ -5,6 +5,7 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import type { ConversationSummary, Speaker } from "@/lib/conversation";
 import { unlockAloud } from "@/lib/aloud";
 import { canSpeak, micAllowed, playOutLoud } from "@/lib/device-voice";
+import { Fold } from "@/components/Fold";
 import { useVoiceQueue } from "@/components/useVoiceQueue";
 import { summarizeVisit, translateHeard } from "./conversation-actions";
 
@@ -534,12 +535,10 @@ export function Conversation({
   const lastSaid = heard.findLast(saidAloud);
   const langName = (l: Lang) => (l === "es" ? "Español" : "English");
 
-  return (
-    <section className="card space-y-3 border-brand/40 bg-brand-light/40" data-testid="conversation">
-      <div>
-        <h2 className="text-[17px] font-bold">{call ? `📞 ${t.callTitle}` : `🗣️ ${t.convTitle}`}</h2>
-        <p className="text-sm text-gray-600">{call ? t.callHelp : t.convHelp}</p>
-      </div>
+  const box = (
+    <section className="card space-y-3 border-brand/40 bg-brand-light/40" data-testid={call ? "conversation" : undefined}>
+      {call && <h2 className="text-[17px] font-bold">📞 {t.callTitle}</h2>}
+      <p className="text-sm text-gray-600">{call ? t.callHelp : t.convHelp}</p>
 
       {mode === "browser" && (
         <div role="group" aria-label={t.convWhoTalks} className="flex items-center gap-2 text-sm">
@@ -663,5 +662,11 @@ export function Conversation({
         <button type="button" onClick={clear} className="text-sm font-semibold text-gray-500 underline">{t.convClear}</button>
       )}
     </section>
+  );
+  // On a new estimate it's one row until it's needed. A conversation already started stays open.
+  return call ? box : (
+    <Fold icon="🗣️" title={t.convTitle} sub={t.convSub} open={listening || heard.length > 0 || Boolean(summary)} testId="conversation">
+      <div className="mt-2">{box}</div>
+    </Fold>
   );
 }

@@ -41,7 +41,7 @@ export default async function HelpPage() {
 
   return (
     <main className="pb-6">
-      <PageHeader title={t.helpTitle} backHref="/settings" backLabel={t.back} />
+      <PageHeader title={t.helpTitle} backHref="/settings?open=account" backLabel={t.back} />
       <div className="space-y-4 px-4">
         <section className="card space-y-3">
           <p className="text-sm text-gray-700">{t.helpPageIntro}</p>

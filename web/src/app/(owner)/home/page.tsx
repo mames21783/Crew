@@ -9,7 +9,6 @@ import { formatMoney } from "@/lib/money";
 import { Greeting } from "@/components/Greeting";
 import { TodayDate } from "@/components/TodayDate";
 import { ChevronRightIcon } from "@/components/Icons";
-import { EstimateList } from "../estimates/EstimateList";
 import { getPlatformSettings } from "@/lib/billing";
 import { loadPilotAgreement } from "@/lib/pilot-agreement";
 import { adminClient } from "@/lib/supabase/admin";
@@ -20,8 +19,6 @@ import { UnfinishedEstimates } from "../estimates/UnfinishedEstimates";
 import { listJobs } from "@/lib/jobs";
 import { jobsForDay, todayIso } from "@/lib/schedule";
 import { JobCard } from "../schedule/JobCard";
-import { HelpButton } from "@/components/HelpButton";
-import { voiceConfigured } from "@/lib/voice";
 import { firstSteps } from "@/lib/lessons";
 import { isDemoViewer } from "@/lib/demo-server";
 import { FirstSteps } from "./FirstSteps";
@@ -209,7 +206,6 @@ export default async function HomePage() {
           <ChevronRightIcon className="h-4 w-4" />
         </Link>
       )}
-      <HelpButton t={t} lang={lang} variant="home" serverVoice={voiceConfigured} />
 
       {followups.length > 0 && (
         <section className="mt-4">
@@ -223,34 +219,8 @@ export default async function HomePage() {
         </section>
       )}
 
-      {brandNew ? null : customers === 0 ? (
-        <Link href="/customers/new" className="card mt-4 flex items-center gap-3 active:bg-gray-50">
-          <div className="flex-1">
-            <p className="font-semibold">{t.addFirstCustomer}</p>
-            <p className="text-sm text-muted">{t.addFirstCustomerSub}</p>
-          </div>
-          <ChevronRightIcon className="h-5 w-5 text-gray-400" />
-        </Link>
-      ) : (
-        <>
-          <div className="flex items-baseline justify-between">
-            <h2 className="section-title">{t.recentEstimates}</h2>
-            {recent.length > 0 && (
-              <Link href="/estimates" className="text-sm font-semibold text-brand">{t.seeAll}</Link>
-            )}
-          </div>
-          {recent.length > 0 ? (
-            <EstimateList estimates={recent} t={t} lang={lang} />
-          ) : (
-            <div className="card text-center">
-              <p className="text-sm text-muted">{t.noEstimatesSub}</p>
-            </div>
-          )}
-        </>
-      )}
-
       {role !== "support" && !brandNew && (
-        <Link href="/referrals" data-testid="home-refer" className="mt-4 flex items-center gap-3 rounded-2xl border border-amber-300 bg-accent-light px-3.5 py-3 text-amber-900 active:bg-amber-100">
+        <Link href="/referrals" data-testid="home-refer" className="mt-4 mb-4 flex items-center gap-3 rounded-2xl border border-amber-300 bg-accent-light px-3.5 py-3 text-amber-900 active:bg-amber-100">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-white text-xl" aria-hidden="true">🎁</span>
           <span className="flex-1">
             <span className="block text-[15px] font-bold">{t.referLink}</span>
@@ -259,15 +229,6 @@ export default async function HomePage() {
           <ChevronRightIcon className="h-4 w-4" />
         </Link>
       )}
-
-      {!brandNew && <Link href="/plan" className="card mt-4 mb-4 flex items-center gap-3 active:bg-gray-50">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">🧰</span>
-        <div className="flex-1">
-          <p className="font-semibold">{t.moreTools}</p>
-          <p className="text-sm text-muted">{t.moreToolsSub}</p>
-        </div>
-        <ChevronRightIcon className="h-5 w-5 text-gray-400" />
-      </Link>}
       </div>
       {!phone && (
         <aside className="hidden lg:sticky lg:top-4 lg:block">

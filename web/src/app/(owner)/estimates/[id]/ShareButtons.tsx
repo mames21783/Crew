@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { Dict } from "@/lib/dictionary";
+import { Fold } from "@/components/Fold";
 import { ChatIcon, EyeIcon, LinkIcon, MailIcon } from "@/components/Icons";
 import { markEstimateSent } from "../actions";
 import { markInvoiceSent } from "../../money/actions";
@@ -54,41 +55,53 @@ export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind
     sent();
   };
 
-  const button = "card flex items-center gap-3 py-3 font-semibold active:bg-gray-50";
+  const row = "card flex items-center gap-3 py-3 font-semibold text-brand active:bg-gray-50";
+  const half = "card flex min-h-14 items-center justify-center gap-2 px-2 py-3 text-center font-bold leading-tight text-brand active:bg-gray-50";
+  const problem = waProblem ? waErrors[waProblem] : undefined;
   return (
-    <div className="space-y-2">
-      {cuadrix && (
+    <div className="space-y-2" data-testid="share">
+      {cuadrix ? (
         <form action={sendDocByWhatsApp}>
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="$id" value={id} />
           <CuadrixButton t={t} />
         </form>
-      )}
-      {waProblem && waErrors[waProblem] && (
-        <p role="alert" className="text-sm font-medium text-red-600">{String(t[waErrors[waProblem]])}</p>
-      )}
-      <a href={whatsappHref} target="_blank" rel="noreferrer" onClick={sent}
-        className={cuadrix ? `${button} text-[#128c4a]` : `${button} border-[#1da851] bg-[#25d366] text-white active:bg-[#1da851]`}>
-        <ChatIcon className="h-5 w-5" /> {cuadrix ? t.sendByOwnWhatsApp : t.sendByWhatsApp}
-      </a>
-      {smsHref ? (
-        <a href={smsHref} onClick={sent} className={`${button} text-brand`}>
-          <ChatIcon className="h-5 w-5" /> {t.sendByText}
-        </a>
       ) : (
-        <p className="text-sm text-gray-600">{t.noPhoneForText}</p>
-      )}
-      {mailHref && (
-        <a href={mailHref} onClick={sent} className={`${button} text-brand`}>
-          <MailIcon className="h-5 w-5" /> {t.sendByEmail}
+        <a href={whatsappHref} target="_blank" rel="noreferrer" onClick={sent}
+          className="card flex items-center gap-3 border-[#1da851] bg-[#25d366] py-3 font-semibold text-white active:bg-[#1da851]">
+          <ChatIcon className="h-5 w-5" /> {t.sendByWhatsApp}
         </a>
       )}
-      <button type="button" onClick={copy} className={`${button} w-full text-brand`}>
-        <LinkIcon className="h-5 w-5" /> {copied ? t.linkCopied : t.copyLink}
-      </button>
-      <a href={`${url}?vista=1`} className={`${button} text-brand`}>
-        <EyeIcon className="h-5 w-5" /> {t.seeAsCustomer}
-      </a>
+      {problem && <p role="alert" className="text-sm font-medium text-red-600">{String(t[problem])}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        {smsHref && (
+          <a href={smsHref} onClick={sent} className={half}>
+            <ChatIcon className="h-5 w-5 shrink-0" /> {t.sendByText}
+          </a>
+        )}
+        {mailHref && (
+          <a href={mailHref} onClick={sent} className={`${half} ${smsHref ? "" : "col-span-2"}`}>
+            <MailIcon className="h-5 w-5 shrink-0" /> {t.sendByEmail}
+          </a>
+        )}
+      </div>
+      {!smsHref && <p className="text-sm text-gray-600">{t.noPhoneForText}</p>}
+      {/* When Cuadrix couldn't send it, the owner's own WhatsApp is right there. */}
+      <Fold title={t.shareMore} open={Boolean(problem)} testId="share-more">
+        <div className="mt-2 space-y-2">
+          {cuadrix && (
+            <a href={whatsappHref} target="_blank" rel="noreferrer" onClick={sent} className={row}>
+              <ChatIcon className="h-5 w-5" /> {t.sendByOwnWhatsApp}
+            </a>
+          )}
+          <button type="button" onClick={copy} className={`${row} w-full`}>
+            <LinkIcon className="h-5 w-5" /> {copied ? t.linkCopied : t.copyLink}
+          </button>
+          <a href={`${url}?vista=1`} className={row}>
+            <EyeIcon className="h-5 w-5" /> {t.seeAsCustomer}
+          </a>
+        </div>
+      </Fold>
     </div>
   );
 }

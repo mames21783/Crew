@@ -43,7 +43,7 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
     const complete = row.status === "complete";
     return (
       <main className="space-y-4 px-4 pb-6">
-        <PageHeader title={t.agreementTitle} backHref="/settings" backLabel={t.back} />
+        <PageHeader title={t.agreementTitle} backHref="/settings?open=team" backLabel={t.back} />
         <section className={`rounded-2xl px-4 py-3 text-[15px] font-semibold ${complete ? "bg-brand-light text-brand-dark" : "bg-amber-50 text-amber-900"}`}>
           {complete ? `✅ ${t.agreementComplete}` : `⏳ ${fill(t.agreementWaiting, longDate(new Date(row.owner_signed_at), lang))}`}
         </section>
@@ -89,7 +89,7 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
 
   return (
     <main className="space-y-4 px-4 pb-6">
-      <PageHeader title={t.agreementTitle} backHref="/settings" backLabel={t.back} />
+      <PageHeader title={t.agreementTitle} backHref="/settings?open=team" backLabel={t.back} />
       <p className="text-[15px] text-gray-700">{t.agreementIntro}</p>
       <Link href={`/agreement?read=${other}`} className="inline-block text-sm font-semibold text-brand">
         🌐 {docLang === "es" ? "Read it in English" : "Leer en español"}

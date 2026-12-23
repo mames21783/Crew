@@ -122,7 +122,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/settings/
 
   return (
     <main className="pb-6">
-      <PageHeader title={t.pricesTitle} backHref="/settings" backLabel={t.back} />
+      <PageHeader title={t.pricesTitle} backHref="/settings?open=business" backLabel={t.back} />
       <form action={savePrices} className="space-y-4 px-4">
         {/* First in the form, so Enter in any box saves, and never "Remove". */}
         <button type="submit" tabIndex={-1} aria-hidden="true" className="absolute h-0 w-0 overflow-hidden opacity-0" />

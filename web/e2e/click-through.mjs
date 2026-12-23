@@ -121,6 +121,12 @@ async function see(text, on = page, ms = 10000) {
   throw new Error(`never saw "${text}" on ${on.url()}`);
 }
 const tap = (name) => page.getByRole("button", { name }).first().click();
+/** Opens a folded part of the page the way a person does, unless it's open already. */
+const unfold = async (id, on = page) => {
+  const fold = on.getByTestId(id);
+  await fold.waitFor();
+  if (!(await fold.evaluate((d) => d.open))) await fold.locator("summary").first().click();
+};
 const link = (name) => page.getByRole("link", { name }).first().click();
 
 /** A one-time sign-in token, like the one in the emailed link. */
@@ -318,6 +324,7 @@ await step("help-opens-the-lessons", async () => {
 
 await step("logo-upload", async () => {
   await go("/settings");
+  await unfold("settings-business");
   await see("Tu logo");
   // A made-up 900×300 logo, like a picture from the phone's photos.
   const dataUrl = await page.evaluate(() => {
@@ -405,6 +412,8 @@ await step("estimate-tax-from-zip", async () => {
   // José has no address: blank with a ZIP box, not Jane's tax.
   await page.selectOption("#customer_id", customerB);
   await tax("");
+  await see("Falta el código postal para el impuesto");
+  await unfold("estimate-extras");
   await see("Aún no hay impuesto");
   await page.locator("#job_zip").scrollIntoViewIfNeeded();
   await page.screenshot({ path: new URL("./shots/tax-no-zip.png", import.meta.url).pathname });
@@ -437,6 +446,7 @@ await step("unfinished-estimate-stays", async () => {
   await page.fill("#title", "Sala SIN TERMINAR");
   await page.locator('[id^="d-"]').first().fill("Pintar la sala");
   await page.locator('input[id^="p-"]').first().fill("450");
+  await unfold("estimate-extras");
   await page.fill("#valid_until", "2030-01-15");
   await page.fill("#notes", "llave con el vecino");
   await page.getByTestId("kept-on-phone").waitFor();
@@ -598,6 +608,7 @@ await step("customer-translator-at-visit", async () => {
   await fakeVoice(page);
   await go(`/estimates/new?customer=${customerA}`);
   const box = page.getByTestId("conversation");
+  await unfold("conversation");
   await box.getByRole("button", { name: /Empezar/ }).click();
   // The fake microphone beeps; each piece comes back heard and translated.
   // Its short, regular beeps never pause long enough, so each piece runs the full 10 seconds.
@@ -657,6 +668,7 @@ await step("customer-translator-owner-speaks-english", async () => {
     const l = lines.shift();
     return r.fulfill({ json: { ok: true, ...(l ?? { text: "" }) } });
   });
+  await unfold("conversation");
   await box.getByRole("button", { name: /Start/ }).click();
   await said(page, /-es: ¿De qué color lo quiere\?/, 30000);
   await said(page, /-en: White, please\./, 30000);
@@ -843,6 +855,7 @@ await step("change-estimate-by-voice", async () => {
   await page.fill("#title", "Cerca VOZ TEST");
   await page.locator('[id^="d-"]').first().fill("Pintar cerca");
   await page.locator('input[id^="p-"]').first().fill("800");
+  await unfold("estimate-extras");
   await page.fill("#tax_percent", "0");
   await tap(/^Guardar$/);
   await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
@@ -873,6 +886,23 @@ await step("change-estimate-by-voice", async () => {
 
 /** The box is the one highlighted, and it can really be seen: not behind the top bar, the tabs or the card. */
 
+// A box that needs fixing inside the folded part opens it.
+await step("save-opens-the-folded-part", async () => {
+  await go("/estimates/new");
+  await page.selectOption("#customer_id", customerA);
+  await page.locator('[id^="d-"]').first().fill("Pintar TEST");
+  await page.locator('input[id^="p-"]').first().fill("100");
+  await unfold("estimate-extras");
+  await page.fill("#discount_value", "150");
+  await page.getByTestId("estimate-extras").locator("summary").click();
+  if (await page.locator("#discount_value").isVisible()) throw new Error("didn't fold away");
+  await page.getByTestId("estimate-extras").getByText("Descuento 150%").waitFor();
+  await tap(/^Guardar$/);
+  await takenTo("discount_value");
+  await shot("missing-in-folded-part", true);
+  await forgetDrafts();
+});
+
 // Michael, Dec 22: a long estimate said only "This is required" and he had to look for what.
 await step("save-goes-to-what-is-missing", async () => {
   await go("/estimates/new");
@@ -887,6 +917,7 @@ await step("save-goes-to-what-is-missing", async () => {
   }
   const third = await p.nth(2).getAttribute("id");
   const seventh = await p.nth(6).getAttribute("id");
+  await unfold("estimate-extras");
   await page.fill("#notes", "x");
   await page.locator('button:text-is("Guardar")').last().click();
   // In English too.
@@ -989,8 +1020,23 @@ await step("vague-draft-still-reads-right", async () => {
   await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
 });
 
+// WhatsApp, text and email are all in plain sight; text and email open the owner's own app, filled in.
+await step("estimate-three-ways-to-send", async () => {
+  await go(`/estimates/${estimateId}`);
+  const share = page.getByTestId("share");
+  await share.getByText("Mandar por WhatsApp").first().waitFor();
+  const sms = decodeURIComponent(await share.getByRole("link", { name: "Mandar por mensaje" }).getAttribute("href"));
+  const mail = decodeURIComponent(await share.getByRole("link", { name: "Mandar por correo" }).getAttribute("href"));
+  if (!/^sms:\+?\d{10,}\?&body=.*\/e\//s.test(sms)) throw new Error(`text link wrong: ${sms}`);
+  if (!/^mailto:.*subject=.*body=.*\/e\//s.test(mail)) throw new Error(`email link wrong: ${mail}`);
+  if (await share.getByText("Copiar enlace").isVisible()) throw new Error("the rest should be folded away");
+  await share.scrollIntoViewIfNeeded();
+  await shot("estimate-three-ways-to-send");
+});
+
 await step("estimate-send-copy-link", async () => {
   await go(`/estimates/${estimateId}`);
+  await unfold("share-more");
   await tap(/Copiar enlace/);
   await page.waitForTimeout(800);
   const url = await page.evaluate(() => navigator.clipboard.readText());
@@ -1466,6 +1512,7 @@ if (MOCK_TWILIO) {
 
 await step("estimate-customer-view-bar", async () => {
   await go(`/estimates/${estimateId}`);
+  if (await page.getByTestId("share-more").count()) await unfold("share-more");
   await link(/Vista del cliente/);
   await page.waitForURL(/\/e\//);
   await see("Estimate");
@@ -1762,6 +1809,7 @@ await step("deposit-invoice", async () => {
 
 await step("invoice-customer-view", async () => {
   await go(`/invoices/${invoiceId}`);
+  if (await page.getByTestId("share-more").count()) await unfold("share-more");
   await link(/Vista del cliente/);
   await page.waitForURL(/\/i\//);
   await page.locator('article img[src*="/logos/"]').first().waitFor({ timeout: 10000 });
@@ -1856,6 +1904,7 @@ await step("auto-reminders-switch-on-and-preview", async () => {
   const tomorrow = new Date(Date.now() + 24 * 3600 * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   await admin("jobs", { method: "POST", rest: true, body: { business_id: biz[0].id, customer_id: customerB, title: "Pintar la cerca TEST", day: tomorrow, start_time: "09:00" } });
   await go("/settings");
+  await unfold("settings-customers");
   await page.getByTestId("settings-reminders").click();
   await page.waitForURL(/\/settings\/reminders/);
   const form = page.getByTestId("reminder-settings");
@@ -1945,6 +1994,7 @@ await step("review-ask-button-on-finished-job", async () => {
 
 await step("papers-add-and-home-warning", async () => {
   await go("/settings");
+  await unfold("settings-team");
   await page.getByTestId("settings-papers").click();
   await page.waitForURL(/\/papers$/);
   await page.getByRole("link", { name: /Seguro de responsabilidad general/ }).click();
@@ -2295,7 +2345,22 @@ await step("booking-page-public", async () => {
 });
 
 await step("estimates-list", async () => { await go("/estimates"); await see("Pintura interior TEST"); });
-await step("settings", async () => { await go("/settings"); await see("Ajustes"); });
+await step("settings", async () => { 
+  await go("/settings");
+  // Four rows, all closed: everything fits on one phone screen.
+  for (const id of ["business", "customers", "team", "account"]) if (await page.getByTestId(`settings-${id}`).evaluate((d) => d.open)) throw new Error(`${id} starts open`);
+  const height = await page.evaluate(() => document.querySelector("main").getBoundingClientRect().height);
+  if (height > 700) throw new Error(`settings is ${height}px tall`);
+  // Saving keeps the owner in the part they were in, and so does the back arrow.
+  await unfold("settings-business");
+  await page.getByTestId("settings-business").getByRole("button", { name: "Guardar" }).first().click();
+  await page.waitForURL(/saved=business/);
+  await see("✓ Guardar");
+  await go("/settings/export");
+  await page.getByRole("link", { name: "Atrás" }).first().click();
+  await page.waitForURL(/open=team/);
+  await page.getByTestId("settings-papers").waitFor();
+});
 
 // ---------- Laptop (office work): side menu, tables, two-pane inbox ----------
 const LAPTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" };
@@ -2420,6 +2485,7 @@ async function signInByPhone(way, number) {
 if (PHONE_LOGIN) {
   await step("settings-email-owner-adds-cell-number", async () => {
     await go("/settings");
+    await unfold("settings-account");
     await see("Cómo entras");
     await tap(/Agregar celular/);
     await page.getByLabel("Celular nuevo").fill("(914) 555-0142");
@@ -2437,9 +2503,9 @@ await step("help", async () => { await go("/help"); await see("Ayuda"); });
 
 // ---------- The Help button ----------
 const sheet = () => page.locator("dialog[open]");
-await step("home-help-card", async () => {
+await step("help-button-from-home", async () => {
   await go("/home");
-  await page.getByTestId("home-help").click();
+  await page.getByTestId("help-button").click();
   await see("¿En qué te ayudamos?");
   await see("Di lo que necesitas");
   await see("Pide que te llamen");
@@ -3005,6 +3071,7 @@ await step("signed-in-on-a-second-phone", async () => {
 });
 await step("sign-out", async () => {
   await go("/settings");
+  await unfold("settings-account");
   await tap(/Salir|Cerrar sesión/);
   await page.waitForURL(/\/login/);
 });
@@ -3039,6 +3106,7 @@ if (PHONE_LOGIN) {
   });
   await step("sign-in-remembers-text-choice", async () => {
     await go("/settings");
+    await unfold("settings-account");
     await tap(/Salir|Cerrar sesión/);
     await page.waitForURL(/\/login/);
     await see("Tu número de celular");
@@ -3054,6 +3122,7 @@ if (PHONE_LOGIN) {
   await step("phone-owner-adds-email", async () => {
     const newEmail = `wa-${run}@cuadrix-test.local`;
     await go("/settings");
+    await unfold("settings-account");
     await see("Sin correo");
     await tap(/Agregar correo/);
     await page.getByLabel("Correo nuevo").fill(newEmail);
@@ -3076,6 +3145,7 @@ if (PHONE_LOGIN) {
     await see("Ya puedes entrar con tu correo");
     await see(newEmail);
     await go("/settings");
+    await unfold("settings-account");
     await tap(/Salir|Cerrar sesión/);
     await page.waitForURL(/\/login/);
     await page.evaluate(() => localStorage.clear());
@@ -3325,6 +3395,7 @@ if (FOUNDER_EMAIL) {
   await step("monday-summary-off-switch", async () => {
     await go("/settings");
     const card = page.getByTestId("weekly-summary");
+    await unfold("settings-customers");
     await card.getByText("Encendido").waitFor();
     await card.getByRole("button", { name: "Apagar" }).click();
     await page.waitForURL(/saved=weekly/);
@@ -3456,6 +3527,7 @@ if (FOUNDER_EMAIL) {
   });
   await step("delete-account-asks-to-type-borrar", async () => {
     await go("/settings");
+    await unfold("settings-account");
     await page.getByTestId("settings-delete-account").click();
     await page.waitForURL(/\/delete-account/);
     await see("No se puede deshacer");

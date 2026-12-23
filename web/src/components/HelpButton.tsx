@@ -85,7 +85,7 @@ function recordingType(): string {
   return "";
 }
 
-type Variant = "topbar" | "side" | "home" | "page";
+type Variant = "topbar" | "side" | "page";
 type View = "menu" | "talk" | "form" | "call";
 
 export function HelpButton({ t, lang, variant, serverVoice = false, crew = false }: {
@@ -113,18 +113,8 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
         <span className="w-6 text-center text-lg leading-none" aria-hidden="true">🙋</span>
         {t.helpButton}
       </button>
-    ) : variant === "page" ? (
-      <button type="button" onClick={open} data-testid="help-page-open" className="btn-primary">🙋 {t.helpButton}</button>
     ) : (
-      <button type="button" onClick={open} data-testid="home-help"
-        className="mt-3.5 flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-3.5 py-3 text-left active:bg-gray-50">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">🙋</span>
-        <span className="flex-1">
-          <span className="block text-[15px] font-bold">{t.helpHomeTitle}</span>
-          <span className="block text-[13px] text-muted">{t.helpHomeSub}</span>
-        </span>
-        <span className="rounded-full bg-brand-light px-3 py-1.5 text-sm font-bold text-brand-dark">{t.helpButton}</span>
-      </button>
+      <button type="button" onClick={open} data-testid="help-page-open" className="btn-primary">🙋 {t.helpButton}</button>
     );
 
   const digits = brand.supportPhoneLine ? brand.contactPhone.replace(/\D/g, "") : "";
