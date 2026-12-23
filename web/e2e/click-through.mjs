@@ -616,9 +616,17 @@ await step("voice-estimate-ai-draft", async () => {
 // Sizes with no price, one question at most, and warnings that go away once fixed.
 await step("line-price-units", async () => {
   await go(`/estimates/new?customer=${customerA}`);
+  // The short list of what to say for a painter, read out loud on a tap.
+  await fakeVoice(page);
+  await page.reload({ waitUntil: "networkidle" });
+  const tell = page.getByTestId("ai-tell");
+  if (!(await tell.innerText()).includes("Quién compra la pintura")) throw new Error("no painting list");
+  await tell.getByRole("button", { name: "Escuchar qué decir" }).click();
+  await said(page, "Cuántas manos");
   await page.fill("#ai-text", "MOLDURAS TEST 80 pies, y el techo a 2 dólares el pie");
   await tap(/Armar estimado/);
   await see("¿Cuántos cuartos?");
+  await said(page, "¿Cuántos cuartos?");
   const text = (i) => page.locator('[id^="d-"]').nth(i).inputValue();
   const box = (id, i) => page.locator(`input[id^="${id}-"]`).nth(i);
   // No price yet: the size is in the text and one price covers it.
@@ -633,9 +641,15 @@ await step("line-price-units", async () => {
   // The ceiling as one price: same total.
   await tap(/Poner un solo precio/);
   if ((await text(1)) !== "Pintar techo (200 pies²)" || (await box("p", 1).inputValue()) !== "400.00") throw new Error(`ceiling: ${await text(1)}`);
-  // Building again keeps the typed price and never asks a second question.
-  await tap(/Armar estimado/);
-  await see("Listo");
+  // Answering by voice builds again by itself, keeps the typed price and never asks a second question.
+  const ask = page.getByTestId("ai-question");
+  await ask.getByRole("button", { name: /Contestar/ }).click();
+  await page.waitForTimeout(1200);
+  await ask.getByRole("button", { name: /Listo, ya lo dije/ }).click();
+  await ask.waitFor({ state: "detached", timeout: 15000 });
+  await see("Listo. Tu estimado está abajo.");
+  if ((await page.innerText("body")).includes("Falta tu precio en")) throw new Error("asked for a price that was already typed");
+  if ((await page.inputValue("#ai-text")).split("\n").length !== 2) throw new Error("the answer isn't in the box");
   if (await page.getByTestId("ai-question").count()) throw new Error("asked again");
   if ((await box("p", 0).inputValue()) !== "250") throw new Error("the typed price was lost");
 });
@@ -731,6 +745,8 @@ await step("vague-draft-still-reads-right", async () => {
   await page.fill("#ai-text", "un estimado VAGO TEST");
   await tap(/Armar estimado/);
   await see("¿Qué trabajo es?");
+  await tap(/Saltar/);
+  if (await page.getByTestId("ai-question").count()) throw new Error("Skip left the question");
   if (await page.inputValue("#title")) throw new Error("placeholder title kept");
   await page.locator('[id^="d-"]').first().fill("Pintura interior (por pie²)");
   await page.locator('[id^="c-"]').first().fill("Interior painting (per sq ft)");

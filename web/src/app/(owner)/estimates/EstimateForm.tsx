@@ -224,6 +224,9 @@ export function EstimateForm({
     if (replaces(title, last.title)) setTitle(d.title);
     if (replaces(message, last.message)) setMessage(d.message);
     drafted.current = { title: d.title, message: d.message };
+    // The lines still waiting for a price, without the ones the owner already typed one for.
+    const typedFor = new Set(latest.current.rows.filter((r) => r.fromDraft && r.price.trim()).map((r) => r.description.trim()));
+    return d.rows.filter((r) => !r.price && !typedFor.has(r.description.trim())).map((r) => r.description);
   };
 
   // English customers: lines written only in Spanish, or a message to put in English.
@@ -418,7 +421,7 @@ export function EstimateForm({
         <>
           <Conversation t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} onUse={takeConversation}
             store={draftId ? conversationKey(businessId, draftId) : undefined} keep onChange={setTalked} />
-          <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} onResult={applyDraft} seed={seed}
+          <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} trades={trades} onResult={applyDraft} seed={seed}
             start={k?.said} onChange={setSaid} onBusy={setVoiceBusy} />
         </>
       )}
