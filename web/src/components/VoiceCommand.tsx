@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
-import { canSpeak, micAllowed, playOutLoud, speakOnDevice, unlockVoice } from "@/lib/device-voice";
+import { speakAloud, unlockAloud } from "@/lib/aloud";
+import { canSpeak, micAllowed, playOutLoud } from "@/lib/device-voice";
 import { useDictation } from "./useDictation";
 
 /** What the app understood: said out loud and shown, one sentence each. */
@@ -44,7 +45,7 @@ export function VoiceCommand({ t, lang, serverVoice, title, help, onWords, onUnd
 
   const sayAll = (sentences: string[]) => {
     hush();
-    if (!canSpeak()) return;
+    if (!serverVoice && !canSpeak()) return;
     playOutLoud();
     let n = 0;
     const next = () => {
@@ -54,7 +55,8 @@ export function VoiceCommand({ t, lang, serverVoice, title, help, onWords, onUnd
         micAllowed();
         return;
       }
-      cut.current = speakOnDevice(sentences[n++], lang, next);
+      const s = sentences[n++];
+      cut.current = speakAloud(s, lang, serverVoice, next);
     };
     next();
   };
@@ -84,7 +86,7 @@ export function VoiceCommand({ t, lang, serverVoice, title, help, onWords, onUnd
       setAnswer(null);
       setHeard("");
       // iPhones only talk by themselves after they've talked once from a tap.
-      unlockVoice();
+      unlockAloud(serverVoice);
     }
     toggle();
   };
@@ -119,8 +121,11 @@ export function VoiceCommand({ t, lang, serverVoice, title, help, onWords, onUnd
           {answer.said.map((s, i) => <p key={i}>{s}</p>)}
           {heard && <p className="text-xs font-normal text-gray-500">“{heard}”</p>}
           <div className="flex gap-2 pt-1">
-            {canSpeak() && (
-              <button type="button" onClick={() => sayAll(answer.said)} className="min-h-11 rounded-xl border border-brand/40 bg-white px-3 text-sm font-bold text-brand-dark">
+            {(serverVoice || canSpeak()) && (
+              <button type="button" onClick={() => {
+                unlockAloud(serverVoice);
+                sayAll(answer.said);
+              }} className="min-h-11 rounded-xl border border-brand/40 bg-white px-3 text-sm font-bold text-brand-dark">
                 🔁 {t.convSayAgain}
               </button>
             )}
