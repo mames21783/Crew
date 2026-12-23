@@ -31,6 +31,9 @@ function reply(body) {
     return { name: again ? "" : "Marta Voz TEST", phone: again ? "9145550177" : "9145550166", address: again ? "" : "12 Main", email: "", language: again ? "" : "es", source: again ? "" : "facebook", notes: "" };
   }
   if (system.includes("You change an estimate the way its owner asks")) {
+    // Answering what the app just asked for: only that line's price.
+    const asked = String(body.messages[0].content).match(/The app just asked for: the price of line (\d+)/);
+    if (asked) return { lines: [{ action: "update", line: Number(asked[1]), own_item: null, kind: null, es: null, en: null, quantity: null, unit_price_dollars: 450 }], title: null, discount: null, tax_percent: null, unclear: "" };
     const none = { own_item: null, kind: null, es: null, en: null, quantity: null, unit_price_dollars: null };
     return {
       lines: [
@@ -99,20 +102,35 @@ function reply(body) {
       message: "Thank you for considering us for your project. We'll send you a detailed estimate as soon as we confirm the job details.",
     };
   }
+  // A big job with sizes missing: a fence with a gate but no length, the house exterior and the deck.
+  // Once the answer is in, the fence has its length.
+  if (JSON.stringify(body.messages ?? "").includes("SIN MEDIDAS TEST")) {
+    const answered = JSON.stringify(body.messages).includes("Already asked");
+    const calc = (pack, es, en, values, missing = "") => ({ pack, es, en, missing, labor_only: false, extras_only: false, values: Object.entries(values).map(([field, value]) => ({ field, value })) });
+    return {
+      title: "Trabajo grande TEST", custom_items: [], assumptions: [], question: "", message: "",
+      calculators: [
+        calc("painting", "Pintar el garaje", "Paint the garage", { wall_sqft: "500" }),
+        calc("painting", "Pintar la casa por fuera", "Paint the house exterior", {}, "el tamaño de la casa por fuera"),
+        calc("fencing", "Poner cerca de aluminio", "Install aluminum fence", { material: "aluminum", gates: "1", ...(answered ? { linear_feet: "100" } : {}) }, answered ? "" : "el largo de la cerca"),
+      ],
+      extra_lines: [{ kind: "labor", es: "Pintar escaleras y deck", en: "Paint stairs and deck", quantity: 1, per: "sq_ft", missing: "el tamaño de las escaleras y el deck", unit_price_dollars: null }],
+    };
+  }
   // A size with no price, for the "one price for the whole line" check.
   if (JSON.stringify(body.messages ?? "").includes("MOLDURAS TEST")) {
     return {
       title: "Molduras TEST", calculators: [], custom_items: [], assumptions: [], question: "¿Cuántos cuartos?", message: "",
       extra_lines: [
-        { kind: "labor", es: "Pintar molduras", en: "Paint trim", quantity: 80, per: "linear_ft", unit_price_dollars: null },
-        { kind: "labor", es: "Pintar techo", en: "Paint ceiling", quantity: 200, per: "sq_ft", unit_price_dollars: 2 },
+        { kind: "labor", es: "Pintar molduras", en: "Paint trim", quantity: 80, per: "linear_ft", missing: "", unit_price_dollars: null },
+        { kind: "labor", es: "Pintar techo", en: "Paint ceiling", quantity: 200, per: "sq_ft", missing: "", unit_price_dollars: 2 },
       ],
     };
   }
   return {
     title: "Interior painting, 2 bedrooms",
-    calculators: [{ pack: "painting", values: [{ field: "length", value: "12" }, { field: "width", value: "14" }, { field: "rooms", value: "2" }], labor_only: false }],
-    extra_lines: [{ kind: "labor", es: "Mover muebles", en: "Move furniture", quantity: 1, per: "job", unit_price_dollars: 150 }],
+    calculators: [{ pack: "painting", values: [{ field: "length", value: "12" }, { field: "width", value: "14" }, { field: "rooms", value: "2" }], labor_only: false, es: "Pintar cuartos", en: "Paint bedrooms", missing: "", extras_only: false }],
+    extra_lines: [{ kind: "labor", es: "Mover muebles", en: "Move furniture", quantity: 1, per: "job", missing: "", unit_price_dollars: 150 }],
     // The owner's own items, when the app listed any: use the first one.
     custom_items: [...JSON.stringify(body.messages ?? "").matchAll(/id \\"(\w+)\\"/g)].slice(0, 1).map((m) => ({ id: m[1], quantity: 2 })),
     assumptions: ["Dos manos de pintura."], question: "",

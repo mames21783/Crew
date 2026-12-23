@@ -106,6 +106,8 @@ Prices:
 - Never invent a price. For a new line without a price, use null.
 - If they ask for a new total for the whole estimate, use a discount in dollars to reach it when it's lower (before tax); when it's higher, ask in unclear which line should go up.
 
+When the message says what the app just asked for, the owner is answering that: a bare number or a few words go there (a number asked as a price is the line's price, following the rules above). Put it on another line only when they clearly name one. They may answer several missing things at once.
+
 Do nothing they didn't ask for.`;
 
 export type EstimateNow = {
@@ -115,22 +117,27 @@ export type EstimateNow = {
   tax_percent: string;
 };
 
-/** The owner says what to change; the screen applies it, says it back and can undo it. */
-export async function hearEstimateChange(text: string, estimate: EstimateNow): Promise<{ ok: true; change: EstimateChange } | { ok: false; problem: Problem }> {
+/**
+ * The owner says what to change; the screen applies it, says it back and can undo it.
+ * `asked` is what the estimate is missing, the one the app just asked for first.
+ */
+export async function hearEstimateChange(text: string, estimate: EstimateNow, asked?: string[]): Promise<{ ok: true; change: EstimateChange } | { ok: false; problem: Problem }> {
   const { business, role } = await requireBusiness();
   if (role !== "owner" && role !== "office") return { ok: false, problem: "notAllowed" };
   const words = String(text ?? "").trim().slice(0, 2000);
-  if (words.length < 3) return { ok: false, problem: "tooShort" };
+  // "5" is a whole answer when the app asked for a price.
+  if (words.length < (asked?.length ? 1 : 3)) return { ok: false, problem: "tooShort" };
   const appLang = await getLang();
   const clip = (s: unknown, max: number) => String(s ?? "").slice(0, max);
   const lines = (Array.isArray(estimate?.lines) ? estimate.lines : []).slice(0, 100).map((l, i) => ({
     line: i + 1, description: clip(l?.description, 500), customer_text: clip(l?.customer, 500), kind: clip(l?.kind, 10), quantity: clip(l?.quantity, 20), unit_price_dollars: clip(l?.price, 20),
   }));
+  const wants = (Array.isArray(asked) ? asked : []).slice(0, 30).map((a) => clip(a, 60));
   const res = await ask(ChangeSchema, CHANGE_SYSTEM, `Owner's app language: ${appLang === "en" ? "English" : "Spanish"}.
 ${business.custom_items.length ? `\nThe owner's own items:\n${customCatalog(business.custom_items)}\n` : ""}
 The estimate now:
 ${JSON.stringify({ title: clip(estimate?.title, 160), lines, discount: clip(estimate?.discount, 40), tax_percent: clip(estimate?.tax_percent, 20) })}
-
+${wants.length ? `\nThe app just asked for: ${wants[0]}.${wants.length > 1 ? ` Also missing: ${wants.slice(1).join("; ")}.` : ""}\n` : ""}
 The owner said:
 <speech>
 ${words}

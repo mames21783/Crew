@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
-import type { Dict } from "@/lib/dictionary";
+import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
-import { EXPENSE_CATEGORIES } from "@/lib/profit";
+import { dollarsToCents, EXPENSE_CATEGORIES } from "@/lib/profit";
+import { CheckedForm } from "@/components/CheckedForm";
 import { KeptSelect } from "@/components/KeptSelect";
 
 type Scan = (formData: FormData) => Promise<{ ok: false } | { ok: true; path: string; vendor: string; amountDollars: string; date: string; category: string; read: boolean }>;
@@ -35,8 +36,11 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 /** Snap a receipt (Cuadrix reads it), check the numbers, save it on the job. */
-export function ExpenseForm({ t, scan, save, jobs, jobId, today, cancelHref }: {
+export function ExpenseForm({ t, lang, serverVoice, scan, save, jobs, jobId, today, cancelHref }: {
   t: Dict;
+  lang: Lang;
+  /** Left out for the crew, whose accounts have no voice. */
+  serverVoice?: boolean;
   scan: Scan;
   save: Save;
   jobs?: { id: string; title: string }[];
@@ -74,7 +78,9 @@ export function ExpenseForm({ t, scan, save, jobs, jobId, today, cancelHref }: {
   };
 
   return (
-    <form action={formAction} className="space-y-4 px-4" key={`${fields.receipt_path}-${scanNote}`}>
+    <CheckedForm action={formAction} className="space-y-4 px-4" key={`${fields.receipt_path}-${scanNote}`}
+      t={t} lang={lang} serverVoice={serverVoice} errors={state.fieldErrors} pending={saving}
+      check={(f): Record<string, string> => (dollarsToCents((f.elements.namedItem("amount") as HTMLInputElement).value) ? {} : { amount: t.expenseNeedAmount })}>
       <input type="hidden" name="receipt_path" value={fields.receipt_path} />
       {jobId && <input type="hidden" name="job_id" value={jobId} />}
       <div className="card space-y-2 text-center">
@@ -133,6 +139,6 @@ export function ExpenseForm({ t, scan, save, jobs, jobId, today, cancelHref }: {
         <a href={cancelHref} className="btn-secondary">{t.cancel}</a>
         <button className="btn-primary" disabled={saving || reading}>{saving ? t.saving : t.save}</button>
       </div>
-    </form>
+    </CheckedForm>
   );
 }

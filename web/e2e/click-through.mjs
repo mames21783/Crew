@@ -42,7 +42,7 @@ async function admin(pathname, { method = "GET", body, rest = false } = {}) {
 
 // A fake microphone (it beeps), for the customer translator.
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
-const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
+const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: Number(process.env.SHOT_SCALE) || 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
 // `page` is the phone. The laptop steps swap in a laptop-size page for a while.
 let page = await ctx.newPage();
 let problems = [];
@@ -64,21 +64,26 @@ page.on("console", (m) => {
 page.on("response", (r) => { if (r.status() >= 500) problems.push(`HTTP ${r.status()} ${r.url()}`); });
 }
 
-async function shot(name) {
+/** `screen`: only what the owner sees at that moment, not the whole page. */
+async function shot(name, screen = false) {
   shotNo += 1;
   const file = path.join(OUT, `${String(shotNo).padStart(2, "0")}-${name}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  await page.screenshot({ path: file, fullPage: !screen });
   return file;
 }
 
+/** E2E_ONLY="sign-in|onboarding|add-customer|my-step" runs just the steps whose name matches. */
+const ONLY = process.env.E2E_ONLY ? new RegExp(process.env.E2E_ONLY) : null;
+
 async function step(name, fn) {
+  if (ONLY && !ONLY.test(name)) return;
   problems = [];
   let error = null;
   try { await fn(); } catch (e) { error = e.message.split("\n").slice(0, process.env.E2E_VERBOSE ? 12 : 1).join("\n      "); }
   await page.waitForTimeout(300);
   const body = await page.innerText("body").catch(() => "");
   if (expectNotFound) { expectNotFound = false; problems = problems.filter((p) => !p.includes("404")); }
-  else if (/Application error|Internal Server Error|This page could not be found|Something went wrong|Algo salió mal/i.test(body)) problems.push("error page shown");
+  else if (/Application error|Internal Server Error|This page could not be found|Something went wrong|Algo salió mal/i.test(body) || await page.getByTestId("not-found").count()) problems.push("error page shown");
   // Nothing may stick out past the side of the phone: iPhones then shrink the page and leave a strip.
   const wide = await page.evaluate(() => {
     const w = document.documentElement.clientWidth;
@@ -256,9 +261,9 @@ await step("broken-customer-link-shows-not-found", async () => {
   expectNotFound = true;
   // Owner screens stream (loading.tsx), so the response may already be 200
   // when "not found" is known. Then the not-found page is shown inside the app.
-  if (res.status() === 404) return;
-  await page.waitForLoadState("networkidle");
-  if (!/could not be found/i.test(await page.locator("body").innerText())) throw new Error(`expected not-found page, got ${res.status()}`);
+  if (![200, 404].includes(res.status())) throw new Error(`expected the not-found page, got ${res.status()}`);
+  await see("No encontramos esto en esta cuenta");
+  await page.getByRole("link", { name: "Ir al inicio" }).waitFor();
 });
 
 await step("customers-list-and-search", async () => {
@@ -654,6 +659,26 @@ await step("line-price-units", async () => {
   if ((await box("p", 0).inputValue()) !== "250") throw new Error("the typed price was lost");
 });
 
+// Work with no size is never priced as if it had one, and every missing size is asked for once.
+await step("big-job-missing-sizes", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  await page.fill("#ai-text", "SIN MEDIDAS TEST garaje 500 pies, la casa, el deck y una cerca con puerta");
+  await tap(/Armar estimado/);
+  await see("Solo me falta: el tamaño de la casa por fuera, el largo de la cerca y el tamaño de las escaleras y el deck.");
+  const lines = () => page.locator('[id^="d-"]').evaluateAll((els) => els.map((e) => e.value));
+  const before = await lines();
+  for (const l of ["Pintar la casa por fuera", "Poner cerca de aluminio", "Pintar escaleras y deck"]) if (!before.includes(l)) throw new Error(`lost: ${l}`);
+  if (before.some((l) => /concreto|poste/i.test(l)) || /0 pane/.test(await page.innerText("body"))) throw new Error("priced a fence with no length");
+  await shot("big-job-missing-sizes");
+  const ask = page.getByTestId("ai-question");
+  await ask.getByRole("button", { name: /Contestar/ }).click();
+  await page.waitForTimeout(1200);
+  await ask.getByRole("button", { name: /Listo, ya lo dije/ }).click();
+  await ask.waitFor({ state: "detached", timeout: 15000 });
+  await see("Cerca: ");
+  if (!(await lines()).some((l) => /poste/i.test(l))) throw new Error("the fence wasn't priced after its length");
+});
+
 await step("manual-estimate", async () => {
   // The customer is picked by hand, not opened from their page.
   await go("/estimates/new");
@@ -736,6 +761,114 @@ await step("change-estimate-by-voice", async () => {
   const [after] = await admin(`estimates?select=total_cents&id=eq.${id}`, { rest: true });
   if (after.total_cents !== 90000) throw new Error(`total ${after.total_cents}`);
   await admin(`estimates?id=eq.${id}`, { method: "DELETE", rest: true });
+});
+
+/** The box is the one highlighted, and it can really be seen: not behind the top bar, the tabs or the card. */
+const takenTo = async (id) => {
+  await page.locator(`[id="${id}"][data-missing="now"]`).waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${id} isn't highlighted`); });
+  // Once the page has stopped moving.
+  await page.evaluate(() => new Promise((done) => {
+    let y = -1, still = 0;
+    const look = () => {
+      still = window.scrollY === y ? still + 1 : 0;
+      y = window.scrollY;
+      if (still >= 4) done(); else setTimeout(look, 60);
+    };
+    look();
+  }));
+  await page.waitForFunction((i) => {
+    const b = document.getElementById(i);
+    const r = b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }, id, { timeout: 5000 }).catch(() => { throw new Error(`${id} is highlighted but can't be seen`); });
+};
+
+// Michael, Dec 22: a long estimate said only "This is required" and he had to look for what.
+await step("save-goes-to-what-is-missing", async () => {
+  await go("/estimates/new");
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  const guide = page.getByTestId("missing-guide");
+  const d = page.locator('[id^="d-"]');
+  const p = page.locator('input[id^="p-"]');
+  for (let n = 0; n < 9; n++) {
+    if (n) await tap(/Agregar otra línea/);
+    await d.nth(n).fill(`Trabajo ${n + 1} TEST`);
+    if (![2, 6].includes(n)) await p.nth(n).fill("100");
+  }
+  const third = await p.nth(2).getAttribute("id");
+  const seventh = await p.nth(6).getAttribute("id");
+  await page.fill("#notes", "x");
+  await page.locator('button:text-is("Guardar")').last().click();
+  // In English too.
+  await page.getByRole("button", { name: "EN", exact: true }).first().click();
+  await see("Add another line");
+  await page.locator('button:text-is("Save")').last().click();
+  await guide.getByText("Choose the customer").waitFor();
+  await takenTo("customer_id");
+  await shot("missing-customer-english", true);
+  await page.getByRole("button", { name: "ES", exact: true }).first().click();
+  await see("Agregar otra línea");
+  await page.locator('button:text-is("Guardar")').last().click();
+  // Three things: the customer first, then on to each price by itself.
+  await guide.getByText("Quedan 3 cosas").waitFor();
+  await guide.getByText("Falta escoger el cliente").waitFor();
+  await said(page, "Falta escoger el cliente");
+  await takenTo("customer_id");
+  await shot("missing-customer", true);
+  await page.selectOption("#customer_id", customerB);
+  await guide.getByText("Falta el precio de «Trabajo 3 TEST»").waitFor();
+  await takenTo(third);
+  await shot("missing-price", true);
+  // Said out loud: goes on that line only, is said back, and the next one comes.
+  await sayIt(guide);
+  await said(page, "Trabajo 3 TEST: precio 450 dólares");
+  await said(page, "Falta el precio de «Trabajo 7 TEST»");
+  if ((await p.nth(2).inputValue()) !== "450.00" || (await p.nth(6).inputValue()) !== "") throw new Error("the price went to the wrong line");
+  await takenTo(seventh);
+  // Typed: leaving the box is enough, and Save is right there.
+  await p.nth(6).fill("80");
+  await p.nth(6).blur();
+  await guide.getByText("Ya está todo").waitFor();
+  await shot("missing-all-set", true);
+  if (await page.locator("[data-missing]").count()) throw new Error("something is still highlighted");
+  await guide.getByRole("button", { name: "Guardar" }).click();
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await admin(`estimates?id=eq.${page.url().split("/").pop()}`, { method: "DELETE", rest: true });
+});
+
+await step("other-forms-name-what-is-missing", async () => {
+  const guide = page.getByTestId("missing-guide");
+  const save = () => page.locator('button:text-is("Guardar")').last().click();
+  await go("/customers/new");
+  await page.fill("#email", "no-es-correo");
+  await save();
+  await guide.getByText("Falta esto: Nombre").waitFor();
+  await takenTo("name");
+  await shot("missing-customer-name", true);
+  await page.fill("#name", "Borrar TEST");
+  await page.locator("#name").blur();
+  await guide.getByText(/Revisa esto: /).waitFor();
+  await takenTo("email");
+  await page.fill("#email", "ok@cuadrix-test.local");
+  await page.locator("#email").blur();
+  await guide.getByText("Ya está todo").waitFor();
+  // A job, with its name said out loud.
+  await go("/schedule/new");
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  await page.fill("#day", "");
+  await save();
+  await guide.getByText("Quedan 2 cosas").waitFor();
+  await takenTo("title");
+  await sayIt(guide);
+  await takenTo("day");
+  if (!(await page.inputValue("#title"))) throw new Error("the words aren't in the box");
+  await shot("missing-job-day", true);
+  // An agreement with a blank left in it.
+  await go(`/documents/new?kind=agreement&customer=${customerB}`);
+  await page.fill("#body", "Total: [total]");
+  await page.locator("form button.btn-primary").last().click();
+  await guide.getByText(/corchetes/).waitFor();
+  await takenTo("body");
 });
 
 // Too few details for the voice draft, then the owner types the lines: the customer must still get
@@ -1072,6 +1205,8 @@ if (MOCK_TWILIO) {
     if (theirs.To !== "+19145550111") throw new Error(`rang ${theirs.To}, not the customer`);
     const owner = await relaySide(ownerXml, own.sid);
     owner.talk("bueno bueno"); // still ringing: must not reach the customer
+    // It rings for a moment, as in real life: picking up within milliseconds of the words is a race, not a bug.
+    await page.waitForTimeout(1500);
     // 3. The customer hears the notice first, in their language.
     const customerXml = await voice(theirs.Url, { CallSid: theirs.sid, CallStatus: "in-progress" });
     if (!/calling through Quadreeks.*not recorded.*hang up/.test(attr(customerXml, "welcomeGreeting") ?? "") || attr(customerXml, "language") !== "en-US") throw new Error(customerXml);
@@ -2775,6 +2910,69 @@ await step("demo-back-to-owner", async () => {
   await see("Miguel");
   if ((await page.innerText("body")).includes("Demo:")) throw new Error("still in the demo");
 });
+await step("message-link-opened-in-the-demo", async () => {
+  await go("/demo");
+  await page.waitForURL(/\/home/);
+  // Like the "new message" link in WhatsApp: it's about the owner's real customer, not the demo.
+  await go(`/messages/${customerA}`);
+  await see("Aquí estás en la demo");
+  if ((await page.innerText("body")).includes("Testcustomer")) throw new Error("the demo shows the real customer's name");
+  await shot("link-opened-in-demo");
+  await tap(/Ir a mi cuenta y abrirlo/);
+  await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+  await see("Jane Testcustomer");
+  if ((await page.innerText("body")).includes("Demo:")) throw new Error("still in the demo");
+});
+await step("report-link-opened-in-the-demo", async () => {
+  await go("/demo");
+  await page.waitForURL(/\/home/);
+  await go("/report?link=1");
+  await see("Aquí estás en la demo");
+  await tap(/Ir a mi cuenta y abrirlo/);
+  await page.waitForURL(/\/report$/);
+  await see("Rivera Painting TEST");
+});
+/** Runs with a new phone that isn't signed in. */
+async function onNewPhone(fn) {
+  const other = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US" });
+  const phone = page;
+  page = await other.newPage();
+  try { await fn(); } finally { await other.close(); page = phone; }
+}
+/** Signs in with the emailed code on the sign-in page that is open. */
+async function typeCode(email) {
+  const made = await admin("generate_link", { method: "POST", body: { type: "magiclink", email } });
+  await typeEmail(email);
+  await tap(/Ya tengo un código/);
+  await page.getByLabel("Código").fill(made.email_otp ?? made.properties?.email_otp);
+  await page.getByRole("button", { name: /^Entrar$/ }).click();
+}
+await step("message-link-opens-after-signing-in-with-a-code", () => onNewPhone(async () => {
+  await go(`/messages/${customerA}`);
+  await page.waitForURL(/\/login\?next=/);
+  await see("Entra y te llevamos directo");
+  await shot("link-opened-signed-out");
+  await typeCode(EMAIL);
+  await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+  await see("Jane Testcustomer");
+}));
+await step("message-link-opens-after-signing-in-with-the-emailed-link", () => onNewPhone(async () => {
+  await go(`/messages/${customerA}`);
+  await page.waitForURL(/\/login\?next=/);
+  await fakeOtp(200, {});
+  await typeEmail(EMAIL);
+  await tap(/Enviar código/);
+  await page.getByLabel("Código").waitFor();
+  await page.unroute(OTP);
+  await go(`/auth/callback?token_hash=${await signInToken(EMAIL)}&type=magiclink`);
+  await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+  await see("Jane Testcustomer");
+}));
+await step("sign-in-never-leaves-this-site", () => onNewPhone(async () => {
+  await go("/login?next=//example.com/x");
+  await typeCode(EMAIL);
+  await page.waitForURL(`${BASE}/home`);
+}));
 await step("signed-in-on-a-second-phone", async () => {
   const other = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "es-US" });
   secondPhone = await other.newPage();
@@ -2857,6 +3055,18 @@ if (PHONE_LOGIN) {
     await page.waitForURL(/\/login/);
     await page.evaluate(() => localStorage.clear());
   });
+  await step("message-link-opened-in-another-owners-account", async () => onNewPhone(async () => {
+    await go(`/auth/callback?token_hash=${await signInToken(`wa-${run}@cuadrix-test.local`)}&type=magiclink`);
+    await go(`/messages/${customerA}`);
+    await see("No encontramos esto en esta cuenta");
+    if ((await page.innerText("body")).includes("Testcustomer")) throw new Error("another owner sees the customer's name");
+    await shot("link-opened-in-another-account");
+    await tap(/Entrar con otra cuenta/);
+    await page.waitForURL(/\/login\?next=/);
+    await typeCode(EMAIL);
+    await page.waitForURL(new RegExp(`/messages/${customerA}$`));
+    await see("Jane Testcustomer");
+  }));
 }
 
 // ---------- Cuadrix HQ and admin mode (run-local.sh makes FOUNDER_EMAIL the founder) ----------
@@ -2911,6 +3121,15 @@ if (FOUNDER_EMAIL) {
     await go("/report");
     await see("is private");
   });
+  await step("admin-mode-own-link-leaves-admin-mode", async () => {
+    await go(`/messages/${businessId}`);
+    await page.getByTestId("not-found").getByRole("button").waitFor();
+    await go(`/founder/owners/${businessId}?link=1`);
+    await page.getByTestId("not-found").getByRole("button").click();
+    await page.waitForURL(new RegExp(`/founder/owners/${businessId}$`));
+    await tap(/Open their app/);
+    await page.waitForURL(/\/home/);
+  });
   await step("admin-mode-exit", async () => {
     await link(/^Exit$/);
     await page.waitForURL(/\/founder\/owners\//);
@@ -2930,7 +3149,7 @@ if (FOUNDER_EMAIL) {
     if (MOCK_TWILIO) {
       // The owner gets their signed copy on WhatsApp right away.
       const last = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).at(-1);
-      if (last?.To !== "whatsapp:+19145550100" || !JSON.parse(last.ContentVariables ?? "{}")["2"]?.endsWith("/agreement")) {
+      if (last?.To !== "whatsapp:+19145550100" || !JSON.parse(last.ContentVariables ?? "{}")["2"]?.endsWith("/agreement?link=1")) {
         throw new Error(`owner not sent their signed copy: ${JSON.stringify(last)}`);
       }
       await see("Signed copy sent to the owner on WhatsApp");

@@ -1,5 +1,6 @@
 "use server";
 
+import { OWNER_LINK } from "@/lib/next-path";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getViewer } from "@/lib/data";
@@ -48,7 +49,7 @@ export async function countersignAgreement(form: FormData) {
       const firstName = templateValue(String(data.owner_sign_name ?? "").split(" ")[0], biz?.name ?? "-");
       const sent = await sendWhatsApp(to, {
         template: "agreement_signed", lang: data.language === "en" ? "en" : "es",
-        values: { "1": firstName, "2": `${await siteOrigin()}/agreement` },
+        values: { "1": firstName, "2": `${await siteOrigin()}/agreement?${OWNER_LINK}` },
       });
       wa = sent.ok ? "sent" : sent.problem;
       if (sent.ok) await logUsage(data.business_id, "whatsapp", 1, whatsappCostMicros(true));

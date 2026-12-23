@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fill, type Dict } from "@/lib/dictionary";
 import type { LoginMethod } from "@/lib/env";
 import { formatPhone, normalizePhone } from "@/lib/phone";
+import { NEXT_COOKIE } from "@/lib/next-path";
 import { useRobotCheck } from "./useRobotCheck";
 
 type Step = "contact" | "code";
@@ -65,7 +66,12 @@ function explain(t: Dict, error: AuthError) {
   return error.message ? `${t.loginError} (${error.message})` : t.loginError;
 }
 
-export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
+/** Keep (or forget) the screen to open for someone who signs in with the link in the email. */
+function keepNext(next: string | null) {
+  document.cookie = `${NEXT_COOKIE}=${next ? encodeURIComponent(next) : ""}; path=/; max-age=${next ? 3600 : 0}; samesite=lax`;
+}
+
+export function LoginForm({ t, methods, next }: { t: Dict; methods: LoginMethod[]; next: string | null }) {
   const router = useRouter();
   // Start on the way this phone used last time (null on the server, so the page matches it).
   const saved = useSyncExternalStore(noSubscribe, savedMethod, () => null);
@@ -156,6 +162,7 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
     // again (it would refuse), just send the person to the code box.
     const prev = lastSentTo(target);
     if (prev && Date.now() - prev < WAIT_SECONDS * 1000) return openCodeBox(target, prev);
+    keepNext(next);
     setBusy(true);
     const captchaToken = await getToken();
     const { error } =
@@ -203,7 +210,8 @@ export function LoginForm({ t, methods }: { t: Dict; methods: LoginMethod[] }) {
       setBusy(false);
       return setError(t.codeError);
     }
-    router.replace("/home");
+    keepNext(null);
+    router.replace(next ?? "/home");
     router.refresh();
   }
 

@@ -1,11 +1,12 @@
-import type { Dict } from "@/lib/dictionary";
+import { CheckedForm } from "@/components/CheckedForm";
+import type { Dict, Lang } from "@/lib/dictionary";
 import { PAPER_KINDS, type Paper } from "@/lib/papers";
 import { savePaper } from "./actions";
 
 /** Add or change one paper: what it is, its number, when it expires. */
-export function PaperForm({ paper, t }: { paper: Partial<Paper>; t: Dict }) {
+export function PaperForm({ paper, t, lang, serverVoice }: { paper: Partial<Paper>; t: Dict; lang: Lang; serverVoice: boolean }) {
   return (
-    <form action={savePaper} className="card space-y-3" data-testid="paper-form">
+    <CheckedForm action={savePaper} className="card space-y-3" data-testid="paper-form" t={t} lang={lang} serverVoice={serverVoice}>
       {paper.id && <input type="hidden" name="$id" value={paper.id} />}
       <div>
         <label htmlFor="kind" className="field-label">{t.paperKind}</label>
@@ -31,6 +32,6 @@ export function PaperForm({ paper, t }: { paper: Partial<Paper>; t: Dict }) {
         <textarea id="notes" name="notes" rows={2} className="field-input" defaultValue={paper.notes ?? ""} maxLength={1000} />
       </div>
       <button className="btn-primary w-full">{t.save}</button>
-    </form>
+    </CheckedForm>
   );
 }

@@ -8,6 +8,7 @@ Run it before merging any change to the app:
 cd web
 npm ci
 bash e2e/run-local.sh        # private local database in Docker (default)
+E2E_ONLY="sign-in|onboarding|add-customer|my-step" bash e2e/run-local.sh   # just those steps, to redo one that failed
 bash e2e/run-local.sh test   # the cuadrix-test Supabase project (TEST_SUPABASE_* env vars)
 ```
 
