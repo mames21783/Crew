@@ -17,11 +17,19 @@ export function spokenMoney(cents: number, lang: Lang): string {
 }
 
 /**
+ * The name Cuadrix the way it's said: "quad-reeks". English voices read the real spelling
+ * as "quad-ricks" or worse, so they get it spelled by sound. Spanish voices read it right.
+ */
+export function sayName(text: string, lang: Lang): string {
+  return lang === "en" ? text.replace(/\bcuadrix\b/gi, "Quadreeks") : text;
+}
+
+/**
  * Free text (a translation, a line on an estimate) ready to be spoken. A Mexican
  * voice may read "$1,200" as pesos, so prices are written out as dollars.
  */
 export function speakable(text: string, lang: Lang): string {
-  return text
+  return sayName(text, lang)
     .replace(/\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?(?![\d,.]*\d)/g, (_, whole: string, cents?: string) =>
       spokenMoney(Number(whole.replace(/,/g, "")) * 100 + Number(cents ?? 0), lang))
     // Emoji and bullets are read by name ("bullet", "house with garden").

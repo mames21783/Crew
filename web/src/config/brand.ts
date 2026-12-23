@@ -19,6 +19,10 @@ export const brand = {
   // Leave empty to show only the email. Michael's cell for the pilot (Dec 20 2026);
   // swap for a Cuadrix business line later.
   contactPhone: "(914) 469-1769",
+  // Call and WhatsApp buttons with that number in Help. Off (Michael, Dec 22 2026): owners
+  // ask for a call back instead. Turn it on when there is a person for support, and put
+  // the support line above.
+  supportPhoneLine: false as boolean,
   // Michael's Google Calendar booking page, opened from cuadrix.app/cita.
   // While empty, that page offers WhatsApp instead, so the link always works.
   bookingUrl: "",

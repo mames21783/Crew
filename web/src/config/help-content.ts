@@ -254,6 +254,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
   },
   {
+    title: "Talking to a person at Cuadrix",
+    facts: [
+      "There is no phone line to call right now. In {helpButton}, {callbackMenu} sends what the owner needs, the number to call and a good time of day, and a person calls them back. Never say when.",
+      "Answers from the team also show in {helpTitle}, under {problemListTitle}.",
+    ],
+  },
+  {
     title: "When a screen looks stuck",
     facts: [
       "Check the internet connection, then close Cuadrix completely and open it again.",

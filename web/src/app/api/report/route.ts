@@ -5,14 +5,11 @@ import { adminClient } from "@/lib/supabase/admin";
 import { getMembership } from "@/lib/data";
 import { isDemoEmail } from "@/lib/demo";
 import { siteOrigin } from "@/lib/origin";
-import { sendWhatsApp } from "@/lib/whatsapp";
-import { templateValue } from "@/lib/whatsapp-rules";
-import { founderWhatsapp } from "@/lib/health";
-import { sendEmail } from "@/lib/email";
+import { callbackText, readCallback } from "@/lib/callback-rules";
+import { alertHelp } from "@/lib/help-alert";
 import { summarizeHelp } from "@/lib/help-summary";
 import { tellClaude } from "@/lib/claude-line";
 import { isTalkId, talkText, type HelpTurn } from "@/lib/help-rules";
-import { brand } from "@/config/brand";
 import {
   DEMO_PROBLEM_DAILY_LIMIT, MAX_PROBLEM_IMAGE_BYTES, PROBLEM_DAILY_LIMIT,
   describeDevice, field, helpEmail, helpKind, imageExtension, safePath, whoReported,
@@ -114,8 +111,14 @@ export async function POST(request: NextRequest) {
     return fail("other", 500);
   }
 
+  // "Call me back". Apart from the request, so it's never lost to a number that couldn't be saved.
+  const callback = readCallback(form.get("callPhone"), form.get("callTime"));
+  if (callback) {
+    const { error: callError } = await db.from("problem_reports").update({ callback_phone: callback.phone, callback_time: callback.time }).eq("id", id);
+    if (callError) console.error("callback not saved", callError.message);
+  }
+
   const origin = await siteOrigin();
-  const to = founderWhatsapp;
   const picked = helpKind(form.get("kind"));
   const talkId = form.get("talk");
   after(async () => {
@@ -145,34 +148,24 @@ export async function POST(request: NextRequest) {
     // Tell Michael. Not for demo visitors or Michael himself in support mode.
     if (demo || role === "support") return;
     const link = `${origin}/founder/problems`;
-    const email = sendEmail({
-      to: brand.contactEmail, fromName: "Help",
-      ...helpEmail({
-        id, summary, kind, note, who: whoReported(reporter, row.business_name), role, page: row.page_path, pageTitle: row.page_title,
-        device: row.device, userAgent, appLang: row.app_lang, localTime: row.local_time, errors: row.errors, hasPicture: Boolean(screenshotPath || photoPath), link, helperTalk,
+    const hasPicture = Boolean(screenshotPath || photoPath);
+    const call = callback ? callbackText(callback.phone, callback.time) : "";
+    const who = whoReported(reporter, row.business_name);
+    const [whatsappSent] = await Promise.all([
+      alertHelp({
+        origin, who, page: row.page_path,
+        text: `${call ? `Call back ${call}. ` : ""}${summary || note || (screenshotPath ? "(screenshot only)" : "(no note)")}`,
+        email: helpEmail({
+          id, summary, kind, note, who, role, page: row.page_path, pageTitle: row.page_title, device: row.device, userAgent,
+          appLang: row.app_lang, localTime: row.local_time, errors: row.errors, hasPicture, link, helperTalk, call,
+        }),
       }),
-    });
-    const line = tellClaude({
-      id, words: note, summary, kind, talk: helperTalk, reason: turns.at(-1)?.reason || (turns.length ? "asked_for_person" : ""), page: row.page_path,
-      device: row.device, lang: row.app_lang, errors: row.errors, hasPicture: Boolean(screenshotPath || photoPath), link,
-    });
-    if (to && origin.startsWith("https://")) {
-      const values = {
-        "1": templateValue(whoReported(reporter, row.business_name), "Someone", 200),
-        "2": templateValue(row.page_path, "unknown", 200),
-        "3": templateValue(summary || note, screenshotPath ? "(screenshot only)" : "(no note)", 500),
-        "4": link,
-      };
-      let sent = await sendWhatsApp(to, { template: "problem_report", lang: "en", values });
-      // Until Meta approves the template, free text still works if Michael wrote to the number in the last 24 hours.
-      if (!sent.ok && sent.problem === "template") {
-        sent = await sendWhatsApp(to, {
-          text: `🙋 New help request from ${values["1"]} on ${values["2"]}:\n\n${values["3"]}\n\n${values["4"]}`,
-        });
-      }
-      if (sent.ok) await db.from("problem_reports").update({ whatsapp_sent: true }).eq("id", id);
-    }
-    await Promise.all([email, line]);
+      tellClaude({
+        id, words: note, summary, kind, talk: helperTalk, reason: turns.at(-1)?.reason || (turns.length ? "asked_for_person" : ""), page: row.page_path,
+        device: row.device, lang: row.app_lang, errors: row.errors, hasPicture, wantsCall: Boolean(callback), link,
+      }),
+    ]);
+    if (whatsappSent) await db.from("problem_reports").update({ whatsapp_sent: true }).eq("id", id);
   });
 
   return NextResponse.json({ ok: true, id });

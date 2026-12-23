@@ -15,6 +15,8 @@ export const HELP_DAILY_LIMIT = 60;
 export const DEMO_HELP_DAILY_LIMIT = 8;
 /** How many earlier questions of the same talk the AI is shown. */
 export const HELP_MEMORY = 5;
+/** How many times Lupe may ask back about a problem before it goes to a person anyway. */
+export const MAX_ASKS = 2;
 export const MAX_QUESTION = 2000;
 export const MAX_ANSWER = 1200;
 
@@ -55,6 +57,8 @@ outcome "person": a person at Cuadrix must see it. Leave answer empty and give t
 - upset: they are angry or frustrated with Cuadrix, or already tried what you told them and it didn't work.
 - asked_for_person: they ask for a person.
 - not_sure: the HELP CONTENT doesn't answer it, they ask for something the app may not do, or you aren't certain. Passing it on is always better than guessing.
+
+outcome "ask": only for something that seems broken (a bug), only when a person couldn't find the cause from what they said so far, and only when "Questions left" is above 0. Put one short, friendly question in answer: the most useful thing still missing, such as what they tapped, what they expected, or what they saw instead. Never ask for something they already said, for passwords or codes, or for their customers' details. If they said enough, or can't say more, use outcome "person" with reason bug.
 
 How to write the answer:
 - In ${lang === "en" ? "English" : "simple, everyday Latin American Spanish, using \"tú\""}, unless their question is clearly in the other language: then use theirs. Always write button names exactly as the HELP CONTENT does.
@@ -106,14 +110,20 @@ export function answerAllowed(answer: string, content: string, question: string)
   return amounts(answer).every((a) => known.has(a));
 }
 
-export type AiHelp = { outcome: "answer" | "person"; reason: HandoffReason | "none"; answer: string; screen: HelpScreen | "none"; language?: Lang };
+export type AiHelp = { outcome: "answer" | "person" | "ask"; reason: HandoffReason | "none"; answer: string; screen: HelpScreen | "none"; language?: Lang };
 export type HelpResult =
   | { outcome: "answer"; answer: string; href: string | null; lang?: Lang }
+  | { outcome: "ask"; answer: string; lang?: Lang }
   | { outcome: "person"; reason: HandoffReason };
 
 /** What the owner gets, from what the AI said. Anything doubtful goes to a person. */
-export function settle(ai: AiHelp | null | undefined, content: string, question: string): HelpResult {
+export function settle(ai: AiHelp | null | undefined, content: string, question: string, asksLeft = 0): HelpResult {
   if (!ai) return { outcome: "person", reason: "not_sure" };
+  if (ai.outcome === "ask") {
+    const ask = ai.answer.trim();
+    if (asksLeft <= 0 || ask.length > 300 || !answerAllowed(ask, content, question)) return { outcome: "person", reason: "bug" };
+    return { outcome: "ask", answer: ask, ...(ai.language ? { lang: ai.language } : {}) };
+  }
   if (ai.outcome !== "answer") return { outcome: "person", reason: ai.reason === "none" ? "not_sure" : ai.reason };
   const answer = ai.answer.replace(/\*\*|^#+\s*/gm, "").trim();
   if (!answerAllowed(answer, content, question)) return { outcome: "person", reason: "not_sure" };
@@ -144,7 +154,7 @@ export function goodLineUrl(url: string, allowLocal = false): boolean {
 
 export type LineRequest = {
   id: string; words: string; summary: string; talk: string; reason: string; kind: string;
-  page: string; device: string; lang: string; errors: string; hasPicture: boolean; link: string;
+  page: string; device: string; lang: string; errors: string; hasPicture: boolean; wantsCall: boolean; link: string;
 };
 
 /** What Claude is told about a request: enough to diagnose, without who the owner or their customers are. */
@@ -162,6 +172,7 @@ export function lineText(r: LineRequest): string {
     part("App language", r.lang, 5),
     part("Errors the browser saw", r.errors, 4000),
     `Picture of the screen: ${r.hasPicture ? "yes, only in HQ" : "no"}`,
+    `Asked for a call back: ${r.wantsCall ? "yes" : "no"}`,
     `HQ: ${r.link}`,
   ].filter(Boolean).join("\n");
 }

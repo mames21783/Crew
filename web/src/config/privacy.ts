@@ -52,6 +52,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Si usa el botón de Ayuda: lo que escribe o dice, la foto de la pantalla en ese momento si la deja puesta, la página de la app, los errores que vio el navegador y el tipo de teléfono o computadora. La foto solo la ve el equipo de Cuadrix, para ayudarle. Nos llega una copia de lo que escribió o dijo por correo, sin la foto.",
           "Lo que le pregunta a Lupe, la ayudante automática, y lo que Lupe le contesta, para poder seguir la conversación y revisar que conteste bien.",
+          "Si pide que le llamemos: el número y la hora que nos dé, solo para esa llamada.",
           "Cuándo abrió la app por última vez y, si la app falla, el error, la página y el tipo de teléfono o computadora, para arreglarlo.",
           "Cuando recomienda a un amigo: el nombre, teléfono, correo, negocio y oficio que escriba. Solo lo usamos para contactarlo sobre Cuadrix y para darle crédito a usted si se une.",
           "Cuántas veces usa la IA y la voz, para saber lo que nos cuesta. No guardamos sus grabaciones.",
@@ -89,7 +90,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Resend",
         does: "Envía correos: recordatorios a sus clientes, si usted los activa, y nuestra copia de lo que usted pide en Ayuda",
-        gets: "El correo de su cliente y el texto del recordatorio. Si pide ayuda: su nombre y negocio, lo que escribió o dijo, la página de la app y el tipo de teléfono o computadora. Nunca la foto de la pantalla.",
+        gets: "El correo de su cliente y el texto del recordatorio. Si pide ayuda: su nombre y negocio, el número para llamarle si lo pide, lo que escribió o dijo, la página de la app y el tipo de teléfono o computadora. Nunca la foto de la pantalla.",
       },
       {
         name: "Deepgram",
@@ -177,6 +178,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "The messages you send us in Help, and our answers.",
           "If you use the Help button: what you type or say, the picture of the screen at that moment if you leave it on, the app page, any errors the browser saw and the kind of phone or computer. Only the Cuadrix team sees the picture, to help you. We also get a copy of what you typed or said by email, without the picture.",
           "What you ask Lupe, the automatic helper, and what Lupe answers, so it can follow the conversation and we can check the answers are right.",
+          "If you ask us to call you back: the number and time you give us, only for that call.",
           "When you last opened the app and, if the app crashes, the error, the page and the kind of phone or computer, so we can fix it.",
           "When you refer a friend: the name, phone, email, business and trade you type in. We use it only to contact them about Cuadrix, and to give you credit if they join.",
           "How often you use the AI and voice features, so we know what they cost us. We don't keep your recordings.",
@@ -214,7 +216,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Resend",
         does: "Sends emails: reminders to your customers, if you turn them on, and our copy of what you ask in Help",
-        gets: "Your customer's email and the text of the reminder. If you ask for help: your name and business, what you typed or said, the app page and the kind of phone or computer. Never the picture of the screen.",
+        gets: "Your customer's email and the text of the reminder. If you ask for help: your name and business, the number to call you back if you ask for that, what you typed or said, the app page and the kind of phone or computer. Never the picture of the screen.",
       },
       {
         name: "Deepgram",

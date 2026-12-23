@@ -15,8 +15,9 @@ const TABS = [
   { key: "answered", label: "Answered" },
   { key: "solved", label: "Solved it" },
   { key: "person", label: "Went to you" },
+  { key: "asked", label: "Asked back" },
 ];
-const BADGE: Record<string, string> = { answered: "bg-gray-300 text-ink", solved: "bg-brand text-white", person: "bg-amber-500 text-white" };
+const BADGE: Record<string, string> = { answered: "bg-gray-300 text-ink", solved: "bg-brand text-white", person: "bg-amber-500 text-white", asked: "bg-amber-100 text-amber-900" };
 const REASON: Record<string, string> = {
   bug: "something seems broken", billing: "billing or refund", account: "their account", legal: "legal or tax", upset: "they're upset",
   asked_for_person: "they asked for a person", not_sure: "Lupe wasn't sure",
@@ -31,7 +32,7 @@ export default async function LupePage({ searchParams }: PageProps<"/founder/lup
   let list = db.from("help_answers").select("*, businesses (name)").order("created_at", { ascending: false }).limit(200);
   if (status !== "all") list = list.eq("status", status);
   const count = (s?: string) => {
-    const q = db.from("help_answers").select("id", { count: "exact", head: true }).eq("is_demo", false).gte("created_at", since);
+    const q = db.from("help_answers").select("id", { count: "exact", head: true }).eq("is_demo", false).neq("status", "asked").gte("created_at", since);
     return s ? q.eq("status", s) : q;
   };
   const [{ data, error }, all, solved, person] = await Promise.all([list, count(), count("solved"), count("person")]);

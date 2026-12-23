@@ -6,6 +6,7 @@
 // Claude translates it, and Twilio says it out loud to the other side.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { normalizePhone } from "./phone.ts";
+import { sayName } from "./speakable.ts";
 
 export type Side = "owner" | "customer";
 export type CallLang = "es" | "en";
@@ -140,7 +141,7 @@ export const LOCALE: Record<CallLang, string> = { es: "es-US", en: "en-US" };
 const SAY_VOICE: Record<CallLang, string> = { es: "Polly.Lupe-Neural", en: "Polly.Joanna-Neural" };
 
 export const twiml = (...parts: string[]) => `<?xml version="1.0" encoding="UTF-8"?><Response>${parts.join("")}</Response>`;
-export const sayTag = (lang: CallLang, text: string) => `<Say language="${LOCALE[lang]}" voice="${SAY_VOICE[lang]}">${xml(text)}</Say>`;
+export const sayTag = (lang: CallLang, text: string) => `<Say language="${LOCALE[lang]}" voice="${SAY_VOICE[lang]}">${xml(sayName(text, lang))}</Say>`;
 export const HANGUP = "<Hangup/>";
 
 /** Say something and wait for one key. Said twice, then the call goes on to whatever follows. */
@@ -159,7 +160,7 @@ export function relayTag(opts: { wsUrl: string; doneUrl: string; lang: CallLang;
   const attrs: Record<string, string> = {
     url: opts.wsUrl,
     language: LOCALE[opts.lang],
-    welcomeGreeting: opts.greeting,
+    welcomeGreeting: sayName(opts.greeting, opts.lang),
     // Talking over the voice never cuts a translation off, and what was said is still translated.
     welcomeGreetingInterruptible: "none",
     interruptible: "none",
