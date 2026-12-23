@@ -46,7 +46,13 @@ export type TakeoffLine = {
   why: Words;
 };
 
-export type PackResult = { lines: TakeoffLine[]; summary: Words; numbers: Record<string, number> };
+export type PackResult = {
+  lines: TakeoffLine[];
+  summary: Words;
+  numbers: Record<string, number>;
+  /** Sizes the formula had to work out because they weren't given, for the owner to check. */
+  assumed?: Words[];
+};
 
 export type Pack = Words & {
   id: string;
@@ -70,6 +76,23 @@ export type Inputs = {
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 export const fmt = (n: number) => String(round2(n));
+
+/**
+ * A room's ceiling: the size given, or length × width. When only the wall area is known, it's worked
+ * out from a square room with those walls (`guessed`), so a ceiling never gets priced at zero.
+ */
+export function ceilingOf(given: number, length: number, width: number, wallSqft: number, height: number): { sqft: number; guessed: boolean } {
+  if (given > 0) return { sqft: given, guessed: false };
+  if (length > 0 && width > 0) return { sqft: length * width, guessed: false };
+  const sqft = Math.round((wallSqft / (height || 8) / 4) ** 2);
+  return { sqft, guessed: sqft > 0 };
+}
+
+export const ceilingGuess = (sqft: number): Words => ({
+  es: `Techo de unos ${fmt(sqft)} pies² por cuarto, calculado de las paredes.`,
+  en: `Ceiling of about ${fmt(sqft)} sq ft per room, worked out from the walls.`,
+});
+
 export const lines = (...all: (TakeoffLine | null)[]) => all.filter((l): l is TakeoffLine => l !== null);
 
 export function priceOf(material: Material, key: string, book?: PriceBook | null): number {

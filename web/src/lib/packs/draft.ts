@@ -7,14 +7,17 @@ import { MATERIALS, PACKS, getPack, runPack } from "./index.ts";
 import type { MaterialKind, PriceBook, Settings, Values } from "./types.ts";
 import { customLabel, type CustomItem } from "../custom-items.ts";
 import { builtInLine } from "../estimate-rows.ts";
+import { asWholeLine, withUnit, type Per } from "../line-units.ts";
 import { STANDARD_NOTE, emptyTitle, promisesEstimateLater } from "../estimate-words.ts";
 
-export type DraftCalculator = { pack: string; values: { field: string; value: string }[] };
+export type DraftCalculator = { pack: string; values: { field: string; value: string }[]; /** The customer buys the materials: only the labor is charged. */ labor_only?: boolean };
 export type DraftExtraLine = {
   kind: MaterialKind;
   es: string;
   en: string;
   quantity: number;
+  /** What the quantity counts. */
+  per?: Per;
   /** Only when the owner said a price. Null means the owner fills it in. */
   unit_price_dollars: number | null;
 };
@@ -24,7 +27,10 @@ export type Draft = {
   extra_lines: DraftExtraLine[];
   /** The owner's own items (from the prices screen) that the job uses, by id. */
   custom_items?: { id: string; quantity: number }[];
-  to_confirm: string[];
+  /** Choices made for the owner, as short statements. */
+  assumptions: string[];
+  /** The one thing that keeps the job from being priced, or empty. */
+  question: string;
   message: string;
 };
 
@@ -42,7 +48,9 @@ export type DraftResult = {
   rows: DraftRow[];
   title: string;
   message: string;
-  toConfirm: string[];
+  assumptions: string[];
+  /** At most one, and never again once the owner has been asked. Empty when there's nothing to ask. */
+  question: string;
   /** One line per calculator used, in the app's language, e.g. "Cerca: 26 paneles, 27 postes". */
   summaries: string[];
 };
@@ -77,12 +85,15 @@ export function draftToRows(
   customItems: CustomItem[] = [],
   /** The language the owner is using the app in. Built-in line names are shown in it. */
   appLang: "en" | "es" = "es",
+  /** True when this estimate already had its one question. */
+  asked = false,
 ): DraftResult {
   const said = new Set(
     (sourceText ?? "").replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [],
   );
   const rows: DraftRow[] = [];
   const summaries: string[] = [];
+  const assumed: string[] = [];
   const used = new Set<string>();
 
   for (const calc of draft.calculators.slice(0, 6)) {
@@ -95,10 +106,16 @@ export function draftToRows(
       if (v !== undefined) values[field] = v;
     }
     const result = runPack(pack, values, settings, prices);
-    if (result.lines.length === 0) continue;
+    if (result.lines.length === 0) {
+      // No size to go on: keep the work on the estimate for the owner to price, never drop it silently.
+      rows.push({ kind: "labor", ...builtInLine(pack.es, pack.en, appLang, customerLang), quantity: "1", price: "", pack: pack.id });
+      continue;
+    }
+    assumed.push(...(result.assumed ?? []).map((a) => a[appLang]));
     summaries.push(`${pack[appLang]}: ${result.summary[appLang]}`);
     for (const l of result.lines) {
       const m = MATERIALS[l.key];
+      if (calc.labor_only && m.kind === "material") continue;
       rows.push({
         kind: m.kind,
         ...builtInLine(m.es, m.en, appLang, customerLang),
@@ -130,12 +147,16 @@ export function draftToRows(
     if (!es) continue;
     const q = Number(x.quantity);
     const p = sourceText === undefined || said.has(Number(x.unit_price_dollars)) ? x.unit_price_dollars : null;
-    rows.push({
-      kind: KINDS.includes(x.kind) ? x.kind : "labor",
-      ...builtInLine(es, clip(x.en, 500), appLang, customerLang),
-      quantity: Number.isFinite(q) && q > 0 && q < 1_000_000 ? String(Math.round(q * 100) / 100) : "1",
+    const unit = x.per && x.per !== "job" && x.per !== "each" ? x.per : null;
+    const en = clip(x.en, 480);
+    const line = {
+      ...builtInLine(unit ? withUnit(clip(es, 480), unit, "es") : es, unit && en ? withUnit(en, unit, "en") : en, appLang, customerLang),
+      quantity: x.per !== "job" && Number.isFinite(q) && q > 0 && q < 1_000_000 ? String(Math.round(q * 100) / 100) : "1",
       price: typeof p === "number" && Number.isFinite(p) && p >= 0 && p < 10_000_000 ? p.toFixed(2) : "",
-    });
+    };
+    // With no price yet, a size (200 sq ft) goes in the text and the owner types one price for the
+    // line; otherwise "300" for the ceiling would be charged 200 times.
+    rows.push({ kind: KINDS.includes(x.kind) ? x.kind : "labor", ...(unit && !line.price ? asWholeLine(line) : line) });
   }
 
   const title = clip(draft.title, 160);
@@ -145,7 +166,9 @@ export function draftToRows(
     // Left empty, saving names the estimate after its main work.
     title: emptyTitle(title) ? "" : title,
     message: promisesEstimateLater(message) ? STANDARD_NOTE[appLang] : message,
-    toConfirm: draft.to_confirm.map((s) => clip(s, 200)).filter(Boolean).slice(0, 5),
+    // Statements only: a question here would be one more thing to answer.
+    assumptions: [...assumed, ...draft.assumptions.map((s) => clip(s, 200)).filter((s) => s && !/[?¿]/.test(s))].slice(0, 4),
+    question: asked ? "" : clip(draft.question, 200),
     summaries,
   };
 }

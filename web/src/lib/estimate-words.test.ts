@@ -41,7 +41,7 @@ test("the title comes from the biggest labor line, without its unit", () => {
 
 test("a draft made from few details never leaves a placeholder title or note", () => {
   const d: Draft = {
-    title: "New estimate", calculators: [], extra_lines: [], to_confirm: ["What is the job?"],
+    title: "New estimate", calculators: [], extra_lines: [], assumptions: [], question: "What is the job?",
     message: "Thank you for considering us for your project. We'll send you a detailed estimate as soon as we confirm the job details.",
   };
   const en = draftToRows(d, "en", {}, {}, "estimate for michael", [], "en");
