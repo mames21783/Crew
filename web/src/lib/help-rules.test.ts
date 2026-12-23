@@ -55,6 +55,12 @@ test("anything doubtful goes to a person", () => {
   assert.deepEqual(settle({ outcome: "answer", reason: "none", answer: "Tap **Settings**.", screen: "prices" }, en, "x"), { outcome: "answer", answer: "Tap Settings.", href: "/settings/prices" });
 });
 
+test("Lupe asks back only while there are questions left", () => {
+  const ask = { outcome: "ask" as const, reason: "bug" as const, answer: "¿Qué botón tocaste?", language: "es" as const, screen: "none" as const };
+  assert.deepEqual(settle(ask, en, "no sirve", 1), { outcome: "ask", answer: "¿Qué botón tocaste?", lang: "es" });
+  assert.deepEqual(settle(ask, en, "no sirve", 0), { outcome: "person", reason: "bug" });
+});
+
 test("sentences are split for reading out loud", () => {
   assert.deepEqual(sentences("Toca Clientes. ¿Ya está? Toca Guardar.\n2. Listo."), ["Toca Clientes.", "¿Ya está?", "Toca Guardar.", "2. Listo."]);
 });
@@ -66,7 +72,7 @@ test("the line to Claude only goes to Anthropic and hides contacts", () => {
   assert.ok(goodLineUrl("http://127.0.0.1:4010/fire", true));
   assert.equal(hideContacts("Call Ana (914) 555-0123 or ana@test.com"), "Call Ana [phone] or [email]");
   assert.equal(hideContacts("9145550123, estimate 1042 for $12,500"), "[phone], estimate 1042 for $12,500");
-  const text = lineText({ id: "abc", words: "Se cerró. Mi cel 914-555-0123", summary: "", talk: "", kind: "problem", reason: "bug", page: "/customers/1?q=Ana", device: "iPhone", lang: "es", errors: "", hasPicture: true, link: "https://cuadrix.app/founder/problems" });
+  const text = lineText({ id: "abc", words: "Se cerró. Mi cel 914-555-0123", summary: "", talk: "", kind: "problem", reason: "bug", page: "/customers/1?q=Ana", device: "iPhone", lang: "es", errors: "", hasPicture: true, wantsCall: false, link: "https://cuadrix.app/founder/problems" });
   assert.ok(!text.includes("0123") && !text.includes("q=Ana") && text.includes("Se cerró"));
 });
 

@@ -2,6 +2,9 @@ import Link from "next/link";
 import { requireFounder } from "@/lib/founder";
 import { KeepList } from "../KeepList";
 import { updateProblem } from "../actions";
+import { callbackText } from "@/lib/callback-rules";
+import { fixFor } from "@/lib/fix-rules";
+import { recentPulls } from "@/lib/fixes";
 import { Notice, dateTime } from "../ui";
 
 // Everything sent with the Help button in the app, oldest new one first, so Michael can
@@ -20,6 +23,9 @@ type Report = {
   kind?: string;
   // Added by 0058.
   helper_talk?: string;
+  // Added by 0059.
+  callback_phone?: string;
+  callback_time?: string;
   page_path: string;
   page_title: string;
   device: string;
@@ -73,6 +79,8 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
   const { data, error } = await query;
   const reports = (data ?? []) as Report[];
 
+  const pulls = reports.length ? await recentPulls() : [];
+
   // One signed link per picture, all at once.
   const paths = reports.flatMap((r) => [r.screenshot_path, r.photo_path]).filter(Boolean);
   const links = new Map<string, string>();
@@ -101,6 +109,7 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
         <KeepList key={status} testId="problem-list" items={reports.map((r) => {
             const shot = links.get(r.screenshot_path);
             const photo = links.get(r.photo_path);
+            const fix = fixFor(r.id, pulls);
             return {
               id: r.id, testId: "problem-item", className: "card space-y-2.5", node: (
               <>
@@ -120,6 +129,18 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
 
                 <div className="lg:flex lg:gap-4">
                   <div className="min-w-0 flex-1 space-y-2">
+                    {r.callback_phone && (
+                      <a href={`tel:${r.callback_phone}`} data-testid="call-back" className="block rounded-xl bg-amber-100 px-3 py-2.5 text-[15px] font-bold text-amber-900">
+                        📞 Call back {callbackText(r.callback_phone, r.callback_time ?? "")}
+                      </a>
+                    )}
+                    {fix && (
+                      <div data-testid="known-fix" className="rounded-xl bg-brand-light p-3 text-sm">
+                        <p className="font-bold text-brand-dark">{fix.state === "live" ? "✅ Fixed" : "🔧 A fix is ready for you to merge"}: {fix.title}</p>
+                        {fix.cause && <p className="mt-1 whitespace-pre-wrap">What was wrong: {fix.cause}</p>}
+                        <a href={fix.url} target="_blank" rel="noopener" className="mt-1 inline-block font-semibold text-brand">Open the fix ›</a>
+                      </div>
+                    )}
                     {r.summary && <p data-testid="help-summary" className="text-[16px] font-semibold whitespace-pre-wrap">{r.summary}</p>}
                     <div className={r.summary ? "rounded-xl bg-page p-2.5" : ""}>
                       {r.summary && <p className="text-xs font-semibold text-muted">Their own words</p>}

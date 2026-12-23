@@ -6,7 +6,7 @@ import { isDemoEmail } from "@/lib/demo";
 import { aiLimitReached } from "@/lib/demo-server";
 import { answerHelp, helpInEnglish } from "@/lib/help-answer";
 import {
-  DEMO_HELP_DAILY_LIMIT, HELP_DAILY_LIMIT, HELP_MEMORY, MAX_QUESTION, isTalkId, mustBeAPerson, type HandoffReason, type HelpResult,
+  DEMO_HELP_DAILY_LIMIT, HELP_DAILY_LIMIT, HELP_MEMORY, MAX_ASKS, MAX_QUESTION, isTalkId, mustBeAPerson, type HandoffReason, type HelpResult,
 } from "@/lib/help-rules";
 import { safePath } from "@/lib/problem-rules";
 
@@ -22,13 +22,14 @@ async function asker() {
 
 /**
  * One question for Lupe. Answers { outcome: "answer", answer, href } or
+ * { outcome: "ask", answer } when something seems broken and Lupe needs to know more, or
  * { outcome: "person", bug }: then the app sends the request to Cuadrix by itself,
  * so a limit or a failure here is never a dead end for the owner.
  */
 export async function POST(request: NextRequest) {
   const who = await asker();
   if (!who) return new NextResponse(null, { status: 401 });
-  const reply = (result: HelpResult) => NextResponse.json(result.outcome === "answer" ? result : { outcome: "person", bug: result.reason === "bug" });
+  const reply = (result: HelpResult) => NextResponse.json(result.outcome !== "person" ? result : { outcome: "person", bug: result.reason === "bug" });
   const toPerson = (reason: HandoffReason) => reply({ outcome: "person", reason });
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
   const dayAgo = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const [{ count, error: countError }, { data: before }] = await Promise.all([
     db.from("help_answers").select("id", { count: "exact", head: true }).eq("asked_by", who.userId).gte("created_at", dayAgo),
-    db.from("help_answers").select("question, answer").eq("talk_id", talkId).eq("asked_by", who.userId).eq("business_id", businessId)
+    db.from("help_answers").select("question, answer, status").eq("talk_id", talkId).eq("asked_by", who.userId).eq("business_id", businessId)
       .neq("answer", "").order("created_at", { ascending: false }).limit(HELP_MEMORY),
   ]);
   // Before 0058 has run there is nowhere to keep the answer, so a person gets it.
@@ -61,17 +62,18 @@ export async function POST(request: NextRequest) {
   let costMicros = 0;
   if (!certain && !(await aiLimitReached(businessId))) {
     const setup = await getPaymentSetup().catch(() => undefined);
+    const earlier = ((before ?? []) as { question: string; answer: string; status: string }[]).reverse();
     ({ result, costMicros } = await answerHelp(businessId, {
       question, lang, page: page.split("?")[0], role: membership.role, hasPhoto: body?.photo === true,
       payments: setup === undefined ? null : Boolean(setup?.charges_enabled),
-      earlier: ((before ?? []) as { question: string; answer: string }[]).reverse(),
+      asksLeft: MAX_ASKS - earlier.filter((e) => e.status === "asked").length, earlier,
     }));
   }
 
-  const answer = result.outcome === "answer" ? result.answer : "";
+  const answer = result.outcome !== "person" ? result.answer : "";
   const { data: saved, error } = await db.from("help_answers").insert({
     talk_id: talkId, business_id: businessId, asked_by: who.userId, is_demo: who.demo, question, answer,
-    reason: result.outcome === "person" ? result.reason : "", status: result.outcome === "person" ? "person" : "answered",
+    reason: result.outcome === "person" ? result.reason : result.outcome === "ask" ? "bug" : "", status: result.outcome === "person" ? "person" : result.outcome === "ask" ? "asked" : "answered",
     page_path: page, app_lang: lang, cost_micros: costMicros,
   }).select("id").single();
   if (error) console.error("help answer not saved", error.message);

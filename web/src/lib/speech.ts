@@ -1,5 +1,6 @@
 import "server-only";
 import { clean } from "./env";
+import { sayName } from "./speakable";
 
 // Text to speech with Deepgram Aura-2: the same account and key as speech-to-text (lib/voice.ts).
 // Used to read a translated message out loud, so nobody has to read to understand.
@@ -26,7 +27,7 @@ export type SpeechResult =
 
 export async function synthesize(text: string, lang: "en" | "es", format: SpeechFormat = "mp3"): Promise<SpeechResult> {
   if (!speechConfigured) return { ok: false, problem: "missing" };
-  const words = text.trim().slice(0, MAX_SPEECH_CHARS);
+  const words = sayName(text, lang).trim().slice(0, MAX_SPEECH_CHARS);
   if (!words) return { ok: false, problem: "empty" };
   const url = new URL(process.env.DEEPGRAM_SPEAK_URL || "https://api.deepgram.com/v1/speak");
   url.searchParams.set("model", VOICES[lang]);

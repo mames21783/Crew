@@ -52,6 +52,8 @@ function reply(body) {
     if (question.includes("subir mis precios")) return { ...answer, answer: "Toca Ajustes y luego Precios TEST. Cambia el precio y guarda.", screen: "prices" };
     // Only makes sense when the first question came along too.
     if (question.includes("Y eso cambia")) return { ...answer, answer: body.messages.length > 1 ? "Solo los presupuestos nuevos TEST." : "SIN MEMORIA", screen: "none" };
+    // A problem with too little to go on: Lupe asks once, then a person gets it.
+    if (question.includes("no sirve el botón")) return { ...answer, outcome: "ask", reason: "bug", answer: "¿Qué botón tocaste TEST?", screen: "none" };
     // A made-up price: the app must not show it.
     if (question.includes("descuento")) return { ...answer, answer: "Te damos 35% de descuento TEST.", screen: "none" };
     return { outcome: "person", reason: "bug", answer: "", language: "es", screen: "none" };

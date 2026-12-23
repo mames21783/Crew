@@ -13,7 +13,7 @@ import type { HelpScreen } from "@/config/help-content";
 // What may reach the owner is decided afterwards by lib/help-rules.ts.
 
 const AnswerSchema = z.object({
-  outcome: z.enum(["answer", "person"]),
+  outcome: z.enum(["answer", "person", "ask"]),
   reason: z.enum(["none", ...HANDOFF_REASONS]),
   answer: z.string(),
   language: z.enum(["es", "en"]),
@@ -28,6 +28,8 @@ function contentFor(lang: Lang): string {
 
 export type Asked = {
   question: string; lang: Lang; page: string; role: string; hasPhoto: boolean;
+  /** How many times Lupe may still ask something back. */
+  asksLeft: number;
   /** Can customers pay by card or bank? Null when unknown. */
   payments: boolean | null;
   earlier: { question: string; answer: string }[];
@@ -42,6 +44,7 @@ export async function answerHelp(businessId: string, v: Asked): Promise<{ result
     `Screen they are on: ${v.page || "unknown"}`,
     `They are: ${v.role === "office" ? "office staff" : "the business owner"}`,
     v.payments === null ? "" : `Card and bank payments: ${v.payments ? "connected" : "not connected yet"}`,
+    `Questions left: ${v.asksLeft}`,
     v.hasPhoto ? "They attached a photo that you can't see. If the answer depends on it, pass it to a person." : "",
   ].filter(Boolean).join("\n");
   try {
@@ -59,7 +62,7 @@ export async function answerHelp(businessId: string, v: Asked): Promise<{ result
     }, { timeout: 30_000, maxRetries: 1 });
     await logAiUsage(businessId, "ai_other", res.usage);
     const said = res.stop_reason === "refusal" ? null : res.parsed_output;
-    return { result: settle(said, content, [v.question, ...v.earlier.map((e) => e.question)].join("\n")), costMicros: Math.round(aiCostMicros(res.usage)) };
+    return { result: settle(said, content, [v.question, ...v.earlier.map((e) => e.question)].join("\n"), v.asksLeft), costMicros: Math.round(aiCostMicros(res.usage)) };
   } catch (error) {
     console.error("answerHelp failed", error instanceof Anthropic.APIError ? `${error.status} ${error.type}` : error);
     return { result: person, costMicros: 0 };
