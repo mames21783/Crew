@@ -48,7 +48,7 @@ export default async function RemindersPage({ searchParams }: PageProps<"/settin
 
   return (
     <main className="pb-6">
-      <PageHeader title={t.remindTitle} backHref="/settings" backLabel={t.back} />
+      <PageHeader title={t.remindTitle} backHref="/settings?open=customers" backLabel={t.back} />
       <div className="space-y-4 px-4">
         <p className="text-sm text-gray-700">{t.remindIntro}</p>
         {saved && <p role="status" className="rounded-xl bg-brand-light px-4 py-3 text-sm font-medium text-brand-dark">✓ {t.remindSaved}</p>}

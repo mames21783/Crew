@@ -52,6 +52,8 @@ export function MissingGuide({ t, lang, serverVoice, items, run, pending, onWord
     if (voice) sayAll([...first, item?.text ?? t.missAllSet]);
     const box = item && document.getElementById(item.id);
     if (!box) return;
+    // It may be in a part of the page that's folded away.
+    for (let fold = box.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
     box.scrollIntoView({ behavior: "smooth", block: "center" });
     // On a phone the keyboard would cover this card, so the owner opens it by tapping the box.
     if (window.matchMedia("(pointer: fine)").matches) box.focus({ preventScroll: true });

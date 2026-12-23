@@ -39,7 +39,7 @@ export default async function PapersPage({ searchParams }: PageProps<"/papers">)
 
   return (
     <main className="pb-6">
-      <PageHeader title={`📋 ${t.papersTitle}`} backHref="/settings" backLabel={t.back}
+      <PageHeader title={`📋 ${t.papersTitle}`} backHref="/settings?open=team" backLabel={t.back}
         action={canEdit ? <Link href="/papers/new" data-testid="paper-add" className="text-sm font-semibold text-brand">+ {t.paperAddShort}</Link> : undefined} />
       <div className="space-y-4 px-4">
         <p className="text-sm text-gray-700">{t.papersIntro}</p>

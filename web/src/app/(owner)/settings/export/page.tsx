@@ -21,7 +21,7 @@ export default async function ExportPage({ searchParams }: PageProps<"/settings/
   ];
   return (
     <main className="pb-6">
-      <PageHeader title={`📤 ${t.qbTitle}`} backHref="/settings" backLabel={t.back} />
+      <PageHeader title={`📤 ${t.qbTitle}`} backHref="/settings?open=team" backLabel={t.back} />
       <div className="space-y-4 px-4">
         <p className="text-sm text-gray-700">{t.qbIntro}</p>
         <div className="flex gap-2" role="group">

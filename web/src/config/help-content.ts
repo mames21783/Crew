@@ -47,7 +47,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     facts: [
       "On a phone, the tabs at the bottom are {tabHome}, {tabEstimate}, {tabCustomers}, {tabMessages} and {tabMoney}. {settings} is the gear at the top. On a laptop, everything is in the menu on the left.",
       "The app's language is changed with the ES / EN switch: at the top on a phone, under the business name on a laptop. It changes only what the owner sees. Each customer still gets their own language.",
-      "Expenses, the business report and the QuickBooks export are linked from {tabMoney}. The team and hours are linked from {scheduleTitle}. Paperwork, prices, reminders and the team are in {settings}.",
+      "Expenses, the business report and the QuickBooks export are linked from {tabMoney}. The team and hours are linked from {scheduleTitle}. {settings} has four parts that open with a tap: {yourBusiness} (name, logo, kinds of work and prices), {setCustomers} (automatic reminders and the Monday summary), {setTeam} (team, paperwork, QuickBooks and the agreement) and {setAccount} (plan, referrals, privacy, sign-in, signing out and deleting the account).",
     ],
   },
   {
@@ -63,7 +63,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     facts: [
       "There is no password. The owner gets a code by email or by text and types it in. A code sent by text works for 10 minutes; one sent by email works for one hour. Only the newest code works.",
       "If the email doesn't arrive, look in spam.",
-      "An email and a cell number are two separate accounts unless they are joined. To join them, sign in the usual way and add the other one in {settings}, under {waysIn}.",
+      "An email and a cell number are two separate accounts unless they are joined. To join them, sign in the usual way and add the other one in {settings}, {setAccount}, under {waysIn}.",
       "If the app says a number or email already has its own Cuadrix account, only the Cuadrix team can join the two: pass it to a person.",
     ],
   },
@@ -79,7 +79,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       "{calcOpen} turns measurements into materials with prices, for the owner's trades. {addToEstimate} puts them on the estimate.",
       "A line with no price shows {needPrice}. The estimate needs at least one line with a description and a price.",
       "To write one line for the whole job instead of per foot, tap {wholeLinePrice} on that line.",
-      "There is a box for a discount and one for {validUntil}. {privateNotes} never reach the customer.",
+      "{extrasTitle} opens the boxes for a discount, sales tax, {validUntil}, {messageToCustomer} and private notes, which never reach the customer. While closed, it shows what is already filled in.",
+      "{quickAdd} opens a list of common jobs and the owner's own items: tap one to add its line.",
     ],
   },
   {
@@ -96,7 +97,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Sending an estimate or invoice",
     facts: [
       "Open the estimate or invoice. {sendByCuadrix} sends it from the Cuadrix WhatsApp number, in the customer's language, and the replies come back to {tabMessages}, translated.",
-      "Other ways: {sendByOwnWhatsApp}, {sendByText}, {sendByEmail} or {copyLink}. Those open the owner's own app with the message ready.",
+      "{sendByText} and {sendByEmail} are right below. They open the owner's own messages or email app with the message and the link already written; the owner taps send there, and replies come back to that app.",
+      "{shareMore} has {sendByOwnWhatsApp}, {copyLink} and {seeAsCustomer}.",
       "The customer needs a phone number for WhatsApp or text. Add it on the customer's page with {edit}.",
       "{seeAsCustomer} shows exactly what the customer sees.",
       "The estimate shows {viewedByCustomer} once the customer opens it.",
@@ -126,9 +128,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Translator at a visit and on calls",
     facts: [
-      "At a visit: start a {newEstimate} and open {convTitle}. Tap {convStart}, put the phone between the two people and talk. It says each side out loud in the other language. {convSummarize} makes the list for the estimate. The audio isn't kept. Tell the customer that the app is translating.",
+      "At a visit: start a {newEstimate} and tap {convTitle}, under the box for talking. Tap {convStart}, put the phone between the two people and talk. It says each side out loud in the other language. {convSummarize} makes the list for the estimate. The audio isn't kept. Tell the customer that the app is translating.",
       "On the phone: open the customer and tap {callOpen}, then {call1Button}. The owner's own phone rings; answer and press 1. Cuadrix then calls the customer. Speak in short sentences and wait for the translation. Calls aren't recorded.",
-      "The owner's cell number must be in {settings} first, because Cuadrix calls that number.",
+      "The owner's cell number must be in {settings}, {yourBusiness}, first, because Cuadrix calls that number.",
       "For a video call, use a second device next to the phone. The steps are on the same screen, under {callTwoTitle}.",
     ],
   },
@@ -168,9 +170,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Prices, materials and sales tax",
     facts: [
-      "The owner's prices are in {settings}, then {pricesLink}. The starting prices are US averages, so change them to what the owner pays and charges. New estimates use them.",
+      "The owner's prices are in {settings}, {yourBusiness}, then {pricesLink}. The starting prices are US averages, so change them to what the owner pays and charges. New estimates use them.",
       "On that same screen, {customAddTitle} saves the owner's own items.",
-      "On an estimate, sales tax is suggested from the ZIP code in the customer's address. The owner can change it or tap {taxNone}.",
+      "On an estimate, sales tax is suggested from the ZIP code in the customer's address. The owner can change it or tap {taxNone} in {extrasTitle}.",
       "Whether a job is taxed depends on the state and the work. Cuadrix doesn't give tax advice: tell them to check with their accountant.",
       "{priceCheckTitle} on an estimate compares its prices with typical ones. Only the owner sees it.",
       "{shopButton}, on an estimate with materials, makes the list for the store.",
@@ -182,7 +184,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "When the work or price changes after the customer accepted: open the estimate and tap {docChangeOrderNew}. The customer approves it with a signature, on their phone or on the owner's.",
       "For the owner's own contract: open the customer and tap {docAgreementNew}. Fill in the parts in [brackets]. Cuadrix doesn't give legal advice.",
       "After the customer signs an agreement, the owner signs it too. Then both can download the signed PDF.",
-      "The owner's own agreement with Cuadrix is in {settings}, under {agreementLink}. Questions about what it means: pass to a person.",
+      "The owner's own agreement with Cuadrix is in {settings}, {setTeam}, under {agreementLink}. Questions about what it means: pass to a person.",
     ],
   },
   {
@@ -203,7 +205,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Team, hours and pay",
     facts: [
-      "To add someone: {settings}, then {teamTitle}, then fill in {teamAdd} and tap {teamAddButton}.",
+      "To add someone: {settings}, {setTeam}, then {teamTitle}, then fill in {teamAdd} and tap {teamAddButton}.",
       "{crewInvite} makes a link. The person opens it and signs in with their own number or email. Workers see only their own jobs, never prices or money. {roleOffice} is for someone who helps run the business.",
       "Each plan covers a number of people with the app. The team screen shows how many are used. Changing the plan is in {myPlan}.",
       "The crew clocks in and out from their phone. {hoursTitle} shows who is working, the week's hours and the pay, and has {hoursExport}.",
@@ -217,47 +219,47 @@ export const HELP_TOPICS: HelpTopic[] = [
     facts: [
       "To save a receipt: {tabMoney}, then {expensesLink}, then {expenseNew}. Tap {receiptSnap}, and Cuadrix reads the store and the total. Check it and save.",
       "{reportTitle} shows what was collected, what is owed, estimates won and where customers come from. It opens from {tabMoney}.",
-      "{qbTitle} is in {settings} and in {tabMoney}. It downloads customers, invoices, payments and expenses as files for QuickBooks or an accountant. That is also how to download a copy of the data.",
-      "Crew pay for the year and 1099 totals are in {settings}, {papersLink}. Cuadrix doesn't file 1099s.",
+      "{qbTitle} is in {settings}, {setTeam}, and in {tabMoney}. It downloads customers, invoices, payments and expenses as files for QuickBooks or an accountant. That is also how to download a copy of the data.",
+      "Crew pay for the year and 1099 totals are in {settings}, {setTeam}, {papersLink}. Cuadrix doesn't file 1099s.",
     ],
   },
   {
     title: "Paperwork reminders",
     facts: [
-      "{settings}, then {papersLink}, then {paperAddShort}. Put in the license, insurance or permit and its date. Cuadrix warns the owner on WhatsApp 30 days before, 7 days before and when it expires.",
+      "{settings}, {setTeam}, then {papersLink}, then {paperAddShort}. Put in the license, insurance or permit and its date. Cuadrix warns the owner on WhatsApp 30 days before, 7 days before and when it expires.",
     ],
   },
   {
     title: "Automatic reminders to customers and reviews",
     facts: [
-      "They are off until the owner turns them on: {settings}, then {remindTitle}.",
+      "They are off until the owner turns them on: {settings}, {setCustomers}, then {remindTitle}.",
       "The owner chooses which go out: unanswered estimates (after 3 days, at most 2), unpaid invoices (after 5 days, at most 3), tomorrow's visit, and a request for a Google review. They go out every morning, in the customer's language.",
       "For reviews, the owner first pastes their Google review link on that same screen.",
       "{todayTitle} lists who to write to today. {todayDone} hides someone for a few days.",
-      "{weeklyTitle} can be turned on or off in {settings}.",
+      "{weeklyTitle} can be turned on or off in {settings}, {setCustomers}.",
     ],
   },
   {
     title: "Business name, logo and phone",
     facts: [
-      "The business name, the owner's name, the phone and the logo are at the top of {settings}. Tap {save} after changing the text. The logo can be a photo, PNG or JPG.",
-      "The kinds of work are in {settings}, under {yourTrades}: tap the box, check off the ones the business does, and tap {save}. They decide which calculators and quick lines show.",
+      "The business name, the owner's name, the phone and the logo are in {settings}, {yourBusiness}. Tap {save} after changing the text. The logo can be a photo, PNG or JPG.",
+      "The kinds of work are in {settings}, {yourBusiness}, under {yourTrades}: tap the box, check off the ones the business does, and tap {save}. They decide which calculators and quick lines show.",
     ],
   },
   {
     title: "Plan and referrals",
     facts: [
-      "The plan, its price and what it includes are in {myPlan}, inside {settings}. {planManage} is there too, for owners with a paid plan. Only the business owner can change the plan.",
+      "The plan, its price and what it includes are in {myPlan}, inside {settings}, {setAccount}. {planManage} is there too, for owners with a paid plan. Only the business owner can change the plan.",
       "During the free pilot nothing is charged, and no plan starts unless the owner picks one.",
       "Say where the plan screen is, but don't quote prices, discounts or renewal terms.",
-      "To recommend Cuadrix: {settings}, then {referLink}. That screen explains what the owner earns and shows each friend's status.",
+      "To recommend Cuadrix: {settings}, {setAccount}, then {referLink}. That screen explains what the owner earns and shows each friend's status.",
       "A charge the owner doesn't recognize, a refund, a wrong bill or a missing credit: pass to a person.",
     ],
   },
   {
     title: "Privacy and support visits",
     facts: [
-      "Each business sees only its own information. The full privacy note is in {settings}, under {privacyLink}.",
+      "Each business sees only its own information. The full privacy note is in {settings}, {setAccount}, under {privacyLink}.",
       "The Cuadrix team can open an owner's account to help. It can't see money, bank, plan or personal details, and can't message customers. Every visit is listed in {helpTitle}, under {supportLogTitle}.",
       "Deleting the whole account or a customer's request to have their data erased: pass to a person.",
     ],

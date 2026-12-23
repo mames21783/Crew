@@ -44,7 +44,7 @@ export default async function CallPage({ searchParams }: PageProps<"/call">) {
           <CallButton customer={{ id: customer.id, name: customer.name }} youSpeak={lang} t={t} />
           <p className="text-sm">
             {ownPhone ? <>{t.call1Rings} <b>{formatPhone(ownPhone)}</b></> : t.call1OwnPhone}{" "}
-            <Link href="/settings" className="font-semibold text-brand underline">{t.call1Change}</Link>
+            <Link href="/settings?open=business" className="font-semibold text-brand underline">{t.call1Change}</Link>
           </p>
           <p className="text-xs text-gray-500">{t.call1Note}</p>
         </section>

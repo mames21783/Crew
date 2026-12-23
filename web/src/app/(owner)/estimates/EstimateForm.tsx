@@ -14,6 +14,7 @@ import { customLabel, findCustom, type CustomItem } from "@/lib/custom-items";
 import { AiDraft } from "./AiDraft";
 import { VoiceCommand, type VoiceAnswer } from "@/components/VoiceCommand";
 import { KeptSelect } from "@/components/KeptSelect";
+import { Fold } from "@/components/Fold";
 import { MissingGuide, type MissingItem } from "@/components/MissingGuide";
 import { unlockAloud } from "@/lib/aloud";
 import { estimateProblems, type EstimateProblem } from "@/lib/estimate-check";
@@ -433,6 +434,14 @@ export function EstimateForm({
     return { ok: true, said: [`${t.customer}: ${who.name}.`] };
   };
   const fill = (text: string, hint: TaxHint) => text.replace("{place}", hint.place).replace("{rate}", String(hint.rate));
+  // What the folded part already holds, so the owner sees it without opening it.
+  const noTaxYet = Boolean(selectedCustomer) && !taxHint && !tax.trim();
+  const extras = [
+    toNumber(discount) > 0 && `${t.discount} ${discountKind === "percent" ? `${toNumber(discount)}%` : formatMoney(Math.round(toNumber(discount) * 100), lang)}`,
+    taxNumber(tax) > 0 && `${t.tax} ${taxNumber(tax)}%`,
+    message.trim() && t.messageToCustomer,
+    notes.trim() && t.notes,
+  ].filter(Boolean);
   const kinds = [
     ["labor", t.kindLabor],
     ["material", t.kindMaterial],
@@ -466,10 +475,10 @@ export function EstimateForm({
 
       {!estimate && (
         <>
-          <Conversation t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} onUse={takeConversation}
-            store={draftId ? conversationKey(businessId, draftId) : undefined} keep onChange={setTalked} />
           <AiDraft t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} hasCustomer={Boolean(selectedCustomer)} trades={trades} onResult={applyDraft} seed={seed}
             start={k?.said} onChange={setSaid} onBusy={setVoiceBusy} />
+          <Conversation t={t} lang={lang} serverVoice={serverVoice} customerLang={customerLang} onUse={takeConversation}
+            store={draftId ? conversationKey(businessId, draftId) : undefined} keep onChange={setTalked} />
         </>
       )}
 
@@ -597,109 +606,126 @@ export function EstimateForm({
           + {t.addLine}
         </button>
         <Calculator t={t} lang={lang} prices={prices} settings={settings} trades={trades} customItems={customItems} onAdd={addCalculated} alreadyOn={calcAlreadyOn} />
-        {trades.length > 0 && (
-          <div className="pt-1">
-            <p className="text-xs font-semibold text-gray-500">{t.quickAdd}</p>
-            {trades.map((trade) => (
-              <div key={trade} className="mt-2">
-                {trades.length > 1 && <p className="mb-1 text-xs text-gray-500">{tradeLabel(lang, trade)}</p>}
-                <div className="flex flex-wrap gap-2">
-                  {LINE_TEMPLATES[trade].map((tpl) => (
-                    <button key={tpl.es} type="button" onClick={() => quickAdd(tpl)}
-                      className="rounded-full border border-brand/30 bg-white px-3 py-1.5 text-sm text-brand-dark active:bg-brand-light">
-                      + {tpl[lang]}
-                    </button>
-                  ))}
+        {(trades.length > 0 || customItems.length > 0) && (
+          <Fold icon="➕" title={t.quickAdd} sub={t.quickAddSub} testId="quick-add">
+            <div className="card mt-2 space-y-3">
+              {trades.map((trade) => (
+                <div key={trade}>
+                  {trades.length > 1 && <p className="mb-1 text-xs text-gray-500">{tradeLabel(lang, trade)}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    {LINE_TEMPLATES[trade].map((tpl) => (
+                      <button key={tpl.es} type="button" onClick={() => quickAdd(tpl)}
+                        className="rounded-full border border-brand/30 bg-white px-3 py-1.5 text-sm text-brand-dark active:bg-brand-light">
+                        + {tpl[lang]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
-        {customItems.length > 0 && (
-          <div className="pt-1">
-            <p className="text-xs font-semibold text-gray-500">{t.customQuick}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {customItems.map((item) => (
-                <button key={item.id} type="button" onClick={() => quickAdd(item)}
-                  className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-sm text-amber-900 active:bg-amber-50">
-                  + {customLabel(item)}
-                </button>
               ))}
+              {customItems.length > 0 && (
+                <div>
+                  <p className="mb-1 text-xs text-gray-500">{t.customQuick}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {customItems.map((item) => (
+                      <button key={item.id} type="button" onClick={() => quickAdd(item)}
+                        className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-sm text-amber-900 active:bg-amber-50">
+                        + {customLabel(item)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
+          </Fold>
         )}
       </fieldset>
 
-      <div>
-        <label htmlFor="discount_value" className="field-label">{t.discountOptional}</label>
-        <input type="hidden" name="discount_kind" value={discountKind} />
-        <div className="flex gap-2">
-          <input id="discount_value" name="discount_value" inputMode="decimal" className="field-input"
-            value={discount} placeholder="0" aria-invalid={isMissing("discount_value")}
-            onChange={(e) => setDiscount(e.target.value)} />
-          <div role="group" aria-label={t.discount} className="flex shrink-0 overflow-hidden rounded-xl border border-gray-300">
-            {(["percent", "amount"] as const).map((k) => (
-              <button key={k} type="button" aria-pressed={discountKind === k} onClick={() => setDiscountKind(k)}
-                className={`w-12 text-base font-bold ${discountKind === k ? "bg-brand text-white" : "bg-white text-gray-700"}`}>
-                {k === "percent" ? "%" : "$"}
-              </button>
-            ))}
+      <Fold icon="🏷️" title={t.extrasTitle} sub={noTaxYet ? t.extrasNoTax : extras.join(" · ")} warn={noTaxYet} testId="estimate-extras"
+        open={["discount_value", "tax_percent", "valid_until", "message", "notes"].some((id) => isMissing(id) || id in bad)}>
+        <div className="mt-2 space-y-4">
+          <div>
+            <label htmlFor="discount_value" className="field-label">{t.discountOptional}</label>
+            <input type="hidden" name="discount_kind" value={discountKind} />
+            <div className="flex gap-2">
+              <input id="discount_value" name="discount_value" inputMode="decimal" className="field-input"
+                value={discount} placeholder="0" aria-invalid={isMissing("discount_value")}
+                onChange={(e) => setDiscount(e.target.value)} />
+              <div role="group" aria-label={t.discount} className="flex shrink-0 overflow-hidden rounded-xl border border-gray-300">
+                {(["percent", "amount"] as const).map((k) => (
+                  <button key={k} type="button" aria-pressed={discountKind === k} onClick={() => setDiscountKind(k)}
+                    className={`w-12 text-base font-bold ${discountKind === k ? "bg-brand text-white" : "bg-white text-gray-700"}`}>
+                    {k === "percent" ? "%" : "$"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {isMissing("discount_value") ? (
+              <p className="mt-1 text-sm text-red-600">{t.badDiscount}</p>
+            ) : (
+              <p className="mt-1 text-xs text-gray-500">{t.discountHelp}</p>
+            )}
           </div>
-        </div>
-        {isMissing("discount_value") ? (
-          <p className="mt-1 text-sm text-red-600">{t.badDiscount}</p>
-        ) : (
-          <p className="mt-1 text-xs text-gray-500">{t.discountHelp}</p>
-        )}
-      </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="tax_percent" className="field-label">{t.taxPercent}</label>
-          <input id="tax_percent" name="tax_percent" inputMode="decimal" className="field-input"
-            value={tax} placeholder="0" aria-invalid={isMissing("tax_percent")}
-            onChange={(e) => { setTax(e.target.value); setTaxTouched(true); }} />
-        </div>
-        <div>
-          <label htmlFor="valid_until" className="field-label">{t.validUntil}</label>
-          <input id="valid_until" name="valid_until" type="date" className="field-input"
-            value={validUntil} onChange={(e) => setValidUntil(e.target.value)} aria-invalid={isMissing("valid_until")} />
-        </div>
-      </div>
-      {selectedCustomer && (
-        <div className={`-mt-1 space-y-2 rounded-xl p-3 text-sm ${taxHint || tax.trim() ? "bg-gray-50 text-gray-700" : "bg-amber-50 text-amber-900"}`}>
-          {!hintFor(selectedCustomer) && (
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="job_zip" className="font-medium">{tax.trim() ? t.taxJobZip : t.taxNoAddress}</label>
-              <input id="job_zip" inputMode="numeric" autoComplete="off" className="field-input mt-2" value={jobZip}
-                placeholder={t.taxJobZip} aria-invalid={jobZip.length === 5 && !taxHint}
-                onChange={(e) => typeJobZip(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-              {jobZip.length === 5 && !taxHint && <p role="alert" className="mt-1 text-red-600">{t.taxZipUnknown}</p>}
+              <label htmlFor="tax_percent" className="field-label">{t.taxPercent}</label>
+              <input id="tax_percent" name="tax_percent" inputMode="decimal" className="field-input"
+                value={tax} placeholder="0" aria-invalid={isMissing("tax_percent")}
+                onChange={(e) => { setTax(e.target.value); setTaxTouched(true); }} />
+            </div>
+            <div>
+              <label htmlFor="valid_until" className="field-label">{t.validUntil}</label>
+              <input id="valid_until" name="valid_until" type="date" className="field-input"
+                value={validUntil} onChange={(e) => setValidUntil(e.target.value)} aria-invalid={isMissing("valid_until")} />
+            </div>
+          </div>
+          {selectedCustomer && (
+            <div className={`-mt-1 space-y-2 rounded-xl p-3 text-sm ${taxHint || tax.trim() ? "bg-gray-50 text-gray-700" : "bg-amber-50 text-amber-900"}`}>
+              {!hintFor(selectedCustomer) && (
+                <div>
+                  <label htmlFor="job_zip" className="font-medium">{tax.trim() ? t.taxJobZip : t.taxNoAddress}</label>
+                  <input id="job_zip" inputMode="numeric" autoComplete="off" className="field-input mt-2" value={jobZip}
+                    placeholder={t.taxJobZip} aria-invalid={jobZip.length === 5 && !taxHint}
+                    onChange={(e) => typeJobZip(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+                  {jobZip.length === 5 && !taxHint && <p role="alert" className="mt-1 text-red-600">{t.taxZipUnknown}</p>}
+                </div>
+              )}
+              {taxHint && (
+                <>
+                  <p>{fill(taxHint.complete ? t.taxHint : t.taxHintPartial, taxHint)}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {Number(tax.replace(",", ".")) !== taxHint.rate && (
+                      <button type="button" onClick={() => { setTax(String(taxHint.rate)); setTaxTouched(true); }}
+                        className="rounded-full border border-brand/40 bg-white px-3 py-1.5 font-semibold text-brand-dark active:bg-brand-light">
+                        {fill(t.taxUse, taxHint)}
+                      </button>
+                    )}
+                    {tax.trim() !== "" && Number(tax.replace(",", ".")) !== 0 && (
+                      <button type="button" onClick={() => { setTax("0"); setTaxTouched(true); }}
+                        className="rounded-full border border-gray-300 bg-white px-3 py-1.5 font-semibold text-gray-700 active:bg-gray-100">
+                        {t.taxNone}
+                      </button>
+                    )}
+                  </div>
+                  {taxHint.state === "NY" && <p className="text-xs text-gray-500">{t.taxNy}</p>}
+                </>
+              )}
             </div>
           )}
-          {taxHint && (
-            <>
-              <p>{fill(taxHint.complete ? t.taxHint : t.taxHintPartial, taxHint)}</p>
-              <div className="flex flex-wrap gap-2">
-                {Number(tax.replace(",", ".")) !== taxHint.rate && (
-                  <button type="button" onClick={() => { setTax(String(taxHint.rate)); setTaxTouched(true); }}
-                    className="rounded-full border border-brand/40 bg-white px-3 py-1.5 font-semibold text-brand-dark active:bg-brand-light">
-                    {fill(t.taxUse, taxHint)}
-                  </button>
-                )}
-                {tax.trim() !== "" && Number(tax.replace(",", ".")) !== 0 && (
-                  <button type="button" onClick={() => { setTax("0"); setTaxTouched(true); }}
-                    className="rounded-full border border-gray-300 bg-white px-3 py-1.5 font-semibold text-gray-700 active:bg-gray-100">
-                    {t.taxNone}
-                  </button>
-                )}
-              </div>
-              {taxHint.state === "NY" && <p className="text-xs text-gray-500">{t.taxNy}</p>}
-            </>
-          )}
+          <div>
+            <label htmlFor="message" className="field-label">{t.messageToCustomer}</label>
+            <textarea id="message" name="message" rows={2} className="field-input" value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder={t.messageToCustomerPh} maxLength={2000} />
+          </div>
+          <div>
+            <label htmlFor="notes" className="field-label">{t.privateNotes}</label>
+            <textarea id="notes" name="notes" rows={notes.includes("\n") ? 6 : 2} className="field-input" value={notes}
+              onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
+          </div>
         </div>
-      )}
+      </Fold>
 
       <dl className="card space-y-1">
         <div className="flex justify-between text-gray-600">
@@ -719,18 +745,6 @@ export function EstimateForm({
           <dt>{t.total}</dt><dd className="tabular-nums">{formatMoney(sum.total, lang)}</dd>
         </div>
       </dl>
-
-      <div>
-        <label htmlFor="message" className="field-label">{t.messageToCustomer}</label>
-        <textarea id="message" name="message" rows={2} className="field-input" value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder={t.messageToCustomerPh} maxLength={2000} />
-      </div>
-      <div>
-        <label htmlFor="notes" className="field-label">{t.privateNotes}</label>
-        <textarea id="notes" name="notes" rows={notes.includes("\n") ? 6 : 2} className="field-input" value={notes}
-          onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
-      </div>
 
       {state.error && (
         <p role="alert" className="text-sm font-medium text-red-600">

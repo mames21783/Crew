@@ -47,7 +47,7 @@ export const LESSONS = {
     go: "/estimates",
     steps: [
       { pic: "send-1", text: { es: "En {tabEstimate}, toca el estimado que hiciste.", en: "In {tabEstimate}, tap the estimate you made." } },
-      { pic: "send-2", text: { es: "Toca el botón verde de WhatsApp. Si el cliente eres tú, te llega a ti.", en: "Tap the green WhatsApp button. If you are the customer, it comes to you." } },
+      { pic: "send-2", text: { es: "Toca el botón verde de WhatsApp. También puedes mandarlo por mensaje o por correo. Si el cliente eres tú, te llega a ti.", en: "Tap the green WhatsApp button. You can also send it by text or email. If you are the customer, it comes to you." } },
       { pic: "send-3", text: { es: "Así lo ve el cliente en su teléfono, en su idioma. Ahí lo acepta y lo firma.", en: "This is what the customer sees on their phone, in their language. They accept and sign it there." } },
     ],
   },

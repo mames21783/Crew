@@ -58,7 +58,7 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/referr
 
   return (
     <main className="pb-6">
-      <PageHeader title={t.referTitle} backHref="/settings" backLabel={t.back} />
+      <PageHeader title={t.referTitle} backHref="/settings?open=account" backLabel={t.back} />
       <div className="space-y-4 px-4">
         <section className="card space-y-2">
           <p className="text-sm text-gray-700">{t.referIntro}</p>
