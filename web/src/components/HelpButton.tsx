@@ -322,9 +322,12 @@ function ReportForm({ t, lang, serverVoice, onDone }: { t: Dict; lang: Lang; ser
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={shot.url} alt="" data-testid="problem-shot"
               className={`h-32 w-20 shrink-0 rounded-lg border border-line object-cover object-top ${includeShot ? "" : "opacity-40"}`} />
-            <span className="flex items-center gap-2 pt-1 text-sm font-semibold">
-              <input type="checkbox" checked={includeShot} onChange={(e) => setIncludeShot(e.target.checked)} className="h-5 w-5 accent-[var(--color-brand)]" />
-              {t.problemShotInclude}
+            <span className="space-y-2.5 pt-1 text-sm">
+              <span className="block">{includeShot ? t.problemShotGoes : t.problemShotStays}</span>
+              <span className="flex items-center gap-2 font-semibold">
+                <input type="checkbox" checked={includeShot} onChange={(e) => setIncludeShot(e.target.checked)} className="h-5 w-5 accent-[var(--color-brand)]" />
+                {t.problemShotInclude}
+              </span>
             </span>
           </label>
         )}
