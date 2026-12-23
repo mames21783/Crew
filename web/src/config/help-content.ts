@@ -63,6 +63,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     facts: [
       "Tap {tabEstimate}, then {newEstimate}. Choose the customer first.",
       "By talking: in the box {aiTitle}, tap {aiTalk}, describe the job, tap {aiStop}, then {aiBuild}. Cuadrix fills in the lines. Check every line and price, then tap {save}.",
+      "Above {aiTalk} there is a short list of what is good to say for each kind of job. It's fine to skip any of it.",
+      "An estimate that isn't finished saves by itself, only on the phone or computer where it was started. It shows as {unfinishedTitle} in {tabHome} and in {tabEstimate}: tap {unfinishedGo} to finish it. It isn't sent to anyone until the owner sends it.",
       "If something came out wrong, say or type the change in the same box and tap {aiBuild} again, or change the line by hand.",
       "By hand: fill in {lineDescription}, {quantity} and {unitPrice}, and use {addLine} for more lines.",
       "{calcOpen} turns measurements into materials with prices, for the owner's trades. {addToEstimate} puts them on the estimate.",
