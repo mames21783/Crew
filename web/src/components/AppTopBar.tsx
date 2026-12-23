@@ -26,8 +26,8 @@ export function AppTopBar({ t, lang, business, serverVoice = false }: {
           <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-white/20 text-[17px]" aria-hidden="true">🌿</span>
         )}
         {business ? (
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[17px] font-extrabold tracking-tight">{business.name}</span>
+          <span className="min-w-0 leading-tight max-[359px]:hidden">
+            <span className="line-clamp-2 text-[15px] leading-[1.15] font-extrabold tracking-tight break-words">{business.name}</span>
             <span className="block text-[11px] font-semibold opacity-75">via {brand.name}</span>
           </span>
         ) : (

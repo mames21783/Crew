@@ -47,7 +47,8 @@ export async function POST(request: NextRequest) {
     return fail("other", 400);
   }
 
-  const note = String(form.get("note") ?? "").trim().slice(0, 4000);
+  // Browsers send line breaks in a form as \r\n.
+  const note = String(form.get("note") ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 4000);
   const screenshot = form.get("screenshot");
   const photo = form.get("photo");
   const hasImage = (f: FormDataEntryValue | null): f is File => f instanceof File && f.size > 0;
