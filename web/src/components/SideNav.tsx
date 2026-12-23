@@ -51,18 +51,24 @@ export function SideNav({ t, lang, business, serverVoice = false }: {
   };
   return (
     <aside data-testid="side-nav" className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-line bg-white lg:flex">
-      <Link href="/home" className="flex min-w-0 items-center gap-2.5 bg-brand px-4 py-4 text-white">
-        {business?.logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={business.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5" />
-        ) : (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/20 text-lg" aria-hidden="true">🌿</span>
-        )}
-        <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[16px] font-extrabold tracking-tight">{business?.name ?? brand.name}</span>
-          {business && <span className="block text-[11px] font-semibold opacity-75">via {brand.name}</span>}
-        </span>
-      </Link>
+      <div className="bg-brand px-4 py-4 text-white">
+        <Link href="/home" className="flex min-w-0 items-center gap-2.5">
+          {business?.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={business.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5" />
+          ) : (
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/20 text-lg" aria-hidden="true">🌿</span>
+          )}
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-[16px] font-extrabold tracking-tight">{business?.name ?? brand.name}</span>
+            {business && <span className="block text-[11px] font-semibold opacity-75">via {brand.name}</span>}
+          </span>
+        </Link>
+        {/* Lined up under the business name: 36px logo + 10px gap. */}
+        <div className="mt-2.5 pl-[46px]">
+          <LanguageSwitch lang={lang} dark />
+        </div>
+      </div>
       <div className="px-3 pt-3">
         <Link href="/estimates/new" className="flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 font-bold text-white hover:bg-brand-dark">
           <span aria-hidden="true">＋</span> {t.deskNewEstimate}
@@ -76,9 +82,6 @@ export function SideNav({ t, lang, business, serverVoice = false }: {
           <li><HelpButton t={t} lang={lang} variant="side" serverVoice={serverVoice} /></li>
         </ul>
       </nav>
-      <div className="border-t border-line px-4 py-3">
-        <LanguageSwitch lang={lang} />
-      </div>
     </aside>
   );
 }
