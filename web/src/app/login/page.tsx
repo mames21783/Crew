@@ -3,16 +3,18 @@ import { redirect } from "next/navigation";
 import { brand } from "@/config/brand";
 import { loginMethods } from "@/lib/env";
 import { getT } from "@/lib/i18n";
+import { safeNext } from "@/lib/next-path";
 import { createClient } from "@/lib/supabase/server";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { LinkError } from "./LinkError";
 import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error, deleted } = await searchParams;
+  const { error, deleted, next: asked } = await searchParams;
+  const next = safeNext(asked);
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  if (data?.claims) redirect("/home");
+  if (data?.claims) redirect(next ?? "/home");
 
   const { lang, t } = await getT();
   return (
@@ -29,13 +31,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
       <div className="card mt-8">
         <h1 className="text-xl font-bold">{t.loginTitle}</h1>
-        <p className="mt-1 text-sm text-gray-600">{t.loginIntro}</p>
+        <p className="mt-1 text-sm text-gray-600">{next ? t.loginThenLink : t.loginIntro}</p>
         <LinkError
           initial={error === "browser" ? t.linkOtherBrowser : error === "link" ? t.linkFailed
             : error === "demo" ? t.demoFailed : error === "demo-busy" ? t.demoBusy : null}
           linkFailed={t.linkFailed}
         />
-        <LoginForm t={t} methods={loginMethods} />
+        <LoginForm t={t} methods={loginMethods} next={next} />
       </div>
 
       <div className="mt-6 flex justify-center gap-4 text-sm text-gray-500">

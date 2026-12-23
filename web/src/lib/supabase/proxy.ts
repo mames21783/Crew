@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isConfigured, supabaseKey, supabaseUrl } from "@/lib/env";
+import { isDemoEmail } from "@/lib/demo";
+import { safeNext } from "@/lib/next-path";
 
 /** Pages anyone can open without signing in. */
 const PUBLIC_PATHS = ["/login", "/auth", "/setup", "/e", "/i", "/s", "/r", "/unirse", "/privacy", "/terms", "/cambiate", "/switch", "/cita", "/book", "/api/stripe", "/api/twilio", "/api/cron", "/api/client-error", "/demo"];
@@ -58,14 +60,31 @@ async function refreshAndGuard(request: NextRequest) {
   // Do not put code between createServerClient and getClaims().
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
+  /** A redirect must carry a refreshed sign-in too. */
+  const withCookies = (redirect: NextResponse) => {
+    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  };
 
   if (!signedIn && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
-    const redirect = NextResponse.redirect(url);
-    supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
-    return redirect;
+    // Remember the link they opened (from WhatsApp, for example), to open it after they sign in.
+    const next = request.method === "GET" ? safeNext(path + request.nextUrl.search) : null;
+    if (next) url.searchParams.set("next", next);
+    return withCookies(NextResponse.redirect(url));
+  }
+
+  // A link about the owner's own business (?link=1) opened in the demo or in admin mode would show
+  // the other business's report or papers as if they were theirs, so say which account this is first.
+  if (signedIn && params.get("link") === "1" && request.method === "GET"
+    && (isDemoEmail(data?.claims?.email as string | undefined) || request.cookies.has("cuadrix_support"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/other-account";
+    url.search = "";
+    url.searchParams.set("next", safeNext(path + request.nextUrl.search) ?? "/home");
+    return withCookies(NextResponse.redirect(url));
   }
 
   return supabaseResponse;

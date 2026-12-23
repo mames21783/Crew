@@ -1,4 +1,5 @@
 import "server-only";
+import { OWNER_LINK } from "@/lib/next-path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDemoBusiness } from "@/lib/demo-server";
 import { sendWhatsApp } from "@/lib/whatsapp";
@@ -47,7 +48,7 @@ export async function runPaperworkAlerts(db: SupabaseClient, origin: string, now
     if (claimError) continue;
     const sent = await sendWhatsApp(owner.phone, {
       template: "owner_paperwork", lang: owner.lang,
-      values: { "1": owner.first, "2": String(p.name), "3": expiryPhrase(p.expires_on as string, step, owner.lang), "4": `${origin}/papers` },
+      values: { "1": owner.first, "2": String(p.name), "3": expiryPhrase(p.expires_on as string, step, owner.lang), "4": `${origin}/papers?${OWNER_LINK}` },
     });
     // Not set up yet (no Twilio, template not approved): let tomorrow's run try again.
     if (!sent.ok && (sent.problem === "config" || sent.problem === "template")) await db.from("reminder_log").delete().eq("kind", "paperwork").eq("ref_id", p.id).eq("step", step);

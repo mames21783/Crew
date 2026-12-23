@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { OWNER_LINK } from "@/lib/next-path";
 import { adminClient } from "@/lib/supabase/admin";
 import { cronAllowed } from "@/lib/cron";
 import { isDemoBusiness } from "@/lib/demo-server";
@@ -57,7 +58,7 @@ export async function GET(request: Request) {
     }
     const lang = b.owner_language === "en" ? "en" : "es";
     const firstName = String(b.owner_name ?? "").split(" ")[0] ?? "";
-    const sent = await sendWhatsApp(phone, { template: "owner_weekly", lang, values: weeklyValues(lang, firstName, numbers, `${origin}/report`) });
+    const sent = await sendWhatsApp(phone, { template: "owner_weekly", lang, values: weeklyValues(lang, firstName, numbers, `${origin}/report?${OWNER_LINK}`) });
     await db.from("weekly_summaries").update({ status: sent.ok ? "sent" : `failed: ${sent.problem}` }).eq("business_id", id).eq("week_of", week);
     if (sent.ok) {
       result.sent++;
