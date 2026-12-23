@@ -150,6 +150,68 @@ await step("sign-in-page", async () => {
   await see("Entrar");
 });
 
+const takenTo = async (id) => {
+  await page.locator(`[id="${id}"][data-missing="now"]`).waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${id} isn't highlighted`); });
+  // Once the page has stopped moving.
+  await page.evaluate(() => new Promise((done) => {
+    let y = -1, still = 0;
+    const look = () => {
+      still = window.scrollY === y ? still + 1 : 0;
+      y = window.scrollY;
+      if (still >= 4) done(); else setTimeout(look, 60);
+    };
+    look();
+  }));
+  await page.waitForFunction((i) => {
+    const b = document.getElementById(i);
+    const r = b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }, id, { timeout: 5000 }).catch(() => { throw new Error(`${id} is highlighted but can't be seen`); });
+};
+const pickTrade = async (value) => {
+  await page.getByTestId("trades-open").click();
+  await page.locator(`input[name="trades"][value="${value}"]`).check();
+  await page.getByTestId("trades-done").click();
+};
+
+// The link Michael sends: a welcome with their name, how to put it on the phone, then their names already filled in.
+await step("invite-link-to-a-new-business", async () => {
+  const inviteCtx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" });
+  const phone = page;
+  page = await inviteCtx.newPage();
+  watch(page);
+  try {
+    await go("/hola?dueno=Luis%20P%C3%A9rez&negocio=Luis%20Family%20TEST&lang=es");
+    await page.waitForURL(/\/empezar$/);
+    await see("Hola, Luis.");
+    await see("La prueba es gratis");
+    await shot("welcome");
+    await page.getByTestId("start-go").click();
+    await see("Toca Compartir");
+    await shot("welcome-install");
+    await page.getByTestId("start-skip-install").click();
+    await page.waitForURL(/\/login/);
+    const email = `invited-${run}@cuadrix-test.local`;
+    await admin("users", { method: "POST", body: { email, email_confirm: true } });
+    await go(`/auth/callback?token_hash=${await signInToken(email)}&type=magiclink`);
+    await page.waitForURL(/onboarding/);
+    if ((await page.inputValue("#name")) !== "Luis Family TEST" || (await page.inputValue("#owner_name")) !== "Luis Pérez") throw new Error("names not filled in");
+    await shot("onboarding-names");
+    await page.fill("#phone", "914-555-0166");
+    await pickTrade("painting");
+    await tap(/Guardar y seguir/);
+    await page.waitForURL(/\/home/);
+    await page.getByTestId("first-steps").waitFor();
+    // Signed in already: the link just opens the app.
+    await go("/hola?dueno=Luis&lang=es");
+    await page.waitForURL(/\/home/);
+    await shot("new-home");
+  } finally {
+    await inviteCtx.close();
+    page = phone;
+  }
+});
+
 // Sign-in codes: Supabase limits how often it sends them. The person must always be
 // able to type a code they already have. Supabase's answer is faked here, so no email goes out.
 const OTP = "**/auth/v1/otp*";
@@ -201,11 +263,57 @@ await step("onboarding", async () => {
   await page.fill("#name", "Rivera Painting TEST");
   await page.fill("#owner_name", "Miguel Prueba");
   await page.fill("#phone", "(914) 555-0100");
-  await page.locator('input[name="trades"][value="landscaping"]').uncheck();
+  // Nothing is picked for them, and the list stays closed until they open it.
+  if (await page.getByTestId("trades-list").isVisible()) throw new Error("the trades list should start closed");
+  await tap(/Guardar y seguir/);
+  await takenTo("trades-box");
+  await page.getByTestId("trades-open").click();
   await page.locator('input[name="trades"][value="painting"]').check();
+  await shot("trades-open", true);
+  await page.getByTestId("trades-done").click();
+  if ((await page.inputValue("#trades-box")) !== "Pintura") throw new Error("the box should show the trade");
   await tap(/Guardar y seguir/);
   await page.waitForURL(/\/home/);
   await see("Miguel");
+});
+
+// A new owner's Home: only the first steps, no empty cards.
+await step("first-steps-on-a-new-home", async () => {
+  await page.getByTestId("first-steps").waitFor();
+  await page.getByTestId("first-customer").waitFor();
+  await page.getByTestId("first-install").waitFor();
+  for (const id of ["home-refer", "home-schedule"]) if (await page.getByTestId(id).count()) throw new Error(`${id} should wait until later`);
+  await page.getByTestId("first-install").click();
+  await page.waitForURL(/\/learn\/install/);
+  await see("Agregar a pantalla de inicio");
+});
+
+await step("lesson-one-step-at-a-time", async () => {
+  await go("/home");
+  await page.getByTestId("first-customer").click();
+  await page.waitForURL(/\/learn\/customer/);
+  await see("Abajo, toca “Clientes”");
+  const spoken = [];
+  const heard = (r) => { if (r.url().endsWith("/api/speak")) spoken.push(JSON.parse(r.postData()).text); };
+  page.on("request", heard);
+  await page.getByTestId("lesson-listen").click();
+  for (let i = 0; i < 3; i++) {
+    await page.getByTestId("lesson-next").click();
+    await page.waitForTimeout(400);
+    if (!(await page.locator('[data-testid="lesson"] img').first().evaluate((i) => i.complete && i.naturalWidth > 0))) throw new Error("picture missing");
+  }
+  page.off("request", heard);
+  if (spoken.length !== 4) throw new Error(`said ${spoken.length} of 4 steps: ${spoken}`);
+  await page.getByTestId("lesson-do").click();
+  await page.waitForURL(/\/customers\/new/);
+});
+
+await step("help-opens-the-lessons", async () => {
+  await go("/home");
+  await page.getByTestId("help-button").click();
+  await page.locator("dialog[open]").getByTestId("help-learn").click();
+  await page.waitForURL(/\/learn$/);
+  await see("Haz un estimado hablando");
 });
 
 await step("logo-upload", async () => {
@@ -764,24 +872,6 @@ await step("change-estimate-by-voice", async () => {
 });
 
 /** The box is the one highlighted, and it can really be seen: not behind the top bar, the tabs or the card. */
-const takenTo = async (id) => {
-  await page.locator(`[id="${id}"][data-missing="now"]`).waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${id} isn't highlighted`); });
-  // Once the page has stopped moving.
-  await page.evaluate(() => new Promise((done) => {
-    let y = -1, still = 0;
-    const look = () => {
-      still = window.scrollY === y ? still + 1 : 0;
-      y = window.scrollY;
-      if (still >= 4) done(); else setTimeout(look, 60);
-    };
-    look();
-  }));
-  await page.waitForFunction((i) => {
-    const b = document.getElementById(i);
-    const r = b.getBoundingClientRect();
-    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-  }, id, { timeout: 5000 }).catch(() => { throw new Error(`${id} is highlighted but can't be seen`); });
-};
 
 // Michael, Dec 22: a long estimate said only "This is required" and he had to look for what.
 await step("save-goes-to-what-is-missing", async () => {
@@ -2619,6 +2709,7 @@ await step("referred-friend-signs-up-and-is-linked", async () => {
     await page.fill("#name", "Ana Cleaning TEST");
     await page.fill("#owner_name", "Ana");
     await page.fill("#phone", "914-555-0177");
+    await pickTrade("cleaning");
     await tap(/Guardar y seguir/);
     await page.waitForURL(/\/home/);
     const rows = await admin(`referrals?select=status,referred_business_id,source&friend_name=eq.Ana%20Amiga%20TEST`, { rest: true });
@@ -2956,6 +3047,7 @@ if (PHONE_LOGIN) {
     await signInByPhone("WhatsApp", "(914) 555-0143");
     await page.waitForURL(/\/onboarding/);
     await page.fill("#name", "WhatsApp Roofing TEST");
+    await pickTrade("roofing");
     await tap(/Guardar y seguir/);
     await page.waitForURL(/\/home/);
   });
@@ -3022,6 +3114,12 @@ if (FOUNDER_EMAIL) {
     try {
       await go(`/auth/callback?token_hash=${await signInToken(FOUNDER_EMAIL)}&type=magiclink`);
       await go("/founder/owners");
+      await page.getByTestId("invite-owner").locator("summary").click();
+      await page.getByLabel(/Owner's name/).fill("Luis Pérez");
+      await page.getByLabel(/Business name/).fill("Luis Family TEST");
+      await see("Hola Luis. Este es tu enlace");
+      await see("/hola?dueno=Luis%20P%C3%A9rez&negocio=Luis%20Family%20TEST&lang=es");
+      await shot("hq-invite", true);
       await see("Cuadrix HQ");
       // The HQ menu runs down the left; pages sit beside it.
       const nav = await page.getByTestId("founder-nav").boundingBox();
@@ -3325,6 +3423,7 @@ if (FOUNDER_EMAIL) {
     await page.fill("#name", "Store App Fences TEST");
     await page.fill("#owner_name", "Ana Tienda");
     await page.fill("#phone", "(914) 555-0177");
+    await pickTrade("fencing");
     await tap(/Guardar y seguir/);
     await page.waitForURL(/\/home/);
   });

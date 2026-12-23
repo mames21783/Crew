@@ -6,6 +6,7 @@ import { getT } from "@/lib/i18n";
 import { safeNext } from "@/lib/next-path";
 import { createClient } from "@/lib/supabase/server";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { ListenButton } from "@/components/ListenButton";
 import { LinkError } from "./LinkError";
 import { LoginForm } from "./LoginForm";
 
@@ -32,6 +33,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="card mt-8">
         <h1 className="text-xl font-bold">{t.loginTitle}</h1>
         <p className="mt-1 text-sm text-gray-600">{next ? t.loginThenLink : t.loginIntro}</p>
+        <div className="mt-3">
+          <ListenButton small sentences={[t.loginListen]} lang={lang} label={t.listen} stopLabel={t.listenStop} />
+        </div>
         <LinkError
           initial={error === "browser" ? t.linkOtherBrowser : error === "link" ? t.linkFailed
             : error === "demo" ? t.demoFailed : error === "demo-busy" ? t.demoBusy : null}

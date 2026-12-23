@@ -22,16 +22,19 @@ import { jobsForDay, todayIso } from "@/lib/schedule";
 import { JobCard } from "../schedule/JobCard";
 import { HelpButton } from "@/components/HelpButton";
 import { voiceConfigured } from "@/lib/voice";
+import { firstSteps } from "@/lib/lessons";
+import { isDemoViewer } from "@/lib/demo-server";
+import { FirstSteps } from "./FirstSteps";
 
 /** What the pilot agreement card on Home should say: sign it, Cuadrix just signed, or nothing. */
-async function agreementCard(businessId: string, role: string): Promise<"sign" | "done" | null> {
+async function agreementCard(businessId: string, role: string): Promise<"sign" | "signed" | "done" | null> {
   if (role !== "owner" || !adminClient()) return null;
   const row = await loadPilotAgreement(await readDb(), businessId);
   if (row === "missing") return null;
   if (!row) return "sign";
   const week = 7 * 24 * 3600 * 1000;
   if (row.status === "complete" && row.cuadrix_signed_at && Date.now() - new Date(row.cuadrix_signed_at).getTime() < week) return "done";
-  return null;
+  return "signed";
 }
 
 /** True when Cuadrix answered one of this business's messages in the last week. */
@@ -62,7 +65,7 @@ export default async function HomePage() {
   const today = todayIso();
   // Everything Home shows is asked for at once, so opening the app waits for one trip to the
   // database instead of one after another.
-  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread, jobs, papers] = await Promise.all([
+  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread, jobs, papers, demo] = await Promise.all([
     countCustomers(), estimateStats(), listEstimates(undefined, 5), owedTotal(), getPlatformSettings(), hasNewReply(business.id),
     // The follow-up card is extra: if it fails, Home still loads without it.
     listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
@@ -73,7 +76,16 @@ export default async function HomePage() {
     listJobs(today, today).catch(() => []),
     // Extra: papers expiring within 30 days or expired (0026).
     listPapers().catch(() => []),
+    isDemoViewer(),
   ]);
+  // A new owner sees their first steps instead of cards that are still empty.
+  const steps = role === "support" ? null : firstSteps({
+    agreement: agreement === "sign" ? "sign" : agreement ? "signed" : "none",
+    customer: customers > 0,
+    estimate: recent.length > 0,
+    sent: stats.waiting > 0 || recent.some((e) => e.status !== "draft"),
+  });
+  const brandNew = Boolean(steps) && recent.length === 0;
   const todayJobs = jobsForDay(jobs, today);
   const duePapers = papers.filter((p) => ["soon", "expired"].includes(paperStatus(p.expires_on, today).state));
   const announcement = lang === "es" ? settings.announcement_es : settings.announcement_en || settings.announcement_es;
@@ -99,7 +111,7 @@ export default async function HomePage() {
         </Link>
       )}
 
-      {agreement === "sign" && (
+      {agreement === "sign" && !steps && (
         <Link href="/agreement" className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 px-3.5 py-3 text-amber-900 active:bg-amber-100">
           <span className="text-2xl" aria-hidden="true">✍️</span>
           <span className="flex-1">
@@ -124,7 +136,15 @@ export default async function HomePage() {
 
       <UnfinishedEstimates t={t} lang={lang} businessId={business.id} max={1} className="mt-3" />
 
-      <div className="mt-3.5 grid grid-cols-2 gap-2">
+      {steps && <FirstSteps t={t} steps={steps} />}
+      {demo && (
+        <Link href="/learn" data-testid="home-learn" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-[15px] font-bold text-brand-dark">
+          🎓 <span className="flex-1">{t.learnDemo}</span>
+          <ChevronRightIcon className="h-4 w-4" />
+        </Link>
+      )}
+
+      {!brandNew && <div className="mt-3.5 grid grid-cols-2 gap-2">
         <Link href="/estimates" className="rounded-[14px] border border-line bg-white p-2.5 active:bg-gray-50">
           <p className="text-[19px] font-extrabold tracking-tight text-amber-700">{formatMoney(stats.waiting, lang).replace(/\.00$/, "")}</p>
           <p className="text-[11.5px] font-semibold text-muted">{t.toAccept}</p>
@@ -133,9 +153,9 @@ export default async function HomePage() {
           <p className="text-[19px] font-extrabold tracking-tight text-brand">{formatMoney(stats.acceptedThisMonth, lang).replace(/\.00$/, "")}</p>
           <p className="text-[11.5px] font-semibold text-muted">{t.acceptedMonth}</p>
         </Link>
-      </div>
+      </div>}
 
-      <div className="mt-3.5 space-y-2.5">
+      {(!brandNew || customers > 0) && <div className="mt-3.5 space-y-2.5">
         <Link href={customers === 0 ? "/customers/new" : "/estimates/new"}
           className="flex items-center gap-3 rounded-2xl border border-brand bg-brand px-4 py-4 font-bold text-white active:bg-brand-dark">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[13px] bg-white/20 text-2xl" aria-hidden="true">🎙️</span>
@@ -165,7 +185,7 @@ export default async function HomePage() {
             </span>
           </Link>
         </div>
-      </div>
+      </div>}
 
       {todayJobs.length > 0 ? (
         <section className="mt-4" data-testid="home-jobs">
@@ -177,7 +197,7 @@ export default async function HomePage() {
             {todayJobs.slice(0, 3).map((job) => <JobCard key={job.id} job={job} day={today} t={t} lang={lang} href={`/schedule/${job.id}`} />)}
           </div>
         </section>
-      ) : role !== "support" && (
+      ) : role !== "support" && !brandNew && (
         <Link href="/schedule" data-testid="home-schedule" className="mt-3 flex items-center gap-2 rounded-2xl border border-line bg-white px-3.5 py-3 text-sm font-semibold active:bg-gray-50">
           📅 <span className="flex-1">{t.scheduleTitle}<span className="block text-xs font-medium text-muted">{t.homeNoJobsToday}</span></span>
           <ChevronRightIcon className="h-4 w-4 text-gray-400" />
@@ -203,7 +223,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {customers === 0 ? (
+      {brandNew ? null : customers === 0 ? (
         <Link href="/customers/new" className="card mt-4 flex items-center gap-3 active:bg-gray-50">
           <div className="flex-1">
             <p className="font-semibold">{t.addFirstCustomer}</p>
@@ -229,7 +249,7 @@ export default async function HomePage() {
         </>
       )}
 
-      {role !== "support" && (
+      {role !== "support" && !brandNew && (
         <Link href="/referrals" data-testid="home-refer" className="mt-4 flex items-center gap-3 rounded-2xl border border-amber-300 bg-accent-light px-3.5 py-3 text-amber-900 active:bg-amber-100">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-white text-xl" aria-hidden="true">🎁</span>
           <span className="flex-1">
@@ -240,14 +260,14 @@ export default async function HomePage() {
         </Link>
       )}
 
-      <Link href="/plan" className="card mt-4 mb-4 flex items-center gap-3 active:bg-gray-50">
+      {!brandNew && <Link href="/plan" className="card mt-4 mb-4 flex items-center gap-3 active:bg-gray-50">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">🧰</span>
         <div className="flex-1">
           <p className="font-semibold">{t.moreTools}</p>
           <p className="text-sm text-muted">{t.moreToolsSub}</p>
         </div>
         <ChevronRightIcon className="h-5 w-5 text-gray-400" />
-      </Link>
+      </Link>}
       </div>
       {!phone && (
         <aside className="hidden lg:sticky lg:top-4 lg:block">
