@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { brand } from "@/config/brand";
+import { CallbackDone, CallbackFields, CallbackOffer, NO_CALL, goodCall, type CallAsk } from "@/components/Callback";
 import { LupeAnswer, LupeBadge, LupePassedOn, askLupe, type LupeSays } from "@/components/LupeAnswer";
 import { unlockAloud } from "@/lib/aloud";
 import { micAllowed } from "@/lib/device-voice";
@@ -14,7 +15,8 @@ import type { Dict, Lang } from "@/lib/dictionary";
 // It opens one sheet over the screen they were on:
 //   - Say what you need: talk in Spanish or English.
 //   - Answer a few questions: the same, typed.
-//   - Talk to a person: call or WhatsApp Cuadrix.
+//   - Call me back: what they need, their number and a good time. (An open phone line
+//     can be switched back on with brand.supportPhoneLine.)
 // An owner's question goes to Lupe, the automatic helper, first, who answers in
 // seconds (LupeAnswer.tsx). When a person is needed, or for the crew, it sends their words, a picture of the screen (they see it first and
 // can leave it out), the page, the device and the time -> Cuadrix HQ -> Help
@@ -84,7 +86,7 @@ function recordingType(): string {
 }
 
 type Variant = "topbar" | "side" | "home" | "page";
-type View = "menu" | "talk" | "form";
+type View = "menu" | "talk" | "form" | "call";
 
 export function HelpButton({ t, lang, variant, serverVoice = false, crew = false }: {
   t: Dict; lang: Lang; variant: Variant; serverVoice?: boolean;
@@ -125,7 +127,7 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
       </button>
     );
 
-  const digits = brand.contactPhone.replace(/\D/g, "");
+  const digits = brand.supportPhoneLine ? brand.contactPhone.replace(/\D/g, "") : "";
   const intl = digits.length === 10 ? `1${digits}` : digits;
 
   return (
@@ -148,7 +150,7 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
             <div className="space-y-2.5">
               {!crew && (
                 <div className="flex items-center gap-3 px-1 pb-1" data-testid="lupe-intro">
-                  <LupeBadge />
+                  <LupeBadge big />
                   <p className="flex-1 text-sm">{t.lupeIntro}</p>
                 </div>
               )}
@@ -168,6 +170,14 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
                   <span className="block text-[13px] text-muted">{t.helpFormSub}</span>
                 </span>
               </button>
+              <button type="button" onClick={() => setView("call")} data-testid="help-call"
+                className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-3.5 py-3 text-left active:bg-gray-50">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">📞</span>
+                <span className="flex-1">
+                  <span className="block text-[15px] font-bold">{t.callbackMenu}</span>
+                  <span className="block text-[13px] text-muted">{t.callbackMenuSub}</span>
+                </span>
+              </button>
               {digits && (
                 <div className="pt-2">
                   <p className="mb-1.5 text-center text-[13px] font-semibold text-muted">
@@ -184,7 +194,7 @@ export function HelpButton({ t, lang, variant, serverVoice = false, crew = false
               )}
             </div>
           ) : (
-            <RequestForm key={view} t={t} lang={lang} talk={view === "talk"} serverVoice={serverVoice} crew={crew} onDone={close} />
+            <RequestForm key={view} t={t} lang={lang} talk={view !== "form"} call={view === "call"} serverVoice={serverVoice} crew={crew} onDone={close} />
           )}
         </div>
       </dialog>
@@ -202,14 +212,18 @@ type Kind = "problem" | "question" | "other";
 
 /**
  * Sends one request to Cuadrix (HQ, WhatsApp and email), with the page, the device
- * and the errors this browser saw. Returns null when it went, or what went wrong.
+ * and the errors this browser saw. Returns the request's id when it went, or what went wrong.
  */
-export async function sendHelpRequest(v: { words: string; lang: Lang; kind?: Kind; screenshot?: Blob; photo?: Blob; talk?: string }): Promise<string | null> {
+export async function sendHelpRequest(v: { words: string; lang: Lang; kind?: Kind; screenshot?: Blob; photo?: Blob; talk?: string; call?: CallAsk }): Promise<{ id: string } | { problem: string }> {
   const form = new FormData();
   form.set("note", v.words);
   // "Something else" says little, so the summary decides.
   if (v.kind && v.kind !== "other") form.set("kind", v.kind);
   if (v.talk) form.set("talk", v.talk);
+  if (v.call) {
+    form.set("callPhone", v.call.phone);
+    form.set("callTime", v.call.time);
+  }
   form.set("path", window.location.pathname + window.location.search);
   form.set("title", document.title);
   form.set("lang", v.lang);
@@ -220,14 +234,14 @@ export async function sendHelpRequest(v: { words: string; lang: Lang; kind?: Kin
   if (v.photo) form.set("photo", v.photo, "photo.jpg");
   try {
     const res = await fetch("/api/report", { method: "POST", body: form });
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; problem?: string };
-    return data.ok ? null : data.problem || "other";
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: string; problem?: string };
+    return data.ok ? { id: data.id ?? "" } : { problem: data.problem || "other" };
   } catch {
-    return "other";
+    return { problem: "other" };
   }
 }
 
-function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; lang: Lang; talk: boolean; serverVoice: boolean; crew: boolean; onDone: () => void }) {
+function RequestForm({ t, lang, talk, call: callFirst, serverVoice, crew, onDone }: { t: Dict; lang: Lang; talk: boolean; call: boolean; serverVoice: boolean; crew: boolean; onDone: () => void }) {
   const router = useRouter();
   // A picture of the Help page itself says nothing, so none is taken there.
   const [wantShot] = useState(() => window.location.pathname !== "/help");
@@ -245,6 +259,17 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
   const [passed, setPassed] = useState<"bug" | "person" | null>(null);
   const talkId = useRef("");
   const asked = useRef<string[]>([]);
+  /** The boxes as they were when Lupe last read them, so the same words aren't sent twice. */
+  const lastRead = useRef("");
+  /** What Lupe asked back, while they answer it. */
+  const [pending, setPending] = useState("");
+  /** They want a person: the number and time come first. */
+  const [calling, setCalling] = useState(false);
+  const [call, setCall] = useState<CallAsk>(NO_CALL);
+  const [calledBack, setCalledBack] = useState(false);
+  const [requestId, setRequestId] = useState("");
+  /** Sends a problem Lupe was still asking about, if they close the sheet instead of answering. */
+  const unfinished = useRef<(() => void) | null>(null);
   const [error, setError] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
   const recognition = useRef<Recognition | null>(null);
@@ -354,6 +379,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
     }
     return () => {
       gone.current = true;
+      unfinished.current?.();
       if (recorder.current?.state === "recording") recorder.current.stop();
       recognition.current?.stop();
     };
@@ -361,14 +387,15 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
   }, []);
 
   const questions: { key: "first" | "second"; label: string }[] =
-    kind === "problem" ? [{ key: "first", label: t.helpQTrying }, { key: "second", label: t.helpQHappened }]
+    pending ? [{ key: "first", label: pending }]
+      : kind === "problem" ? [{ key: "first", label: t.helpQTrying }, { key: "second", label: t.helpQHappened }]
       : kind === "question" ? [{ key: "first", label: t.helpQWant }]
         : kind === "other" ? [{ key: "first", label: t.helpQOther }]
           : [];
 
   /** Their words exactly as given; typed answers keep the question they answer. */
   const words = () => talk
-    ? said.trim()
+    ? said.trim() && pending ? `${pending}\n${said.trim()}` : said.trim()
     : questions.filter((q) => answers[q.key].trim()).map((q) => `${q.label}\n${answers[q.key].trim()}`).join("\n\n");
 
   const ask = async () => {
@@ -382,12 +409,19 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
     const answer = await askLupe({ talk: talkId.current, question, lang, photo: Boolean(photo) });
     if (gone.current) return;
     asked.current.push(question);
+    lastRead.current = JSON.stringify([said, answers]);
+    unfinished.current = null;
+    setPending("");
     if ("person" in answer) return send(answer.bug ? "bug" : "person");
+    if (answer.asks) {
+      unfinished.current = () => void sendHelpRequest({ words: asked.current.join("\n\n").slice(0, 4000), lang, kind: "problem", talk: talkId.current, ...pictures() });
+    }
     setSays(answer);
     setStatus("idle");
   };
 
   const askAgain = () => {
+    setPending(says?.asks ? says.answer : "");
     setSays(null);
     setSaid("");
     setAnswers({ first: "", second: "" });
@@ -400,36 +434,64 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
     setTimeout(() => !gone.current && onDone(), 1500);
   };
 
+  const pictures = () => ({
+    screenshot: includeShot && shot && typeof shot === "object" ? shot.blob : undefined, photo: photo?.blob,
+  });
+
+  /** They want a person: ask for a number first. Lupe's answer stays part of the request. */
+  const wantPerson = () => {
+    if (!words() && !asked.current.length && !photo) {
+      setError(t.problemErrEmpty);
+      return;
+    }
+    setError("");
+    setCalling(true);
+  };
+
   /** To Cuadrix. `passedOn` when Lupe decided a person has to see it. */
-  const send = async (passedOn?: "bug" | "person") => {
+  const send = async (passedOn?: "bug" | "person", callback?: CallAsk) => {
     setError("");
     // After Lupe: everything they asked in this sheet, plus anything not asked yet.
-    const note = [...new Set([...asked.current, words()])].filter(Boolean).join("\n\n").slice(0, 4000);
-    const hasShot = includeShot && shot && typeof shot === "object";
+    const note = [...new Set([...asked.current, lastRead.current === JSON.stringify([said, answers]) ? "" : words()])].filter(Boolean).join("\n\n").slice(0, 4000);
     if (!note && !photo) {
       setError(t.problemErrEmpty);
       return;
     }
+    if (callback && !goodCall(callback)) {
+      setError(t.callbackBadPhone);
+      return;
+    }
+    unfinished.current = null;
     setStatus("sending");
-    const problem = await sendHelpRequest({
-      words: note, lang, kind: !talk && kind ? kind : undefined,
-      screenshot: hasShot ? shot.blob : undefined, photo: photo?.blob,
-      talk: talkId.current || undefined,
+    const sent = await sendHelpRequest({
+      words: note, lang, kind: !talk && kind ? kind : undefined, ...pictures(),
+      talk: talkId.current || undefined, call: callback,
     });
-    if (problem) {
+    if ("problem" in sent) {
+      const { problem } = sent;
       setStatus("idle");
       setSays(null);
       setError(problem === "tooMany" ? t.problemErrTooMany : problem === "notReady" ? t.problemErrNotReady : problem === "empty" ? t.problemErrEmpty : t.errorGeneric);
       return;
     }
+    setRequestId(sent.id);
+    setCalledBack(Boolean(callback));
     setPassed(passedOn ?? null);
     setStatus("sent");
     router.refresh();
-    if (passedOn) return; // stays open while it's read out loud
+    if (passedOn || callback) return; // stays open: read out loud, or the number to check
     setTimeout(() => !gone.current && onDone(), 2500);
   };
 
-  if (status === "sent" && passed) return <LupePassedOn t={t} lang={lang} natural={serverVoice} bug={passed === "bug"} />;
+  if (status === "sent" && calledBack) return <CallbackDone t={t} phone={call.phone} />;
+  if (status === "sent" && passed) {
+    return (
+      <div className="space-y-3">
+        <LupePassedOn t={t} lang={lang} natural={serverVoice} bug={passed === "bug"} />
+        {requestId && <CallbackOffer t={t} request={requestId} />}
+      </div>
+    );
+  }
   if (status === "solved") {
     return <p role="status" data-testid="lupe-glad" className="rounded-2xl bg-brand-light p-4 text-center text-lg font-bold text-brand-dark">👍 {t.lupeGlad}</p>;
   }
@@ -441,10 +503,24 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
       </div>
     );
   }
+  if (calling && status !== "sent") {
+    return (
+      <div className="space-y-3">
+        <CallbackFields t={t} value={call} onChange={(change) => { setCall(change); setError(""); }} />
+        {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+        <button type="button" onClick={() => void send(undefined, call)} disabled={status === "sending" || shot === "taking"} data-testid="callback-send" className="btn-primary">
+          {status === "sending" ? t.problemSending : `📞 ${t.callbackSend}`}
+        </button>
+        <button type="button" onClick={() => void send()} disabled={status === "sending" || shot === "taking"} data-testid="callback-write" className="btn-secondary">
+          {t.callbackWrite}
+        </button>
+      </div>
+    );
+  }
   if (says && status !== "sent") {
     return status === "sending"
       ? <p role="status" className="card text-center text-sm text-muted">{t.problemSending}</p>
-      : <LupeAnswer t={t} says={says} natural={serverVoice} onSolved={solved} onAgain={askAgain} onPerson={() => void send()} onLeave={onDone} />;
+      : <LupeAnswer t={t} says={says} natural={serverVoice} onSolved={solved} onAgain={askAgain} onPerson={wantPerson} onEnough={() => void send("bug")} onLeave={onDone} />;
   }
   if (status === "sent") {
     return (
@@ -459,6 +535,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
 
   return (
     <div className="space-y-3">
+      {pending && talk && <p className="card text-[16px] font-semibold" data-testid="lupe-pending">{pending}</p>}
       {talk ? (
         <>
           {listening ? (
@@ -466,7 +543,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
               className="flex w-full flex-col items-center gap-2 rounded-2xl bg-white px-4 py-6 text-center">
               <span className="grid h-20 w-20 animate-pulse place-items-center rounded-full bg-red-600 text-3xl text-white" aria-hidden="true">⏹</span>
               <span className="text-lg font-extrabold">{t.problemStop}</span>
-              <span className="text-sm text-muted">{t.helpTalkIntro}</span>
+              <span className="text-sm text-muted">{callFirst ? t.callbackIntro : t.helpTalkIntro}</span>
             </button>
           ) : transcribing ? (
             <p role="status" className="card text-center text-sm text-muted">{t.problemTranscribing}</p>
@@ -480,7 +557,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
         </>
       ) : (
         <>
-          <fieldset>
+          {!pending && <fieldset>
             <legend className="field-label">{t.helpKind}</legend>
             <div className="space-y-2">
               {([["problem", "🐞", t.helpKindProblem], ["question", "❓", t.helpKindQuestion], ["other", "💬", t.helpKindOther]] as const).map(([key, icon, label]) => (
@@ -490,7 +567,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
                 </button>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           {questions.map((q) => (
             <div key={q.key}>
               <label htmlFor={`help-${q.key}`} className="field-label">{q.label}</label>
@@ -501,7 +578,8 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
         </>
       )}
 
-      {ready && (
+      {ready && callFirst && <CallbackFields t={t} value={call} onChange={(change) => { setCall(change); setError(""); }} />}
+      {ready && !pending && (
         <>
           {wantShot && (
             <div className="card">
@@ -515,7 +593,7 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
                   <img src={shot.url} alt="" data-testid="problem-shot"
                     className={`h-32 w-20 shrink-0 rounded-lg border border-line object-cover object-top ${includeShot ? "" : "opacity-40"}`} />
                   <span className="space-y-2.5 pt-1 text-sm">
-                    <span className="block">{includeShot ? (crew ? t.problemShotGoes : t.lupeShotGoes) : t.problemShotStays}</span>
+                    <span className="block">{includeShot ? (crew || callFirst ? t.problemShotGoes : t.lupeShotGoes) : t.problemShotStays}</span>
                     <span className="flex items-center gap-2 font-semibold">
                       <input type="checkbox" checked={includeShot} onChange={(e) => setIncludeShot(e.target.checked)} className="h-5 w-5 accent-[var(--color-brand)]" />
                       {t.problemShotInclude}
@@ -550,11 +628,11 @@ function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; la
       {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
       {ready && (
         <>
-          <button type="button" onClick={() => void (crew ? send() : ask())} data-testid="problem-send" disabled={status === "sending" || shot === "taking"} className="btn-primary">
-            {status === "sending" ? t.problemSending : crew ? `📨 ${t.problemSend}` : t.lupeAsk}
+          <button type="button" onClick={() => void (callFirst ? send(undefined, call) : crew ? send() : ask())} data-testid="problem-send" disabled={status === "sending" || shot === "taking"} className="btn-primary">
+            {status === "sending" ? t.problemSending : callFirst ? `📞 ${t.callbackSend}` : crew ? `📨 ${t.problemSend}` : pending ? t.lupeReplySend : t.lupeAsk}
           </button>
-          {!crew && (
-            <button type="button" onClick={() => void send()} data-testid="help-skip-lupe" disabled={status === "sending" || shot === "taking"} className="btn-secondary">
+          {!crew && !callFirst && !pending && (
+            <button type="button" onClick={wantPerson} data-testid="help-skip-lupe" disabled={status === "sending" || shot === "taking"} className="btn-secondary">
               {t.lupeSkip}
             </button>
           )}

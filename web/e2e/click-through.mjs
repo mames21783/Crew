@@ -1207,7 +1207,7 @@ if (MOCK_TWILIO) {
     owner.talk("bueno bueno"); // still ringing: must not reach the customer
     // 3. The customer hears the notice first, in their language.
     const customerXml = await voice(theirs.Url, { CallSid: theirs.sid, CallStatus: "in-progress" });
-    if (!/calling through Cuadrix.*not recorded.*hang up/.test(attr(customerXml, "welcomeGreeting") ?? "") || attr(customerXml, "language") !== "en-US") throw new Error(customerXml);
+    if (!/calling through Quadreeks.*not recorded.*hang up/.test(attr(customerXml, "welcomeGreeting") ?? "") || attr(customerXml, "language") !== "en-US") throw new Error(customerXml);
     const customer = await relaySide(customerXml, theirs.sid);
     await owner.hears("contestó");
     // 4. Each one hears the other, translated, in order.
@@ -2350,7 +2350,10 @@ await step("home-help-card", async () => {
   await page.getByTestId("home-help").click();
   await see("¿En qué te ayudamos?");
   await see("Di lo que necesitas");
-  await see("Llamar");
+  await see("Pide que te llamen");
+  // No open phone line: nobody can call or write to Michael's cell from here.
+  if (await sheet().locator('a[href^="tel:"], a[href*="wa.me"]').count()) throw new Error("Help still shows a phone line");
+  if (!(await sheet().locator('img[src="/lupe.svg"]').evaluate((i) => i.naturalWidth > 0))) throw new Error("Lupe's face didn't load");
   await shot("help-sheet-open");
   await sheet().getByRole("button", { name: /Cancelar/ }).click();
   if (await sheet().count()) throw new Error("help sheet did not close");
@@ -2481,14 +2484,67 @@ await step("lupe-hands-over-when-asked", async () => {
   await go("/estimates");
   await askLupe("Otra vez, ¿dónde puedo subir mis precios?");
   await sheet().getByTestId("lupe-person").click({ timeout: 15000 });
-  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  // A call back: a wrong number is caught, and a time of day can be picked.
+  await sheet().getByTestId("callback-phone").fill("555-01");
+  await sheet().getByTestId("callback-send").click();
+  await see("Debe tener 10 dígitos");
+  await sheet().getByTestId("callback-phone").fill("914 555 0142");
+  await sheet().getByTestId("callback-morning").click();
+  await shot("lupe-callback");
+  await sheet().getByTestId("callback-send").click();
+  await see("te llamará al (914) 555-0142", page, 15000);
   let r;
   for (const until = Date.now() + 10000; Date.now() < until; await page.waitForTimeout(300)) {
-    [r] = await admin(`problem_reports?select=note,helper_talk&order=created_at.desc&limit=1`, { rest: true });
+    [r] = await admin(`problem_reports?select=note,helper_talk,callback_phone,callback_time&order=created_at.desc&limit=1`, { rest: true });
     if (r?.helper_talk) break;
   }
-  if (!r?.note.includes("Otra vez") || !r.helper_talk.includes("Lupe: Toca Ajustes")) throw new Error(`the person can't see what Lupe said: ${JSON.stringify(r)}`);
-  if (MOCK_TWILIO && !(await sentBy((m) => m.email && m.text.includes("What Lupe told them first")))) throw new Error("the email misses Lupe's answer");
+  if (!r?.note.includes("Otra vez") || !r.helper_talk.includes("Lupe: Toca Ajustes") || r.note.split("Otra vez").length !== 2 || r.callback_phone !== "+19145550142" || r.callback_time !== "morning") throw new Error(`the person can't see what Lupe said: ${JSON.stringify(r)}`);
+  if (MOCK_TWILIO && !(await sentBy((m) => m.email && m.text.includes("What Lupe told them first") && m.text.includes("(914) 555-0142, in the morning")))) throw new Error("the email misses Lupe's answer or the number to call");
+});
+await step("lupe-asks-back-about-a-problem", async () => {
+  await go("/estimates");
+  await askLupe("no sirve el botón");
+  await see("¿Qué botón tocaste TEST?", page, 15000);
+  await shot("lupe-asks-back");
+  await sheet().getByTestId("lupe-reply").click();
+  await askLupe("El de guardar TEST", false);
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  await see("algo no está funcionando bien");
+  // A call back can still be asked for once it's sent.
+  await sheet().getByTestId("callback-offer").click();
+  await sheet().getByTestId("callback-phone").fill("(914) 555-0143");
+  await sheet().getByTestId("callback-send").click();
+  await see("te llamará al (914) 555-0143", page, 15000);
+  const [r] = await admin(`problem_reports?select=note,callback_phone,callback_time&order=created_at.desc&limit=1`, { rest: true });
+  if (r.callback_phone !== "+19145550143" || r.callback_time !== "any" || !r.note.includes("¿Qué botón tocaste TEST?\nEl de guardar TEST")) throw new Error(`problem not saved right: ${JSON.stringify(r)}`);
+  if (MOCK_TWILIO && !(await sentBy((m) => m.email && m.subject.includes("call back") && m.text.includes("555-0143")))) throw new Error("no email about the call back");
+  await page.keyboard.press("Escape");
+  // Closing the sheet instead of answering still sends the problem.
+  await askLupe("no sirve el botón, segunda vez");
+  await see("¿Qué botón tocaste TEST?", page, 15000);
+  await page.keyboard.press("Escape");
+  let last;
+  for (const until = Date.now() + 10000; Date.now() < until; await page.waitForTimeout(300)) {
+    [last] = await admin(`problem_reports?select=note&order=created_at.desc&limit=1`, { rest: true });
+    if (last.note.includes("segunda vez")) break;
+  }
+  if (!last.note.includes("segunda vez")) throw new Error("a problem was lost when the sheet was closed");
+});
+await step("ask-for-a-call-back", async () => {
+  await go("/estimates");
+  await page.getByTestId("help-button").click();
+  await sheet().getByTestId("help-call").click();
+  await sheet().getByTestId("help-stop").waitFor();
+  await page.waitForTimeout(700);
+  await sheet().getByTestId("help-stop").click();
+  await sheet().getByTestId("help-said").waitFor({ timeout: 15000 });
+  await sheet().getByTestId("help-said").fill("Quiero hablar de mi cuenta TEST");
+  await sheet().getByTestId("callback-phone").fill("9145550144");
+  await sheet().getByTestId("callback-evening").click();
+  await sheet().getByTestId("problem-shot").waitFor({ timeout: 20000 });
+  await shot("call-back-form");
+  await sheet().getByTestId("problem-send").click();
+  await see("te llamará al (914) 555-0144", page, 15000);
 });
 await step("help-lists-my-problem", async () => {
   await go("/help");
@@ -3079,6 +3135,10 @@ if (FOUNDER_EMAIL) {
     await go("/founder/lupe");
     await see("[EN] Toca Ajustes y luego Precios TEST");
     await see("Passed to you: billing or refund");
+    await go("/founder/problems");
+    await see("Call back (914) 555-0144, in the evening (their time)");
+    await shot("founder-call-back");
+    await go("/founder/lupe");
     await shot("founder-lupe");
   });
   await step("owner-sees-referral-credit", async () => {

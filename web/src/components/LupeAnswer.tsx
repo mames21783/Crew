@@ -9,7 +9,8 @@ import { sentences } from "@/lib/sentences";
 // Lupe, Cuadrix's automatic helper, answering inside the Help sheet: the answer on
 // screen and out loud, and always a way to a person.
 
-export type LupeSays = { answer: string; href: string | null; lang: Lang };
+/** `asks`: Lupe needs to know one more thing about a problem before a person looks at it. */
+export type LupeSays = { answer: string; href: string | null; lang: Lang; asks?: boolean };
 
 /** Asks Lupe. Null when a person has to see it (also when anything fails); `bug` when something seems broken. */
 export async function askLupe(v: { talk: string; question: string; lang: Lang; photo: boolean }): Promise<LupeSays | { person: true; bug: boolean }> {
@@ -22,6 +23,7 @@ export async function askLupe(v: { talk: string; question: string; lang: Lang; p
     });
     const data = (await res.json()) as { outcome?: string; answer?: string; href?: string | null; lang?: Lang; bug?: boolean };
     if (data.outcome === "answer" && data.answer) return { answer: data.answer, href: data.href ?? null, lang: data.lang ?? v.lang };
+    if (data.outcome === "ask" && data.answer) return { answer: data.answer, href: null, lang: data.lang ?? v.lang, asks: true };
     return { person: true, bug: data.bug === true };
   } catch {
     return { person: true, bug: false };
@@ -71,14 +73,17 @@ export function useSpoken(text: string, lang: Lang, natural: boolean) {
   return { speaking, say, stop };
 }
 
-/** Lupe's sign: a letter, not a face, because Lupe isn't a person. */
-export function LupeBadge() {
-  return <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-lg font-extrabold text-white" aria-hidden="true">L</span>;
+/** Lupe's face: a drawing (public/lupe.svg), never a photo, because Lupe isn't a person. */
+export function LupeBadge({ big = false }: { big?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/lupe.svg" alt="" className={`${big ? "h-16 w-16" : "h-11 w-11"} shrink-0 rounded-full`} />;
 }
 
-export function LupeAnswer({ t, says, natural, onSolved, onAgain, onPerson, onLeave }: {
+export function LupeAnswer({ t, says, natural, onSolved, onAgain, onPerson, onEnough, onLeave }: {
   t: Dict; says: LupeSays; natural: boolean;
-  onSolved: () => void; onAgain: () => void; onPerson: () => void; onLeave: () => void;
+  onSolved: () => void; onAgain: () => void; onPerson: () => void;
+  /** They can't or won't say more about a problem. */
+  onEnough: () => void; onLeave: () => void;
 }) {
   const { speaking, say, stop } = useSpoken(says.answer, says.lang, natural);
   return (
@@ -100,11 +105,20 @@ export function LupeAnswer({ t, says, natural, onSolved, onAgain, onPerson, onLe
           <Link href={says.href} onClick={onLeave} data-testid="lupe-go" className="btn-secondary">{t.lupeGo} ›</Link>
         )}
       </div>
+      {says.asks ? (
+        <>
+          <button type="button" onClick={onAgain} data-testid="lupe-reply" className="btn-primary">{t.lupeReply}</button>
+          <button type="button" onClick={onEnough} data-testid="lupe-enough" className="btn-secondary">{t.lupeEnough}</button>
+        </>
+      ) : (
+      <>
       <button type="button" onClick={onSolved} data-testid="lupe-solved" className="btn-primary">👍 {t.lupeSolved}</button>
       <div className="grid grid-cols-2 gap-2.5">
         <button type="button" onClick={onAgain} data-testid="lupe-again" className="btn-secondary">{t.lupeAgain}</button>
         <button type="button" onClick={onPerson} data-testid="lupe-person" className="btn-secondary">{t.helpPerson}</button>
       </div>
+      </>
+      )}
     </div>
   );
 }

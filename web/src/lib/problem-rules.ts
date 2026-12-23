@@ -82,9 +82,11 @@ export type HelpEmail = {
   device: string; userAgent: string; appLang: string; localTime: string; errors: string; hasPicture: boolean; link: string;
   /** What Lupe, the automatic helper, told them first. */
   helperTalk?: string;
+  /** The number and time to call them back, if they asked. */
+  call?: string;
 };
 
-const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**
  * The copy of a help request that goes to Cuadrix's own mailbox. The picture is
@@ -94,6 +96,7 @@ export function helpEmail(v: HelpEmail): { subject: string; text: string; html: 
   const label = v.kind === "problem" ? "Problem" : v.kind === "question" ? "Question" : "Help request";
   const first = field(v.summary || v.note || "(no words, picture only)", 90);
   const sections: [string, string][] = [
+    ...(v.call ? [["Call them back", v.call] as [string, string]] : []),
     ["What they need", v.summary || "(no summary was made, read their own words)"],
     ["Their own words", v.note || "(none)"],
     ...(v.helperTalk ? [["What Lupe told them first", v.helperTalk] as [string, string]] : []),
@@ -108,7 +111,7 @@ export function helpEmail(v: HelpEmail): { subject: string; text: string; html: 
     ["Request id", v.id],
   ];
   return {
-    subject: `Help: ${label} from ${field(v.who, 80)}: ${first}`,
+    subject: `Help: ${v.call ? "Call back, " : ""}${label} from ${field(v.who, 80)}: ${first}`,
     text: sections.map(([k, s]) => `${k}:\n${s}`).join("\n\n"),
     html: sections.map(([k, s]) => `<p><strong>${k}</strong><br>${escapeHtml(s).replace(/\n/g, "<br>")}</p>`).join("\n"),
   };

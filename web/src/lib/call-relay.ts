@@ -6,6 +6,7 @@ import { findBySid, loadCall, onLine, sendLine, takeLines, type CallWithNames } 
 import { translateSpoken } from "./conversation";
 import { AI_CALL_PRICE_PER_MTOK, aiCostMicros, aiTokens } from "./costs";
 import { adminClient } from "./supabase/admin";
+import { sayName } from "./speakable";
 import { logUsage } from "./usage";
 import { twilioAuthToken } from "./whatsapp";
 
@@ -117,7 +118,9 @@ export function handleRelay(ws: RelaySocket) {
   const tooLong = setTimeout(() => { stop(); ws.close(1000); }, (MAX_CALL_SECONDS + 60) * 1000);
 
   const speak = (text: string) => {
-    if (!closed) ws.send(JSON.stringify({ type: "text", token: text, last: true, interruptible: false, preemptible: false }));
+    // Each side hears its own language.
+    const said = call ? sayName(text, side === "owner" ? call.owner_lang : call.customer_lang) : text;
+    if (!closed) ws.send(JSON.stringify({ type: "text", token: said, last: true, interruptible: false, preemptible: false }));
   };
 
   /** Says the sentences waiting for this side. */
