@@ -1996,28 +1996,70 @@ await step("settings-prices", async () => { await go("/settings/prices"); });
 await step("plan", async () => { await go("/plan"); await see("Te cambiaste de Jobber"); });
 await step("help", async () => { await go("/help"); await see("Ayuda"); });
 
-// ---------- Report a problem (the ❓ button) ----------
+// ---------- The Help button ----------
+const sheet = () => page.locator("dialog[open]");
 await step("home-help-card", async () => {
   await go("/home");
   await page.getByTestId("home-help").click();
   await see("¿En qué te ayudamos?");
+  await see("Di lo que necesitas");
   await see("Llamar");
   await shot("help-sheet-open");
-  await page.locator("dialog[open]").getByRole("button", { name: /Cancelar/ }).click();
-  if (await page.locator("dialog[open]").count()) throw new Error("help sheet did not close");
+  await sheet().getByRole("button", { name: /Cancelar/ }).click();
+  if (await sheet().count()) throw new Error("help sheet did not close");
 });
-await step("report-a-problem-with-screenshot", async () => {
+await step("help-by-questions-with-screenshot", async () => {
   await go(`/customers/${customerA}`);
   await page.getByTestId("help-button").click();
-  await page.locator("dialog[open]").getByTestId("help-report").click();
-  await page.locator("dialog[open]").getByTestId("problem-shot").waitFor({ timeout: 20000 });
-  await page.locator("dialog[open]").getByTestId("problem-note").fill("PRUEBA: el total no cambió después de editar el precio");
+  await sheet().getByTestId("help-form").click();
+  await sheet().getByTestId("help-kind-problem").click();
+  await sheet().getByTestId("problem-shot").waitFor({ timeout: 20000 });
+  await see("Esta foto de tu pantalla va con tu mensaje");
+  // Nothing written yet: it asks for words instead of sending only a picture.
+  await sheet().getByTestId("problem-send").click();
+  await see("Di o escribe lo que necesitas");
+  await sheet().getByTestId("help-answer-first").fill("PRUEBA: cambiar el precio");
+  await sheet().getByTestId("help-answer-second").fill("el total no cambió después de editar el precio");
   await shot("report-form-filled");
-  await page.locator("dialog[open]").getByTestId("problem-send").click();
-  await page.locator("dialog[open]").getByTestId("problem-sent").waitFor({ timeout: 15000 });
-  const rows = await admin(`problem_reports?select=page_path,screenshot_path,device,note,status&note=like.PRUEBA*&order=created_at.desc&limit=1`, { rest: true });
-  const r = rows[0];
-  if (!r || r.page_path !== `/customers/${customerA}` || !r.screenshot_path || !r.device || r.status !== "new") throw new Error(`report not saved right: ${JSON.stringify(rows)}`);
+  await sheet().getByTestId("problem-send").click();
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  // The summary is written just after they see "sent".
+  let r;
+  for (const until = Date.now() + 15000; Date.now() < until; await page.waitForTimeout(300)) {
+    r = (await admin(`problem_reports?select=page_path,screenshot_path,device,note,status,summary,kind&note=like.*PRUEBA*&order=created_at.desc&limit=1`, { rest: true }))[0];
+    if (r?.summary) break;
+  }
+  if (!r || r.page_path !== `/customers/${customerA}` || !r.screenshot_path || !r.device || r.status !== "new" || r.kind !== "problem" || !r.summary.startsWith("[EN SUMMARY]") || !r.note.includes("¿Qué querías hacer?\nPRUEBA")) throw new Error(`request not saved right: ${JSON.stringify(r)}`);
+  if (MOCK_TWILIO) {
+    let mail;
+    for (const until = Date.now() + 10000; Date.now() < until && !mail; await page.waitForTimeout(300)) {
+      mail = (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).find((m) => m.email && m.to?.[0] === "mames@cuadrix.app" && m.text.includes("el total no cambió"));
+    }
+    if (!mail) throw new Error("no email copy of the request");
+    for (const part of ["[EN SUMMARY]", `/customers/${customerA}`, "/founder/problems", "sign-in needed"]) if (!mail.text.includes(part)) throw new Error(`email misses "${part}": ${mail.text}`);
+    if (mail.attachments || /<img/.test(mail.html)) throw new Error("the picture left in the email");
+  }
+});
+await step("help-by-talking", async () => {
+  await go("/estimates");
+  await page.getByTestId("help-button").click();
+  await sheet().getByTestId("help-talk").click();
+  // It listens right away: no second tap.
+  await sheet().getByTestId("help-stop").waitFor();
+  await page.waitForTimeout(700);
+  await shot("help-listening");
+  await sheet().getByTestId("help-stop").click();
+  const said = sheet().getByTestId("help-said");
+  await said.waitFor({ timeout: 15000 });
+  if (!(await said.inputValue()).trim()) throw new Error("nothing was written down");
+  await sheet().getByTestId("problem-shot").waitFor({ timeout: 20000 });
+  await sheet().getByRole("checkbox").uncheck();
+  await see("La foto no se va a mandar");
+  await shot("help-talked");
+  await sheet().getByTestId("problem-send").click();
+  await sheet().getByTestId("problem-sent").waitFor({ timeout: 15000 });
+  const [r] = await admin(`problem_reports?select=page_path,screenshot_path,note&order=created_at.desc&limit=1`, { rest: true });
+  if (r?.page_path !== "/estimates" || r.screenshot_path || !r.note) throw new Error(`spoken request not saved right: ${JSON.stringify(r)}`);
 });
 await step("help-lists-my-problem", async () => {
   await go("/help");

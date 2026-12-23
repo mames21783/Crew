@@ -4,14 +4,18 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { brand } from "@/config/brand";
+import { micAllowed } from "@/lib/device-voice";
 import type { Dict, Lang } from "@/lib/dictionary";
 
-// The ❓ Help button: on the phone's top bar, the laptop side menu and Home.
-// It opens one sheet with everything for getting help:
-//   - Report a problem: a picture of the screen, the page, the device, the time,
-//     and a note (typed or spoken, Spanish or English) -> Cuadrix HQ -> Problems.
-//   - Ask a question (the Help page, answered in the app).
-//   - Call or WhatsApp Cuadrix.
+// The Help button: on every screen. The phone's top bar, the laptop menu (right
+// under Home), Home, the Help page, and the crew's own top bar.
+// It opens one sheet over the screen they were on:
+//   - Say what you need: talk in Spanish or English.
+//   - Answer a few questions: the same, typed.
+//   - Talk to a person: call or WhatsApp Cuadrix.
+// Either way it sends their words, a picture of the screen (they see it first and
+// can leave it out), the page, the device and the time -> Cuadrix HQ -> Help
+// requests, where the server adds a short summary in English.
 
 // ---------------------------------------------------------------------------
 // Recent errors the browser saw, sent with a report (helps find the bug).
@@ -76,11 +80,16 @@ function recordingType(): string {
   return "";
 }
 
-type Variant = "topbar" | "side" | "home";
+type Variant = "topbar" | "side" | "home" | "page";
+type View = "menu" | "talk" | "form";
 
-export function HelpButton({ t, lang, variant, serverVoice = false }: { t: Dict; lang: Lang; variant: Variant; serverVoice?: boolean }) {
+export function HelpButton({ t, lang, variant, serverVoice = false, crew = false }: {
+  t: Dict; lang: Lang; variant: Variant; serverVoice?: boolean;
+  /** They can't open the Help page (crew, or no business yet), so nothing points there. */
+  crew?: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [view, setView] = useState<"menu" | "report">("menu");
+  const [view, setView] = useState<View>("menu");
   const open = () => {
     setView("menu");
     dialog.current?.showModal();
@@ -89,16 +98,18 @@ export function HelpButton({ t, lang, variant, serverVoice = false }: { t: Dict;
 
   const trigger =
     variant === "topbar" ? (
-      <button type="button" onClick={open} aria-label={t.helpButton} data-testid="help-button"
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full active:bg-black/10">
-        <span className="grid h-[26px] w-[26px] place-items-center rounded-full border-2 border-white text-[15px] leading-none font-extrabold" aria-hidden="true">?</span>
+      <button type="button" onClick={open} data-testid="help-button"
+        className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[13px] font-extrabold text-brand shadow-sm active:bg-brand-light">
+        {t.helpButton}
       </button>
     ) : variant === "side" ? (
       <button type="button" onClick={open} data-testid="help-button-side"
         className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[15px] font-semibold text-ink hover:bg-page">
-        <span className="w-6 text-center text-lg leading-none" aria-hidden="true">❓</span>
-        {t.helpReportProblem}
+        <span className="w-6 text-center text-lg leading-none" aria-hidden="true">🙋</span>
+        {t.helpButton}
       </button>
+    ) : variant === "page" ? (
+      <button type="button" onClick={open} data-testid="help-page-open" className="btn-primary">🙋 {t.helpButton}</button>
     ) : (
       <button type="button" onClick={open} data-testid="home-help"
         className="mt-3.5 flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-3.5 py-3 text-left active:bg-gray-50">
@@ -121,43 +132,50 @@ export function HelpButton({ t, lang, variant, serverVoice = false }: { t: Dict;
         onClose={() => setView("menu")}
         className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-page p-0 text-ink backdrop:bg-black/40 sm:mx-auto sm:mb-auto sm:max-w-md sm:rounded-3xl">
         <div className="sticky top-0 z-10 flex items-center gap-2 bg-page/95 px-4 pt-4 pb-2">
-          {view === "report" && (
+          {view !== "menu" && (
             <button type="button" onClick={() => setView("menu")} className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold shadow-sm">
               ‹ {t.back}
             </button>
           )}
-          <h2 className="flex-1 text-lg font-extrabold">{view === "menu" ? t.helpSheetTitle : t.helpReportProblem}</h2>
+          <h2 className="flex-1 text-lg font-extrabold">{view === "menu" ? t.helpSheetTitle : t.helpButton}</h2>
           <button type="button" onClick={close} aria-label={t.cancel} className="grid h-9 w-9 place-items-center rounded-full bg-white text-lg shadow-sm">✕</button>
         </div>
         <div className="px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {view === "menu" ? (
             <div className="space-y-2.5">
-              <button type="button" onClick={() => setView("report")} data-testid="help-report"
-                className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-3.5 py-3.5 text-left active:bg-gray-50">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-red-50 text-2xl" aria-hidden="true">🐞</span>
+              <button type="button" onClick={() => setView("talk")} data-testid="help-talk"
+                className="flex w-full items-center gap-3.5 rounded-2xl bg-brand px-4 py-5 text-left text-white active:bg-brand-dark">
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/20 text-3xl" aria-hidden="true">🎙️</span>
                 <span className="flex-1">
-                  <span className="block text-[16px] font-bold">{t.helpReportProblem}</span>
-                  <span className="block text-[13px] text-muted">{t.helpReportProblemSub}</span>
+                  <span className="block text-[19px] font-extrabold">{t.helpTalk}</span>
+                  <span className="block text-sm opacity-90">{t.helpTalkSub}</span>
                 </span>
               </button>
-              <Link href="/help" onClick={close}
-                className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-3.5 py-3.5 active:bg-gray-50">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-brand-light text-2xl" aria-hidden="true">💬</span>
+              <button type="button" onClick={() => setView("form")} data-testid="help-form"
+                className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-3.5 py-3 text-left active:bg-gray-50">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">✏️</span>
                 <span className="flex-1">
-                  <span className="block text-[16px] font-bold">{t.helpAsk}</span>
-                  <span className="block text-[13px] text-muted">{t.helpAskSub}</span>
+                  <span className="block text-[15px] font-bold">{t.helpForm}</span>
+                  <span className="block text-[13px] text-muted">{t.helpFormSub}</span>
                 </span>
-              </Link>
+              </button>
               {digits && (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <a href={`tel:+${intl}`} className="btn-secondary">📞 {t.helpCallUs}</a>
-                  <a href={`https://wa.me/${intl}`} target="_blank" rel="noopener" className="btn-secondary">🟢 {t.helpWhatsappUs}</a>
+                <div className="pt-2">
+                  <p className="mb-1.5 text-center text-[13px] font-semibold text-muted">
+                    {t.helpPerson} · <a href={`tel:+${intl}`}>{brand.contactPhone}</a>
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <a href={`tel:+${intl}`} className="btn-secondary">📞 {t.helpCallUs}</a>
+                    <a href={`https://wa.me/${intl}`} target="_blank" rel="noopener" className="btn-secondary">🟢 {t.helpWhatsappUs}</a>
+                  </div>
                 </div>
               )}
-              {digits && <p className="text-center text-xs text-muted">{brand.name} · <a href={`tel:+${intl}`}>{brand.contactPhone}</a></p>}
+              {!crew && (
+                <Link href="/help" onClick={close} className="block pt-1 text-center text-sm font-semibold text-brand">{t.helpPast} ›</Link>
+              )}
             </div>
           ) : (
-            <ReportForm t={t} lang={lang} serverVoice={serverVoice} onDone={close} />
+            <RequestForm key={view} t={t} lang={lang} talk={view === "talk"} serverVoice={serverVoice} crew={crew} onDone={close} />
           )}
         </div>
       </dialog>
@@ -165,29 +183,64 @@ export function HelpButton({ t, lang, variant, serverVoice = false }: { t: Dict;
   );
 }
 
-function ReportForm({ t, lang, serverVoice, onDone }: { t: Dict; lang: Lang; serverVoice: boolean; onDone: () => void }) {
+type Kind = "problem" | "question" | "other";
+
+/**
+ * Sends one request to Cuadrix (HQ, WhatsApp and email), with the page, the device
+ * and the errors this browser saw. Returns null when it went, or what went wrong.
+ */
+export async function sendHelpRequest(v: { words: string; lang: Lang; kind?: Kind; screenshot?: Blob; photo?: Blob }): Promise<string | null> {
+  const form = new FormData();
+  form.set("note", v.words);
+  // "Something else" says little, so the summary decides.
+  if (v.kind && v.kind !== "other") form.set("kind", v.kind);
+  form.set("path", window.location.pathname + window.location.search);
+  form.set("title", document.title);
+  form.set("lang", v.lang);
+  form.set("screen", `${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio || 1}x${window.scrollY > 0 ? ` · scrolled ${Math.round(window.scrollY)}px` : ""}`);
+  form.set("localTime", `${new Date().toLocaleString("en-US")} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`);
+  form.set("errors", recentErrors.join("\n"));
+  if (v.screenshot) form.set("screenshot", v.screenshot, "screen.jpg");
+  if (v.photo) form.set("photo", v.photo, "photo.jpg");
+  try {
+    const res = await fetch("/api/report", { method: "POST", body: form });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; problem?: string };
+    return data.ok ? null : data.problem || "other";
+  } catch {
+    return "other";
+  }
+}
+
+function RequestForm({ t, lang, talk, serverVoice, crew, onDone }: { t: Dict; lang: Lang; talk: boolean; serverVoice: boolean; crew: boolean; onDone: () => void }) {
   const router = useRouter();
-  const [shot, setShot] = useState<{ blob: Blob; url: string } | null | "taking" | "failed">("taking");
+  // A picture of the Help page itself says nothing, so none is taken there.
+  const [wantShot] = useState(() => window.location.pathname !== "/help");
+  const [shot, setShot] = useState<{ blob: Blob; url: string } | null | "taking" | "failed">(wantShot ? "taking" : null);
   const [includeShot, setIncludeShot] = useState(true);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
-  const [note, setNote] = useState("");
+  const [said, setSaid] = useState("");
+  const [kind, setKind] = useState<Kind | null>(null);
+  const [answers, setAnswers] = useState({ first: "", second: "" });
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
   const recognition = useRef<Recognition | null>(null);
+  const gone = useRef(false);
+  const started = useRef(false);
 
   // Take the picture as the form opens (the sheet itself is left out of it).
   useEffect(() => {
+    if (!wantShot) return;
     let alive = true;
     void captureScreen().then((blob) => alive && setShot(blob ? { blob, url: URL.createObjectURL(blob) } : "failed"));
     return () => { alive = false; };
-  }, []);
+  }, [wantShot]);
 
   const addText = (text: string) => {
     const v = text.trim();
-    if (v) setNote((n) => (n.trim() ? `${n.trim()} ${v}` : v));
+    if (v) setSaid((n) => (n.trim() ? `${n.trim()} ${v}` : v));
   };
 
   const startServer = async () => {
@@ -198,12 +251,18 @@ function ReportForm({ t, lang, serverVoice, onDone }: { t: Dict; lang: Lang; ser
       setError(t.aiMicBlocked);
       return;
     }
+    // They closed the sheet while the phone was asking about the microphone.
+    if (gone.current) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     const type = recordingType();
     const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     const chunks: Blob[] = [];
     r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     r.onstop = async () => {
       stream.getTracks().forEach((track) => track.stop());
+      if (gone.current) return;
       setListening(false);
       const blob = new Blob(chunks, { type: (r.mimeType || type || "audio/webm").split(";")[0] });
       if (blob.size === 0) return;
@@ -253,122 +312,177 @@ function ReportForm({ t, lang, serverVoice, onDone }: { t: Dict; lang: Lang; ser
     }
   };
 
-  const toggleMic = () => {
+  const listen = () => {
     setError("");
-    if (listening) {
-      if (recorder.current?.state === "recording") recorder.current.stop();
-      else recognition.current?.stop();
-      return;
-    }
+    micAllowed();
     const canRecord = typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
     if (serverVoice && canRecord) void startServer();
     else startBrowser();
   };
+  const stop = () => {
+    if (recorder.current?.state === "recording") recorder.current.stop();
+    else recognition.current?.stop();
+  };
+
+  // "Say what you need" was the tap, so it listens right away. Closing the sheet turns the microphone off.
+  useEffect(() => {
+    gone.current = false;
+    if (talk && !started.current) {
+      started.current = true;
+      listen();
+    }
+    return () => {
+      gone.current = true;
+      if (recorder.current?.state === "recording") recorder.current.stop();
+      recognition.current?.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const questions: { key: "first" | "second"; label: string }[] =
+    kind === "problem" ? [{ key: "first", label: t.helpQTrying }, { key: "second", label: t.helpQHappened }]
+      : kind === "question" ? [{ key: "first", label: t.helpQWant }]
+        : kind === "other" ? [{ key: "first", label: t.helpQOther }]
+          : [];
+
+  /** Their words exactly as given; typed answers keep the question they answer. */
+  const words = () => talk
+    ? said.trim()
+    : questions.filter((q) => answers[q.key].trim()).map((q) => `${q.label}\n${answers[q.key].trim()}`).join("\n\n");
 
   const send = async () => {
     setError("");
+    const note = words();
     const hasShot = includeShot && shot && typeof shot === "object";
-    if (!note.trim() && !hasShot && !photo) {
+    if (!note && !photo) {
       setError(t.problemErrEmpty);
       return;
     }
     setStatus("sending");
-    const form = new FormData();
-    form.set("note", note.trim());
-    form.set("path", window.location.pathname + window.location.search);
-    form.set("title", document.title);
-    form.set("lang", lang);
-    form.set("screen", `${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio || 1}x${window.scrollY > 0 ? ` · scrolled ${Math.round(window.scrollY)}px` : ""}`);
-    form.set("localTime", `${new Date().toLocaleString("en-US")} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`);
-    form.set("errors", recentErrors.join("\n"));
-    if (hasShot) form.set("screenshot", shot.blob, "screen.jpg");
-    if (photo) form.set("photo", photo.blob, "photo.jpg");
-    try {
-      const res = await fetch("/api/report", { method: "POST", body: form });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; problem?: string };
-      if (!data.ok) {
-        setStatus("idle");
-        setError(data.problem === "tooMany" ? t.problemErrTooMany : data.problem === "notReady" ? t.problemErrNotReady : data.problem === "empty" ? t.problemErrEmpty : t.errorGeneric);
-        return;
-      }
-      setStatus("sent");
-      router.refresh();
-      setTimeout(onDone, 2500);
-    } catch {
+    const problem = await sendHelpRequest({
+      words: note, lang, kind: !talk && kind ? kind : undefined,
+      screenshot: hasShot ? shot.blob : undefined, photo: photo?.blob,
+    });
+    if (problem) {
       setStatus("idle");
-      setError(t.errorGeneric);
+      setError(problem === "tooMany" ? t.problemErrTooMany : problem === "notReady" ? t.problemErrNotReady : problem === "empty" ? t.problemErrEmpty : t.errorGeneric);
+      return;
     }
+    setStatus("sent");
+    router.refresh();
+    setTimeout(() => !gone.current && onDone(), 2500);
   };
 
   if (status === "sent") {
     return (
       <p role="status" data-testid="problem-sent" className="rounded-2xl bg-brand-light p-4 text-center text-[15px] font-semibold text-brand-dark">
-        ✅ {t.problemSent}
+        ✅ {crew ? t.problemSentCrew : t.problemSent}
       </p>
     );
   }
 
+  // The picture, extra photo and Send wait until there is something to send with them.
+  const ready = talk ? !listening && !transcribing : kind !== null;
+
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-700">{t.problemIntro}</p>
-
-      <div className="card">
-        {shot === "taking" ? (
-          <p className="text-sm text-muted">📸 {t.problemShotTaking}</p>
-        ) : shot === "failed" || !shot ? (
-          <p className="text-sm text-amber-800">{t.problemShotFailed}</p>
-        ) : (
-          <label className="flex items-start gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={shot.url} alt="" data-testid="problem-shot"
-              className={`h-32 w-20 shrink-0 rounded-lg border border-line object-cover object-top ${includeShot ? "" : "opacity-40"}`} />
-            <span className="space-y-2.5 pt-1 text-sm">
-              <span className="block">{includeShot ? t.problemShotGoes : t.problemShotStays}</span>
-              <span className="flex items-center gap-2 font-semibold">
-                <input type="checkbox" checked={includeShot} onChange={(e) => setIncludeShot(e.target.checked)} className="h-5 w-5 accent-[var(--color-brand)]" />
-                {t.problemShotInclude}
-              </span>
-            </span>
-          </label>
-        )}
-      </div>
-
-      <div>
-        <label htmlFor="problem-note" className="field-label">{t.problemNoteLabel}</label>
-        <textarea id="problem-note" data-testid="problem-note" value={note} onChange={(e) => setNote(e.target.value)}
-          rows={4} maxLength={4000} placeholder={t.problemNotePlaceholder} className="field-input" />
-        <div className="mt-2 flex items-center gap-2">
-          <button type="button" onClick={toggleMic} disabled={transcribing}
-            className={`rounded-full px-4 py-2 text-sm font-bold ${listening ? "bg-red-600 text-white" : "bg-white text-ink shadow-sm"}`}>
-            {listening ? `⏹ ${t.problemStop}` : `🎙️ ${t.problemSpeak}`}
-          </button>
-          <span className="text-xs text-muted">{listening ? t.problemListening : transcribing ? t.problemTranscribing : ""}</span>
-        </div>
-      </div>
-
-      {photo ? (
-        <div className="flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo.url} alt="" className="h-14 w-14 rounded-lg border border-line object-cover" />
-          <span className="flex-1 text-sm font-semibold">✓ {t.problemPhotoAdded}</span>
-          <button type="button" onClick={() => setPhoto(null)} className="text-sm font-semibold text-red-700">{t.problemRemove}</button>
-        </div>
+      {talk ? (
+        <>
+          {listening ? (
+            <button type="button" onClick={stop} data-testid="help-stop"
+              className="flex w-full flex-col items-center gap-2 rounded-2xl bg-white px-4 py-6 text-center">
+              <span className="grid h-20 w-20 animate-pulse place-items-center rounded-full bg-red-600 text-3xl text-white" aria-hidden="true">⏹</span>
+              <span className="text-lg font-extrabold">{t.problemStop}</span>
+              <span className="text-sm text-muted">{t.helpTalkIntro}</span>
+            </button>
+          ) : transcribing ? (
+            <p role="status" className="card text-center text-sm text-muted">{t.problemTranscribing}</p>
+          ) : (
+            <div>
+              <label htmlFor="help-said" className="field-label">{said ? t.helpHeard : t.problemErrEmpty}</label>
+              <textarea id="help-said" data-testid="help-said" value={said} onChange={(e) => setSaid(e.target.value)} rows={4} maxLength={4000} className="field-input" />
+              <button type="button" onClick={listen} className="mt-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-ink shadow-sm">🎙️ {t.helpTalkMore}</button>
+            </div>
+          )}
+        </>
       ) : (
-        <label className="btn-secondary cursor-pointer text-[15px]">
-          🖼️ {t.problemAddPhoto}
-          <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            const blob = await shrinkPhoto(file);
-            setPhoto({ blob, url: URL.createObjectURL(blob) });
-          }} />
-        </label>
+        <>
+          <fieldset>
+            <legend className="field-label">{t.helpKind}</legend>
+            <div className="space-y-2">
+              {([["problem", "🐞", t.helpKindProblem], ["question", "❓", t.helpKindQuestion], ["other", "💬", t.helpKindOther]] as const).map(([key, icon, label]) => (
+                <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)} data-testid={`help-kind-${key}`}
+                  className={`flex w-full items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-[15px] font-semibold ${kind === key ? "border-brand bg-brand-light text-brand-dark" : "border-line bg-white"}`}>
+                  <span aria-hidden="true">{icon}</span> {label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {questions.map((q) => (
+            <div key={q.key}>
+              <label htmlFor={`help-${q.key}`} className="field-label">{q.label}</label>
+              <textarea id={`help-${q.key}`} data-testid={`help-answer-${q.key}`} value={answers[q.key]} rows={2} maxLength={1900}
+                onChange={(e) => setAnswers((a) => ({ ...a, [q.key]: e.target.value }))} className="field-input" />
+            </div>
+          ))}
+        </>
+      )}
+
+      {ready && (
+        <>
+          {wantShot && (
+            <div className="card">
+              {shot === "taking" ? (
+                <p className="text-sm text-muted">📸 {t.problemShotTaking}</p>
+              ) : shot === "failed" || !shot ? (
+                <p className="text-sm text-amber-800">{t.problemShotFailed}</p>
+              ) : (
+                <label className="flex items-start gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={shot.url} alt="" data-testid="problem-shot"
+                    className={`h-32 w-20 shrink-0 rounded-lg border border-line object-cover object-top ${includeShot ? "" : "opacity-40"}`} />
+                  <span className="space-y-2.5 pt-1 text-sm">
+                    <span className="block">{includeShot ? t.problemShotGoes : t.problemShotStays}</span>
+                    <span className="flex items-center gap-2 font-semibold">
+                      <input type="checkbox" checked={includeShot} onChange={(e) => setIncludeShot(e.target.checked)} className="h-5 w-5 accent-[var(--color-brand)]" />
+                      {t.problemShotInclude}
+                    </span>
+                  </span>
+                </label>
+              )}
+            </div>
+          )}
+
+          {photo ? (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo.url} alt="" className="h-14 w-14 rounded-lg border border-line object-cover" />
+              <span className="flex-1 text-sm font-semibold">✓ {t.problemPhotoAdded}</span>
+              <button type="button" onClick={() => setPhoto(null)} className="text-sm font-semibold text-red-700">{t.problemRemove}</button>
+            </div>
+          ) : (
+            <label className="btn-secondary cursor-pointer text-[15px]">
+              🖼️ {t.problemAddPhoto}
+              <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const blob = await shrinkPhoto(file);
+                setPhoto({ blob, url: URL.createObjectURL(blob) });
+              }} />
+            </label>
+          )}
+        </>
       )}
 
       {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
-      <button type="button" onClick={send} data-testid="problem-send" disabled={status === "sending" || listening || transcribing || shot === "taking"} className="btn-primary">
-        {status === "sending" ? t.problemSending : `📨 ${t.problemSend}`}
-      </button>
+      {ready && (
+        <>
+          <button type="button" onClick={send} data-testid="problem-send" disabled={status === "sending" || shot === "taking"} className="btn-primary">
+            {status === "sending" ? t.problemSending : `📨 ${t.problemSend}`}
+          </button>
+          <p className="text-center text-xs text-muted">{t.helpAlso}</p>
+        </>
+      )}
     </div>
   );
 }

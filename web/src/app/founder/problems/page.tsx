@@ -4,7 +4,7 @@ import { KeepList } from "../KeepList";
 import { updateProblem } from "../actions";
 import { Notice, dateTime } from "../ui";
 
-// Every "Report a problem" from the app, oldest new one first, so Michael can
+// Everything sent with the Help button in the app, oldest new one first, so Michael can
 // work down the list. Screenshots are private: signed links that last an hour.
 
 type Report = {
@@ -15,6 +15,9 @@ type Report = {
   role: string;
   is_demo: boolean;
   note: string;
+  // Added by 0057; missing until it runs.
+  summary?: string;
+  kind?: string;
   page_path: string;
   page_title: string;
   device: string;
@@ -32,18 +35,20 @@ type Report = {
 
 const TABS = [
   { key: "new", label: "New" },
-  { key: "fixing", label: "Fixing" },
-  { key: "fixed", label: "Fixed" },
+  { key: "fixing", label: "Working on it" },
+  { key: "fixed", label: "Done" },
   { key: "wont_fix", label: "Not a bug" },
   { key: "all", label: "All" },
 ];
 
 const STATUS_BUTTONS = [
   { key: "fixing", label: "🔧 Working on it" },
-  { key: "fixed", label: "✅ Fixed" },
+  { key: "fixed", label: "✅ Done" },
   { key: "wont_fix", label: "Not a bug" },
   { key: "new", label: "Back to New" },
 ];
+
+const KIND: Record<string, string> = { problem: "🐞 Problem", question: "❓ Question", other: "💬 Other" };
 
 const BADGE: Record<string, string> = {
   new: "bg-red-600 text-white",
@@ -59,7 +64,7 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
   const status = TABS.some((t) => t.key === raw) ? (raw as string) : "new";
   let query = db
     .from("problem_reports")
-    .select("id, business_id, business_name, reporter, role, is_demo, note, page_path, page_title, device, user_agent, app_lang, local_time, errors, screenshot_path, photo_path, status, reply, whatsapp_sent, created_at")
+    .select("*")
     .order("created_at", { ascending: status === "new" || status === "fixing" })
     .limit(200);
   if (status !== "all") query = query.eq("status", status);
@@ -84,12 +89,12 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
           </Link>
         ))}
       </div>
-      {error && <Notice>Problem reports appear after you run 0035_problem_reports.sql in Supabase.</Notice>}
+      {error && <Notice>Help requests appear after you run 0035_problem_reports.sql in Supabase.</Notice>}
       <p className="text-xs text-muted">
-        From the ? Help button in the app (top bar, Home, laptop menu). Your answer shows to them in Help, with the status. Times are New York time.
+        From the Help button in the app. The summary is written for you in English; their own words are under it. Your answer shows to them in Help, with the status. Times are New York time.
       </p>
       {reports.length === 0 ? (
-        <p className="card text-sm text-muted">{status === "new" ? "No new problems. 🎉" : "Nothing here."}</p>
+        <p className="card text-sm text-muted">{status === "new" ? "No new requests. 🎉" : "Nothing here."}</p>
       ) : (
         <KeepList key={status} testId="problem-list" items={reports.map((r) => {
             const shot = links.get(r.screenshot_path);
@@ -99,6 +104,7 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
               <>
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${BADGE[r.status] ?? ""}`}>{TABS.find((t) => t.key === r.status)?.label ?? r.status}</span>
+                  {r.kind && KIND[r.kind] && <span className="text-[13px] font-bold">{KIND[r.kind]}</span>}
                   {r.business_id ? (
                     <Link href={`/founder/owners/${r.business_id}`} className="font-bold text-brand">{r.business_name || "Business"}</Link>
                   ) : (
@@ -112,7 +118,11 @@ export default async function ProblemsPage({ searchParams }: PageProps<"/founder
 
                 <div className="lg:flex lg:gap-4">
                   <div className="min-w-0 flex-1 space-y-2">
-                    <p className="text-[15px] whitespace-pre-wrap">{r.note || <span className="text-muted">(no note, picture only)</span>}</p>
+                    {r.summary && <p data-testid="help-summary" className="text-[16px] font-semibold whitespace-pre-wrap">{r.summary}</p>}
+                    <div className={r.summary ? "rounded-xl bg-page p-2.5" : ""}>
+                      {r.summary && <p className="text-xs font-semibold text-muted">Their own words</p>}
+                      <p className="text-[15px] whitespace-pre-wrap">{r.note || <span className="text-muted">(no words, picture only)</span>}</p>
+                    </div>
                     <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
                       <dt className="text-muted">Screen</dt>
                       <dd className="break-words font-mono">{r.page_path || "—"}{r.page_title ? <span className="font-sans text-muted"> · {r.page_title}</span> : null}</dd>

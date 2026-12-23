@@ -19,7 +19,6 @@ export function SideNav({ t, lang, business, serverVoice = false }: {
 }) {
   const path = usePathname();
   const main = [
-    { href: "/home", label: t.tabHome, icon: "🏠" },
     { href: "/today", label: t.todayTitle, icon: "📌" },
     { href: "/schedule", label: t.scheduleTitle, icon: "📅" },
     { href: "/hours", label: t.hoursTitle, icon: "⏱️" },
@@ -33,7 +32,6 @@ export function SideNav({ t, lang, business, serverVoice = false }: {
   const more = [
     { href: "/settings", label: t.settings, icon: "⚙️" },
     { href: "/plan", label: t.moreTools, icon: "🧰" },
-    { href: "/help", label: t.helpTitle, icon: "🙋" },
   ];
   const isActive = (href: string) =>
     path === href || path.startsWith(href + "/") || (href === "/money" && path.startsWith("/invoices/"));
@@ -75,12 +73,13 @@ export function SideNav({ t, lang, business, serverVoice = false }: {
         </Link>
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Cuadrix">
-        <ul className="space-y-0.5">{main.map(item)}</ul>
-        <p className="mt-4 mb-1 px-3 text-[11px] font-bold tracking-wide text-muted uppercase">{t.deskMore}</p>
         <ul className="space-y-0.5">
-          {more.map(item)}
+          {item({ href: "/home", label: t.tabHome, icon: "🏠" })}
           <li><HelpButton t={t} lang={lang} variant="side" serverVoice={serverVoice} /></li>
+          {main.map(item)}
         </ul>
+        <p className="mt-4 mb-1 px-3 text-[11px] font-bold tracking-wide text-muted uppercase">{t.deskMore}</p>
+        <ul className="space-y-0.5">{more.map(item)}</ul>
       </nav>
     </aside>
   );
