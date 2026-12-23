@@ -654,6 +654,26 @@ await step("line-price-units", async () => {
   if ((await box("p", 0).inputValue()) !== "250") throw new Error("the typed price was lost");
 });
 
+// Work with no size is never priced as if it had one, and every missing size is asked for once.
+await step("big-job-missing-sizes", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  await page.fill("#ai-text", "SIN MEDIDAS TEST garaje 500 pies, la casa, el deck y una cerca con puerta");
+  await tap(/Armar estimado/);
+  await see("Solo me falta: el tamaño de la casa por fuera, el largo de la cerca y el tamaño de las escaleras y el deck.");
+  const lines = () => page.locator('[id^="d-"]').evaluateAll((els) => els.map((e) => e.value));
+  const before = await lines();
+  for (const l of ["Pintar la casa por fuera", "Poner cerca de aluminio", "Pintar escaleras y deck"]) if (!before.includes(l)) throw new Error(`lost: ${l}`);
+  if (before.some((l) => /concreto|poste/i.test(l)) || /0 pane/.test(await page.innerText("body"))) throw new Error("priced a fence with no length");
+  await shot("big-job-missing-sizes");
+  const ask = page.getByTestId("ai-question");
+  await ask.getByRole("button", { name: /Contestar/ }).click();
+  await page.waitForTimeout(1200);
+  await ask.getByRole("button", { name: /Listo, ya lo dije/ }).click();
+  await ask.waitFor({ state: "detached", timeout: 15000 });
+  await see("Cerca: ");
+  if (!(await lines()).some((l) => /poste/i.test(l))) throw new Error("the fence wasn't priced after its length");
+});
+
 await step("manual-estimate", async () => {
   // The customer is picked by hand, not opened from their page.
   await go("/estimates/new");

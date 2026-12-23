@@ -35,6 +35,8 @@ export const landscaping: Pack = {
     land_seed_sqft_per_bag: { es: "Pies² que cubre una bolsa de semilla", en: "Sq ft one bag of seed covers", value: 1000 },
     land_fabric_sqft_per_roll: { es: "Pies² de malla por rollo", en: "Sq ft of fabric per roll", value: 300 },
   },
+  sizes: [["area_sqft"]],
+  extrasStandAlone: true,
   fields: [
     {
       id: "job", type: "choice", value: "mulch", es: "Trabajo", en: "Job",
@@ -74,7 +76,7 @@ export const landscaping: Pack = {
     const trees = Math.floor(num("trees"));
     const yardWhy = { es: `${fmt(area)} pies² × ${fmt(depth)}" ÷ 12 ÷ 27 = ${fmt(round2((area * depth) / 324))} yardas`, en: `${fmt(area)} sq ft × ${fmt(depth)}" ÷ 12 ÷ 27 = ${fmt(round2((area * depth) / 324))} yards` };
 
-    const summary = {
+    const summary = area <= 0 ? { es: "Falta el área", en: "No area yet" } : {
       mulch: { es: `${fmt(yards)} yardas de mulch`, en: `${fmt(yards)} yards of mulch` },
       rock: { es: `${fmt(tons)} toneladas de piedra`, en: `${fmt(tons)} tons of rock` },
       topsoil: { es: `${fmt(yards)} yardas de tierra`, en: `${fmt(yards)} yards of topsoil` },

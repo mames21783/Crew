@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { draftToRows, packCatalog, type Draft } from "./draft.ts";
+import { PACKS, runPack } from "./index.ts";
 
 const base: Draft = { title: "Cerca de madera", calculators: [], extra_lines: [], assumptions: [], question: "", message: "" };
 
@@ -132,4 +133,60 @@ test("an estimate asks one question at most, ever", () => {
   const d: Draft = { ...base, question: "How long is the fence?" };
   assert.equal(draftToRows(d, "en", {}, {}, "fence", [], "en").question, "How long is the fence?");
   assert.equal(draftToRows(d, "en", {}, {}, "fence", [], "en", true).question, "");
+});
+
+test("Michael's big job: nothing with a missing size is priced, and all of it is asked for once", () => {
+  const d: Draft = {
+    ...base,
+    calculators: [
+      { pack: "windows_doors", values: [{ field: "window", value: "20" }], en: "Replace windows", es: "Cambiar ventanas" },
+      { pack: "painting", values: [{ field: "wall_sqft", value: "500" }], en: "Paint garage siding", es: "Pintar el garaje" },
+      { pack: "painting", values: [], en: "Paint the house exterior", es: "Pintar la casa", missing: "the size of the house exterior" },
+      { pack: "fencing", values: [{ field: "material", value: "aluminum" }, { field: "gates", value: "1" }], en: "Install aluminum fence", es: "Poner cerca", missing: "the length of the fence" },
+    ],
+    extra_lines: [{ kind: "labor", es: "Pintar escaleras y deck", en: "Paint stairs and deck", quantity: 1, per: "sq_ft", missing: "the size of the stairs and deck.", unit_price_dollars: null }],
+  };
+  const r = draftToRows(d, "en", {}, {}, "20 windows, 500", [], "en");
+  assert.equal(r.question, "I just need: the size of the house exterior, the length of the fence and the size of the stairs and deck.");
+  assert.deepEqual(r.rows.filter((x) => !x.price).map((x) => [x.description, x.quantity]), [["Paint the house exterior", "1"], ["Install aluminum fence", "1"], ["Paint stairs and deck", "1"]]);
+  assert.ok(!r.rows.some((x) => /concrete|post|gate/i.test(x.description)));
+  assert.equal(r.summaries.length, 2);
+  assert.match(r.summaries[1], /^Paint garage siding: 500 sq ft/);
+  assert.equal(draftToRows(d, "en", {}, {}, "", [], "en", true).question, "");
+});
+
+test("no size, no price: every calculator", () => {
+  for (const p of PACKS.filter((x) => x.sizes)) {
+    // Everything filled in except the sizes.
+    const sizes = new Set(p.sizes!.flat());
+    const values = p.fields.filter((f) => !sizes.has(f.id) && f.type !== "choice").map((f) => ({ field: f.id, value: f.type === "check" ? "true" : "2" }));
+    const r = draftToRows({ ...base, calculators: [{ pack: p.id, values }] }, "en", {}, {}, undefined, [], "en");
+    assert.ok(r.question, `${p.id} asks for the size`);
+    assert.equal(r.rows[0].price, "", p.id);
+    if (!p.extrasStandAlone) assert.equal(r.rows.length, 1, p.id);
+  }
+  // A room with its length but not its width isn't priced as half a room.
+  const half = draftToRows({ ...base, calculators: [{ pack: "painting", values: [{ field: "length", value: "12" }] }] }, "en", {}, {});
+  assert.deepEqual(half.rows.map((x) => x.price), [""]);
+});
+
+test("calculators that don't list their sizes price nothing without them", () => {
+  for (const p of PACKS.filter((x) => !x.sizes)) {
+    const sizes = p.fields.filter((f) => f.type === "number" && f.value === null);
+    if (!sizes.length) continue;
+    const values = Object.fromEntries(p.fields.filter((f) => !sizes.includes(f) && f.type !== "choice").map((f) => [f.id, f.type === "check" ? true : f.value || 2]));
+    assert.deepEqual(runPack(p, values).lines, [], p.id);
+  }
+});
+
+test("just a gate, or two areas with the same calculator", () => {
+  const gate = draftToRows({ ...base, calculators: [{ pack: "fencing", extras_only: true, values: [{ field: "gates", value: "1" }] }] }, "en", {}, {}, undefined, [], "en");
+  assert.equal(gate.question, "");
+  assert.ok(gate.rows.length > 1 && gate.rows.every((x) => x.price));
+  assert.match(gate.summaries[0], /gates only/);
+  const area = (en: string, sqft: string) => ({ pack: "painting", en, es: en, values: [{ field: "wall_sqft", value: sqft }] });
+  const two = draftToRows({ ...base, calculators: [area("Garage", "500"), area("House", "2000"), area("House", "2000")] }, "en", {}, {}, undefined, [], "en");
+  const labor = two.rows.filter((x) => x.description === "Painting labor (per sq ft)");
+  assert.deepEqual(labor.map((x) => x.quantity), ["2500"]);
+  assert.equal(two.summaries.length, 2);
 });
