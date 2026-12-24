@@ -9,7 +9,8 @@ import { escapeHtml } from "./problem-rules";
 import { notifyBusiness } from "./push";
 import { logUsage } from "./usage";
 import { sendSms, sendWhatsApp } from "./whatsapp";
-import { templateValue } from "./whatsapp-rules";
+import { stepsOf } from "./steps";
+import { helpStepsKey, templateValue } from "./whatsapp-rules";
 
 /** The owner's sign-in email, or null (many sign in with their phone only). */
 async function ownerEmail(db: SupabaseClient, businessId: string): Promise<string | null> {
@@ -32,7 +33,14 @@ export async function answerOwner(db: SupabaseClient, v: { businessId: string | 
 
   const byPhone = async (): Promise<string> => {
     if (!phone) return "";
-    const sent = await sendWhatsApp(phone, { template: "help_reply", lang: v.lang, values: { "1": templateValue(v.name, es ? "de nuevo" : "there", 60), "2": templateValue(v.text), "3": link } });
+    const name = templateValue(v.name, es ? "de nuevo" : "there", 60);
+    const steps = stepsOf(v.text);
+    const inSteps = helpStepsKey(steps.length);
+    let sent = inSteps && await sendWhatsApp(phone, {
+      template: inSteps, lang: v.lang, values: Object.fromEntries([name, ...steps.map((s) => templateValue(s, "-", 300)), link].map((value, i) => [String(i + 1), value])),
+    });
+    // Plain text, or Meta hasn't approved the steps yet: all of it in one paragraph, the numbers still in it.
+    if (!sent || (!sent.ok && sent.problem === "template")) sent = await sendWhatsApp(phone, { template: "help_reply", lang: v.lang, values: { "1": name, "2": templateValue(v.text), "3": link } });
     if (sent.ok) {
       await logUsage(v.businessId, "whatsapp", 1, whatsappCostMicros(true));
       return "WhatsApp";

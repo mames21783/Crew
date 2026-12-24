@@ -1453,14 +1453,20 @@ if (MOCK_TWILIO) {
     const [b] = (await admin("businesses?select=name,phone&order=created_at", { rest: true })).filter((x) => /Rivera Painting/.test(x.name) && x.phone);
     ownerPhone = `+1${b.phone.replace(/\D/g, "").slice(-10)}`;
     const xml = await voice(incomingUrl, { From: ownerPhone, To: "+19146476987", CallSid: "CAREprices1", CallStatus: "ringing" });
-    if (!xml.includes("ayudante automática") || !/<Record /.test(xml)) throw new Error(xml);
+    if (!xml.includes("el ayudante automático") || !xml.includes("Polly.Pedro-Neural") || !/<Record /.test(xml)) throw new Error(xml);
     await leavesMessage(ownerPhone, "REprices1", xml);
     const row = await messageRow("REprices1", (r) => r.told_by);
     if (row.status !== "fixed" || row.told_by !== "WhatsApp, email" || !row.reply.includes("Precios TEST") || row.callback_phone) throw new Error(JSON.stringify(row));
     const sent = await twilioSent();
-    if (!sent.some((m) => String(m.To) === `whatsapp:${ownerPhone}` && String(m.ContentVariables).includes("Precios TEST"))) throw new Error("no answer by WhatsApp");
-    if (!sent.some((m) => m.email && m.text.includes("Precios TEST") && m.text.includes("/help?link=1") && String(m.to) !== "mames@cuadrix.app")) throw new Error("no answer by email");
+    if (!sent.some((m) => String(m.To) === `whatsapp:${ownerPhone}` && JSON.parse(m.ContentVariables ?? "{}")["2"] === "Toca Ajustes y luego Precios TEST." && JSON.parse(m.ContentVariables)["3"] === "Cambia el precio y guarda.")) throw new Error("no answer in steps by WhatsApp");
+    if (!sent.some((m) => m.email && m.text.includes("Precios TEST.\n2. Cambia") && m.text.includes("/help?link=1") && String(m.to) !== "mames@cuadrix.app")) throw new Error("no answer by email");
     if (!(await (await fetch(`${MOCK_TWILIO}/deleted`)).json()).some((u) => u.includes("REprices1"))) throw new Error("the recording was kept");
+  });
+  await step("phone-message-steps-before-meta-approves", async () => {
+    await leavesMessage(ownerPhone, "REcardsteps1", await voice(incomingUrl, { From: ownerPhone, To: "+19146476987", CallSid: "CAREcardsteps1", CallStatus: "ringing" }));
+    const row = await messageRow("REcardsteps1", (r) => r.told_by);
+    if (row.told_by !== "WhatsApp, email") throw new Error(JSON.stringify(row));
+    if (!(await twilioSent()).some((m) => JSON.parse(m.ContentVariables ?? "{}")["2"] === "1. Toca Ajustes TEST. 2. Toca Pagos. 3. Toca Conectar.")) throw new Error("the approved template wasn't used");
   });
   await step("phone-message-still-needs-help", async () => {
     await go("/help");
@@ -2663,7 +2669,7 @@ await step("lupe-answers-out-loud-and-remembers", async () => {
   const before = (await admin(`problem_reports?select=id`, { rest: true })).length;
   await askLupe("¿Dónde puedo subir mis precios?");
   await see("Toca Ajustes y luego Precios TEST", page, 15000);
-  await said(page, "Toca Ajustes y luego Precios TEST");
+  await said(page, /javier-es: Paso 1: Toca Ajustes y luego Precios TEST/); // Lupe's own voice, a man's
   await shot("lupe-answer");
   // A follow-up only makes sense with the first question.
   await sheet().getByTestId("lupe-again").click();
@@ -2725,7 +2731,7 @@ await step("lupe-hands-over-when-asked", async () => {
     [r] = await admin(`problem_reports?select=note,helper_talk,callback_phone,callback_time&order=created_at.desc&limit=1`, { rest: true });
     if (r?.helper_talk) break;
   }
-  if (!r?.note.includes("Otra vez") || !r.helper_talk.includes("Lupe: Toca Ajustes") || r.note.split("Otra vez").length !== 2 || r.callback_phone !== "+19145550142" || r.callback_time !== "morning") throw new Error(`the person can't see what Lupe said: ${JSON.stringify(r)}`);
+  if (!r?.note.includes("Otra vez") || !r.helper_talk.includes("Lupe: 1. Toca Ajustes") || r.note.split("Otra vez").length !== 2 || r.callback_phone !== "+19145550142" || r.callback_time !== "morning") throw new Error(`the person can't see what Lupe said: ${JSON.stringify(r)}`);
   if (MOCK_TWILIO && !(await sentBy((m) => m.email && m.text.includes("What Lupe told them first") && m.text.includes("(914) 555-0142, in the morning")))) throw new Error("the email misses Lupe's answer or the number to call");
 });
 await step("lupe-asks-back-about-a-problem", async () => {
@@ -3373,7 +3379,7 @@ if (FOUNDER_EMAIL) {
   });
   await step("founder-reads-lupes-answers", async () => {
     await go("/founder/lupe");
-    await see("[EN] Toca Ajustes y luego Precios TEST");
+    await see("[EN] 1. Toca Ajustes y luego Precios TEST");
     await see("Passed to you: billing or refund");
     await go("/founder/problems");
     await see("Call back (914) 555-0144, in the evening (their time)");

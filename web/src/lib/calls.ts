@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   businessesForCaller, callablePhone, callCostMicros, gatherTag, HANGUP, MAX_CALL_SECONDS, relayTag, relayToken,
-  RING_SECONDS, say, sayTag, twiml, xml, type CallLang, type Side,
+  lupeTag, RING_SECONDS, say, sayTag, twiml, xml, type CallLang, type Side,
 } from "./call-rules";
 import { clean } from "./env";
 import { notifyBusiness } from "./push";
@@ -239,7 +239,7 @@ export async function incomingCall(db: SupabaseClient, from: string, sid: string
   const l: CallLang = owner?.lang ?? (customer?.language === "es" ? "es" : "en");
   const menu = (owner ? `${messageWords.menu[l]} ` : "") + contacts.map((c, i) => say.pick[l](names?.find((n) => n.id === c.business_id)?.name ?? "Cuadrix", i + 1)).join(" ");
   const order = contacts.map((c) => c.business_id).join(",");
-  return twiml(gatherTag(`${origin}/api/twilio/voice/incoming-key?pick=${order}`, sayTag(l, menu)), HANGUP);
+  return twiml(gatherTag(`${origin}/api/twilio/voice/incoming-key?pick=${order}`, (owner ? lupeTag : sayTag)(l, menu)), HANGUP);
 }
 
 /** The caller picked a business from the menu. */

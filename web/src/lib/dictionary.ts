@@ -808,9 +808,9 @@ const es = {
   // Help
   helpLink: "Ayuda y mensajes a Cuadrix",
   // The Help button and its sheet
-  // Lupe is Cuadrix's automatic helper: never worded as a person.
-  lupeIntro: "Lupe es la ayudante automática de Cuadrix. No es una persona. Te contesta al momento, y si hace falta le pasa tu mensaje a una.",
-  lupeAutomatic: "Ayudante automática de Cuadrix",
+  // Lupe is Cuadrix's automatic helper: male (el ayudante), never worded as a person.
+  lupeIntro: "Lupe es el ayudante automático de Cuadrix. No es una persona. Te contesta al momento, y si hace falta le pasa tu mensaje a una.",
+  lupeAutomatic: "Ayudante automático de Cuadrix",
   lupeAsk: "Preguntarle a Lupe",
   lupeThinking: "Lupe está buscando la respuesta…",
   lupeHear: "Oír",

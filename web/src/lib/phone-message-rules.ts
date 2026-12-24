@@ -1,6 +1,6 @@
 // Owners who call the Cuadrix number leave a message, and an answer goes back in writing.
 // What the voice says and what the answer says, with no database or network.
-import { gatherTag, HANGUP, sayTag, twiml, UNKNOWN_CALLER, xml, type CallLang } from "./call-rules.ts";
+import { gatherTag, HANGUP, lupeTag, twiml, UNKNOWN_CALLER, xml, type CallLang } from "./call-rules.ts";
 import type { HelpResult } from "./help-rules.ts";
 
 /** Longest message, in seconds. */
@@ -13,7 +13,7 @@ export const HELP_KEY = "9";
 export const messageWords = {
   // Automatic, what happens to the recording, and how the answer comes: all said before the tone.
   greeting: {
-    es: "Hola, gracias por llamar a Cuadrix. Soy Lupe, la ayudante automática. Después del tono, dime qué necesitas. Si algo no funciona, di qué tocaste y qué esperabas ver. Grabamos tu mensaje para escribirlo, y luego borramos la grabación. Te contestamos por WhatsApp, mensaje de texto o correo. Cuando termines, cuelga.",
+    es: "Hola, gracias por llamar a Cuadrix. Soy Lupe, el ayudante automático. Después del tono, dime qué necesitas. Si algo no funciona, di qué tocaste y qué esperabas ver. Grabamos tu mensaje para escribirlo, y luego borramos la grabación. Te contestamos por WhatsApp, mensaje de texto o correo. Cuando termines, cuelga.",
     en: "Hi, thanks for calling Cuadrix. I'm Lupe, the automatic helper. After the tone, tell me what you need. If something isn't working, say what you tapped and what you expected to see. We record your message to write it down, and then delete the recording. We'll answer by WhatsApp, text or email. When you're done, just hang up.",
   },
   hidden: { es: "Tu número está oculto. En tu mensaje, di también tu número de teléfono para poder contestarte.", en: "Your number is hidden. In your message, please also say your phone number so we can answer you." },
@@ -26,18 +26,18 @@ export const messageWords = {
 /** Asks for the message and records it. Silence, or a caller who hangs up without a word, saves nothing. */
 export function recordMessage(lang: CallLang, action: string, hidden = false): string {
   return twiml(
-    ...(hidden ? [sayTag(lang, messageWords.hidden[lang])] : []),
-    sayTag(lang, messageWords.greeting[lang]),
+    ...(hidden ? [lupeTag(lang, messageWords.hidden[lang])] : []),
+    lupeTag(lang, messageWords.greeting[lang]),
     `<Record action="${xml(action)}" method="POST" maxLength="${MAX_MESSAGE_SECONDS}" timeout="6" finishOnKey="#" playBeep="true"/>`,
-    sayTag(lang, messageWords.silence[lang]), HANGUP,
+    lupeTag(lang, messageWords.silence[lang]), HANGUP,
   );
 }
 
 /** A number Cuadrix doesn't know: a key first, so automatic callers never leave a message. */
 export function unknownMenu(action: string): string {
   return twiml(
-    gatherTag(action, sayTag("en", "Hi, this is Cuadrix. If you use Cuadrix and need help, press 1.") + sayTag("es", "Si usas Cuadrix y necesitas ayuda, marca 2.")),
-    sayTag("en", UNKNOWN_CALLER.en), sayTag("es", UNKNOWN_CALLER.es), HANGUP,
+    gatherTag(action, lupeTag("en", "Hi, this is Cuadrix. If you use Cuadrix and need help, press 1.") + lupeTag("es", "Si usas Cuadrix y necesitas ayuda, marca 2.")),
+    lupeTag("en", UNKNOWN_CALLER.en), lupeTag("es", UNKNOWN_CALLER.es), HANGUP,
   );
 }
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { callablePhone, CALL_IN_PER_MINUTE, HANGUP, sayTag, twiml, type CallLang } from "./call-rules";
+import { callablePhone, CALL_IN_PER_MINUTE, HANGUP, lupeTag, twiml, type CallLang } from "./call-rules";
 import { callbackText } from "./callback-rules";
 import { tellClaude } from "./claude-line";
 import { voiceCostMicros } from "./costs";
@@ -48,7 +48,7 @@ export async function askForMessage(db: SupabaseClient, from: string, lang: Call
   if (phone) {
     const { count } = await db.from("problem_reports").select("id", { count: "exact", head: true })
       .eq("from_phone", phone).gte("created_at", new Date(Date.now() - DAY).toISOString());
-    if ((count ?? 0) >= PHONE_MESSAGE_DAILY_LIMIT) return twiml(sayTag(lang, messageWords.tooMany[lang]), HANGUP);
+    if ((count ?? 0) >= PHONE_MESSAGE_DAILY_LIMIT) return twiml(lupeTag(lang, messageWords.tooMany[lang]), HANGUP);
   }
   return recordMessage(lang, `${origin}/api/twilio/voice/message?lang=${lang}`, !phone);
 }

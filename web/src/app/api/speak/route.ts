@@ -20,11 +20,11 @@ export async function POST(request: NextRequest) {
   // Paid, so only the owner or office, and never past the safety ceiling.
   if (!membership || (membership.role !== "owner" && membership.role !== "office")) return new NextResponse(null, { status: 403 });
   if (await aiLimitReached(membership.business.id)) return new NextResponse(null, { status: 429 });
-  const body = (await request.json().catch(() => null)) as { text?: unknown; lang?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { text?: unknown; lang?: unknown; lupe?: unknown } | null;
   const lang = body?.lang === "en" || body?.lang === "es" ? body.lang : null;
   const text = typeof body?.text === "string" && lang ? speakable(body.text, lang).trim() : "";
   if (!lang || !text || text.length > MAX_CHARS) return new NextResponse(null, { status: 400 });
-  const spoken = await synthesize(text, lang);
+  const spoken = await synthesize(text, lang, "mp3", body?.lupe === true);
   if (!spoken.ok) return new NextResponse(null, { status: spoken.problem === "busy" ? 503 : 502 });
   await logSpeechUsage(membership.business.id, spoken.chars);
   return new NextResponse(spoken.audio, { headers: { "Content-Type": spoken.contentType, "Cache-Control": "private, no-store" } });

@@ -51,7 +51,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
           "Si su cliente acepta recibir textos de Cuadrix: su número, la fecha y hora en que aceptó y la página donde lo hizo, como prueba. Si escribe STOP, la fecha en que pidió no recibir más.",
           "Los mensajes que nos escribe en Ayuda y nuestras respuestas.",
           "Si usa el botón de Ayuda: lo que escribe o dice, la foto de la pantalla en ese momento si la deja puesta, la página de la app, los errores que vio el navegador y el tipo de teléfono o computadora. La foto solo la ve el equipo de Cuadrix, para ayudarle. Nos llega una copia de lo que escribió o dijo por correo, sin la foto.",
-          "Lo que le pregunta a Lupe, la ayudante automática, y lo que Lupe le contesta, para poder seguir la conversación y revisar que conteste bien.",
+          "Lo que le pregunta a Lupe, el ayudante automático, y lo que Lupe le contesta, para poder seguir la conversación y revisar que conteste bien.",
           "Si llama al número de Cuadrix y nos deja un mensaje: su número y lo que dijo, por escrito. La grabación se borra en cuanto queda escrita. Si no se puede escribir, la guardamos hasta contestarle.",
           "Si pide que le llamemos: el número y la hora que nos dé, solo para esa llamada.",
           "Cuándo abrió la app por última vez y, si la app falla, el error, la página y el tipo de teléfono o computadora, para arreglarlo.",

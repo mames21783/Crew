@@ -53,15 +53,15 @@ export function unlockAloud(natural: boolean) {
   player.play().catch(() => {}).finally(() => setTimeout(() => URL.revokeObjectURL(quiet), 1000));
 }
 
-/** Has the voice made ahead of time. Null when it couldn't be. */
-export function prepareAloud(text: string, lang: Lang): Promise<string | null> {
-  const key = `${lang}:${text}`;
+/** Has the voice made ahead of time. Null when it couldn't be. `lupe`: in Lupe's own voice. */
+export function prepareAloud(text: string, lang: Lang, lupe = false): Promise<string | null> {
+  const key = `${lupe ? "lupe:" : ""}${lang}:${text}`;
   const ready = made.get(key);
   if (ready) return ready;
   const making = fetch("/api/speak", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, lang }),
+    body: JSON.stringify({ text, lang, lupe }),
     signal: AbortSignal.timeout(MAKE_TIMEOUT_MS),
   }).then(async (res) => (res.ok ? URL.createObjectURL(await res.blob()) : null)).catch(() => null);
   made.set(key, making);
@@ -81,7 +81,7 @@ export function prepareAloud(text: string, lang: Lang): Promise<string | null> {
  * the phone's own. `onEnd` runs exactly once; `heard` is false when no sound came out.
  * Returns a function that cuts it off.
  */
-export function speakAloud(text: string, lang: Lang, natural: boolean, onEnd: (heard: boolean) => void): () => void {
+export function speakAloud(text: string, lang: Lang, natural: boolean, onEnd: (heard: boolean) => void, lupe = false): () => void {
   let finished = false;
   let backup: (() => void) | null = null;
   let guard: ReturnType<typeof setTimeout> | undefined;
@@ -105,7 +105,7 @@ export function speakAloud(text: string, lang: Lang, natural: boolean, onEnd: (h
     fallBack();
   } else {
     busy = true;
-    void prepareAloud(text, lang).then((url) => {
+    void prepareAloud(text, lang, lupe).then((url) => {
       if (finished) return;
       if (!url) return fallBack();
       const p = (player ??= new Audio());

@@ -139,9 +139,13 @@ export function xml(text: string): string {
 
 export const LOCALE: Record<CallLang, string> = { es: "es-US", en: "en-US" };
 const SAY_VOICE: Record<CallLang, string> = { es: "Polly.Lupe-Neural", en: "Polly.Joanna-Neural" };
+/** Lupe, Cuadrix's helper, is male. The translator and the businesses' menus keep the voice above. */
+const LUPE_SAY_VOICE: Record<CallLang, string> = { es: "Polly.Pedro-Neural", en: "Polly.Matthew-Neural" };
 
 export const twiml = (...parts: string[]) => `<?xml version="1.0" encoding="UTF-8"?><Response>${parts.join("")}</Response>`;
-export const sayTag = (lang: CallLang, text: string) => `<Say language="${LOCALE[lang]}" voice="${SAY_VOICE[lang]}">${xml(sayName(text, lang))}</Say>`;
+const sayIn = (voices: Record<CallLang, string>) => (lang: CallLang, text: string) => `<Say language="${LOCALE[lang]}" voice="${voices[lang]}">${xml(sayName(text, lang))}</Say>`;
+export const sayTag = sayIn(SAY_VOICE);
+export const lupeTag = sayIn(LUPE_SAY_VOICE);
 export const HANGUP = "<Hangup/>";
 
 /** Say something and wait for one key. Said twice, then the call goes on to whatever follows. */

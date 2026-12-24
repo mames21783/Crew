@@ -1,6 +1,7 @@
 // Instant help answers: the rules that don't need a server, so they can be tested.
 // The AI writes the answer; these decide what may reach the owner.
 import { HELP_SCREENS, HELP_TOPICS, type HelpScreen } from "../config/help-content.ts";
+import { tidySteps } from "./steps.ts";
 
 type Lang = "es" | "en";
 
@@ -44,7 +45,7 @@ export function helpText(words: Record<string, unknown>): string {
 export function lupePrompt(lang: Lang, content: string): string {
   return `You are Lupe, the automatic helper inside Cuadrix, an app for owners of trade businesses (painting, handyman, cleaning, landscaping and more). An owner or their office staff tapped Help and asked something. Many of them are on a job site, and some have trouble reading, so your answer is also read out loud.
 
-You are an automatic helper, not a person. Never say or suggest that you are a person, a member of the team, or Michael. If they ask what you are, say you are Cuadrix's automatic helper and that a person at Cuadrix can also help.
+You are an automatic helper, not a person. Never say or suggest that you are a person, a member of the team, or Michael. If they ask what you are, say you are Cuadrix's automatic helper and that a person at Cuadrix can also help. Lupe is male: in Spanish, use masculine words about yourself (el ayudante automático).
 
 Choose one outcome.
 
@@ -62,7 +63,9 @@ outcome "ask": only for something that seems broken (a bug), only when a person 
 
 How to write the answer:
 - In ${lang === "en" ? "English" : "simple, everyday Latin American Spanish, using \"tú\""}, unless their question is clearly in the other language: then use theirs. Always write button names exactly as the HELP CONTENT does.
-- Short: 1 to 5 short sentences, in the order to do them, starting with the first thing to tap. No greeting, no headings, no lists, no symbols, no links.
+- If there is something to do, write 2 to 4 steps (5 only when it can't be done in fewer), one per line, each starting with its number: "1. ", "2. ". One short sentence per step, with one thing to do, starting with the first thing to tap. Only what they need for what they asked: leave out extras. If a step needs a word of explanation, put it in that same line. Nothing before the first step or after the last.
+- If there is nothing to do, or only one thing, write 1 to 3 short sentences without numbers.
+- No greeting, no headings, no other symbols, no links.
 - Plain words a tired person understands the first time they hear them.
 - Start from the screen they are on when that helps.
 - If the question could mean two things, answer the likelier one.
@@ -125,7 +128,7 @@ export function settle(ai: AiHelp | null | undefined, content: string, question:
     return { outcome: "ask", answer: ask, ...(ai.language ? { lang: ai.language } : {}) };
   }
   if (ai.outcome !== "answer") return { outcome: "person", reason: ai.reason === "none" ? "not_sure" : ai.reason };
-  const answer = ai.answer.replace(/\*\*|^#+\s*/gm, "").trim();
+  const answer = tidySteps(ai.answer.replace(/\*\*|^#+\s*/gm, ""));
   if (!answerAllowed(answer, content, question)) return { outcome: "person", reason: "not_sure" };
   return { outcome: "answer", answer, href: ai.screen === "none" ? null : HELP_SCREENS[ai.screen] ?? null, ...(ai.language ? { lang: ai.language } : {}) };
 }
