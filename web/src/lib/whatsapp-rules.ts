@@ -102,8 +102,12 @@ export function validTwilioSignature(authToken: string, signature: string | null
 // Templates: the messages Meta must approve before Cuadrix can start a chat.
 // ----------------------------------------------------------------------------
 
-export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report" | "owner_weekly" | "founder_alert" | "owner_paperwork" | "help_reply";
+export type TemplateKey = "estimate" | "invoice" | "message" | "owner_alert" | "agreement_signed" | "problem_report" | "owner_weekly" | "founder_alert" | "owner_paperwork" | "help_reply" | HelpStepsKey;
 export type TemplateLang = "en" | "es";
+
+/** An answer in steps, one per line. A value can't hold a line break, so each number of steps needs its own template. */
+export type HelpStepsKey = "help_steps_2" | "help_steps_3" | "help_steps_4" | "help_steps_5";
+export const helpStepsKey = (steps: number): HelpStepsKey | null => (steps >= 2 && steps <= 5 ? `help_steps_${steps as 2 | 3 | 4 | 5}` : null);
 
 export type TemplateDef = {
   key: TemplateKey;
@@ -116,6 +120,23 @@ export type TemplateDef = {
 };
 
 const V = "v1";
+
+const HELP_STEPS_SAMPLE = {
+  en: ["Tap the gear for Settings.", "Tap Prices.", "Tap the price you want to change.", "Type the new price.", "Tap Save."],
+  es: ["Toca el engrane de Ajustes.", "Toca Precios.", "Toca el precio que quieres cambiar.", "Escribe el precio nuevo.", "Toca Guardar."],
+};
+/** {{1}} is the name, then the steps, and the link comes last. */
+function helpSteps(lang: TemplateLang, steps: 2 | 3 | 4 | 5): TemplateDef {
+  const lines = Array.from({ length: steps }, (_, i) => `${lang === "es" ? "Paso" : "Step"} ${i + 1}: {{${i + 2}}}`).join("\n\n");
+  const link = `{{${steps + 2}}}`;
+  return {
+    key: `help_steps_${steps}`, lang, name: `cuadrix_help_steps_${steps}_${lang}_${V}`,
+    body: lang === "es"
+      ? `Hola {{1}}, estos son los pasos que pediste en tu mensaje a Cuadrix:\n\n${lines}\n\nMíralos aquí, o dinos si todavía necesitas ayuda: ${link}\n\nEste chat es automático.`
+      : `Hi {{1}}, here are the steps you asked for in your message to Cuadrix:\n\n${lines}\n\nSee them here, or tell us if you still need help: ${link}\n\nThis chat is automatic.`,
+    sample: Object.fromEntries(["Luis", ...HELP_STEPS_SAMPLE[lang].slice(0, steps), "https://cuadrix.app/help"].map((v, i) => [String(i + 1), v])),
+  };
+}
 
 export const TEMPLATES: TemplateDef[] = [
   {
@@ -207,6 +228,7 @@ export const TEMPLATES: TemplateDef[] = [
     body: "Hi {{1}}, here is the answer to your message to Cuadrix:\n\n{{2}}\n\nSee it here, or tell us if you still need help: {{3}}\n\nThis chat is automatic.",
     sample: { "1": "Luis", "2": "Tap Settings and then Prices. Change the price and save.", "3": "https://cuadrix.app/help" },
   },
+  ...([2, 3, 4, 5] as const).flatMap((n) => [helpSteps("es", n), helpSteps("en", n)]),
   // To Michael only: app crashes and the daily check (quiet owners, new reports). English only.
   {
     key: "founder_alert", lang: "en", name: `cuadrix_founder_alert_en_${V}`,

@@ -1,6 +1,7 @@
 import { readDb, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
+import { AnswerText } from "@/components/AnswerText";
 import { HelpButton } from "@/components/HelpButton";
 import { voiceConfigured } from "@/lib/voice";
 import { formatDayTime } from "@/lib/dates";
@@ -93,10 +94,10 @@ export default async function HelpPage() {
                   </div>
                   <p className="text-sm whitespace-pre-wrap">{p.note || t.problemNoNote}</p>
                   {p.reply && (
-                    <p className="rounded-xl bg-brand-light p-2.5 text-sm whitespace-pre-wrap">
-                      <span className="block text-xs font-semibold text-brand-dark">{t.helpCuadrix}</span>
-                      {p.reply}
-                    </p>
+                    <div className="rounded-xl bg-brand-light p-2.5 text-sm">
+                      <span className="mb-1 block text-xs font-semibold text-brand-dark">{t.helpCuadrix}</span>
+                      <AnswerText text={p.reply} />
+                    </div>
                   )}
                   {/* `reopened` is missing until 0060 runs. */}
                   {p.reopened !== undefined && (p.status === "fixed" || p.status === "wont_fix") && (

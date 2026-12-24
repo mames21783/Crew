@@ -1,6 +1,7 @@
 // Instant help answers: the rules that don't need a server, so they can be tested.
 // The AI writes the answer; these decide what may reach the owner.
 import { HELP_SCREENS, HELP_TOPICS, type HelpScreen } from "../config/help-content.ts";
+import { tidySteps } from "./steps.ts";
 
 type Lang = "es" | "en";
 
@@ -62,7 +63,9 @@ outcome "ask": only for something that seems broken (a bug), only when a person 
 
 How to write the answer:
 - In ${lang === "en" ? "English" : "simple, everyday Latin American Spanish, using \"tú\""}, unless their question is clearly in the other language: then use theirs. Always write button names exactly as the HELP CONTENT does.
-- Short: 1 to 5 short sentences, in the order to do them, starting with the first thing to tap. No greeting, no headings, no lists, no symbols, no links.
+- If there is something to do, write 2 to 4 steps (5 only when it can't be done in fewer), one per line, each starting with its number: "1. ", "2. ". One short sentence per step, with one thing to do, starting with the first thing to tap. Only what they need for what they asked: leave out extras. If a step needs a word of explanation, put it in that same line. Nothing before the first step or after the last.
+- If there is nothing to do, or only one thing, write 1 to 3 short sentences without numbers.
+- No greeting, no headings, no other symbols, no links.
 - Plain words a tired person understands the first time they hear them.
 - Start from the screen they are on when that helps.
 - If the question could mean two things, answer the likelier one.
@@ -125,7 +128,7 @@ export function settle(ai: AiHelp | null | undefined, content: string, question:
     return { outcome: "ask", answer: ask, ...(ai.language ? { lang: ai.language } : {}) };
   }
   if (ai.outcome !== "answer") return { outcome: "person", reason: ai.reason === "none" ? "not_sure" : ai.reason };
-  const answer = ai.answer.replace(/\*\*|^#+\s*/gm, "").trim();
+  const answer = tidySteps(ai.answer.replace(/\*\*|^#+\s*/gm, ""));
   if (!answerAllowed(answer, content, question)) return { outcome: "person", reason: "not_sure" };
   return { outcome: "answer", answer, href: ai.screen === "none" ? null : HELP_SCREENS[ai.screen] ?? null, ...(ai.language ? { lang: ai.language } : {}) };
 }

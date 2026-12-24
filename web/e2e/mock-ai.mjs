@@ -49,7 +49,8 @@ function reply(body) {
   if (system.includes("You are Lupe, the automatic helper")) {
     const question = (String(body.messages.at(-1).content).match(/<question>\n([\s\S]*)\n<\/question>/) ?? [, ""])[1];
     const answer = { outcome: "answer", reason: "none", language: "es" };
-    if (question.includes("subir mis precios")) return { ...answer, answer: "Toca Ajustes y luego Precios TEST. Cambia el precio y guarda.", screen: "prices" };
+    if (question.includes("subir mis precios")) return { ...answer, answer: "1. Toca Ajustes y luego Precios TEST.\n2. Cambia el precio y guarda", screen: "prices" };
+    if (question.includes("cobrar con tarjeta")) return { ...answer, answer: "1. Toca Ajustes TEST.\n2. Toca Pagos.\n3. Toca Conectar.", screen: "none" };
     // Only makes sense when the first question came along too.
     if (question.includes("Y eso cambia")) return { ...answer, answer: body.messages.length > 1 ? "Solo los presupuestos nuevos TEST." : "SIN MEMORIA", screen: "none" };
     // A problem with too little to go on: Lupe asks once, then a person gets it.
@@ -187,7 +188,7 @@ http.createServer((req, res) => {
     req.on("end", () => {
       const id = Buffer.concat(parts).toString();
       if (id.startsWith("REbroken")) { res.writeHead(400); return res.end("{}"); }
-      const transcript = id.startsWith("REprices") ? "¿Cómo puedo subir mis precios?" : id.startsWith("REbug") ? "Aquí no sirve el botón de guardar TEST"
+      const transcript = id.startsWith("REprices") ? "¿Cómo puedo subir mis precios?" : id.startsWith("REcard") ? "¿Cómo hago para cobrar con tarjeta?" : id.startsWith("REbug") ? "Aquí no sirve el botón de guardar TEST"
         : id.startsWith("RErefund") ? "Quiero un reembolso TEST" : id.startsWith("REstranger") ? "I can't get in TEST" : "";
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ metadata: { duration: 8 }, results: { channels: [{ alternatives: [{ transcript }] }] } }));
@@ -232,14 +233,14 @@ http.createServer((req, res) => {
   });
 }).listen(port, "127.0.0.1", () => console.log(`mock AI on http://127.0.0.1:${port}`));
 
-// A stand-in for Twilio (WhatsApp), on its own port: every template is approved,
+// A stand-in for Twilio (WhatsApp), on its own port: every template is approved (but not help_steps_3 to 5),
 // every message is accepted, and GET /sent lists what the app sent.
 const twilioPort = Number(process.env.MOCK_TWILIO_PORT || 4020);
 const sent = [];
 const deleted = [];
 // A 2x2 green PNG, for a customer's photo.
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGPgq4kCIgYIBQAXzgORRdwGpQAAAABJRU5ErkJggg==";
-const templateNames = ["estimate", "invoice", "message", "owner_alert", "agreement_signed", "problem_report", "owner_weekly", "founder_alert", "owner_paperwork", "help_reply"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
+const templateNames = ["estimate", "invoice", "message", "owner_alert", "agreement_signed", "problem_report", "owner_weekly", "founder_alert", "owner_paperwork", "help_reply", "help_steps_2"].flatMap((k) => ["en", "es"].map((l) => `cuadrix_${k}_${l}_v1`));
 http.createServer((req, res) => {
   let raw = "";
   req.on("data", (c) => (raw += c));

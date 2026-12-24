@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AnswerText } from "@/components/AnswerText";
 import { prepareAloud, speakAloud } from "@/lib/aloud";
 import type { Dict, Lang } from "@/lib/dictionary";
 import { sentences } from "@/lib/sentences";
+import { spokenSteps } from "@/lib/steps";
 
 // Lupe, Cuadrix's automatic helper, answering inside the Help sheet: the answer on
 // screen and out loud, and always a way to a person.
@@ -85,7 +87,7 @@ export function LupeAnswer({ t, says, natural, onSolved, onAgain, onPerson, onEn
   /** They can't or won't say more about a problem. */
   onEnough: () => void; onLeave: () => void;
 }) {
-  const { speaking, say, stop } = useSpoken(says.answer, says.lang, natural);
+  const { speaking, say, stop } = useSpoken(spokenSteps(says.answer, says.lang), says.lang, natural);
   return (
     <div className="space-y-2.5" data-testid="lupe-answer">
       <div className="card space-y-3">
@@ -100,7 +102,7 @@ export function LupeAnswer({ t, says, natural, onSolved, onAgain, onPerson, onEn
             {speaking ? `⏹ ${t.problemStop}` : `🔊 ${t.lupeHear}`}
           </button>
         </div>
-        <p role="status" lang={says.lang} className="text-[17px] leading-relaxed whitespace-pre-wrap">{says.answer}</p>
+        <div role="status" lang={says.lang} className="text-[17px] leading-relaxed"><AnswerText text={says.answer} /></div>
         {says.href && (
           <Link href={says.href} onClick={onLeave} data-testid="lupe-go" className="btn-secondary">{t.lupeGo} ›</Link>
         )}

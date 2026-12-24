@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  findTemplate, fromWaAddress, MEDIA_LABEL, mediaExtension, mediaKind, nextStatus, pickConversation, renderTemplate, sendProblem, TEMPLATES, templateValue,
+  findTemplate, fromWaAddress, helpStepsKey, MEDIA_LABEL, mediaExtension, mediaKind, nextStatus, pickConversation, renderTemplate, sendProblem, TEMPLATES, templateValue,
   twilioSignature, validTwilioSignature, waPhone, windowOpen, withBusinessName,
 } from "./whatsapp-rules.ts";
 
@@ -55,6 +55,14 @@ test("every template is valid for Meta", () => {
   for (const key of ["estimate", "invoice", "message", "owner_alert", "agreement_signed"] as const) {
     for (const lang of ["en", "es"] as const) assert.equal(findTemplate(key, lang).lang, lang);
   }
+});
+
+test("an answer in steps has a line for each one", () => {
+  assert.equal(helpStepsKey(1), null);
+  assert.equal(helpStepsKey(6), null);
+  const def = findTemplate(helpStepsKey(2)!, "en");
+  assert.match(renderTemplate(def, def.sample), /Cuadrix:\n\nStep 1: Tap the gear for Settings\.\n\nStep 2: Tap Prices\.\n\nSee them here.*https:\/\/cuadrix\.app\/help\n/);
+  assert.match(renderTemplate(findTemplate("help_steps_5", "es"), findTemplate("help_steps_5", "es").sample), /Paso 5: Toca Guardar\./);
 });
 
 test("a template reads naturally once filled", () => {
