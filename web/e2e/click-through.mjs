@@ -1297,6 +1297,13 @@ if (MOCK_TWILIO) {
     return (await res.text()).replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
   };
   const attr = (xml, name) => (xml.match(new RegExp(`${name}="([^"]*)"`)) ?? [])[1];
+  /** A customer calls in: the choice of language first (`key`), then Twilio goes on by itself. */
+  const callsIn = async (from, CallSid, key) => {
+    const form = { From: from, To: "+19146476987", CallSid, CallStatus: "ringing" };
+    const choice = await voice(`${BASE}/api/twilio/voice/incoming`, form);
+    if (!/For English, press 1\.|Para español, marca 2\./.test(choice)) throw new Error(`no choice of language: ${choice}`);
+    return key ? voice(attr(choice, "action"), { ...form, Digits: key }) : voice(choice.match(/<Redirect[^>]*>([^<]+)</)[1], form);
+  };
   const callsMade = async (kind) => (await twilioSent()).filter((m) => m.call === kind);
   const until = async (what, fn, ms = 10000) => {
     const end = Date.now() + ms;
@@ -1377,7 +1384,7 @@ if (MOCK_TWILIO) {
     const stranger = await voice(incoming, { From: "+19145550999", To: "+19146476987", CallSid: "CAstranger", CallStatus: "ringing" });
     if (!stranger.includes("don't have a business") || !stranger.includes("Hangup")) throw new Error(stranger);
     if ((await fetch(incoming, { method: "POST", body: new URLSearchParams({ From: "+19145550111" }) })).status !== 403) throw new Error("took a call without Twilio's signature");
-    const customerXml = await voice(incoming, { From: "+19145550111", To: "+19146476987", CallSid: "CAcallback1", CallStatus: "ringing" });
+    const customerXml = await callsIn("+19145550111", "CAcallback1");
     if (!/Thanks for calling/.test(attr(customerXml, "welcomeGreeting") ?? "")) throw new Error(customerXml);
     const customer = await relaySide(customerXml, "CAcallback1");
     const own = (await callsMade("start")).at(-1);
@@ -1391,14 +1398,14 @@ if (MOCK_TWILIO) {
     if (!(await callsMade("change")).some((c) => c.sid === "CAcallback1" && c.Twiml.includes("has ended"))) throw new Error("the customer was left on the line");
     owner.ws.close(); customer.ws.close();
     // The customer hangs up while the owner's phone still rings: it stops ringing.
-    await voice(incoming, { From: "+19145550111", To: "+19146476987", CallSid: "CAcallback3", CallStatus: "ringing" });
+    await callsIn("+19145550111", "CAcallback3");
     const ringing = (await callsMade("start")).at(-1);
     const statusRes = await fetch(`${BASE}/api/twilio/voice/status`, { method: "POST", body: new URLSearchParams({ CallSid: "CAcallback3", CallStatus: "completed" }) });
     if (statusRes.status !== 403) throw new Error("ended a call without Twilio's signature");
     await voice(`${BASE}/api/twilio/voice/status`, { CallSid: "CAcallback3", CallStatus: "completed" });
     if (!(await callsMade("change")).some((c) => c.sid === ringing.sid && c.Status === "completed")) throw new Error("the owner's phone kept ringing");
     // The owner doesn't pick up: the customer is told, and the owner gets a WhatsApp.
-    await voice(incoming, { From: "+19145550111", To: "+19146476987", CallSid: "CAcallback2", CallStatus: "ringing" });
+    await callsIn("+19145550111", "CAcallback2");
     const second = (await callsMade("start")).at(-1);
     await voice(second.StatusCallback, { CallSid: second.sid, CallStatus: "no-answer" });
     if (!(await callsMade("change")).some((c) => c.sid === "CAcallback2" && c.Twiml.includes("answer right now"))) throw new Error("no answer wasn't told");
@@ -1427,9 +1434,13 @@ if (MOCK_TWILIO) {
     await voice(theirs.StatusCallback, { CallSid: theirs.sid, CallStatus: "completed" });
     owner.ws.close(); customer.ws.close();
     // Calling back keeps the languages of that call.
-    const back = await voice(`${BASE}/api/twilio/voice/incoming`, { From: "+19145550111", To: "+19146476987", CallSid: "CAcallback4", CallStatus: "ringing" });
-    if (attr(back, "language") !== "es-US") throw new Error(back);
+    const back = await callsIn("+19145550111", "CAcallback4");
+    if (attr(back, "language") !== "es-US" || !back.includes("welcomeGreeting")) throw new Error(back);
     await voice(`${BASE}/api/twilio/voice/status`, { CallSid: "CAcallback4", CallStatus: "completed" });
+    // The customer presses 1: English, like the owner on that call, so the two phones are just connected.
+    const english = await callsIn("+19145550111", "CAcallback5", "1");
+    if (!english.includes("<Dial")) throw new Error(english);
+    await voice(`${BASE}/api/twilio/voice/status`, { CallSid: "CAcallback5", CallStatus: "completed" });
   });
 
   // ---------- An owner calls the Cuadrix number and leaves Lupe a message ----------
@@ -1437,10 +1448,11 @@ if (MOCK_TWILIO) {
   /** Calls, talks after the tone and hangs up. Twilio's part, with the recording's id deciding the words. */
   const leavesMessage = async (from, recording, xml, seconds = "8") => {
     const form = { From: from, To: "+19146476987", CallSid: `CA${recording}`, CallStatus: "completed", RecordingSid: recording, RecordingUrl: `${MOCK_TWILIO}/2010-04-01/Accounts/ACtest/Recordings/${recording}`, RecordingDuration: seconds };
-    const thanks = await voice(attr(xml, "action"), form);
+    const done = attr(xml.slice(xml.indexOf("<Record")), "action");
+    const thanks = await voice(done, form);
     if (!thanks.includes("Hangup")) throw new Error(thanks);
     // Twilio may ask twice.
-    await voice(attr(xml, "action"), form);
+    await voice(done, form);
   };
   const messageRow = (recording, ready) => until(`message ${recording}`, async () => {
     const rows = await admin(`problem_reports?select=*&recording_sid=eq.${recording}`, { rest: true });
@@ -1494,6 +1506,40 @@ if (MOCK_TWILIO) {
     // Hung up at the tone: nothing to answer.
     await leavesMessage(ownerPhone, "REempty1", await ring("CAREempty1"), "2");
     await until("the empty message to go", async () => !(await admin("problem_reports?select=id&recording_sid=eq.REempty1", { rest: true })).length);
+  });
+  await step("phone-message-in-their-language", async () => {
+    const saved = (lang) => until(`the app language ${lang}`, async () => (await admin(`businesses?select=app_lang&id=eq.${businessOfOwner}`, { rest: true }))[0].app_lang === lang);
+    const [{ id: businessOfOwner, owner_language: signedUp }] = (await admin("businesses?select=id,name,phone,owner_language&order=created_at", { rest: true })).filter((x) => /Rivera Painting/.test(x.name) && x.phone);
+    const ring = (sid) => voice(incomingUrl, { From: ownerPhone, To: "+19146476987", CallSid: sid, CallStatus: "ringing" });
+    // The greeting follows the switch in the app.
+    await go("/settings");
+    await page.getByRole("button", { name: "EN", exact: true }).first().click();
+    await saved("en");
+    const english = await ring("CAREswitch1");
+    if (!english.includes("automatic helper") || !english.includes("Para español, marca 2.")) throw new Error(english);
+    // They speak Spanish after an English greeting: the answer is in Spanish, and so is what comes later.
+    await leavesMessage(ownerPhone, "RErefund2", english);
+    const spoke = await messageRow("RErefund2", (r) => r.told_by);
+    if (!spoke.reply.includes("te va a llamar") || spoke.app_lang !== "es") throw new Error(JSON.stringify(spoke));
+    // Key 2 changes the greeting to Spanish; a wrong key says it again.
+    const spanish = await voice(attr(english, "action"), { From: ownerPhone, To: "+19146476987", CallSid: "CAREswitch1", Digits: "2" });
+    if (!spanish.includes("el ayudante automático") || spanish.includes("<Gather")) throw new Error(spanish);
+    if (!(await voice(attr(english, "action"), { From: ownerPhone, To: "+19146476987", CallSid: "CAREswitch1", Digits: "7" })).includes("automatic helper")) throw new Error("a wrong key changed the language");
+    await leavesMessage(ownerPhone, "REenglish1", spanish);
+    const other = await messageRow("REenglish1", (r) => r.told_by);
+    if (!other.reply.includes("will call you back") || other.app_lang !== "en") throw new Error(JSON.stringify(other));
+    // An owner who is also a customer: the menu changes too, and keeps it for the greeting.
+    const [call] = await admin("phone_calls", { method: "POST", rest: true, body: { business_id: businessOfOwner, customer_id: customerA, direction: "out", owner_phone: "+19145550100", customer_phone: ownerPhone, owner_lang: "es", customer_lang: "en", status: "ended" } });
+    const menu = await ring("CAREswitch2");
+    if (!menu.includes("press 9") || !menu.includes("press 3.") || !menu.includes("Para español, marca 2.") || menu.includes("<Record")) throw new Error(menu);
+    const key = (xml, Digits) => voice(attr(xml, "action"), { From: ownerPhone, To: "+19146476987", CallSid: "CAREswitch2", Digits });
+    const menuEs = await key(menu, "2");
+    if (!menuEs.includes("marca 9") || !menuEs.includes("For English, press 1.")) throw new Error(menuEs);
+    if (!(await key(menuEs, "9")).includes("el ayudante automático")) throw new Error("the greeting lost the language");
+    await admin(`phone_calls?id=eq.${call.id}`, { method: "DELETE", rest: true });
+    await page.getByRole("button", { name: "ES", exact: true }).first().click();
+    await saved("es");
+    if ((await admin(`businesses?select=owner_language&id=eq.${businessOfOwner}`, { rest: true }))[0].owner_language !== signedUp) throw new Error("the language for translations changed");
   });
   await step("phone-message-unknown-number", async () => {
     const menu = await voice(incomingUrl, { From: "+19145550998", To: "+19146476987", CallSid: "CAREstranger1", CallStatus: "ringing" });

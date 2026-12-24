@@ -1,6 +1,6 @@
 // Owners who call the Cuadrix number leave a message, and an answer goes back in writing.
 // What the voice says and what the answer says, with no database or network.
-import { gatherTag, HANGUP, lupeTag, twiml, UNKNOWN_CALLER, xml, type CallLang } from "./call-rules.ts";
+import { gatherTag, HANGUP, LANG_KEYS, lupeTag, offerOther, twiml, UNKNOWN_CALLER, xml, type CallLang } from "./call-rules.ts";
 import type { HelpResult } from "./help-rules.ts";
 
 /** Longest message, in seconds. */
@@ -23,11 +23,14 @@ export const messageWords = {
   menu: { es: `Para ayuda con Cuadrix, marca ${HELP_KEY}.`, en: `For help with Cuadrix, press ${HELP_KEY}.` },
 } as const;
 
-/** Asks for the message and records it. Silence, or a caller who hangs up without a word, saves nothing. */
-export function recordMessage(lang: CallLang, action: string, hidden = false): string {
+/**
+ * Asks for the message and records it. Silence, or a caller who hangs up without a word, saves
+ * nothing. With `switchTo`, a key pressed before the tone goes there, to change the language.
+ */
+export function recordMessage(lang: CallLang, action: string, hidden = false, switchTo = ""): string {
+  const words = (hidden ? lupeTag(lang, messageWords.hidden[lang]) : "") + lupeTag(lang, messageWords.greeting[lang]);
   return twiml(
-    ...(hidden ? [lupeTag(lang, messageWords.hidden[lang])] : []),
-    lupeTag(lang, messageWords.greeting[lang]),
+    switchTo ? `<Gather numDigits="1" timeout="1" method="POST" action="${xml(switchTo)}">${offerOther(lang, lupeTag)}${words}</Gather>` : words,
     `<Record action="${xml(action)}" method="POST" maxLength="${MAX_MESSAGE_SECONDS}" timeout="6" finishOnKey="#" playBeep="true"/>`,
     lupeTag(lang, messageWords.silence[lang]), HANGUP,
   );
@@ -36,7 +39,7 @@ export function recordMessage(lang: CallLang, action: string, hidden = false): s
 /** A number Cuadrix doesn't know: a key first, so automatic callers never leave a message. */
 export function unknownMenu(action: string): string {
   return twiml(
-    gatherTag(action, lupeTag("en", "Hi, this is Cuadrix. If you use Cuadrix and need help, press 1.") + lupeTag("es", "Si usas Cuadrix y necesitas ayuda, marca 2.")),
+    gatherTag(action, lupeTag("en", `Hi, this is Cuadrix. If you use Cuadrix and need help, press ${LANG_KEYS.en}.`) + lupeTag("es", `Si usas Cuadrix y necesitas ayuda, marca ${LANG_KEYS.es}.`)),
     lupeTag("en", UNKNOWN_CALLER.en), lupeTag("es", UNKNOWN_CALLER.es), HANGUP,
   );
 }

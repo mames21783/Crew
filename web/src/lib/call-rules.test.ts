@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { businessesForCaller, callablePhone, callCostMicros, relayTag, relayToken, say, takeSentences, validRelayToken, xml } from "./call-rules.ts";
+import {
+  businessesForCaller, callablePhone, callCostMicros, FIRST_PICK, langOfKey, offerOther, offerThenGo, relayTag, relayToken, say, takeSentences, validRelayToken, xml,
+} from "./call-rules.ts";
 
 test("only US and Canada numbers can be called", () => {
   assert.equal(callablePhone("(914) 555-0142"), "+19145550142");
@@ -56,4 +58,12 @@ test("a caller gets each business once, latest contact first", () => {
     { business_id: "a", at: "2026-12-01T00:00:00Z" }, { business_id: "b", at: "2026-12-10T00:00:00Z" }, { business_id: "a", at: "2026-12-20T00:00:00Z" }, { business_id: "c", at: null },
   ]);
   assert.deepEqual(list.map((x) => x.business_id), ["a", "b", "c"]);
+});
+
+test("every call offers the other language, with the same keys", () => {
+  const xmlOut = offerThenGo("en", "https://x.test/go?b=1&lang=en");
+  assert.match(xmlOut, /<Gather[^>]*action="https:\/\/x\.test\/go\?b=1&amp;lang=en"><Say language="es-US"[^>]*>Para español, marca 2\.<\/Say><\/Gather><Redirect method="POST">https:\/\/x\.test\/go\?b=1&amp;lang=en<\/Redirect>/);
+  assert.match(offerOther("es"), /For English, press 1\./);
+  assert.deepEqual(["1", "2", "3", "9", undefined].map(langOfKey), ["en", "es", null, null, null]);
+  assert.ok(FIRST_PICK > 2 && FIRST_PICK + 4 <= 9, "businesses never share a key with a language or with help");
 });

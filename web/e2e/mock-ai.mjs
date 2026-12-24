@@ -65,7 +65,7 @@ function reply(body) {
   }
   if (system.includes("You rewrite help requests from users of Cuadrix")) {
     const said = (String(body.messages[0].content).match(/<request>\n([\s\S]*)\n<\/request>/) ?? [, ""])[1];
-    return { summary: `[EN SUMMARY] ${said.replace(/\s+/g, " ")}`, kind: "problem" };
+    return { summary: `[EN SUMMARY] ${said.replace(/\s+/g, " ")}`, kind: "problem", language: /[¿áéíóúñ]|quiero|no sirve/i.test(said) ? "es" : "en" };
   }
   if (system.includes("You summarize WhatsApp conversations")) {
     return { summary: "• Resumen TEST: el cliente quiere empezar el lunes." };
@@ -189,7 +189,7 @@ http.createServer((req, res) => {
       const id = Buffer.concat(parts).toString();
       if (id.startsWith("REbroken")) { res.writeHead(400); return res.end("{}"); }
       const transcript = id.startsWith("REprices") ? "¿Cómo puedo subir mis precios?" : id.startsWith("REcard") ? "¿Cómo hago para cobrar con tarjeta?" : id.startsWith("REbug") ? "Aquí no sirve el botón de guardar TEST"
-        : id.startsWith("RErefund") ? "Quiero un reembolso TEST" : id.startsWith("REstranger") ? "I can't get in TEST" : "";
+        : id.startsWith("REenglish") ? "I want a refund TEST" : id.startsWith("RErefund") ? "Quiero un reembolso TEST" : id.startsWith("REstranger") ? "I can't get in TEST" : "";
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ metadata: { duration: 8 }, results: { channels: [{ alternatives: [{ transcript }] }] } }));
     });
