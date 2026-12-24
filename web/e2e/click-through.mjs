@@ -1453,7 +1453,7 @@ if (MOCK_TWILIO) {
     const [b] = (await admin("businesses?select=name,phone&order=created_at", { rest: true })).filter((x) => /Rivera Painting/.test(x.name) && x.phone);
     ownerPhone = `+1${b.phone.replace(/\D/g, "").slice(-10)}`;
     const xml = await voice(incomingUrl, { From: ownerPhone, To: "+19146476987", CallSid: "CAREprices1", CallStatus: "ringing" });
-    if (!xml.includes("ayudante automática") || !/<Record /.test(xml)) throw new Error(xml);
+    if (!xml.includes("el ayudante automático") || !xml.includes("Polly.Pedro-Neural") || !/<Record /.test(xml)) throw new Error(xml);
     await leavesMessage(ownerPhone, "REprices1", xml);
     const row = await messageRow("REprices1", (r) => r.told_by);
     if (row.status !== "fixed" || row.told_by !== "WhatsApp, email" || !row.reply.includes("Precios TEST") || row.callback_phone) throw new Error(JSON.stringify(row));
@@ -2663,7 +2663,7 @@ await step("lupe-answers-out-loud-and-remembers", async () => {
   const before = (await admin(`problem_reports?select=id`, { rest: true })).length;
   await askLupe("¿Dónde puedo subir mis precios?");
   await see("Toca Ajustes y luego Precios TEST", page, 15000);
-  await said(page, "Toca Ajustes y luego Precios TEST");
+  await said(page, /javier-es: Toca Ajustes y luego Precios TEST/); // Lupe's own voice, a man's
   await shot("lupe-answer");
   // A follow-up only makes sense with the first question.
   await sheet().getByTestId("lupe-again").click();

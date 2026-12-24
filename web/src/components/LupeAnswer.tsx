@@ -30,7 +30,7 @@ export async function askLupe(v: { talk: string; question: string; lang: Lang; p
   }
 }
 
-/** Says a text out loud: the first sentence starts while the rest is still being made. */
+/** Says a text out loud in Lupe's voice: the first sentence starts while the rest is still being made. */
 export function useSpoken(text: string, lang: Lang, natural: boolean) {
   const [speaking, setSpeaking] = useState(true);
   const cut = useRef<(() => void) | null>(null);
@@ -47,14 +47,14 @@ export function useSpoken(text: string, lang: Lang, natural: boolean) {
     const mine = ++run.current;
     const [first, ...rest] = sentences(text);
     const parts = [first, rest.join(" ")].filter(Boolean);
-    if (natural && parts[1]) void prepareAloud(parts[1], lang);
+    if (natural && parts[1]) void prepareAloud(parts[1], lang, true);
     const next = (i: number) => {
       if (mine !== run.current) return;
       if (i >= parts.length) {
         setSpeaking(false);
         return;
       }
-      cut.current = speakAloud(parts[i], lang, natural, () => next(i + 1));
+      cut.current = speakAloud(parts[i], lang, natural, () => next(i + 1), true);
     };
     setSpeaking(true);
     next(0);

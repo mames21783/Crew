@@ -8,7 +8,11 @@ test("the voice says it is automatic and what happens to the recording, then rec
   assert.match(en, /delete the recording/);
   assert.match(en, /<Record action="https:\/\/x\.test\/m\?a=1&amp;b=2"/);
   assert.ok(en.indexOf("<Record") < en.indexOf("hear anything"));
-  assert.match(recordMessage("es", "x"), /ayudante automática/);
+  assert.match(recordMessage("es", "x"), /el ayudante automático/);
+  // Lupe is male, in both languages, from the first word to the last.
+  const voices = (xml: string) => [...new Set([...xml.matchAll(/voice="([^"]+)"/g)].map((m) => m[1]))].join();
+  assert.equal(voices(en), "Polly.Matthew-Neural");
+  assert.equal(voices(recordMessage("es", "x", true)), "Polly.Pedro-Neural");
   assert.ok(!en.includes("number is hidden") && recordMessage("en", "x", true).includes("number is hidden"));
 });
 

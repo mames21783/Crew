@@ -17,6 +17,8 @@ const VOICES = {
   es: clean(process.env.DEEPGRAM_VOICE_ES, "DEEPGRAM_VOICE_ES") || "aura-2-selena-es",
   en: clean(process.env.DEEPGRAM_VOICE_EN, "DEEPGRAM_VOICE_EN") || "aura-2-thalia-en",
 };
+/** Lupe, the helper, is male (Michael, Dec 24 2026), like his voice on the phone (LUPE_SAY_VOICE in call-rules.ts). */
+const LUPE_VOICES = { es: "aura-2-javier-es", en: "aura-2-arcas-en" };
 
 /** mp3 plays in every browser; ogg (Opus) is what WhatsApp shows as a voice note. */
 export type SpeechFormat = "mp3" | "ogg";
@@ -25,12 +27,12 @@ export type SpeechResult =
   | { ok: true; audio: ArrayBuffer; contentType: string; chars: number }
   | { ok: false; problem: "missing" | "invalid" | "busy" | "empty" | "other" };
 
-export async function synthesize(text: string, lang: "en" | "es", format: SpeechFormat = "mp3"): Promise<SpeechResult> {
+export async function synthesize(text: string, lang: "en" | "es", format: SpeechFormat = "mp3", lupe = false): Promise<SpeechResult> {
   if (!speechConfigured) return { ok: false, problem: "missing" };
   const words = sayName(text, lang).trim().slice(0, MAX_SPEECH_CHARS);
   if (!words) return { ok: false, problem: "empty" };
   const url = new URL(process.env.DEEPGRAM_SPEAK_URL || "https://api.deepgram.com/v1/speak");
-  url.searchParams.set("model", VOICES[lang]);
+  url.searchParams.set("model", (lupe ? LUPE_VOICES : VOICES)[lang]);
   if (format === "ogg") {
     url.searchParams.set("encoding", "opus");
     url.searchParams.set("container", "ogg");

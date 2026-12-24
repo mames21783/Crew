@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { customerPickedUp, dialFinished, endCall, findBySid, incomingCall, incomingPick, ownerPickedUp, ownerReady, relayFailed } from "@/lib/calls";
-import { HANGUP, sayTag, twiml } from "@/lib/call-rules";
+import { HANGUP, lupeTag, twiml } from "@/lib/call-rules";
 import { messageWords } from "@/lib/phone-message-rules";
 import { askForMessage, handleMessage, saveMessage } from "@/lib/phone-messages";
 import { adminClient } from "@/lib/supabase/admin";
@@ -41,7 +41,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/twil
         const lang = query.get("lang") === "en" ? "en" : "es";
         const saved = await saveMessage(db, form, lang);
         if (saved) after(() => handleMessage(db, saved, origin).catch((e) => console.error("phone message failed", e)));
-        return reply(twiml(sayTag(lang, messageWords.thanks[lang]), HANGUP));
+        return reply(twiml(lupeTag(lang, messageWords.thanks[lang]), HANGUP));
       }
       case "owner": return reply(await ownerPickedUp(db, callId, origin));
       case "owner-key": return reply(await ownerReady(db, callId, origin));
