@@ -16,6 +16,14 @@ test("the voice says it is automatic and what happens to the recording, then rec
   assert.ok(!en.includes("number is hidden") && recordMessage("en", "x", true).includes("number is hidden"));
 });
 
+test("a key changes the greeting to the other language", () => {
+  const en = recordMessage("en", "https://x.test/m", false, "https://x.test/l?lang=en");
+  assert.ok(en.indexOf("Para español, marca 2.") > en.indexOf("<Gather") && en.indexOf("Para español") < en.indexOf("automatic helper"));
+  assert.ok(en.indexOf("</Gather>") < en.indexOf("<Record"), "the tone comes after the choice");
+  assert.match(recordMessage("es", "x", false, "y"), /Matthew-Neural">For English, press 1\./);
+  assert.ok(!recordMessage("es", "x").includes("<Gather"));
+});
+
 test("an unknown number has to press a key before it can leave a message", () => {
   const menu = unknownMenu("https://x.test/k");
   assert.ok(menu.includes("<Gather") && !menu.includes("<Record") && menu.includes("<Hangup/>"));

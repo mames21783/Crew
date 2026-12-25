@@ -32,25 +32,26 @@ const RECORD_PER_MINUTE = 0.0025;
 
 const DAY = 24 * 3600 * 1000;
 
-/** The business whose own phone this is (the newest, if two share a number). */
+/** The business whose own phone this is (the newest, if two share a number), and the language they use the app in. */
 export async function ownerOf(db: SupabaseClient, phone: string): Promise<{ id: string; lang: CallLang } | null> {
+  // "*" so a call still works in the minutes before a new column (app_lang, 0061) is there.
   // Numbers are kept as they were typed, so look by the last four digits and compare the rest here.
-  const { data, error } = await db.from("businesses").select("id, phone, owner_language").like("phone", `%${phone.slice(-4)}%`)
+  const { data, error } = await db.from("businesses").select("*").like("phone", `%${phone.slice(-4)}%`)
     .order("created_at", { ascending: false }).limit(1000);
   if (error) console.error("ownerOf failed", error.message);
   const found = (data ?? []).find((b) => normalizePhone(b.phone ?? "") === phone);
-  return found ? { id: found.id as string, lang: found.owner_language === "en" ? "en" : "es" } : null;
+  return found ? { id: found.id as string, lang: (found.app_lang || found.owner_language) === "en" ? "en" : "es" } : null;
 }
 
-/** Lupe asks for the message. */
-export async function askForMessage(db: SupabaseClient, from: string, lang: CallLang, origin: string): Promise<string> {
+/** Lupe asks for the message. `offer`: a key changes the language, for a caller who hasn't had the choice yet. */
+export async function askForMessage(db: SupabaseClient, from: string, lang: CallLang, origin: string, offer = false): Promise<string> {
   const phone = callablePhone(from);
   if (phone) {
     const { count } = await db.from("problem_reports").select("id", { count: "exact", head: true })
       .eq("from_phone", phone).gte("created_at", new Date(Date.now() - DAY).toISOString());
     if ((count ?? 0) >= PHONE_MESSAGE_DAILY_LIMIT) return twiml(lupeTag(lang, messageWords.tooMany[lang]), HANGUP);
   }
-  return recordMessage(lang, `${origin}/api/twilio/voice/message?lang=${lang}`, !phone);
+  return recordMessage(lang, `${origin}/api/twilio/voice/message?lang=${lang}`, !phone, offer ? `${origin}/api/twilio/voice/help-lang?lang=${lang}` : "");
 }
 
 export type SavedMessage = { id: string; recording: string; seconds: number; phone: string; lang: CallLang };
@@ -119,6 +120,8 @@ export async function handleMessage(db: SupabaseClient, v: SavedMessage, origin:
   // A message that couldn't be written down stays in Twilio, so Michael can still listen to it.
   else if (note) await deleteTwilioMedia(v.recording);
 
+  // At the same time as the answer; it also says which language they spoke.
+  const summarizing = summarizeHelp(businessId, { note, page: PAGE });
   let result: HelpResult = { outcome: "person", reason: (note && mustBeAPerson(note)) || "not_sure" };
   let costMicros = 0;
   const canAnswer = note && result.outcome === "person" && result.reason === "not_sure" && businessId && note.length <= MAX_QUESTION;
@@ -128,13 +131,14 @@ export async function handleMessage(db: SupabaseClient, v: SavedMessage, origin:
     }));
   }
   const said = result.outcome === "person" ? "" : result.answer;
-  const lang: CallLang = (result.outcome !== "person" && result.lang) || v.lang;
+  const made = await summarizing;
+  // Answered in the language they spoke, whatever the greeting was in.
+  const lang: CallLang = (result.outcome !== "person" && result.lang) || made?.language || v.lang;
   const reply = messageReply(result, lang);
   const callback = needsCall(result) ? v.phone : "";
   const solved = result.outcome === "answer";
 
-  const [made, english, toldBy] = await Promise.all([
-    summarizeHelp(businessId, { note, page: PAGE }),
+  const [english, toldBy] = await Promise.all([
     said && businessId ? helpInEnglish(businessId, { question: note, answer: said }) : null,
     row.is_demo ? "" : answerOwner(db, { businessId, phone: v.phone, name: String(businessId ? row.reporter : "").split(" ")[0], lang, text: reply, origin }),
   ]);
@@ -145,6 +149,8 @@ export async function handleMessage(db: SupabaseClient, v: SavedMessage, origin:
     : english ? messageReply({ ...result, answer: english.answer }, "en").slice(0, 4000) : "";
   const { error } = await db.from("problem_reports").update({
     summary, kind, reply, reply_en: replyEn, told_by: toldBy, status: solved ? "fixed" : "new",
+    // What comes later ("it's fixed", Michael's answer) goes out in the same language.
+    app_lang: lang,
     ...(callback ? { callback_phone: callback, callback_time: "any" } : {}),
   }).eq("id", v.id);
   if (error) console.error("phone message not updated", error.message);

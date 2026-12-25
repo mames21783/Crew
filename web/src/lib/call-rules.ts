@@ -148,6 +148,20 @@ export const sayTag = sayIn(SAY_VOICE);
 export const lupeTag = sayIn(LUPE_SAY_VOICE);
 export const HANGUP = "<Hangup/>";
 
+/** The same key for each language on every call. Businesses in a menu start after them (FIRST_PICK), and 9 is Cuadrix's help. */
+export const LANG_KEYS: Record<CallLang, string> = { en: "1", es: "2" };
+export const FIRST_PICK = 3;
+export const langOfKey = (key: string | undefined): CallLang | null => (key === LANG_KEYS.en ? "en" : key === LANG_KEYS.es ? "es" : null);
+/** The start of every call: the other language, said in that language for whoever doesn't understand this one. */
+export function offerOther(lang: CallLang, tag: typeof sayTag = sayTag): string {
+  return lang === "es" ? tag("en", `For English, press ${LANG_KEYS.en}.`) : tag("es", `Para español, marca ${LANG_KEYS.es}.`);
+}
+
+/** Offers the other language, then goes to `next` with the key, or without one after a moment. */
+export function offerThenGo(lang: CallLang, next: string): string {
+  return twiml(`<Gather numDigits="1" timeout="2" method="POST" action="${xml(next)}">${offerOther(lang)}</Gather>`, `<Redirect method="POST">${xml(next)}</Redirect>`);
+}
+
 /** Say something and wait for one key. Said twice, then the call goes on to whatever follows. */
 export function gatherTag(action: string, spoken: string): string {
   return `<Gather numDigits="1" timeout="6" method="POST" action="${xml(action)}">${spoken}<Pause length="3"/>${spoken}</Gather>`;

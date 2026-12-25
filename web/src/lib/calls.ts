@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   businessesForCaller, callablePhone, callCostMicros, gatherTag, HANGUP, MAX_CALL_SECONDS, relayTag, relayToken,
-  lupeTag, RING_SECONDS, say, sayTag, twiml, xml, type CallLang, type Side,
+  FIRST_PICK, langOfKey, lupeTag, offerOther, offerThenGo, RING_SECONDS, say, sayTag, twiml, xml, type CallLang, type Side,
 } from "./call-rules";
 import { clean } from "./env";
 import { notifyBusiness } from "./push";
@@ -221,52 +221,66 @@ async function contactsOf(db: SupabaseClient, phone: string): Promise<Contact[]>
 
 const unknownCaller = (origin: string) => unknownMenu(`${origin}/api/twilio/voice/help-key`);
 
+/** The language a customer hears: as on the owner's last call to them, else the one saved for them. */
+async function customerLangOf(db: SupabaseClient, customerId: string): Promise<CallLang> {
+  const [{ data: customer }, { data: last }] = await Promise.all([
+    db.from("customers").select("language").eq("id", customerId).maybeSingle(),
+    db.from("phone_calls").select("customer_lang").eq("customer_id", customerId).eq("direction", "out")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  return (last?.customer_lang ?? customer?.language) === "es" ? "es" : "en";
+}
+
 /**
  * Someone called the Cuadrix number: connect a customer with their business (or ask which
- * one), and take a message for Cuadrix from an owner.
+ * one), and take a message for Cuadrix from an owner. Every call starts in the language we
+ * know for them and offers the other one. `picked`: the one they chose with a key.
  */
-export async function incomingCall(db: SupabaseClient, from: string, sid: string, origin: string): Promise<string> {
+export async function incomingCall(db: SupabaseClient, from: string, sid: string, origin: string, picked?: CallLang): Promise<string> {
   const phone = callablePhone(from);
   const contacts = phone ? await contactsOf(db, phone) : [];
   const owner = phone ? await ownerOf(db, phone) : null;
-  if (owner && !contacts.length) return askForMessage(db, from, owner.lang, origin);
+  if (owner && !contacts.length) return askForMessage(db, from, picked ?? owner.lang, origin, !picked);
   if (!phone || !contacts.length) return unknownCaller(origin);
-  if (contacts.length === 1 && !owner) return connectIncoming(db, contacts[0], phone, sid, origin);
-  const [{ data: names }, { data: customer }] = await Promise.all([
-    db.from("businesses").select("id, name").in("id", contacts.map((c) => c.business_id)),
-    db.from("customers").select("language").eq("id", contacts[0].customer_id).maybeSingle(),
-  ]);
-  const l: CallLang = owner?.lang ?? (customer?.language === "es" ? "es" : "en");
-  const menu = (owner ? `${messageWords.menu[l]} ` : "") + contacts.map((c, i) => say.pick[l](names?.find((n) => n.id === c.business_id)?.name ?? "Cuadrix", i + 1)).join(" ");
+  const l = picked ?? owner?.lang ?? await customerLangOf(db, contacts[0].customer_id);
+  if (contacts.length === 1 && !owner) return offerThenGo(l, `${origin}/api/twilio/voice/incoming-go?b=${contacts[0].business_id}&lang=${l}`);
+  const { data: names } = await db.from("businesses").select("id, name").in("id", contacts.map((c) => c.business_id));
+  const menu = (owner ? `${messageWords.menu[l]} ` : "") + contacts.map((c, i) => say.pick[l](names?.find((n) => n.id === c.business_id)?.name ?? "Cuadrix", i + FIRST_PICK)).join(" ");
   const order = contacts.map((c) => c.business_id).join(",");
-  return twiml(gatherTag(`${origin}/api/twilio/voice/incoming-key?pick=${order}`, (owner ? lupeTag : sayTag)(l, menu)), HANGUP);
+  const tag = owner ? lupeTag : sayTag;
+  return twiml(gatherTag(`${origin}/api/twilio/voice/incoming-key?pick=${order}&lang=${l}`, offerOther(l, tag) + tag(l, menu)), HANGUP);
 }
 
-/** The caller picked a business from the menu. */
-export async function incomingPick(db: SupabaseClient, from: string, sid: string, pick: string, digit: string, origin: string): Promise<string> {
+/** The caller pressed a key in the menu: a language, Cuadrix's help or a business. */
+export async function incomingPick(db: SupabaseClient, from: string, sid: string, pick: string, digit: string, origin: string, menuLang: string | null): Promise<string> {
   const phone = callablePhone(from);
+  const shown = lang(menuLang);
   const owner = phone && digit === HELP_KEY ? await ownerOf(db, phone) : null;
-  if (owner) return askForMessage(db, from, owner.lang, origin);
-  const businessId = pick.split(",")[Number(digit) - 1];
-  const contact = phone && businessId ? (await contactsOf(db, phone)).find((c) => c.business_id === businessId) : null;
-  if (!phone || !contact) return incomingCall(db, from, sid, origin);
-  return connectIncoming(db, contact, phone, sid, origin);
+  if (owner) return askForMessage(db, from, shown, origin);
+  return incomingGo(db, from, sid, pick.split(",")[Number(digit) - FIRST_PICK] ?? "", langOfKey(digit) ?? shown, origin);
 }
 
-async function connectIncoming(db: SupabaseClient, contact: Contact, phone: string, sid: string, origin: string): Promise<string> {
+/** Connects a customer with a business they were in touch with. Anything else starts again, in the same language. */
+export async function incomingGo(db: SupabaseClient, from: string, sid: string, businessId: string, picked: string | null, origin: string): Promise<string> {
+  const phone = callablePhone(from);
+  const contact = phone && businessId ? (await contactsOf(db, phone)).find((c) => c.business_id === businessId) : null;
+  if (!phone || !contact) return incomingCall(db, from, sid, origin, lang(picked));
+  return connectIncoming(db, contact, phone, sid, origin, lang(picked));
+}
+
+async function connectIncoming(db: SupabaseClient, contact: Contact, phone: string, sid: string, origin: string, customerLang: CallLang): Promise<string> {
   const [{ data: business }, { data: customer }, { data: lastOut }, { data: lastWithThem }] = await Promise.all([
     db.from("businesses").select("id, name, phone, owner_language").eq("id", contact.business_id).maybeSingle(),
-    db.from("customers").select("id, name, language").eq("id", contact.customer_id).maybeSingle(),
+    db.from("customers").select("id, name").eq("id", contact.customer_id).maybeSingle(),
     db.from("phone_calls").select("owner_lang").eq("business_id", contact.business_id).eq("direction", "out")
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    db.from("phone_calls").select("owner_lang, customer_lang").eq("customer_id", contact.customer_id).eq("direction", "out")
+    db.from("phone_calls").select("owner_lang").eq("customer_id", contact.customer_id).eq("direction", "out")
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!business || !customer) return unknownCaller(origin);
   // As on the owner's last call to this customer. Never called them: the language the
   // owner last called anyone in, else the one they signed up with.
   const ownerLang = lang(lastWithThem?.owner_lang ?? lastOut?.owner_lang ?? business.owner_language);
-  const customerLang: CallLang = (lastWithThem?.customer_lang ?? customer.language) === "es" ? "es" : "en";
   const names = { business: business.name as string, customer: customer.name as string };
   const away = async () => {
     await missed(db, business.id, customer.id, names.customer, origin);

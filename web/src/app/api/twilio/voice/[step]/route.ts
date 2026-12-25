@@ -1,6 +1,6 @@
 import { after } from "next/server";
-import { customerPickedUp, dialFinished, endCall, findBySid, incomingCall, incomingPick, ownerPickedUp, ownerReady, relayFailed } from "@/lib/calls";
-import { HANGUP, lupeTag, twiml } from "@/lib/call-rules";
+import { customerPickedUp, dialFinished, endCall, findBySid, incomingCall, incomingGo, incomingPick, ownerPickedUp, ownerReady, relayFailed } from "@/lib/calls";
+import { HANGUP, langOfKey, lupeTag, twiml } from "@/lib/call-rules";
 import { messageWords } from "@/lib/phone-message-rules";
 import { askForMessage, handleMessage, saveMessage } from "@/lib/phone-messages";
 import { adminClient } from "@/lib/supabase/admin";
@@ -30,10 +30,18 @@ export async function POST(request: Request, { params }: RouteContext<"/api/twil
   try {
     switch (step) {
       case "incoming": return reply(await incomingCall(db, form.From ?? "", form.CallSid ?? "", origin));
-      case "incoming-key": return reply(await incomingPick(db, form.From ?? "", form.CallSid ?? "", query.get("pick") ?? "", form.Digits ?? "", origin));
+      case "incoming-key": return reply(await incomingPick(db, form.From ?? "", form.CallSid ?? "", query.get("pick") ?? "", form.Digits ?? "", origin, query.get("lang")));
+      // The customer heard the choice of language, and maybe pressed a key.
+      case "incoming-go": return reply(await incomingGo(db, form.From ?? "", form.CallSid ?? "", query.get("b") ?? "", langOfKey(form.Digits) ?? query.get("lang"), origin));
+      // A key during the greeting: 1 in English, 2 in Spanish. Any other key: from the start.
+      case "help-lang": {
+        const lang = query.get("lang") === "en" ? "en" : "es";
+        const picked = langOfKey(form.Digits);
+        return reply(await askForMessage(db, form.From ?? "", picked ?? lang, origin, !picked));
+      }
       // An unknown caller who uses Cuadrix: 1 in English, 2 in Spanish.
       case "help-key": {
-        const lang = form.Digits === "1" ? "en" : form.Digits === "2" ? "es" : null;
+        const lang = langOfKey(form.Digits);
         return reply(lang ? await askForMessage(db, form.From ?? "", lang, origin) : twiml(HANGUP));
       }
       // The message for Cuadrix is recorded (or they hung up after talking).
