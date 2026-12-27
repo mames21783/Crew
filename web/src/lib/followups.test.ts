@@ -50,3 +50,9 @@ test("a customer who opened the estimate ranks above one who didn't", () => {
   );
   assert.deepEqual(list.map((f) => f.id), ["b", "a"]);
 });
+
+test("an estimate good until today still counts today, through the evening in New York", () => {
+  const evening = new Date("2027-01-12T01:30:00Z"); // 8:30 PM Jan 11
+  const [f] = dueFollowups([base({ valid_until: "2027-01-11" })], [], evening);
+  assert.equal(f.expiresInDays, 0);
+});

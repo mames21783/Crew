@@ -1,5 +1,6 @@
 // Puts calculator or AI lines on an estimate without doubling up lines that are already there.
 // Kept free of React so it can be unit tested.
+import { typedNumber } from "./money.ts";
 
 export type PlacedRow = {
   description: string;
@@ -43,8 +44,8 @@ type LineLike = { description: string; description_customer: string; quantity: s
 
 const lineKey = (r: LineLike) => {
   const text = (r.description_customer.trim() || r.description.trim()).toLowerCase().replace(/\s+/g, " ");
-  const qty = Number((r.quantity.trim() || "1").replace(",", "."));
-  const price = Number(r.price.replace(/[$,\s]/g, ""));
+  const qty = typedNumber(r.quantity.trim() || "1");
+  const price = typedNumber(r.price);
   return `${text}|${qty}|${price}`;
 };
 

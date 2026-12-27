@@ -184,6 +184,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Change orders, agreements and signatures",
     facts: [
       "When the work or price changes after the customer accepted: open the estimate and tap {docChangeOrderNew}. The customer approves it with a signature, on their phone or on the owner's.",
+      "Signed change orders are added by themselves when the invoice for the job, or for the rest after a deposit, is made. If the invoice was made first, the estimate says the change order isn't on it and what to do.",
       "For the owner's own contract: open the customer and tap {docAgreementNew}. Fill in the parts in [brackets]. Cuadrix doesn't give legal advice.",
       "After the customer signs an agreement, the owner signs it too. Then both can download the signed PDF.",
       "The owner's own agreement with Cuadrix is in {settings}, {setTeam}, under {agreementLink}. Questions about what it means: pass to a person.",

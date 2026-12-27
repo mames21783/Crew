@@ -2,7 +2,7 @@ import Link from "next/link";
 import { priceCheck } from "@/lib/price-check-server";
 import { notFound } from "next/navigation";
 import { getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
-import { listDocs } from "@/lib/customer-docs";
+import { listDocs, signedMoney } from "@/lib/customer-docs";
 import { DocList } from "../../documents/DocList";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
@@ -69,6 +69,13 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const full = live.find((i) => i.kind === "full");
   const deposit = live.find((i) => i.kind === "deposit");
   const balance = live.find((i) => i.kind === "balance");
+  // Change orders the customer signed are billed with the job, unless its last invoice was made before.
+  const signedChanges = docs.filter((d) => d.kind === "change_order" && (d.status === "signed" || d.status === "complete"));
+  const changesTotal = signedChanges.reduce((sum, d) => sum + (d.amount_cents ?? 0), 0);
+  const lastInvoice = full ?? balance;
+  const notBilled = lastInvoice
+    ? signedChanges.filter((d) => d.signed_at && d.signed_at > lastInvoice.created_at).reduce((sum, d) => sum + (d.amount_cents ?? 0), 0)
+    : 0;
   const repeats = repeatedLines(estimate.estimate_items.map((i) => ({
     description: i.description,
     description_customer: i.description_customer,
@@ -282,7 +289,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
                     <input type="hidden" name="$estimate" value={estimate.id} />
                     <input type="hidden" name="kind" value="balance" />
                     <button className="btn-primary">
-                      💵 {t.billRest} · {formatMoney(Math.max(estimate.total_cents - deposit.total_cents, 0), lang)}
+                      💵 {t.billRest} · {formatMoney(Math.max(estimate.total_cents + changesTotal - deposit.total_cents, 0), lang)}
                     </button>
                   </form>
                 )}
@@ -318,6 +325,12 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
                   </form>
                 </details>
               </>
+            )}
+            {lastInvoice && notBilled !== 0 && (
+              <p data-testid="change-not-billed" className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">
+                {(lastInvoice.status === "open" ? t.changeNotBilledOpen : t.changeNotBilledPaid)
+                  .replace("{amount}", signedMoney(notBilled, lang)).replaceAll("{n}", String(lastInvoice.number))}
+              </p>
             )}
             {invoiceFailed && <p role="alert" className="text-sm font-medium text-red-600">{t.invoiceError}</p>}
           </div>

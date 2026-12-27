@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireBusiness } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
+import { typedNumber } from "@/lib/money";
 import { formValues, type FormState } from "@/lib/forms";
 import { isIsoDay } from "@/lib/schedule";
 
@@ -17,7 +18,8 @@ const schema = z.object({
   start_time: z.union([z.literal(""), z.string().regex(/^\d{2}:\d{2}$/)]).default(""),
   days: z.coerce.number().int().min(1).max(60).catch(1),
   notes: z.string().trim().max(2000).default(""),
-  quoted: z.string().trim().max(20).default(""),
+  // A price that can't be read is asked for again, never saved as $0.
+  quoted: z.string().trim().max(20).default("").refine((v) => typedNumber(v) >= 0),
 });
 
 function check(formData: FormData) {
@@ -30,7 +32,7 @@ function check(formData: FormData) {
 }
 
 function row(data: z.infer<typeof schema>) {
-  const quoted = Math.round(Number(data.quoted.replace(/[$,\s]/g, "")) * 100);
+  const quoted = Math.round(typedNumber(data.quoted) * 100);
   return {
     title: data.title,
     customer_id: data.customer_id || null,

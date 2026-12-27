@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireBusiness, writeDb } from "@/lib/data";
-import { parseMoney } from "@/lib/money";
+import { parseMoney, typedNumber } from "@/lib/money";
 import { MATERIALS, PACKS } from "@/lib/packs";
 import { MAX_CUSTOM_ITEMS, cleanName, cleanUnit, newCustomId, type CustomItem } from "@/lib/custom-items";
 import type { MaterialKind } from "@/lib/packs/types";
@@ -55,14 +55,16 @@ export async function savePrices(formData: FormData) {
   // estimates in a future update still reach prices the owner never touched.
   const priceBook: Record<string, number> = {};
   for (const key of Object.keys(MATERIALS)) {
-    const cents = parseMoney(String(formData.get(`price_${key}`) ?? ""));
+    const raw = String(formData.get(`price_${key}`) ?? "");
+    // A price that can't be read keeps the one the owner had.
+    const cents = parseMoney(raw) ?? (raw.trim() ? business.price_book[key] ?? null : null);
     if (cents !== null && cents !== MATERIALS[key].cents) priceBook[key] = cents;
   }
   const settings: Record<string, number> = {};
   for (const pack of PACKS) {
     for (const [key, setting] of Object.entries(pack.settings)) {
-      const raw = String(formData.get(`setting_${key}`) ?? "").replace(",", ".").trim();
-      const n = Number(raw);
+      const raw = String(formData.get(`setting_${key}`) ?? "").trim();
+      const n = typedNumber(raw);
       if (raw !== "" && Number.isFinite(n) && n >= 0 && n <= 100000 && n !== setting.value) settings[key] = n;
     }
   }

@@ -1120,7 +1120,7 @@ if (MOCK_TWILIO) {
     await go(`/estimates/${estimateId}`);
     await tap(/Mandar por WhatsApp, traducido/);
     await page.waitForURL(new RegExp(`/messages/${customerA}$`));
-    await see("Le mandaste el presupuesto");
+    await see("Le mandaste el estimado");
     await see("Le llegó así");
     const last = (await twilioSent()).at(-1);
     if (last?.To !== "whatsapp:+19145550111" || !last.ContentSid) throw new Error(`expected a template to Jane, got ${JSON.stringify(last)}`);
@@ -3051,6 +3051,75 @@ await step("spanish-customer-deposit-follows-app-language", async () => {
   await see("Orden de cambio");
   await never("Change order", "Aluminum");
 });
+// What the customer signed is what they're billed: signed change orders join the invoice.
+await step("signed-change-orders-are-billed", async () => {
+  const rest = (table, body) => admin(table, { method: "POST", body, rest: true });
+  const [{ business_id }] = await admin(`customers?select=business_id&id=eq.${customerB}`, { rest: true });
+  const accepted = async (title) => {
+    const [est] = await rest("estimates", { business_id, customer_id: customerB, title, message: "", subtotal_cents: 100000, total_cents: 100000, status: "accepted" });
+    await rest("estimate_items", { estimate_id: est.id, business_id, position: 0, kind: "labor", description: "Pintar TEST", description_customer: "", quantity: 1, unit_price_cents: 100000 });
+    return est;
+  };
+  const change = (est, n, amount_cents, status, signed_at = new Date().toISOString()) => rest("customer_documents", {
+    business_id, customer_id: customerB, estimate_id: est.id, kind: "change_order", title: `Orden de cambio ${n} · Presupuesto #${est.number}`,
+    body: "Cambio TEST", initial_each: false, amount_cents, new_total_cents: 100000, language: "es", status, ...(status === "sent" ? {} : { signed_at }),
+  });
+
+  // Deposit, then the rest. The amount is typed the way a phone in Spanish does it: with a comma.
+  const withDeposit = await accepted("Con depósito TEST");
+  await go(`/estimates/${withDeposit.id}`);
+  await page.locator("summary", { hasText: "Pedir un depósito primero" }).click();
+  await page.fill('input[name="amount"]', "mil");
+  await tap(/Crear factura de depósito/);
+  await page.waitForURL(/invoice=deposit/);
+  if ((await admin(`invoices?select=id&estimate_id=eq.${withDeposit.id}`, { rest: true })).length) throw new Error("an amount it couldn't read made a deposit anyway");
+  await page.fill('input[name="amount"]', "250,50");
+  await tap(/Crear factura de depósito/);
+  await page.waitForURL(/\/invoices\//);
+  await see("$250.50");
+  await change(withDeposit, 1, 15000, "complete");
+  await change(withDeposit, 2, -5000, "signed");
+  await change(withDeposit, 3, 99900, "sent");
+  await go(`/estimates/${withDeposit.id}`);
+  await see("Cobrar el resto · $849.50");
+  await tap(/Cobrar el resto/);
+  await page.waitForURL(/\/invoices\//);
+  await see(`Orden de cambio 1 · Presupuesto #${withDeposit.number}`);
+  await see("-$50.00");
+  await see("$1,100.00");
+  await see("$849.50");
+  if ((await page.innerText("main")).includes("Orden de cambio 3")) throw new Error("billed a change order nobody signed");
+  const [rest2] = await admin(`invoices?select=public_token,total_cents&estimate_id=eq.${withDeposit.id}&kind=eq.balance`, { rest: true });
+  if (rest2.total_cents !== 84950) throw new Error(`balance is ${rest2.total_cents}`);
+  await go(`/i/${rest2.public_token}`);
+  await see("Orden de cambio 2");
+  await see("$849.50");
+
+  // One invoice for the whole job, and a change signed after it was made.
+  const whole = await accepted("Completo TEST");
+  await change(whole, 1, 15000, "complete");
+  await go(`/estimates/${whole.id}`);
+  await tap(/Crear factura y cobrar/);
+  await page.waitForURL(/\/invoices\//);
+  await see("$1,150.00");
+  await go(`/estimates/${whole.id}`);
+  if (await page.getByTestId("change-not-billed").count()) throw new Error("says a billed change order isn't billed");
+  await change(whole, 2, 20000, "complete");
+  await go(`/estimates/${whole.id}`);
+  await page.getByTestId("change-not-billed").waitFor();
+  await see("+$200.00");
+});
+
+// Phones in Spanish type a comma for cents. It used to be dropped: 45,50 became $4,550.
+await step("prices-with-a-comma", async () => {
+  await go("/estimates/new");
+  await page.locator('input[id^="p-"]').first().fill("45,50");
+  await page.locator('input[id^="q-"]').first().fill("1,5");
+  await see("$68.25");
+  await page.locator('input[id^="p-"]').first().fill("1,200");
+  await see("$1,800.00");
+});
+
 await step("owner-opens-demo", async () => {
   await go("/demo");
   await page.waitForURL(/\/home/);

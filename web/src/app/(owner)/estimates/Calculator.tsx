@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { Dict, Lang } from "@/lib/dictionary";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, typedNumber } from "@/lib/money";
 import {
   MATERIALS,
   PACKS,
@@ -106,7 +106,7 @@ export function Calculator({ t, lang, prices, settings, trades, customItems = []
   const result = runPack(pack, packValues, settings, prices);
   const mine = customItems.filter((i) => i.pack === pack.id);
   const ownLines = mine
-    .map((i) => customLine(i, Number(String(counts[i.id] ?? "").replace(",", "."))))
+    .map((i) => customLine(i, typedNumber(String(counts[i.id] ?? ""))))
     .filter((l): l is TakeoffLine => l !== null);
   const lines = [...result.lines, ...ownLines];
   const total = lines.reduce((sum, l) => sum + Math.round(l.quantity * l.unit_price_cents), 0);

@@ -10,10 +10,20 @@ const inv = (over: object) => ({
 });
 const est = (status: string, total = 100_000) => ({ status, total_cents: total, sent_at: new Date(2027, 2, 2).toISOString(), responded_at: null, created_at: new Date(2027, 2, 1).toISOString() });
 
-test("periods", () => {
-  assert.equal(periodRange("month", now).from.getMonth(), 2);
-  assert.equal(periodRange("last_month", now).from.getMonth(), 1);
-  assert.equal(periodRange("year", now).from.getMonth(), 0);
+test("periods start at midnight in New York, in winter and summer", () => {
+  assert.equal(periodRange("month", now).from.toISOString(), "2027-03-01T05:00:00.000Z");
+  assert.equal(periodRange("month", now).to.toISOString(), "2027-04-01T04:00:00.000Z");
+  assert.equal(periodRange("last_month", now).from.toISOString(), "2027-02-01T05:00:00.000Z");
+  assert.equal(periodRange("year", now).from.toISOString(), "2027-01-01T05:00:00.000Z");
+  // January's "last month" is December of the year before.
+  assert.equal(periodRange("last_month", new Date("2027-01-10T15:00:00Z")).from.toISOString(), "2026-12-01T05:00:00.000Z");
+});
+
+test("a payment on the last evening of the month counts in that month", () => {
+  const evening = new Date("2027-01-01T01:30:00Z"); // 8:30 PM Dec 31 in New York
+  const r = periodRange("month", evening);
+  assert.equal(r.from.toISOString(), "2026-12-01T05:00:00.000Z");
+  assert.ok(evening >= r.from && evening < r.to);
 });
 
 test("money collected, by method, tax and fees; owed is always now", () => {

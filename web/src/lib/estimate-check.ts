@@ -2,7 +2,7 @@
 // on the screen. The same rules as check() in estimates/actions.ts, which has the last word.
 // Kept free of React so it can be unit tested.
 import { isEmptyRow } from "./estimate-rows.ts";
-import { parseMoney, parseQuantity } from "./money.ts";
+import { parseMoney, parseQuantity, typedNumber } from "./money.ts";
 
 export type EstimateProblem = {
   /** The id of the box on the screen. */
@@ -42,10 +42,10 @@ export function estimateProblems(f: EstimateToCheck): EstimateProblem[] {
     if (parseMoney(r.price) === null) out.push({ id: `p-${r.key}`, field: "price", why: r.price.trim() ? "wrong" : "missing", row: r.key });
   }
 
-  if (!between(Number(f.discount.trim().replace(/[$,\s%]/g, "")), f.discountKind === "percent" ? 100 : 1_000_000)) {
+  if (!between(typedNumber(f.discount), f.discountKind === "percent" ? 100 : 1_000_000)) {
     out.push({ id: "discount_value", field: "discount", why: "wrong" });
   }
-  if (!between(Number(f.tax.trim().replace(",", ".")), 30)) out.push({ id: "tax_percent", field: "tax", why: "wrong" });
+  if (!between(Number(f.tax.trim().replace(/%$/, "").replace(",", ".")), 30)) out.push({ id: "tax_percent", field: "tax", why: "wrong" });
   if (f.valid_until && !/^\d{4}-\d{2}-\d{2}$/.test(f.valid_until)) out.push({ id: "valid_until", field: "validUntil", why: "wrong" });
   if (f.message.trim().length > 2000) out.push({ id: "message", field: "message", why: "long" });
   if (f.notes.trim().length > 2000) out.push({ id: "notes", field: "notes", why: "long" });

@@ -1,5 +1,6 @@
 // "Tu negocio": simple numbers an owner can read in 10 seconds.
 // Pure logic, so it can be tested without a database.
+import { businessMonth, monthStart } from "./dates.ts";
 
 export type ReportPeriod = "month" | "last_month" | "year";
 
@@ -11,11 +12,12 @@ export type ReportInvoice = {
 export type ReportCustomer = { id: string; source?: string; created_at: string };
 
 export function periodRange(period: ReportPeriod, now = new Date()): { from: Date; to: Date } {
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  if (period === "year") return { from: new Date(y, 0, 1), to: new Date(y + 1, 0, 1) };
-  if (period === "last_month") return { from: new Date(y, m - 1, 1), to: new Date(y, m, 1) };
-  return { from: new Date(y, m, 1), to: new Date(y, m + 1, 1) };
+  // Months start at midnight in New York, not on the server's clock (UTC): a payment at
+  // 9 PM on the 31st belongs to the month that's ending.
+  const { year, month } = businessMonth(now);
+  if (period === "year") return { from: monthStart(year, 0), to: monthStart(year + 1, 0) };
+  if (period === "last_month") return { from: monthStart(year, month - 1), to: monthStart(year, month) };
+  return { from: monthStart(year, month), to: monthStart(year, month + 1) };
 }
 
 const inRange = (iso: string | null, r: { from: Date; to: Date }) => {
