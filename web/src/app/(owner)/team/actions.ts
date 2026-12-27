@@ -6,6 +6,7 @@ import { requireBusiness } from "@/lib/data";
 import { getSubscription } from "@/lib/billing";
 import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
+import { typedNumber } from "@/lib/money";
 import { formValues, type FormState } from "@/lib/forms";
 import { canInvite, newInviteToken, seatLimit } from "@/lib/crew-rules";
 
@@ -24,7 +25,7 @@ async function manager() {
 }
 
 const cents = (text: string, max = 100000) => {
-  const n = Math.round(Number(text.replace(/[$,\s]/g, "")) * 100);
+  const n = Math.round(typedNumber(text) * 100);
   return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
 };
 

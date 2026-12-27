@@ -21,7 +21,7 @@ export function incomingView(m: ChatWords, appLang: Lang): { main: string; other
 
 /** What the owner's own copy of a sent estimate or invoice says. */
 export const docLine = {
-  es: { estimate: (n: number | string) => `📝 Le mandaste el presupuesto #${n}`, invoice: (n: number | string) => `🧾 Le mandaste la factura #${n}` },
+  es: { estimate: (n: number | string) => `📝 Le mandaste el estimado #${n}`, invoice: (n: number | string) => `🧾 Le mandaste la factura #${n}` },
   en: { estimate: (n: number | string) => `📝 You sent estimate #${n}`, invoice: (n: number | string) => `🧾 You sent invoice #${n}` },
 };
 

@@ -1,6 +1,8 @@
 // Who the owner should get back to today: estimates with no answer and
 // invoices still unpaid. Pure logic, so it can be tested without a database.
 
+import { BUSINESS_TIME_ZONE } from "./dates.ts";
+
 const DAY = 24 * 3600 * 1000;
 
 /** Days to wait after sending (or the last nudge) before asking again. */
@@ -48,8 +50,9 @@ function daysBetween(fromIso: string, now: Date) {
 
 /** Days from today until a YYYY-MM-DD date (as a calendar day). */
 function daysUntil(date: string, now: Date) {
-  const end = new Date(`${date}T23:59:59`);
-  return Math.floor((end.getTime() - now.getTime()) / DAY);
+  // Counted in the business's time zone: an estimate good "until the 31st" lasts that whole evening.
+  const today = now.toLocaleDateString("en-CA", { timeZone: BUSINESS_TIME_ZONE });
+  return Math.round((Date.parse(date) - Date.parse(today)) / DAY);
 }
 
 function lastTouch(s: FollowupSource) {

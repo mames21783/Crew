@@ -6,7 +6,7 @@ import { z } from "zod";
 import { invoicesForEstimate, readDb, requireBusiness, writeDb } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
-import { parseMoney, parseQuantity } from "@/lib/money";
+import { parseMoney, parseQuantity, typedNumber } from "@/lib/money";
 import { bothLanguages, saveTexts } from "@/lib/bilingual";
 import { titleFromLines } from "@/lib/estimate-words";
 import { getLang } from "@/lib/i18n";
@@ -22,14 +22,14 @@ const fields = z.object({
     .string()
     .trim()
     .default("")
-    .transform((v) => (v === "" ? 0 : Number(v.replace(",", "."))))
+    .transform((v) => (v === "" ? 0 : Number(v.replace(/%$/, "").replace(",", "."))))
     .pipe(z.number().min(0).max(30)),
   discount_kind: z.enum(["percent", "amount"]).catch("percent"),
   discount_value: z
     .string()
     .trim()
     .default("")
-    .transform((v) => (v === "" ? 0 : Number(v.replace(/[$,\s%]/g, ""))))
+    .transform((v) => (v === "" ? 0 : typedNumber(v)))
     .pipe(z.number().min(0).max(1_000_000)),
   valid_until: z
     .string()

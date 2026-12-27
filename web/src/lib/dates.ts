@@ -21,6 +21,21 @@ export function formatDayTime(iso: string, lang: "es" | "en"): string {
   });
 }
 
+/** The moment a month starts in the business's time zone. `month` counts from 0 and may be below 0 or past 11. */
+export function monthStart(year: number, month: number): Date {
+  const day = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+  // New York is 5 hours behind UTC in winter and 4 in summer.
+  const winter = new Date(`${day}T00:00:00-05:00`);
+  const hour = Number(winter.toLocaleString("en-US", { timeZone: BUSINESS_TIME_ZONE, hour: "2-digit", hourCycle: "h23" }));
+  return hour === 0 ? winter : new Date(`${day}T00:00:00-04:00`);
+}
+
+/** This year and month (from 0) in the business's time zone. */
+export function businessMonth(now: Date = new Date()): { year: number; month: number } {
+  const [year, month] = now.toLocaleDateString("en-CA", { timeZone: BUSINESS_TIME_ZONE }).split("-").map(Number);
+  return { year, month: month - 1 };
+}
+
 /** How many calendar days ago this was in the business's time zone: 0 today, 1 yesterday. */
 export function calendarDaysAgo(iso: string, now: Date = new Date()): number {
   const day = (d: Date) => Date.parse(d.toLocaleDateString("en-CA", { timeZone: BUSINESS_TIME_ZONE }));

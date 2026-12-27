@@ -357,3 +357,9 @@ test("fence: every type works and returns nothing without a length", () => {
     assert.deepEqual(runPack(fence, { material: o.value }).lines, [], `${o.value} empty`);
   }
 });
+
+test("a size typed with a comma for thousands is not read as a tiny one", () => {
+  const roofing = getPack("roofing")!;
+  const size = roofing.fields.find((f) => f.type === "number")!.id;
+  assert.deepEqual(runPack(roofing, { [size]: "1,800" }).lines, runPack(roofing, { [size]: "1800" }).lines);
+});

@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import type { EstimateWithItems } from "@/lib/data";
-import { formatMoney, parseMoney, parseQuantity, totals } from "@/lib/money";
+import { formatMoney, parseMoney, parseQuantity, totals, typedNumber } from "@/lib/money";
 import { taxForAddress, type TaxHint } from "@/lib/tax";
 import type { ItemInput } from "./actions";
 import { LINE_TEMPLATES, tradeLabel, type LineTemplate, type TradeKey } from "@/config/trades";
@@ -303,8 +303,8 @@ export function EstimateForm({
     quantity: parseQuantity(r.quantity || "1") ?? 0,
     unit_price_cents: parseMoney(r.price) ?? 0,
   }));
-  const toNumber = (text: string) => Number(text.replace(/[$,\s%]/g, "")) || 0;
-  const taxNumber = (text: string) => Number(text.replace(",", ".")) || 0;
+  const toNumber = (text: string) => typedNumber(text) || 0;
+  const taxNumber = (text: string) => Number(text.trim().replace(/%$/, "").replace(",", ".")) || 0;
   const priced = priceRows(rows);
   const sum = totals(priced, taxNumber(tax), { kind: discountKind, value: toNumber(discount) });
 

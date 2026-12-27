@@ -6,6 +6,8 @@
 // Files in this folder import each other with ".ts" endings so the tests run
 // with plain `node --test`.
 
+import { typedNumber } from "../money.ts";
+
 export type Words = { es: string; en: string };
 export type MaterialKind = "labor" | "material" | "other";
 
@@ -112,7 +114,7 @@ export function makeInputs(pack: Pack, values: Values, saved: Settings | null | 
   const raw = (id: string) => (values[id] === undefined || values[id] === "" ? fieldDefault(id) : values[id]);
   return {
     num: (id) => {
-      const n = Number(String(raw(id) ?? "").replace(",", "."));
+      const n = typedNumber(String(raw(id) ?? ""));
       return Number.isFinite(n) && n > 0 ? n : 0;
     },
     text: (id) => String(raw(id) ?? ""),

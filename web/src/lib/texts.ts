@@ -28,6 +28,9 @@ function builtInNames() {
 
 const DEPOSIT = /^(?:Depósito para empezar el trabajo \(total del trabajo: |Deposit to start the job \(job total: )(.+)\)$/;
 
+/** A signed change order on an invoice, titled by Cuadrix ("Orden de cambio 1 · Presupuesto #12"). */
+const CHANGE_ORDER = /^(?:Orden de cambio|Change order) (\d+) · (?:Presupuesto|Estimate) #(\d+)$/;
+
 /** A line Cuadrix wrote itself, in the given language. Null for anything the owner wrote. */
 export function builtInName(text: string, lang: Lang): string | null {
   const deposit = text.trim().match(DEPOSIT);
@@ -36,6 +39,8 @@ export function builtInName(text: string, lang: Lang): string | null {
       ? `Depósito para empezar el trabajo (total del trabajo: ${deposit[1]})`
       : `Deposit to start the job (job total: ${deposit[1]})`;
   }
+  const change = text.trim().match(CHANGE_ORDER);
+  if (change) return lang === "es" ? `Orden de cambio ${change[1]} · Presupuesto #${change[2]}` : `Change order ${change[1]} · Estimate #${change[2]}`;
   return builtInNames().get(norm(text))?.[lang] ?? null;
 }
 

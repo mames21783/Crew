@@ -1,5 +1,6 @@
 // Profit per job: what it was sold for, minus what was spent on it and the
 // crew's hours. Pure, so it can be tested.
+import { typedNumber } from "./money.ts";
 
 export const EXPENSE_CATEGORIES = ["materials", "gas", "tools", "equipment", "dump", "subcontractor", "permits", "other"] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
@@ -30,6 +31,6 @@ export function jobProfit(priceCents: number, expensesCents: number, laborCents:
 
 /** Dollars typed by a person ("$1,234.50") to cents, or 0 when it isn't a positive amount. */
 export function dollarsToCents(text: string | number | null | undefined): number {
-  const n = Math.round(Number(String(text ?? "").replace(/[$,\s]/g, "")) * 100);
+  const n = Math.round(typedNumber(String(text ?? "")) * 100);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }

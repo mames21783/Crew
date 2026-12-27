@@ -45,3 +45,9 @@ test("a job's title follows the app's language unless the owner changed it", () 
   assert.equal(jobTitle("Cerca de Heidi", texts, "en"), "Cerca de Heidi");
   assert.equal(jobTitle("Cerca de aluminio", {}, "en"), "Cerca de aluminio");
 });
+
+test("a signed change order on an invoice reads in the owner's language", () => {
+  const line = { position: 1001, description: "Orden de cambio 2 · Presupuesto #14", description_customer: "" };
+  assert.equal(ownerLine(line, {}, "en", "es"), "Change order 2 · Estimate #14");
+  assert.equal(ownerLine(line, {}, "es", "es"), "Orden de cambio 2 · Presupuesto #14");
+});

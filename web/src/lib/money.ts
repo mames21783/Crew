@@ -6,17 +6,36 @@ export function formatMoney(cents: number, lang: "es" | "en" = "en"): string {
   }).format(cents / 100);
 }
 
-/** Cents from what someone typed: "45", "45.5", "$1,200.00". Null if it isn't a price. */
+/**
+ * What someone typed, as plain digits. Phones set to Spanish often have a comma where the
+ * US has a point, so "45,50" is 45.50 (never 4550) and "1.200,50" is 1200.50, while
+ * "1,200" stays twelve hundred. Commas anywhere else ("12,34,5") make it null, so it's asked again.
+ */
+export function plainNumber(input: string): string | null {
+  const s = input.replace(/[$%\s]/g, "");
+  if (!s.includes(",")) return s;
+  if (/^(\d+|\d{1,3}(\.\d{3})+)?,\d{0,2}$/.test(s)) return s.replace(/\./g, "").replace(",", ".");
+  if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(s)) return s.replace(/,/g, "");
+  return null;
+}
+
+/** A typed amount or percent as a number: 0 when empty, NaN when it isn't one. */
+export function typedNumber(input: string): number {
+  const clean = plainNumber(input);
+  return clean === null ? NaN : Number(clean);
+}
+
+/** Cents from what someone typed: "45", "45.5", "45,50", "$1,200.00". Null if it isn't a price. */
 export function parseMoney(input: string): number | null {
-  const clean = input.replace(/[$,\s]/g, "");
-  if (!/^\d{1,7}(\.\d{0,2})?$/.test(clean)) return null;
+  const clean = plainNumber(input);
+  if (clean === null || !/^(\d{1,7}(\.\d{0,2})?|\.\d{1,2})$/.test(clean)) return null;
   return Math.round(parseFloat(clean) * 100);
 }
 
 /** A quantity like "1", "2.5". Null if it isn't one. */
 export function parseQuantity(input: string): number | null {
-  const clean = input.replace(/[,\s]/g, "");
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(clean)) return null;
+  const clean = plainNumber(input);
+  if (clean === null || !/^(\d{1,6}(\.\d{0,2})?|\.\d{1,2})$/.test(clean)) return null;
   const n = parseFloat(clean);
   return n > 0 ? n : null;
 }

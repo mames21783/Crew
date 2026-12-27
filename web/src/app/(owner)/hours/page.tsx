@@ -151,10 +151,13 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
             <select name="member" className="field-input" aria-label={t.name} required>
               {crew.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <div className="grid grid-cols-3 gap-2">
-              <input name="day" type="date" className="field-input" defaultValue={today} aria-label={t.jobDay} required />
-              <input name="in" type="time" className="field-input" defaultValue="08:00" aria-label={t.clockIn} required />
-              <input name="out" type="time" className="field-input" defaultValue="16:00" aria-label={t.clockOut} required />
+            {/* The day gets its own row: side by side, a phone cut off the year and AM/PM. */}
+            <input name="day" type="date" className="field-input" defaultValue={today} aria-label={t.jobDay} required />
+            <div className="grid grid-cols-2 gap-2">
+              <label className="min-w-0"><span className="field-label">{t.clockIn}</span>
+                <input name="in" type="time" className="field-input" defaultValue="08:00" required /></label>
+              <label className="min-w-0"><span className="field-label">{t.clockOut}</span>
+                <input name="out" type="time" className="field-input" defaultValue="16:00" required /></label>
             </div>
             <select name="job" className="field-input" aria-label={t.jobsTitle} defaultValue="">
               <option value="">{t.hoursNoJob}</option>

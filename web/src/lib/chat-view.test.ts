@@ -39,7 +39,7 @@ test("what the owner sent shows in the app's language, with the other version un
 test("a sent estimate or invoice says so in the app's language; the customer's text stays as sent", () => {
   const doc = { kind: "estimate", body: "Hi Sarah, here is your estimate: https://x/e/1#2", body_lang: "en", translation: "📝 Le mandaste el presupuesto #12", translation_lang: "es" };
   assert.deepEqual(sentView(doc, "en"), { main: "📝 You sent estimate #12", other: doc.body, translated: false });
-  assert.equal(sentView(doc, "es").main, doc.translation);
+  assert.equal(sentView(doc, "es").main, "📝 Le mandaste el estimado #12");
   assert.equal(sentView({ ...doc, kind: "invoice", translation: "🧾 You sent invoice #3" }, "es").main, "🧾 Le mandaste la factura #3");
 });
 

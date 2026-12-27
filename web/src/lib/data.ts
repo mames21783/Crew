@@ -8,7 +8,7 @@ import { getSupportSession, logSupportVisit } from "@/lib/support";
 import type { CustomerSource } from "@/config/sources";
 import { dueFollowups, type Followup, type FollowupSource } from "@/lib/followups";
 import { readCustomItems, type CustomItem } from "@/lib/custom-items";
-import type { ReportCustomer, ReportEstimate, ReportInvoice } from "@/lib/report";
+import { periodRange, type ReportCustomer, type ReportEstimate, type ReportInvoice } from "@/lib/report";
 import { fillMissingTexts, loadTexts } from "@/lib/bilingual";
 import { isDemoEmail } from "@/lib/demo";
 import { customerLine, ownerLine, ownerWords, readTexts, withoutLines, type EstimateTexts, type Lang } from "@/lib/texts";
@@ -391,9 +391,7 @@ export async function getEstimate(id: string): Promise<EstimateWithItems | null>
 export async function estimateStats() {
   const { business } = await requireBusiness();
   const supabase = await readDb();
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const monthStart = periodRange("month").from;
   const { data, error } = await supabase
     .from("estimates")
     .select("status, total_cents, responded_at")
@@ -525,7 +523,7 @@ export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
   return { ...local.row, invoice_items: local.items };
 }
 
-export type EstimateInvoice = { id: string; number: number; status: InvoiceStatus; kind: InvoiceKind; total_cents: number };
+export type EstimateInvoice = { id: string; number: number; status: InvoiceStatus; kind: InvoiceKind; total_cents: number; created_at: string };
 
 /**
  * Every invoice made from an estimate (there can be a deposit and a balance), and whether any of
@@ -536,7 +534,7 @@ export async function invoicesForEstimate(estimateId: string): Promise<{ list: E
   const supabase = await readDb();
   const { data, error } = await supabase
     .from("invoices")
-    .select("id, number, status, kind, total_cents")
+    .select("id, number, status, kind, total_cents, created_at")
     .eq("business_id", business.id)
     .eq("estimate_id", estimateId)
     .order("number");
@@ -584,9 +582,7 @@ export async function owedTotal(): Promise<number> {
 
 /** Money owed and money collected this month, for the Cobros screen. */
 export function invoiceStats(invoices: Invoice[]) {
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const monthStart = periodRange("month").from;
   let owed = 0;
   let collectedThisMonth = 0;
   for (const i of invoices) {
@@ -670,7 +666,7 @@ export async function reportData(since: Date): Promise<{ estimates: ReportEstima
   const from = since.toISOString();
   const [est, inv, cust] = await Promise.all([
     supabase.from("estimates").select("status, total_cents, sent_at, responded_at, created_at")
-      .eq("business_id", business.id).neq("status", "draft").gte("created_at", from).limit(5000),
+      .eq("business_id", business.id).neq("status", "draft").or(`created_at.gte."${from}",sent_at.gte."${from}"`).limit(5000),
     supabase.from("invoices").select("customer_id, status, total_cents, tax_cents, paid_at, paid_method, stripe_fee_cents, platform_fee_cents")
       .eq("business_id", business.id).or(`status.in.(open,processing),paid_at.gte."${from}"`).limit(5000),
     // "*" so the report works before the customer-history file (0011, adds "source") is run.

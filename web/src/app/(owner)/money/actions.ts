@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { parseMoney } from "@/lib/money";
 import { requireBusiness } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,10 +29,11 @@ export async function createInvoice(formData: FormData) {
   if (kind === "deposit") {
     const { data: est } = await supabase.from("estimates").select("total_cents").eq("id", estimateId).maybeSingle();
     const total = Number(est?.total_cents ?? 0);
-    const amount = Number(String(formData.get("amount") ?? "").replace(/[$,\s]/g, ""));
+    const typed = String(formData.get("amount") ?? "").trim();
     const percent = Number(formData.get("percent") ?? 0);
-    depositCents = amount > 0 ? Math.round(amount * 100) : Math.round((total * percent) / 100);
-    if (!(depositCents >= 1 && depositCents < total)) redirect(`/estimates/${estimateId}?invoice=deposit`);
+    // An amount that can't be read is asked for again, never swapped for the percent.
+    depositCents = typed ? parseMoney(typed) : Math.round((total * percent) / 100);
+    if (depositCents === null || !(depositCents >= 1 && depositCents < total)) redirect(`/estimates/${estimateId}?invoice=deposit`);
   }
 
   const { data, error } = await supabase.rpc("create_invoice_from_estimate", {

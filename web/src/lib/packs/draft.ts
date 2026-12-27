@@ -5,6 +5,7 @@
 
 import { MATERIALS, PACKS, getPack, runPack } from "./index.ts";
 import { round2, type MaterialKind, type PriceBook, type Settings, type Values } from "./types.ts";
+import { typedNumber } from "../money.ts";
 import { customLabel, type CustomItem } from "../custom-items.ts";
 import { builtInLine } from "../estimate-rows.ts";
 import { asWholeLine, withUnit, type Per } from "../line-units.ts";
@@ -83,7 +84,7 @@ function readValue(packId: string, field: string, raw: string): Values[string] |
   if (!f) return undefined;
   const v = raw.trim();
   if (f.type === "number") {
-    const n = Number(v.replace(",", "."));
+    const n = typedNumber(v);
     return Number.isFinite(n) && n >= 0 && n < 1_000_000 ? n : undefined;
   }
   if (f.type === "check") {
