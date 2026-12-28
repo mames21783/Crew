@@ -12,9 +12,11 @@ type Slot = { id: string; kept: EstimateDraft<Row> | null };
  * The estimate screen with what the owner had not saved yet put back in it. Used for new
  * estimates and for changing saved ones; see lib/estimate-drafts.ts.
  */
-export function KeptEstimate({ draftId, ...form }: Omit<ComponentProps<typeof EstimateForm>, "draftId" | "kept"> & {
+export function KeptEstimate({ draftId, fromTranslator = false, ...form }: Omit<ComponentProps<typeof EstimateForm>, "draftId" | "kept"> & {
   /** The unfinished estimate to open; without it, the newest one that fits. */
   draftId?: string;
+  /** Just started from the customer translator, so it isn't one the owner left behind. */
+  fromTranslator?: boolean;
 }) {
   const { t, businessId, estimate, customerId } = form;
   const [slot, setSlot] = useState<Slot | null>(null);
@@ -39,10 +41,12 @@ export function KeptEstimate({ draftId, ...form }: Omit<ComponentProps<typeof Es
     <>
       {slot?.kept && (
         <div role="status" data-testid="estimate-restored" className="mx-4 mb-4 rounded-xl bg-brand-light p-3 text-sm text-brand-dark">
-          <p className="font-semibold">✓ {estimate ? t.keptEditBack : t.keptBack}</p>
-          <button type="button" onClick={restart} className="mt-1 py-1 font-semibold underline">
-            {estimate ? t.keptEditUndo : t.keptStartOther}
-          </button>
+          <p className="font-semibold">✓ {estimate ? t.keptEditBack : fromTranslator ? t.convCarried : t.keptBack}</p>
+          {!fromTranslator && (
+            <button type="button" onClick={restart} className="mt-1 py-1 font-semibold underline">
+              {estimate ? t.keptEditUndo : t.keptStartOther}
+            </button>
+          )}
         </div>
       )}
       {/* The key starts the form again once the phone's copy has been read. */}

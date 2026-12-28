@@ -8,7 +8,7 @@ import { saveEstimate } from "../actions";
 import { voiceConfigured } from "@/lib/voice";
 
 export default async function NewEstimatePage({ searchParams }: PageProps<"/estimates/new">) {
-  const { customer, draft } = await searchParams;
+  const { customer, draft, translator } = await searchParams;
   const customerId = typeof customer === "string" ? customer : undefined;
   const { t, lang } = await getT();
   const [{ business }, customers] = await Promise.all([requireBusiness(), listCustomers()]);
@@ -26,6 +26,7 @@ export default async function NewEstimatePage({ searchParams }: PageProps<"/esti
         <KeptEstimate
           businessId={business.id}
           draftId={typeof draft === "string" ? draft : undefined}
+          fromTranslator={translator === "1"}
           t={t}
           lang={lang}
           action={saveEstimate}

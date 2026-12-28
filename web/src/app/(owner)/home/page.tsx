@@ -162,6 +162,18 @@ export default async function HomePage() {
           </span>
           <ChevronRightIcon className="h-5 w-5 opacity-80" />
         </Link>
+        {/* Talking to a customer in person shouldn't take starting an estimate. */}
+        {role !== "support" && (
+          <Link href="/translator" data-testid="home-translator"
+            className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3.5 font-bold active:bg-gray-50">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-brand-light text-xl" aria-hidden="true">🗣️</span>
+            <span className="flex-1 text-[15px] leading-tight">
+              {t.convTitle}
+              <span className="mt-0.5 block text-xs font-medium text-muted">{t.convSub}</span>
+            </span>
+            <ChevronRightIcon className="h-4 w-4 text-gray-400" />
+          </Link>
+        )}
         <div className="grid grid-cols-2 gap-2.5">
           <Link href="/customers"
             className="flex items-center gap-2.5 rounded-2xl border border-line bg-white px-3 py-3.5 font-bold active:bg-gray-50">

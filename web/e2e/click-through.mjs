@@ -651,12 +651,54 @@ await step("customer-translator-at-visit", async () => {
   if ((await page.innerText("body")).includes("Sala en gris claro TEST")) throw new Error("cleared conversation came back");
 });
 
+// The same translator from Home, with no estimate and no customer chosen.
+await step("translator-from-home", async () => {
+  await go("/home");
+  await forgetDrafts();
+  await shot("home-with-translator", true);
+  await page.getByTestId("home-translator").click();
+  await page.waitForURL(/\/translator$/);
+  const box = page.getByTestId("conversation");
+  await box.getByRole("button", { name: /Empezar/ }).waitFor();
+  await shot("translator-alone", true);
+  await box.getByRole("button", { name: /Empezar/ }).click();
+  await see("[ES] I want the living room", page, 30000);
+  await see("[EN] Sí, también", page, 30000);
+  await said(page, /-es: \[ES\] I want the living room/);
+  await box.getByRole("button", { name: /Pausar/ }).click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="conversation-lines"]')?.innerText.includes("Traduciendo"), null, { timeout: 15000 });
+  // Leaving and coming back doesn't lose it.
+  await go("/home");
+  await go("/translator");
+  await see("[ES] I want the living room");
+  await box.getByRole("button", { name: /Hacer la lista/ }).click();
+  await see("Sala en gris claro TEST");
+  await shot("translator-alone-list");
+  // The list starts an estimate, and the translator is empty for the next customer.
+  await box.getByRole("button", { name: /Usar para armar/ }).click();
+  await page.waitForURL(/\/estimates\/new\?draft=/);
+  await see("Escoge el cliente y toca Armar estimado");
+  await page.waitForFunction(() => document.querySelector("#ai-text")?.value.includes("molduras blancas TEST"), null, { timeout: 5000 })
+    .catch(() => { throw new Error("job didn't reach the voice box"); });
+  if (!(await page.inputValue("#notes")).includes("Lo que pidió el cliente:\n• Sala en gris claro TEST")) throw new Error("list didn't reach the private notes");
+  await shot("translator-to-estimate", true);
+  await page.goto(`${BASE}/translator`, { waitUntil: "networkidle" });
+  await box.getByRole("button", { name: /Empezar/ }).waitFor();
+  if (await page.getByTestId("conversation-lines").count()) throw new Error("the last customer's conversation is still in the translator");
+  await forgetDrafts();
+});
+
 // The way Michael uses it: the owner speaks English, the customer Spanish. And if the natural
 // voice can't be made, the phone's own says it; if neither can, the screen says so.
 await step("customer-translator-owner-speaks-english", async () => {
   await go("/home");
   await page.getByRole("button", { name: "EN" }).first().click();
   await see("Customers");
+  await see("Customer translator");
+  await shot("home-with-translator-english", true);
+  await go("/translator");
+  await see("put the phone between you and the customer");
+  await shot("translator-alone-english", true);
   await go("/estimates/new");
   const box = page.getByTestId("conversation");
   const lines = [
