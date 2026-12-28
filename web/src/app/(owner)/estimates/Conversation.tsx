@@ -92,6 +92,7 @@ export function Conversation({
   call = false,
   store = STORE,
   keep = false,
+  alone = false,
   onChange,
 }: {
   t: Dict;
@@ -111,12 +112,14 @@ export function Conversation({
   store?: string;
   /** Keep it also when the phone closes the app (an unfinished estimate). */
   keep?: boolean;
+  /** On its own screen, not a row inside an estimate: always open. */
+  alone?: boolean;
   /** Whether there is a conversation going or waiting to be used. */
   onChange?: (going: boolean) => void;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [listening, setListening] = useState(false);
-  const [mode, setMode] = useState<"server" | "browser" | null>(null);
+  const [mode, setMode] = useState<"server" | "browser" | null | undefined>(undefined);
   const [who, setWho] = useState<Speaker>("customer");
   const [interim, setInterim] = useState("");
   const [note, setNote] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -526,19 +529,30 @@ export function Conversation({
     setNote(null);
   };
 
-  if (!mode) return null;
+  // Undefined until the browser has been asked. On its own screen, say why there's nothing here.
+  if (!mode) return alone && mode === null ? <p className="card text-sm text-gray-700" role="note">{t.convNoMic}</p> : null;
   // The phone's own dictation can't tell the phone's voice from the customer's.
   if (call && mode !== "server") return <p className="card text-sm text-gray-700" role="note">{t.callNeedsServer}</p>;
   const heard = lines.filter((l) => l.text || l.state === "working");
   const working = lines.some((l) => l.state === "working");
   const lastId = heard.at(-1)?.id;
   const lastSaid = heard.findLast(saidAloud);
+  // On its own screen nothing has been said yet: only one button to tap.
+  const fresh = alone && !listening && heard.length === 0 && !summary;
   const langName = (l: Lang) => (l === "es" ? "Español" : "English");
 
   const box = (
-    <section className="card space-y-3 border-brand/40 bg-brand-light/40" data-testid={call ? "conversation" : undefined}>
+    <section className="card space-y-3 border-brand/40 bg-brand-light/40" data-testid={call || alone ? "conversation" : undefined}>
       {call && <h2 className="text-[17px] font-bold">📞 {t.callTitle}</h2>}
       <p className="text-sm text-gray-600">{call ? t.callHelp : t.convHelp}</p>
+
+      {/* Whoever is in front of the owner now shouldn't see, or be mixed up with, the last customer. */}
+      {alone && (heard.length > 0 || summary) && !listening && (
+        <button type="button" onClick={clear} data-testid="conversation-restart"
+          className="w-full rounded-xl border border-line bg-white px-4 py-3 font-bold text-gray-700 active:bg-gray-50">
+          🗑️ {t.convRestart}
+        </button>
+      )}
 
       {mode === "browser" && (
         <div role="group" aria-label={t.convWhoTalks} className="flex items-center gap-2 text-sm">
@@ -588,7 +602,7 @@ export function Conversation({
         : <p className="text-sm font-semibold text-brand-dark">● {t.convListening}</p>)}
       {!listening && heard.length === 0 && <p className="text-xs text-gray-500">{t.convTell}</p>}
 
-      {hasVoice && !call && (
+      {hasVoice && !call && !fresh && (
         <div className="grid grid-cols-[1fr_auto] gap-2.5">
           <button type="button" onClick={() => lastSaid && sayAgain(lastSaid)} disabled={!lastSaid || talking} data-testid="say-again"
             className="rounded-xl bg-brand px-4 py-4 text-lg font-bold text-white active:bg-brand-dark disabled:opacity-40">
@@ -602,14 +616,16 @@ export function Conversation({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className={fresh ? "grid" : "grid grid-cols-2 gap-2.5"}>
         <button type="button" onClick={listening ? () => stopAll.current?.() : start} aria-pressed={listening}
-          className={`rounded-xl border px-4 py-3 font-bold ${listening ? "border-red-300 bg-red-50 text-red-700" : "border-brand/40 bg-white text-brand-dark"}`}>
+          className={fresh ? "btn-primary py-5 text-xl" : `rounded-xl border px-4 py-3 font-bold ${listening ? "border-red-300 bg-red-50 text-red-700" : "border-brand/40 bg-white text-brand-dark"}`}>
           {listening ? `■ ${t.convStop}` : heard.length ? `🎙️ ${t.convContinue}` : `🎙️ ${t.convStart}`}
         </button>
-        <button type="button" className="btn-primary" onClick={makeList} disabled={pending || working || heard.length === 0}>
-          {pending ? t.convSummarizing : `📋 ${t.convSummarize}`}
-        </button>
+        {!fresh && (
+          <button type="button" className="btn-primary" onClick={makeList} disabled={pending || working || heard.length === 0}>
+            {pending ? t.convSummarizing : `📋 ${t.convSummarize}`}
+          </button>
+        )}
       </div>
 
       {silent && !talking && voiceOn && (
@@ -654,17 +670,17 @@ export function Conversation({
         </div>
       )}
 
-      {!call && (
+      {!call && !alone && (
         <a href="/call" className="block text-sm font-semibold text-brand underline">📞 {t.callOpen}: {t.callOpenHelp}</a>
       )}
 
-      {(heard.length > 0 || summary) && !listening && (
+      {!alone && (heard.length > 0 || summary) && !listening && (
         <button type="button" onClick={clear} className="text-sm font-semibold text-gray-500 underline">{t.convClear}</button>
       )}
     </section>
   );
   // On a new estimate it's one row until it's needed. A conversation already started stays open.
-  return call ? box : (
+  return call || alone ? box : (
     <Fold icon="🗣️" title={t.convTitle} sub={t.convSub} open={listening || heard.length > 0 || Boolean(summary)} testId="conversation">
       <div className="mt-2">{box}</div>
     </Fold>

@@ -15,6 +15,7 @@ import { brand } from "./brand.ts";
 export const HELP_SCREENS = {
   home: "/home",
   new_estimate: "/estimates/new",
+  translator: "/translator",
   estimates: "/estimates",
   customers: "/customers",
   new_customer: "/customers/new",
@@ -130,7 +131,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Translator at a visit and on calls",
     facts: [
-      "At a visit: start a {newEstimate} and tap {convTitle}, under the box for talking. Tap {convStart}, put the phone between the two people and talk. It says each side out loud in the other language. {convSummarize} makes the list for the estimate. The audio isn't kept. Tell the customer that the app is translating.",
+      "At a visit: tap {convTitle} on {tabHome}, under {newEstimate}. It is also inside a {newEstimate}, under the box for talking. Tap {convStart}, put the phone between the two people and talk. It says each side out loud in the other language. {convSummarize} makes the list, and {convUse} starts an estimate with it. The audio isn't kept. Tell the customer that the app is translating.",
       "On the phone: open the customer and tap {callOpen}, then {call1Button}. The owner's own phone rings; answer and press 1. Cuadrix then calls the customer. Speak in short sentences and wait for the translation. Calls aren't recorded.",
       "The owner's cell number must be in {settings}, {yourBusiness}, first, because Cuadrix calls that number.",
       "For a video call, use a second device next to the phone. The steps are on the same screen, under {callTwoTitle}.",

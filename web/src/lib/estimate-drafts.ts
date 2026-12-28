@@ -71,6 +71,40 @@ function parse<R extends DraftRow>(text: string | null): EstimateDraft<R> | null
 export const readDraft = <R extends DraftRow>(store: Store | null, businessId: string, id: string) =>
   store ? parse<R>(store.getItem(keyOf(businessId, id))) : null;
 
+/** Where the translator opened from Home keeps its conversation, until it becomes an estimate. */
+export const homeConversationKey = (businessId: string) => conversationKey(businessId, "home");
+
+/** The translator's list as private notes; empty when the customer asked for nothing. */
+export function visitNotes(s: { asked: string[]; questions: string[] }, heading: string): string {
+  const list = [...s.asked.map((a) => `• ${a}`), ...s.questions.map((q) => `? ${q}`)].join("\n");
+  return list && `${heading}:\n${list}`;
+}
+
+/**
+ * Turns the conversation from Home into an unfinished estimate: the job goes in the voice box, the
+ * list in the private notes, and the conversation goes along. Null when the phone couldn't keep it;
+ * then the conversation stays where it was.
+ */
+export function estimateFromTalk(store: Store | null, businessId: string, job: string, notes: string): EstimateDraft | null {
+  const draft: EstimateDraft = {
+    v: 1, id: newDraftId(), editing: false, at: Date.now(), customerName: "", totalCents: 0,
+    form: {
+      customer_id: "", title: "", rows: [], discountKind: "percent", discount: "", tax: "", taxTouched: false, jobZip: "",
+      valid_until: "", message: "", notes: notes.slice(0, 2000), said: { ...NOTHING_SAID, text: job.slice(0, 4000) }, drafted: { title: "", message: "" },
+    },
+  };
+  if (!store || !keepDraft(store, businessId, draft)) return null;
+  try {
+    const talk = store.getItem(homeConversationKey(businessId));
+    if (talk) store.setItem(conversationKey(businessId, draft.id), talk);
+    store.removeItem(homeConversationKey(businessId));
+    return draft;
+  } catch {
+    clearDraft(store, businessId, draft.id);
+    return null;
+  }
+}
+
 /** False when the phone couldn't keep it (storage full or turned off). */
 export function keepDraft(store: Store | null, businessId: string, draft: EstimateDraft): boolean {
   try {

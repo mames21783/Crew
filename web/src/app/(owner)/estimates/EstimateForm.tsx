@@ -25,7 +25,7 @@ import { Conversation } from "./Conversation";
 import type { ConversationSummary } from "@/lib/conversation";
 import { translateEstimate } from "./ai-actions";
 import type { DraftResult } from "@/lib/packs/draft";
-import { clearDraft, conversationKey, draftStore, dropDraft, keepDraft, NOTHING_SAID, savedRedirect, workIn, type EstimateDraft } from "@/lib/estimate-drafts";
+import { clearDraft, conversationKey, draftStore, dropDraft, keepDraft, NOTHING_SAID, savedRedirect, visitNotes, workIn, type EstimateDraft } from "@/lib/estimate-drafts";
 import { LeaveEstimate } from "./KeptEstimate";
 import { asWholeLine, lineMath, unitOf } from "@/lib/line-units";
 import { builtInLine, isEmptyRow, fromSameCalculator, placeRows, repeatedLines } from "@/lib/estimate-rows";
@@ -189,9 +189,8 @@ export function EstimateForm({
   // and the job description goes to the voice box to build the estimate.
   const takeConversation = (s: ConversationSummary) => {
     setSeed((old) => ({ text: s.job, n: (old?.n ?? 0) + 1 }));
-    const list = [...s.asked.map((a) => `• ${a}`), ...s.questions.map((q) => `? ${q}`)].join("\n");
-    if (list) {
-      const block = `${t.convAsked}:\n${list}`;
+    const block = visitNotes(s, t.convAsked);
+    if (block) {
       setNotes((n) => (n.includes(block) ? n : (n.trim() ? `${n.trimEnd()}\n\n${block}` : block)).slice(0, 2000));
     }
     requestAnimationFrame(() => document.getElementById("ai-draft")?.scrollIntoView({ behavior: "smooth", block: "start" }));

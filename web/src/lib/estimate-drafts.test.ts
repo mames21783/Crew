@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conversationKey, dropDraft, keepDraft, listDrafts, NOTHING_SAID, pickDraft, readDraft, savedRedirect, workIn, type DraftForm, type EstimateDraft } from "./estimate-drafts.ts";
+import { conversationKey, dropDraft, estimateFromTalk, homeConversationKey, keepDraft, listDrafts, NOTHING_SAID, pickDraft, readDraft, savedRedirect, visitNotes, workIn, type DraftForm, type EstimateDraft } from "./estimate-drafts.ts";
 
 function memory(full = false) {
   const m = new Map<string, string>();
@@ -72,4 +72,18 @@ test("only the move to the saved estimate counts as saved", () => {
   assert.equal(savedRedirect(to("/login")), false);
   assert.equal(savedRedirect(to("/estimates")), false);
   assert.equal(savedRedirect(new Error("offline")), false);
+});
+
+test("a talk from Home becomes an unfinished estimate and leaves the translator empty", () => {
+  const s = memory();
+  s.setItem(homeConversationKey("b"), "talk");
+  const notes = visitNotes({ asked: ["Gray room"], questions: ["How big?"] }, "Asked");
+  assert.equal(notes, "Asked:\n• Gray room\n? How big?");
+  const d = estimateFromTalk(s, "b", "Paint the room", notes)!;
+  assert.equal(readDraft(s, "b", d.id)?.form.said.text, "Paint the room");
+  assert.equal(readDraft(s, "b", d.id)?.form.notes, notes);
+  assert.equal(s.getItem(conversationKey("b", d.id)), "talk");
+  assert.equal(s.getItem(homeConversationKey("b")), null);
+  assert.equal(estimateFromTalk(memory(true), "b", "x", ""), null);
+  assert.equal(visitNotes({ asked: [], questions: [] }, "Asked"), "");
 });
