@@ -142,10 +142,11 @@ export function MissingGuide({ t, lang, serverVoice, items, run, pending, onWord
       words.current = "";
       asked.current = current;
       setAnswer(null);
-      // iPhones only talk by themselves after they've talked once from a tap.
-      unlockAloud(Boolean(serverVoice));
     }
     toggle();
+    // iPhones only talk by themselves after they've talked once from a tap. The tap that ends the
+    // recording does it: making a sound while the microphone opens can leave it deaf.
+    if (listening) unlockAloud(Boolean(serverVoice));
   };
 
   if (!open) return null;

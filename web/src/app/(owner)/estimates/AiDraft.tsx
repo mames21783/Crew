@@ -121,10 +121,11 @@ export function AiDraft({
     if (!listening) {
       answer.current = "";
       setAnswering(true);
-      // Building again starts by itself after this, and its answer may be spoken.
-      unlockVoice();
     }
     toggleMic();
+    // Building again starts by itself after this, and its answer may be spoken. Not before
+    // recording: an iPhone's voice leaves an open microphone deaf.
+    if (listening) unlockVoice();
   };
 
   const build = (job = text) => {

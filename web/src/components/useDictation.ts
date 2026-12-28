@@ -39,12 +39,58 @@ function recordingType(): string {
 }
 
 const MAX_SECONDS = 180;
+/** A microphone that hasn't given any sound at all for this long is opened again, this many times. */
+const DEAD_MIC_MS = 700;
+const MAX_REOPENS = 2;
+
+type Mic = {
+  stream: MediaStream;
+  /** Not one sound came in since it opened. A quiet room still hisses; only a dead microphone gives pure zeros. */
+  silent: () => boolean;
+  close: () => void;
+};
+
+async function openMic(): Promise<Mic> {
+  micAllowed();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  let ctx: AudioContext | null = null;
+  let analyser: AnalyserNode | null = null;
+  try {
+    ctx = new AudioContext();
+    void ctx.resume().catch(() => {});
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 8192;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+  } catch {
+    // Without a meter it only goes by what the phone says about the microphone.
+    analyser = null;
+  }
+  const buf = new Float32Array(analyser?.fftSize ?? 0);
+  let heard = false;
+  return {
+    stream,
+    silent: () => {
+      if (heard) return false;
+      const [track] = stream.getAudioTracks();
+      if (track?.muted) return true;
+      // A meter that isn't running reads zeros too: that says nothing about the microphone.
+      if (!analyser || ctx?.state !== "running") return false;
+      analyser.getFloatTimeDomainData(buf);
+      heard = buf.some((v) => v !== 0);
+      return !heard;
+    },
+    close: () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
+    },
+  };
+}
 
 export function useDictation({ t, serverVoice, speechLang, onText, onEnd, onError }: {
   t: Dict;
   /** True when the app can send recordings to the speech-to-text service. */
   serverVoice: boolean;
-  /** Only used by the browser's own dictation. */
+  /** The browser's own dictation listens for this language; the service tries it when it catches nothing. */
   speechLang: Lang;
   /** Words as they're understood; can come more than once for one recording. */
   onText: (text: string) => void;
@@ -60,6 +106,9 @@ export function useDictation({ t, serverVoice, speechLang, onText, onEnd, onErro
   const rec = useRef<Recognition | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopServer = useRef<(() => void) | null>(null);
+  /** The microphone is being opened: a second tap must not open another. */
+  const starting = useRef(false);
   const gone = useRef(false);
   // The newest callbacks: a recording can end several renders after it started.
   const now = useRef({ onText, onEnd, onError });
@@ -82,31 +131,32 @@ export function useDictation({ t, serverVoice, speechLang, onText, onEnd, onErro
   }, []);
 
   const startServer = async () => {
-    let stream: MediaStream;
+    if (starting.current) return;
+    starting.current = true;
+    let mic: Mic;
     try {
-      micAllowed();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mic = await openMic();
     } catch {
       now.current.onError(t.aiMicBlocked);
       return;
+    } finally {
+      starting.current = false;
     }
+    if (gone.current) return mic.close();
     const type = recordingType();
-    const r = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
-    const chunks: Blob[] = [];
-    r.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
-    r.onstop = async () => {
-      stream.getTracks().forEach((tr) => tr.stop());
-      if (stopTimer.current) clearTimeout(stopTimer.current);
-      if (gone.current) return; // left the page: nobody is waiting for the words
+    let stopped = false;
+    let tries = 0;
+
+    const finish = async (blob: Blob, silent: boolean) => {
       setListening(false);
-      const blob = new Blob(chunks, { type: (r.mimeType || type || "audio/webm").split(";")[0] });
-      if (blob.size === 0) return;
+      if (blob.size === 0) return now.current.onError(t.voiceMicSilent);
       setTranscribing(true);
       try {
-        const res = await fetch("/api/transcribe", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+        const res = await fetch(`/api/transcribe?lang=${speechLang}`, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
         const data = (await res.json()) as { ok: boolean; text?: string; problem?: string };
         if (gone.current) return;
-        if (data.ok) {
+        if (data.ok && !data.text && silent) now.current.onError(t.voiceMicSilent);
+        else if (data.ok) {
           now.current.onText(data.text ?? "");
           now.current.onEnd?.();
         } else now.current.onError(data.problem === "busy" ? t.aiErrBusy : t.aiErrOff);
@@ -116,10 +166,58 @@ export function useDictation({ t, serverVoice, speechLang, onText, onEnd, onErro
         setTranscribing(false);
       }
     };
-    recorder.current = r;
-    r.start();
+
+    const record = () => {
+      const from = mic;
+      const r = type ? new MediaRecorder(from.stream, { mimeType: type }) : new MediaRecorder(from.stream);
+      const chunks: Blob[] = [];
+      r.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
+      r.onstop = () => {
+        clearInterval(watch);
+        if (stopTimer.current) clearTimeout(stopTimer.current);
+        const silent = from.silent();
+        from.close();
+        if (gone.current) return; // left the page: nobody is waiting for the words
+        void finish(new Blob(chunks, { type: (r.mimeType || type || "audio/webm").split(";")[0] }), silent);
+      };
+      recorder.current = r;
+      r.start();
+      return r;
+    };
+
+    let r = record();
+    // An iPhone that was just talking can hand over a microphone that gives no sound at all.
+    // Nothing was heard yet, so nothing is lost by opening it again.
+    const opened = { at: performance.now() };
+    const watch = setInterval(async () => {
+      if (!mic.silent()) return clearInterval(watch);
+      if (starting.current || performance.now() - opened.at < DEAD_MIC_MS) return;
+      if (tries >= MAX_REOPENS) return; // keep watching: a late sound still counts
+      tries += 1;
+      starting.current = true;
+      r.ondataavailable = r.onstop = null;
+      if (r.state === "recording") r.stop();
+      mic.close();
+      const again = await openMic().catch(() => null);
+      starting.current = false;
+      if (gone.current || stopped || !again) {
+        clearInterval(watch);
+        again?.close();
+        if (stopTimer.current) clearTimeout(stopTimer.current);
+        if (gone.current) return;
+        setListening(false);
+        return now.current.onError(t.voiceMicSilent);
+      }
+      mic = again;
+      opened.at = performance.now();
+      r = record();
+    }, 100);
+    stopServer.current = () => {
+      stopped = true;
+      if (r.state === "recording") r.stop();
+    };
     setListening(true);
-    stopTimer.current = setTimeout(() => r.state === "recording" && r.stop(), MAX_SECONDS * 1000);
+    stopTimer.current = setTimeout(() => stopServer.current?.(), MAX_SECONDS * 1000);
   };
 
   const startBrowser = () => {
@@ -167,7 +265,7 @@ export function useDictation({ t, serverVoice, speechLang, onText, onEnd, onErro
   /** Start listening, or stop and hand over what was said. */
   const toggle = () => {
     if (listening) {
-      if (mode === "server") recorder.current?.stop();
+      if (mode === "server") stopServer.current?.();
       else rec.current?.stop();
       return;
     }

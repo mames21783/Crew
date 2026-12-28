@@ -149,6 +149,7 @@ function addresses(text) {
 }
 
 let heard = 0;
+let missNext = "";
 http.createServer((req, res) => {
   if (req.method === "GET" && req.url?.startsWith("/v1/geocode/autocomplete")) {
     const text = new URL(req.url, "http://x").searchParams.get("text") ?? "";
@@ -195,9 +196,17 @@ http.createServer((req, res) => {
     });
     return;
   }
+  // The next recording has words that listening for both languages at once misses.
+  // "all": it has no words at all, in any language, until told otherwise.
+  if (req.method === "POST" && req.url?.startsWith("/miss/")) { missNext = req.url.slice(6); return res.end("ok"); }
   if (req.method === "POST" && req.url?.startsWith("/v1/listen")) {
     req.resume();
     req.on("end", () => {
+      if (missNext === "all" || (missNext === "once" && req.url.includes("language=multi"))) {
+        if (missNext === "once") missNext = "";
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ metadata: { duration: 1 }, results: { channels: [{ alternatives: [{ transcript: "" }] }] } }));
+      }
       heard += 1;
       const transcript = heard % 2 ? "I want the living room painted light gray and the trim white" : "Sí, también le arreglo la pared";
       res.writeHead(200, { "content-type": "application/json" });
