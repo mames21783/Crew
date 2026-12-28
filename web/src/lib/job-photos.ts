@@ -1,6 +1,7 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import { PHOTO_BUCKET } from "@/lib/estimate-photos";
+import { isLinkToken } from "@/lib/link-token";
 
 // Before and after photos on a job. Same private bucket as estimate photos;
 // read here with the server key, always after the caller checked who may see the job.
@@ -38,7 +39,7 @@ export async function jobPhotos(jobId: string): Promise<JobPhoto[] | null> {
 /** The before/after photos the customer sees on their invoice link: the jobs done for that invoice's estimate. */
 export async function publicInvoiceJobPhotos(token: string): Promise<JobPhoto[]> {
   const db = adminClient();
-  if (!db || !/^[0-9a-f]{32,128}$/.test(token)) return [];
+  if (!db || !isLinkToken(token)) return [];
   try {
     const { data: inv } = await db.from("invoices").select("business_id, estimate_id, kind").eq("public_token", token).maybeSingle();
     // Not on a deposit invoice: that's asked for before the work starts.

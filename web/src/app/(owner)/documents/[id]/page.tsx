@@ -33,7 +33,8 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   const url = `${await siteOrigin()}/s/${doc.public_token}`;
   const customer = doc.customers;
   const firstName = customer?.name.trim().split(/\s+/)[0] ?? "";
-  const links = shareLinks(customer, w.docTextMessage(firstName, business.name, doc.title, url), w.docEmailSubject(business.name, doc.title));
+  const message = w.docTextMessage(firstName, business.name, doc.title, url);
+  const links = shareLinks(customer, message, w.docEmailSubject(business.name, doc.title));
   const parts = sections(doc.body);
   const initialed = new Set(doc.initialed.map((i) => i.part));
   const wants = new Set(initialParts(doc));
@@ -105,7 +106,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
             <span className="text-2xl" aria-hidden="true">📱</span>
             <span className="flex-1">{t.docSignHere}<span className="block text-xs font-normal text-muted">{t.docSignHereSub}</span></span>
           </Link>
-          <DocShare url={url} whatsappHref={links.whatsappHref} smsHref={links.smsHref} mailHref={customer?.email ? links.mailHref : null} t={t} />
+          <DocShare message={message} whatsappHref={links.whatsappHref} smsHref={links.smsHref} mailHref={customer?.email ? links.mailHref : null} t={t} />
         </section>
       )}
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { isLinkToken } from "@/lib/link-token";
 
 export type PublicEstimate = {
   number: number;
@@ -26,7 +27,7 @@ export type PublicEstimate = {
 
 /** The estimate behind a customer's secret link, or null if the link is no good. */
 export const getPublicEstimate = cache(async (token: string): Promise<PublicEstimate | null> => {
-  if (!/^[0-9a-f]{32,128}$/.test(token)) return null;
+  if (!isLinkToken(token)) return null;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_public_estimate", { p_token: token });
   if (error) {

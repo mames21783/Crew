@@ -28,7 +28,7 @@ function CuadrixButton({ t }: { t: Dict }) {
   );
 }
 
-export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind = "estimate", cuadrix = false, waProblem }: {
+export function ShareButtons({ id, url, message, whatsappHref, smsHref, mailHref, t, kind = "estimate", cuadrix = false, waProblem }: {
   /** True when the Cuadrix WhatsApp number can send (or in the demo). */
   cuadrix?: boolean;
   /** Why the last Cuadrix WhatsApp send failed, from the page address. */
@@ -36,6 +36,8 @@ export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind
   id: string;
   kind?: "estimate" | "invoice";
   url: string;
+  /** The greeting with the link in it. Copying gives this: a bare link pasted in an email looks like spam. */
+  message: string;
   whatsappHref: string;
   smsHref: string | null;
   mailHref: string | null;
@@ -47,9 +49,9 @@ export function ShareButtons({ id, url, whatsappHref, smsHref, mailHref, t, kind
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(message);
     } catch {
-      window.prompt(t.copyLink, url);
+      window.prompt(t.copyLink, message);
     }
     setCopied(true);
     sent();

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseUrl } from "@/lib/env";
+import { isLinkToken } from "@/lib/link-token";
 
 /** Where the owner's logo files are kept in Supabase storage. */
 export const LOGO_BUCKET = "logos";
@@ -21,7 +22,7 @@ export function logoUrl(path: string | null | undefined): string | null {
  * 0015_business_logo.sql is run, or on any error, it returns null.
  */
 export const getPublicLogo = cache(async (token: string): Promise<string | null> => {
-  if (!/^[0-9a-f]{32,128}$/.test(token)) return null;
+  if (!isLinkToken(token)) return null;
   try {
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("get_public_branding", { p_token: token });

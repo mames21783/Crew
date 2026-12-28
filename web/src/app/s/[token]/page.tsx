@@ -6,11 +6,19 @@ import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { adminClient } from "@/lib/supabase/admin";
 import { businessContact, docByToken, docEvents, initialParts, signedMoney, type CustomerDoc } from "@/lib/customer-docs";
+import { linkPreview } from "@/lib/link-preview";
 import { SignDoc } from "./SignDoc";
 import { ListenButton } from "@/components/ListenButton";
 import { docSpeech } from "@/lib/page-speech";
 
-export const metadata: Metadata = { title: "Sign", robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: PageProps<"/s/[token]">): Promise<Metadata> {
+  const { token } = await params;
+  const db = adminClient();
+  const doc = db ? await docByToken(db, token) : null;
+  if (!doc) return { title: "Sign", robots: { index: false, follow: false } };
+  const business = doc.businesses?.name ?? "";
+  return linkPreview({ title: business ? `${doc.title} · ${business}` : doc.title, description: customerText[doc.language].previewDoc, business });
+}
 
 /** Notes that the customer opened it (at most every 30 minutes). */
 async function noteOpened(doc: CustomerDoc) {

@@ -40,6 +40,10 @@ export const customerText = {
     textMessage: (name: string, business: string, url: string) =>
       `Hi ${name}, here is your estimate from ${business}: ${url}`,
     emailSubject: (business: string, n: number) => `Your estimate #${n} from ${business}`,
+    // The line under the title when the link shows a preview (WhatsApp, texts).
+    previewEstimate: "Tap to see your estimate and answer.",
+    previewInvoice: "Tap to see your invoice.",
+    previewDoc: "Tap to read it and sign.",
     // Invoices
     invoice: "Invoice",
     depositInvoice: "Deposit invoice",
@@ -153,6 +157,10 @@ export const customerText = {
     textMessage: (name: string, business: string, url: string) =>
       `Hola ${name}, aquí está su presupuesto de ${business}: ${url}`,
     emailSubject: (business: string, n: number) => `Su presupuesto #${n} de ${business}`,
+    // The line under the title when the link shows a preview (WhatsApp, texts).
+    previewEstimate: "Toque para ver su presupuesto y responder.",
+    previewInvoice: "Toque para ver su factura.",
+    previewDoc: "Toque para leerlo y firmarlo.",
     // Invoices
     invoice: "Factura",
     depositInvoice: "Factura de depósito",

@@ -6,6 +6,7 @@ import { buildSignedPdf, type PdfParagraph } from "@/lib/esign/pdf";
 import { sha256 } from "@/lib/esign/server";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
+import { isLinkToken } from "@/lib/link-token";
 
 // Change orders and owners' own agreements, signed by their customers on the phone.
 
@@ -68,11 +69,9 @@ export function toDoc(row: Record<string, unknown>): CustomerDoc {
   };
 }
 
-export const validToken = (token: string) => /^[0-9a-f]{32,128}$/.test(token);
-
 /** The document behind a customer's link (server key: the customer isn't signed in). */
 export async function docByToken(db: SupabaseClient, token: string): Promise<CustomerDoc | null> {
-  if (!validToken(token)) return null;
+  if (!isLinkToken(token)) return null;
   const { data, error } = await db.from("customer_documents").select(DOC_FIELDS).eq("public_token", token).maybeSingle();
   if (error) {
     console.error("docByToken failed", error.message);

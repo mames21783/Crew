@@ -11,6 +11,7 @@ import { waPhone } from "@/lib/whatsapp-rules";
 import { spendCeilingReached } from "@/lib/safety";
 import { addDays, todayIso } from "@/lib/schedule";
 import { nyToIso } from "@/lib/hours";
+import { isLinkToken } from "@/lib/link-token";
 
 const DAY = 24 * 3600 * 1000;
 
@@ -286,7 +287,7 @@ export async function deleteDemoUser(db: SupabaseClient, userId: string) {
 /** True when the estimate or invoice behind a customer's link belongs to a demo business. */
 export async function isDemoToken(table: "estimates" | "invoices", token: string): Promise<boolean> {
   const db = adminClient();
-  if (!db || !/^[0-9a-f]{32,128}$/.test(token)) return false;
+  if (!db || !isLinkToken(token)) return false;
   const { data } = await db.from(table).select("business_id").eq("public_token", token).maybeSingle();
   return data?.business_id ? isDemoBusiness(data.business_id as string) : false;
 }

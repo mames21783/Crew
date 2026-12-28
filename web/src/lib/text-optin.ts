@@ -1,5 +1,6 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
+import { isLinkToken } from "@/lib/link-token";
 
 export type OptInKind = "estimate" | "invoice";
 
@@ -10,7 +11,7 @@ export type OptInTarget = {
 /** The business and customer behind a customer's estimate or invoice link, read with the server key. */
 export async function optInTarget(kind: OptInKind, token: string): Promise<OptInTarget | null> {
   const db = adminClient();
-  if (!db || !/^[0-9a-f]{32,128}$/.test(token)) return null;
+  if (!db || !isLinkToken(token)) return null;
   const { data } = await db.from(kind === "estimate" ? "estimates" : "invoices")
     .select("business_id, customer_id, businesses (name), customers (phone, language)")
     .eq("public_token", token).maybeSingle();

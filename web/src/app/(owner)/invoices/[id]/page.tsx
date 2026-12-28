@@ -161,7 +161,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
 
       {(invoice.status === "open" || invoice.status === "processing") && (
         <div className="mx-4 mt-4">
-          <ShareButtons kind="invoice" id={invoice.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
+          <ShareButtons kind="invoice" id={invoice.id} url={url} message={body} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
             cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
         </div>
       )}

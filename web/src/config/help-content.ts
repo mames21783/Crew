@@ -102,6 +102,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "Open the estimate or invoice. {sendByCuadrix} sends it from the Cuadrix WhatsApp number, in the customer's language, and the replies come back to {tabMessages}, translated.",
       "{sendByText} and {sendByEmail} are right below. They open the owner's own messages or email app with the message and the link already written; the owner taps send there, and replies come back to that app.",
       "{shareMore} has {sendByOwnWhatsApp}, {copyLink} and {seeAsCustomer}.",
+      "If {sendByEmail} opens the wrong email account, use {copyLink} and paste it in the right one. It copies the greeting and the link together.",
       "The customer needs a phone number for WhatsApp or text. Add it on the customer's page with {edit}.",
       "{seeAsCustomer} shows exactly what the customer sees.",
       "The estimate shows {viewedByCustomer} once the customer opens it.",

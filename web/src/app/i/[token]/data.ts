@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { isLinkToken } from "@/lib/link-token";
 
 export type PublicInvoice = {
   number: number;
@@ -25,7 +26,7 @@ export type PublicInvoice = {
   items: { kind: string; description: string; quantity: number; unit_price_cents: number }[];
 };
 
-export const isToken = (token: string) => /^[0-9a-f]{32,128}$/.test(token);
+export const isToken = isLinkToken;
 
 /** The invoice behind a customer's secret link, or null if the link is no good. */
 export const getPublicInvoice = cache(async (token: string): Promise<PublicInvoice | null> => {

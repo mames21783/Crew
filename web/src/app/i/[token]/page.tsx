@@ -16,6 +16,7 @@ import { demoPayInvoice, payInvoice } from "./actions";
 import { isDemoToken } from "@/lib/demo-server";
 import { formatDay } from "@/lib/dates";
 import { getPublicLogo } from "@/lib/branding";
+import { linkPreview } from "@/lib/link-preview";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
 import { TextOptIn } from "@/components/TextOptIn";
 import { optInState } from "@/lib/text-optin";
@@ -23,10 +24,14 @@ import { optInState } from "@/lib/text-optin";
 export async function generateMetadata({ params }: PageProps<"/i/[token]">): Promise<Metadata> {
   const { token } = await params;
   const invoice = await getPublicInvoice(token);
-  return {
-    title: invoice ? `${customerText[invoice.customer.language].invoice} #${invoice.number} · ${invoice.business.name}` : "Invoice",
-    robots: { index: false, follow: false },
-  };
+  if (!invoice) return { title: "Invoice", robots: { index: false, follow: false } };
+  const words = customerText[invoice.customer.language];
+  return linkPreview({
+    title: `${words.invoice} #${invoice.number} · ${invoice.business.name}`,
+    description: words.previewInvoice,
+    business: invoice.business.name,
+    logo: await getPublicLogo(token),
+  });
 }
 
 function formatDate(iso: string, lang: "es" | "en") {
