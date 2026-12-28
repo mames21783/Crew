@@ -57,10 +57,11 @@ export function VoiceCommand({ t, lang, serverVoice, title, help, onWords, onUnd
       words.current = "";
       setAnswer(null);
       setHeard("");
-      // iPhones only talk by themselves after they've talked once from a tap.
-      unlockAloud(serverVoice);
     }
     toggle();
+    // iPhones only talk by themselves after they've talked once from a tap. The tap that ends the
+    // recording does it: making a sound while the microphone opens can leave it deaf.
+    if (listening) unlockAloud(serverVoice);
   };
 
   if (!mode) return null;

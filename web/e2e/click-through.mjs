@@ -999,6 +999,53 @@ await step("save-goes-to-what-is-missing", async () => {
   await admin(`estimates?id=eq.${page.url().split("/").pop()}`, { method: "DELETE", rest: true });
 });
 
+// Michael, Dec 28: he said a missing price on his iPhone and it kept answering that it heard nothing.
+await step("missing-price-said-out-loud-is-heard", async () => {
+  await go(`/estimates/new?customer=${customerA}`);
+  await page.evaluate(() => { window.__voiceMs = 30; });
+  const guide = page.getByTestId("missing-guide");
+  const price = page.locator('input[id^="p-"]').first();
+  await page.locator('[id^="d-"]').first().fill("Trabajo 3 TEST");
+  await page.locator('button:text-is("Guardar")').last().click();
+  await guide.getByText("Falta el precio de «Trabajo 3 TEST»").waitFor();
+  // The microphone gives no sound the first `dead` times it's opened, as an iPhone's can after talking.
+  await page.evaluate(() => {
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    window.__opened = 0;
+    window.__dead = 1;
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      window.__opened += 1;
+      return window.__opened > window.__dead ? real(c) : new AudioContext().createMediaStreamDestination().stream;
+    };
+  });
+  await guide.getByRole("button", { name: "Hablar" }).click();
+  await page.waitForFunction(() => window.__opened === 2, null, { timeout: 5000 }).catch(() => { throw new Error("a deaf microphone wasn't opened again"); });
+  await page.waitForTimeout(1200);
+  // And the answer is so short that it's missed the first time.
+  await fetch("http://127.0.0.1:4010/miss/once", { method: "POST" });
+  await guide.getByRole("button", { name: "Listo, ya lo dije" }).click();
+  await said(page, "Trabajo 3 TEST: precio 450 dólares");
+  if ((await price.inputValue()) !== "450.00") throw new Error("the price isn't in the box");
+  // A microphone that never comes back is called that, not "I didn't hear anything".
+  await price.fill("");
+  await page.locator('button:text-is("Guardar")').last().click();
+  await guide.getByText("Falta el precio de «Trabajo 3 TEST»").waitFor();
+  await page.evaluate(() => { window.__opened = 0; window.__dead = 99; });
+  await fetch("http://127.0.0.1:4010/miss/all", { method: "POST" });
+  await guide.getByRole("button", { name: "Hablar" }).click();
+  await page.waitForFunction(() => window.__opened === 3, null, { timeout: 8000 });
+  await page.waitForTimeout(1000);
+  await guide.getByRole("button", { name: "Listo, ya lo dije" }).click();
+  await guide.getByText("El micrófono del teléfono no se prendió").waitFor();
+  await shot("missing-price-dead-mic", true);
+  // It did turn on, but there really was nothing to hear.
+  await page.evaluate(() => { window.__opened = 0; window.__dead = 0; });
+  await sayIt(guide);
+  await guide.getByText("No escuché nada").waitFor();
+  await fetch("http://127.0.0.1:4010/miss/none", { method: "POST" });
+  await forgetDrafts();
+});
+
 await step("other-forms-name-what-is-missing", async () => {
   const guide = page.getByTestId("missing-guide");
   const save = () => page.locator('button:text-is("Guardar")').last().click();

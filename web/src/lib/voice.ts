@@ -12,11 +12,11 @@ export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 
 export type TranscribeResult = { ok: true; text: string; seconds: number } | { ok: false; problem: "missing" | "invalid" | "busy" | "other" };
 
-export async function transcribe(audio: ArrayBuffer, contentType: string): Promise<TranscribeResult> {
+export async function transcribe(audio: ArrayBuffer, contentType: string, language: "multi" | "es" | "en" = "multi"): Promise<TranscribeResult> {
   if (!voiceConfigured) return { ok: false, problem: "missing" };
   const url = new URL(process.env.DEEPGRAM_BASE_URL || "https://api.deepgram.com/v1/listen");
   url.searchParams.set("model", "nova-3");
-  url.searchParams.set("language", "multi");
+  url.searchParams.set("language", language);
   url.searchParams.set("smart_format", "true");
   url.searchParams.set("punctuate", "true");
   // Tell Deepgram not to keep owners' recordings for model training (promised in the privacy note).
@@ -42,6 +42,28 @@ export async function transcribe(audio: ArrayBuffer, contentType: string): Promi
     console.error("Deepgram error", error);
     return { ok: false, problem: "busy" };
   }
+}
+
+/** Longer recordings with no words in them are really silent; they aren't worth asking twice. */
+const SHORT_SECONDS = 30;
+
+/**
+ * For something the owner said on purpose. Listening for both languages at once can miss a very
+ * short answer ("2,500") completely, so when no words come back it listens again in one language.
+ */
+export async function transcribeAnswer(audio: ArrayBuffer, contentType: string, lang: "es" | "en"): Promise<TranscribeResult> {
+  const first = await transcribe(audio, contentType);
+  if (!first.ok || first.text || first.seconds > SHORT_SECONDS) return first;
+  let { seconds } = first;
+  for (const language of [lang, lang === "es" ? "en" : "es"] as const) {
+    const again = await transcribe(audio, contentType, language);
+    if (!again.ok) break;
+    seconds += again.seconds;
+    if (again.text) return { ...again, seconds };
+  }
+  // No words are kept, only that there were none: tells a deaf microphone from a missed answer.
+  console.warn("no words in a recording", { seconds: first.seconds, bytes: audio.byteLength, contentType });
+  return { ok: true, text: "", seconds };
 }
 
 /** Proves the Deepgram key works without using any minutes (lists the account's projects). */
