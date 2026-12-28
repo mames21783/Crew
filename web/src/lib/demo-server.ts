@@ -1,5 +1,7 @@
 import "server-only";
+import { removeFolder } from "@/lib/account-deletion";
 import { LOGO_BUCKET } from "@/lib/branding";
+import { CHAT_MEDIA_BUCKET } from "@/lib/inbox";
 import { PLANS } from "@/config/plans";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getViewer } from "@/lib/data";
@@ -277,6 +279,8 @@ export async function deleteDemoUser(db: SupabaseClient, userId: string) {
     // A logo tried out in the demo goes too.
     const { data: logos } = await db.storage.from(LOGO_BUCKET).list(business_id);
     if (logos?.length) await db.storage.from(LOGO_BUCKET).remove(logos.map((f) => `${business_id}/${f.name}`));
+    // So do the recordings made when someone tapped Listen on its estimates.
+    await removeFolder(db, CHAT_MEDIA_BUCKET, business_id).catch(() => {});
     await db.from("businesses").delete().eq("id", business_id);
     demoBusinessCache.delete(business_id);
   }

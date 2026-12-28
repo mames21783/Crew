@@ -10,6 +10,7 @@ import { confirmReturn, refreshForInvoice } from "@/lib/payments";
 import { paymentsConfigured } from "@/lib/stripe";
 import { PrintButton } from "../../e/[token]/PrintButton";
 import { ListenButton } from "@/components/ListenButton";
+import { listenVoice } from "@/lib/listen";
 import { invoiceSpeech } from "@/lib/page-speech";
 import { getPublicInvoice, isToken } from "./data";
 import { demoPayInvoice, payInvoice } from "./actions";
@@ -64,6 +65,8 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const textOptIn = await optInState("invoice", token);
   const phoneHref = business.phone ? `tel:${business.phone.replace(/[^\d+]/g, "")}` : null;
 
+  const speech = invoiceSpeech(invoice, { card: demo || canPayOnline, bank: demo || (canPayOnline && invoice.can_pay_bank) });
+
   const payButton = (method: "card" | "bank", label: string, sub: string, icon: string, primary: boolean) => (
     <form action={payInvoice}>
       <input type="hidden" name="token" value={token} />
@@ -87,7 +90,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
       )}
 
       <ListenButton lang={lang} label={words.listenInvoice} stopLabel={words.stopListening}
-        sentences={invoiceSpeech(invoice, { card: demo || canPayOnline, bank: demo || (canPayOnline && invoice.can_pay_bank) })} />
+        sentences={speech} voice={listenVoice({ kind: "i", token }, lang, speech)} />
 
       {invoice.status === "open" && (
         <section className="card mb-3 space-y-2.5 print:hidden">

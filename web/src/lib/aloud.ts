@@ -5,7 +5,7 @@ import { canSpeak, speakOnDevice, unlockVoice } from "./device-voice";
 // Says things out loud with the natural voice made on the server (/api/speak), played
 // like any sound. The iPhone's own voice can stay silent (the side switch, or a page
 // that wasn't just tapped) without telling us, so it's only the backup here.
-// For signed-in owner screens; customer pages use the phone's own voice.
+// Customers' pages use it too, through /api/listen (ListenButton).
 
 type Lang = "es" | "en";
 
@@ -77,11 +77,11 @@ export function prepareAloud(text: string, lang: Lang, lupe = false): Promise<st
 }
 
 /**
- * Says one text: with the natural voice when `natural`, otherwise (or if that fails) with
+ * Says one text: with the natural voice when `natural` (or a recording already being made), otherwise (or if that fails) with
  * the phone's own. `onEnd` runs exactly once; `heard` is false when no sound came out.
  * Returns a function that cuts it off.
  */
-export function speakAloud(text: string, lang: Lang, natural: boolean, onEnd: (heard: boolean) => void, lupe = false): () => void {
+export function speakAloud(text: string, lang: Lang, natural: boolean | Promise<string | null>, onEnd: (heard: boolean) => void, lupe = false): () => void {
   let finished = false;
   let backup: (() => void) | null = null;
   let guard: ReturnType<typeof setTimeout> | undefined;
@@ -105,7 +105,7 @@ export function speakAloud(text: string, lang: Lang, natural: boolean, onEnd: (h
     fallBack();
   } else {
     busy = true;
-    void prepareAloud(text, lang, lupe).then((url) => {
+    void (natural === true ? prepareAloud(text, lang, lupe) : natural).then((url) => {
       if (finished) return;
       if (!url) return fallBack();
       const p = (player ??= new Audio());

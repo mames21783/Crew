@@ -9,7 +9,8 @@ import { isDemoToken } from "@/lib/demo-server";
 import { ResponseForm } from "./ResponseForm";
 import { PrintButton } from "./PrintButton";
 import { ListenButton } from "@/components/ListenButton";
-import { estimateSpeech } from "@/lib/page-speech";
+import { listenVoice } from "@/lib/listen";
+import { estimateSpeech, sentencesOf } from "@/lib/page-speech";
 import { formatDay } from "@/lib/dates";
 import { getPublicLogo } from "@/lib/branding";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
@@ -60,6 +61,8 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
   const words = customerText[lang];
   const { t } = await getT();
   const { business, customer } = estimate;
+  const speech = estimateSpeech(estimate);
+  const consent = esignConsent(lang, `${business.name}${business.phone ? ` (${formatPhone(business.phone)})` : ""}`);
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   const formLocked = estimate.preview && !(await isDemoToken("estimates", token));
   const signature = estimate.status === "accepted" ? await estimateSignature(token) : null;
@@ -73,7 +76,7 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
         <CustomerViewBar title={t.customerView} back={t.back} fallback="/estimates" />
       )}
 
-      <ListenButton sentences={estimateSpeech(estimate)} lang={lang} label={words.listenEstimate} stopLabel={words.stopListening} />
+      <ListenButton sentences={speech} voice={listenVoice({ kind: "e", token }, lang, speech)} lang={lang} label={words.listenEstimate} stopLabel={words.stopListening} />
 
       <article className="relative overflow-hidden rounded-[14px] border border-line bg-white p-[18px] font-serif shadow-[0_4px_16px_rgba(0,0,0,.06)]">
         {estimate.status === "accepted" && (
@@ -182,7 +185,7 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
           </>
         ) : (
           <ResponseForm token={token} disabled={formLocked} customer={customer.name} lang={lang}
-            consent={esignConsent(lang, `${business.name}${business.phone ? ` (${formatPhone(business.phone)})` : ""}`)} words={{
+            consent={consent} consentVoice={listenVoice({ kind: "e", token }, lang, sentencesOf(consent))} words={{
             acceptTitle: words.acceptTitle, yourName: words.yourName, accept: words.signAndAccept,
             consentNeeded: words.consentNeeded, consentCheck: words.consentCheck, drawSignature: words.drawSignature,
             drawHint: words.drawHint, clear: words.clear, iAm: words.iAm, listenTerms: words.listenTerms, stopListening: words.stopListening,
