@@ -25,7 +25,7 @@ export type PrivacyNote = {
 };
 
 /** Date of the last change, shown on the page (YYYY-MM-DD). */
-export const privacyUpdated = "2026-12-23";
+export const privacyUpdated = "2026-12-28";
 
 export const privacy: Record<Lang, PrivacyNote> = {
   es: {
@@ -96,7 +96,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Deepgram",
         does: "Convierte la voz en texto y lee en voz alta los mensajes traducidos y lo que Cuadrix le contesta",
-        gets: "Su grabación de voz para esa sola solicitud; si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas, y el texto de la traducción para decirla en voz alta; las notas de voz que le mandan sus clientes; el mensaje que nos deja por teléfono; y el texto que usted pide escuchar o que se manda como nota de voz. No se guarda para entrenamiento.",
+        gets: "Su grabación de voz para esa sola solicitud; si usa el traductor en la visita, la voz de usted y de su cliente, en partes cortas, y el texto de la traducción para decirla en voz alta; las notas de voz que le mandan sus clientes; el mensaje que nos deja por teléfono; el texto de un estimado, factura o acuerdo cuando su cliente toca Escuchar; y el texto que usted pide escuchar o que se manda como nota de voz. No se guarda para entrenamiento.",
       },
       {
         name: "Geoapify",
@@ -223,7 +223,7 @@ export const privacy: Record<Lang, PrivacyNote> = {
       {
         name: "Deepgram",
         does: "Turns voice into text and reads translated messages and Cuadrix's spoken answers out loud",
-        gets: "Your voice recording for that one request; if you use the translator at a visit, your voice and your customer's, in short pieces, and the text of the translation to say it out loud; the voice notes your customers send you; the message you leave us by phone; and the text you ask to hear or send as a voice note. It is not kept for training.",
+        gets: "Your voice recording for that one request; if you use the translator at a visit, your voice and your customer's, in short pieces, and the text of the translation to say it out loud; the voice notes your customers send you; the message you leave us by phone; the text of an estimate, invoice or agreement when your customer taps Listen; and the text you ask to hear or send as a voice note. It is not kept for training.",
       },
       {
         name: "Geoapify",

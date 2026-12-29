@@ -1,10 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const BUCKETS = ["logos", "estimate-photos", "receipts", "problem-reports"];
+const BUCKETS = ["logos", "estimate-photos", "receipts", "problem-reports", "chat-media"];
 
 /** Every file under "<prefix>/" in a bucket, folders included. */
-async function removeFolder(db: SupabaseClient, bucket: string, prefix: string, depth = 0): Promise<void> {
+export async function removeFolder(db: SupabaseClient, bucket: string, prefix: string, depth = 0): Promise<void> {
   if (depth > 4) return;
   const { data } = await db.storage.from(bucket).list(prefix, { limit: 1000 });
   if (!data?.length) return;
@@ -17,7 +17,7 @@ async function removeFolder(db: SupabaseClient, bucket: string, prefix: string, 
 /**
  * Deletes what a "Delete my account" request covers (HQ button). An owner's
  * request deletes the whole business: customers, estimates, invoices, documents,
- * jobs, photos, receipts and the logo. Anyone else loses only their own sign-in.
+ * jobs, photos, receipts, voice recordings and the logo. Anyone else loses only their own sign-in.
  */
 export async function deleteAccountNow(db: SupabaseClient, requestId: string): Promise<{ ok: boolean; problem?: string }> {
   const { data: req } = await db.from("account_deletion_requests").select("id, user_id, business_id, role, done_at").eq("id", requestId).maybeSingle();

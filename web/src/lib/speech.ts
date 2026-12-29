@@ -20,6 +20,9 @@ const VOICES = {
 /** Lupe, the helper, is male (Michael, Dec 24 2026), like his voice on the phone (LUPE_SAY_VOICE in call-rules.ts). */
 const LUPE_VOICES = { es: "aura-2-javier-es", en: "aura-2-arcas-en" };
 
+/** Which voice reads this language: part of a kept recording's name, so a new voice is never mixed with old recordings. */
+export const voiceName = (lang: "en" | "es") => VOICES[lang];
+
 /** mp3 plays in every browser; ogg (Opus) is what WhatsApp shows as a voice note. */
 export type SpeechFormat = "mp3" | "ogg";
 

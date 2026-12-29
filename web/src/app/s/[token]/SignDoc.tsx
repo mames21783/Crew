@@ -5,6 +5,7 @@ import { initialsOf } from "@/lib/esign/common";
 import { SignaturePad } from "@/components/SignaturePad";
 import { NameTap } from "@/components/NameTap";
 import { ListenButton } from "@/components/ListenButton";
+import type { ListenVoice } from "@/lib/listen";
 import { sentencesOf } from "@/lib/page-speech";
 import { declineDocument, signDocument, type DocSignState } from "./actions";
 
@@ -12,9 +13,9 @@ type Words = Record<"tapToInitial" | "initialed" | "needInitials" | "yourName" |
   | "consentCheck" | "consentNeeded" | "nameNeeded" | "tryAgain" | "signDoc" | "signing" | "declineDoc" | "docThanks" | "docDeclined"
   | "approveChange" | "priceChange" | "newTotal" | "iAm" | "listenTerms" | "listenPart" | "stopListening", string>;
 
-export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, consent, inPerson, words, customer, lang }: {
+export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, consent, consentVoice, partVoices, inPerson, words, customer, lang }: {
   token: string; kind: "change_order" | "agreement"; parts: string[]; wants: number[];
-  priceChange: string | null; newTotal: string | null; consent: string; inPerson: boolean; words: Words;
+  priceChange: string | null; newTotal: string | null; consent: string; consentVoice?: ListenVoice; partVoices: (ListenVoice | undefined)[]; inPerson: boolean; words: Words;
   customer: string; lang: "es" | "en";
 }) {
   const [state, action, pending] = useActionState<DocSignState, FormData>(signDocument, {});
@@ -83,7 +84,7 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
             <p className="whitespace-pre-wrap">{p}</p>
             {kind === "agreement" && (
               <div className="mt-1.5">
-                <ListenButton small sentences={sentencesOf(p)} lang={lang} label={words.listenPart} stopLabel={words.stopListening} />
+                <ListenButton small sentences={sentencesOf(p)} voice={partVoices[i]} lang={lang} label={words.listenPart} stopLabel={words.stopListening} />
               </div>
             )}
             {kind === "agreement" && wants.includes(i + 1) && initialBox(i + 1, words.tapToInitial)}
@@ -121,7 +122,7 @@ export function SignDoc({ token, kind, parts, wants, priceChange, newTotal, cons
         {name.trim() && <p className="rounded-xl bg-white px-3 py-1 font-serif text-2xl italic" aria-hidden="true">{name}</p>}
         <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} storageKey={`${key}:drawn`} />
         <p className="text-xs leading-relaxed text-muted">{consent}</p>
-        <ListenButton small sentences={sentencesOf(consent)} lang={lang} label={words.listenTerms} stopLabel={words.stopListening} />
+        <ListenButton small sentences={sentencesOf(consent)} voice={consentVoice} lang={lang} label={words.listenTerms} stopLabel={words.stopListening} />
         <label className="flex items-start gap-3 text-[15px] font-medium">
           <input type="checkbox" name="consent" required className="mt-1 h-5 w-5 accent-[var(--color-brand)]"
             checked={draft.consent} onChange={(e) => set({ consent: e.target.checked })} />

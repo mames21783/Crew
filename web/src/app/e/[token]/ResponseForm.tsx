@@ -5,6 +5,7 @@ import { respondToEstimate, type RespondState } from "./actions";
 import { SignaturePad } from "@/components/SignaturePad";
 import { NameTap } from "@/components/NameTap";
 import { ListenButton } from "@/components/ListenButton";
+import type { ListenVoice } from "@/lib/listen";
 import { sentencesOf } from "@/lib/page-speech";
 
 type Words = Record<
@@ -13,8 +14,8 @@ type Words = Record<
   string
 >;
 
-export function ResponseForm({ token, words, disabled, consent, customer, lang }: {
-  token: string; words: Words; disabled: boolean; consent: string; customer: string; lang: "es" | "en";
+export function ResponseForm({ token, words, disabled, consent, consentVoice, customer, lang }: {
+  token: string; words: Words; disabled: boolean; consent: string; consentVoice?: ListenVoice; customer: string; lang: "es" | "en";
 }) {
   const [name, setName] = useState("");
   const [state, action, pending] = useActionState<RespondState, FormData>(respondToEstimate, {});
@@ -38,7 +39,7 @@ export function ResponseForm({ token, words, disabled, consent, customer, lang }
       </div>
       <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} storageKey={`cuadrix:estimate:${token}:drawn`} />
       <p className="text-xs leading-relaxed text-muted">{consent}</p>
-      <ListenButton small sentences={sentencesOf(consent)} lang={lang} label={words.listenTerms} stopLabel={words.stopListening} />
+      <ListenButton small sentences={sentencesOf(consent)} voice={consentVoice} lang={lang} label={words.listenTerms} stopLabel={words.stopListening} />
       <label className="flex items-start gap-3 text-[15px] font-medium">
         <input type="checkbox" name="consent" required disabled={disabled} className="mt-1 h-5 w-5 accent-[var(--color-brand)]" />
         <span>{words.consentCheck}</span>

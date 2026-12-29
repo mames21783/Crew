@@ -1166,19 +1166,47 @@ await step("customer-listens-to-estimate", async () => {
   await p.addInitScript(() => { window.__voiceMs = 30; });
   await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
   await p.getByTestId("listen").click();
-  await said(p, "This is an estimate from");
-  await said(p, "The total is");
-  await said(p, "Accept and sign");
+  // In the natural voice, which an iPhone plays in silent mode too (its own voice it doesn't).
+  await said(p, /ID3 mock speech aura-2-.*-en: .*This is an estimate from/);
+  await said(p, /ID3 .*The total is/);
+  await said(p, /ID3 .*Accept and sign/);
+  if (await p.getByTestId("listen-no-sound").count()) throw new Error("says there's no sound");
   // Stop cuts it, and it doesn't go on with the next sentence.
   await p.evaluate(() => { window.__voiceMs = 5000; });
   await p.waitForFunction(() => document.querySelector('[data-testid="listen"]').getAttribute("aria-pressed") === "false");
+  const before = await p.evaluate(() => window.__said.length);
   await p.getByTestId("listen").click();
+  await p.waitForFunction((n) => window.__said.length > n, before);
   const count = await p.evaluate(() => window.__said.length);
   await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-listening.png`), fullPage: true });
   await p.getByTestId("listen").click();
   await p.waitForTimeout(400);
   if ((await p.evaluate(() => window.__said.length)) !== count) throw new Error("kept talking after Stop");
   if ((await p.getByTestId("listen").getAttribute("aria-pressed")) !== "false") throw new Error("still shows Stop");
+
+  // Opened again: the recordings are reused, never paid for twice.
+  const paid = async () => (await admin("usage_events?select=id&kind=eq.tts", { rest: true })).length;
+  const once = await paid();
+  await p.reload({ waitUntil: "networkidle" });
+  await p.evaluate(() => { window.__voiceMs = 30; });
+  const [asked] = await Promise.all([
+    p.waitForRequest((r) => r.url().endsWith("/api/listen")),
+    p.getByTestId("listen").click(),
+  ]);
+  await said(p, /ID3 .*Accept and sign/);
+  if ((await paid()) !== once) throw new Error("paid twice for the same recording");
+  // Nobody can make it say something our page didn't write.
+  const other = await p.request.post(`${BASE}/api/listen`, { data: { ...asked.postDataJSON(), text: "Something else" } });
+  if (other.status() !== 403) throw new Error(`read out text that isn't ours: ${other.status()}`);
+
+  // If the natural voice can't be made, the phone's own reads it and the screen says what to do.
+  await p.route("**/api/listen", (r) => r.fulfill({ status: 503 }));
+  await p.reload({ waitUntil: "networkidle" });
+  await p.evaluate(() => { window.__voiceMs = 30; });
+  await p.getByTestId("listen").click();
+  await said(p, /^(?!ID3).*Accept and sign/);
+  await see("Turn off silent mode", p);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-no-sound.png`), fullPage: true });
   await customer.close();
 });
 
