@@ -207,7 +207,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           {role === "support" ? (
             <p className="text-sm text-muted">🔒 Admin mode can&apos;t send estimates. The owner sends it from their phone.</p>
           ) : (
-            <ShareButtons id={estimate.id} url={url} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
+            <ShareButtons id={estimate.id} url={url} message={body} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
               cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
           )}
           <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-2">✏️ {t.editEstimate}</Link>

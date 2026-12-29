@@ -13,6 +13,7 @@ import { listenVoice } from "@/lib/listen";
 import { estimateSpeech, sentencesOf } from "@/lib/page-speech";
 import { formatDay } from "@/lib/dates";
 import { getPublicLogo } from "@/lib/branding";
+import { linkPreview } from "@/lib/link-preview";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
 import { TextOptIn } from "@/components/TextOptIn";
 import { optInState } from "@/lib/text-optin";
@@ -23,10 +24,14 @@ import { publicEstimatePhotos } from "@/lib/estimate-photos";
 export async function generateMetadata({ params }: PageProps<"/e/[token]">): Promise<Metadata> {
   const { token } = await params;
   const estimate = await getPublicEstimate(token);
-  return {
-    title: estimate ? `${customerText[estimate.customer.language].estimate} #${estimate.number} · ${estimate.business.name}` : "Estimate",
-    robots: { index: false, follow: false },
-  };
+  if (!estimate) return { title: "Estimate", robots: { index: false, follow: false } };
+  const words = customerText[estimate.customer.language];
+  return linkPreview({
+    title: `${words.estimate} #${estimate.number} · ${estimate.business.name}`,
+    description: words.previewEstimate,
+    business: estimate.business.name,
+    logo: await getPublicLogo(token),
+  });
 }
 
 /** The customer's e-signature on an accepted estimate (0018), read with the server key. */

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase/admin";
+import { isLinkToken } from "@/lib/link-token";
 
 /** Private bucket: pictures of customers' homes are only reachable by short-lived signed links. */
 export const PHOTO_BUCKET = "estimate-photos";
@@ -51,7 +52,7 @@ export async function listEstimatePhotos(db: SupabaseClient, estimateIds: string
 /** The photos the owner chose to show on the customer's estimate link. Never breaks the page. */
 export async function publicEstimatePhotos(token: string): Promise<EstimatePhoto[]> {
   const db = adminClient();
-  if (!db || !/^[0-9a-f]{32,128}$/.test(token)) return [];
+  if (!db || !isLinkToken(token)) return [];
   try {
     const { data: est } = await db.from("estimates").select("id").eq("public_token", token).maybeSingle();
     if (!est) return [];

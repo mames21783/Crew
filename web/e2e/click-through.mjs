@@ -1118,7 +1118,7 @@ await step("estimate-three-ways-to-send", async () => {
   const mail = decodeURIComponent(await share.getByRole("link", { name: "Mandar por correo" }).getAttribute("href"));
   if (!/^sms:\+?\d{10,}\?&body=.*\/e\//s.test(sms)) throw new Error(`text link wrong: ${sms}`);
   if (!/^mailto:.*subject=.*body=.*\/e\//s.test(mail)) throw new Error(`email link wrong: ${mail}`);
-  if (await share.getByText("Copiar enlace").isVisible()) throw new Error("the rest should be folded away");
+  if (await share.getByText("Copiar mensaje con enlace").isVisible()) throw new Error("the rest should be folded away");
   await share.scrollIntoViewIfNeeded();
   await shot("estimate-three-ways-to-send");
 });
@@ -1126,11 +1126,27 @@ await step("estimate-three-ways-to-send", async () => {
 await step("estimate-send-copy-link", async () => {
   await go(`/estimates/${estimateId}`);
   await unfold("share-more");
-  await tap(/Copiar enlace/);
+  await tap(/Copiar mensaje con enlace/);
   await page.waitForTimeout(800);
-  const url = await page.evaluate(() => navigator.clipboard.readText());
-  estimateToken = url.split("/e/")[1];
-  if (!estimateToken) throw new Error("no customer link copied");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  // The greeting comes with the link, and the link is short.
+  estimateToken = copied.match(/^(?:Hi|Hola) .+: https?:\/\/\S+\/e\/([0-9a-z]{16})$/)?.[1];
+  if (!estimateToken) throw new Error(`copied message looks wrong: ${copied}`);
+  await see("Copiado");
+  await shot("estimate-copied-message");
+  // What WhatsApp and texts show for the link: the business, not Cuadrix's own tagline.
+  const html = await (await page.request.get(`${BASE}/e/${estimateToken}`)).text();
+  const og = (p) => html.match(new RegExp(`<meta property="og:${p}" content="([^"]*)"`))?.[1] ?? "";
+  if (!/#\d+ · ./.test(og("title")) || !og("site_name") || !og("description") || !/^https?:/.test(og("image"))) throw new Error(`link preview wrong: ${og("title")} | ${og("site_name")} | ${og("description")} | ${og("image")}`);
+});
+
+await step("long-links-already-sent-still-open", async () => {
+  const [{ public_token: short }] = await admin(`estimates?id=eq.${estimateId}&select=public_token`, { rest: true });
+  const long = "ab12".repeat(16);
+  await admin(`estimates?id=eq.${estimateId}`, { method: "PATCH", rest: true, body: { public_token: long } });
+  await go(`/e/${long}`);
+  await see("Estimate");
+  await admin(`estimates?id=eq.${estimateId}`, { method: "PATCH", rest: true, body: { public_token: short } });
 });
 
 await step("estimate-photo-add", async () => {

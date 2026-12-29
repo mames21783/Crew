@@ -6,6 +6,7 @@ import { initialsOf, validSignaturePng } from "@/lib/esign/common";
 import { requestMeta } from "@/lib/esign/server";
 import { after } from "next/server";
 import { notifyBusiness } from "@/lib/push";
+import { isLinkToken } from "@/lib/link-token";
 
 export type RespondState = { error?: "nameNeeded" | "tryAgain" | "consentNeeded"; done?: "accepted" | "declined" };
 
@@ -15,7 +16,7 @@ export async function respondToEstimate(_prev: RespondState, formData: FormData)
   const accept = formData.get("choice") === "accept";
   const png = String(formData.get("signature") ?? "");
   if (!name || name.length > 120) return { error: "nameNeeded" };
-  if (!/^[0-9a-f]{32,128}$/.test(token)) return { error: "tryAgain" };
+  if (!isLinkToken(token)) return { error: "tryAgain" };
   // Accepting is signing: the customer agrees to sign electronically.
   if (accept && formData.get("consent") !== "on") return { error: "consentNeeded" };
   if (!validSignaturePng(png)) return { error: "tryAgain" };
