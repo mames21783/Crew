@@ -716,6 +716,10 @@ await step("customer-translator-owner-speaks-english", async () => {
   await said(page, /-en: White, please\./, 30000);
   await box.getByRole("button", { name: /Pause/ }).click();
   await page.unroute("**/api/converse?*");
+  // A phone with the volume down looks like it's working: the hint stays after it stops talking.
+  await page.waitForFunction(() => !document.querySelector('[data-testid="say-again"]').disabled, null, { timeout: 15000 });
+  await see("turn the volume up while it talks");
+  await shot("translator-volume-hint");
   // The natural voice is down: the phone's own voice reads it. A reload forgets the voices already made.
   await page.route("**/api/speak", (r) => r.fulfill({ status: 503 }));
   await page.reload({ waitUntil: "networkidle" });
