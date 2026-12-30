@@ -182,7 +182,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "On that same screen, {customAddTitle} saves the owner's own items.",
       "On an estimate, sales tax is suggested from the ZIP code in the customer's address. The owner can change it or tap {taxNone} in {extrasTitle}.",
       "Whether a job is taxed depends on the state and the work. Cuadrix doesn't give tax advice: tell them to check with their accountant.",
-      "{priceCheckTitle} on an estimate compares its prices with typical ones. Only the owner sees it.",
+      "{priceCheckTitle} on an estimate compares its prices with typical ones. Only the owner sees it. Each low price has a button that changes that line to the suggested price and updates the total, with an undo. For any other price, tap {priceCheckFix}.",
       "{shopButton}, on an estimate with materials, makes the list for the store.",
     ],
   },

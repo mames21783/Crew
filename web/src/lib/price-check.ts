@@ -12,11 +12,11 @@
 import { PACKS } from "./packs/index.ts";
 import { AREAS, STATE_FACTOR, ZIP3_AREA } from "./area-prices.ts";
 
-/** `label`: the line's name in the app's language, for the warning. */
-export type CheckLine = { description: string; label?: string; kind: string; quantity: number; unit_price_cents: number };
+/** `label`: the line's name in the app's language, for the warning. `position`: which line it is, so its price can be changed from the warning. */
+export type CheckLine = { position?: number; description: string; label?: string; kind: string; quantity: number; unit_price_cents: number };
 export type PriceFlag =
-  | { kind: "below_typical"; line: string; yours: number; typical: number; pct: number; local: boolean }
-  | { kind: "below_usual"; line: string; yours: number; usual: number; pct: number }
+  | { kind: "below_typical"; position?: number; line: string; yours: number; typical: number; pct: number; local: boolean }
+  | { kind: "below_usual"; position?: number; line: string; yours: number; usual: number; pct: number }
   | { kind: "zero"; line: string }
   | { kind: "wins_too_often"; won: number; decided: number };
 
@@ -108,11 +108,11 @@ export function checkPrices(lines: CheckLine[], usual: Map<string, number>, reco
     const t = typicalCents(name, area);
     if (t && l.unit_price_cents < t * TYPICAL_FLOOR) {
       const local = !!area && typicalItem(name)!.labor;
-      flags.push({ kind: "below_typical", line, yours: l.unit_price_cents, typical: t, pct: pctUnder(l.unit_price_cents, t), local });
+      flags.push({ kind: "below_typical", position: l.position, line, yours: l.unit_price_cents, typical: t, pct: pctUnder(l.unit_price_cents, t), local });
       continue;
     }
     const u = usual.get(normName(name));
-    if (u && l.unit_price_cents < u * USUAL_FLOOR) flags.push({ kind: "below_usual", line, yours: l.unit_price_cents, usual: u, pct: pctUnder(l.unit_price_cents, u) });
+    if (u && l.unit_price_cents < u * USUAL_FLOOR) flags.push({ kind: "below_usual", position: l.position, line, yours: l.unit_price_cents, usual: u, pct: pctUnder(l.unit_price_cents, u) });
   }
   if (record.decided >= MIN_DECIDED && record.won / record.decided >= WIN_RATE) flags.push({ kind: "wins_too_often", ...record });
   return flags;
