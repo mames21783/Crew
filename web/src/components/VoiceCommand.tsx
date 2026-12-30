@@ -83,7 +83,7 @@ export function VoiceCommand({ t, lang, serverVoice, title, help, onWords, onUnd
           ))}
         </div>
       )}
-      <button type="button" onClick={tap} disabled={busy} aria-pressed={listening}
+      <button type="button" data-guide={testId === "voice-customer" ? "talk" : undefined} onClick={tap} disabled={busy} aria-pressed={listening}
         className={`flex w-full items-center justify-center gap-3 rounded-2xl border-2 px-4 py-4 text-xl font-bold disabled:opacity-60 ${listening ? "border-red-300 bg-red-50 text-red-700" : "border-brand bg-white text-brand-dark active:bg-brand-light"}`}>
         <span className="text-3xl leading-none" aria-hidden="true">{busy ? "⏳" : listening ? "■" : "🎙️"}</span>
         {busy ? t.voiceThinking : listening ? t.voiceDone : t.aiTalk}

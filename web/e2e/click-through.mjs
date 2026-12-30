@@ -297,9 +297,7 @@ await step("first-steps-on-a-new-home", async () => {
 });
 
 await step("lesson-one-step-at-a-time", async () => {
-  await go("/home");
-  await page.getByTestId("first-customer").click();
-  await page.waitForURL(/\/learn\/customer/);
+  await go("/learn/customer");
   await see("Abajo, toca “Clientes”");
   const spoken = [];
   const heard = (r) => { if (r.url().endsWith("/api/speak")) spoken.push(JSON.parse(r.postData()).text); };
@@ -322,6 +320,92 @@ await step("help-opens-the-lessons", async () => {
   await page.locator("dialog[open]").getByTestId("help-learn").click();
   await page.waitForURL(/\/learn$/);
   await see("Haz un estimado hablando");
+});
+
+// The hands-on first steps: every screen is the real one, and each save goes straight to the next pointer.
+for (const [lang, w] of Object.entries({
+  es: { talk: /Hablar/, build: /Armar estimado/, save: /^Guardar$/, copy: /Copiar mensaje/, say: "Toca “Hablar” y di tu nombre y tu teléfono." },
+  en: { talk: /Talk/, build: /Build estimate/, save: /^Save$/, copy: /Copy message/, say: "Tap “Talk” and say your own name and phone number." },
+})) await step(`first-steps-hands-on-${lang}`, async () => {
+  const phase = (p, ms = 20000) => page.locator(`[data-testid="guide"][data-phase="${p}"]`).waitFor({ timeout: ms })
+    .catch(async () => { throw new Error(`pointer should be at ${p}, is at ${await page.getByTestId("guide").getAttribute("data-phase").catch(() => "nothing")}`); });
+  /** The circle is around this button, and the whole button can be seen. */
+  const circled = async (name) => {
+    await page.waitForFunction((n) => {
+      const r = document.querySelector('[data-testid="guide-ring"]')?.getBoundingClientRect();
+      const b = document.querySelector(`[data-guide="${n}"]`)?.getBoundingClientRect();
+      return r?.height && b && Math.abs(r.top + 5 - b.top) < 3 && Math.abs(r.left + 5 - b.left) < 3;
+    }, name, { timeout: 8000 }).catch(() => { throw new Error(`${name} isn't circled`); });
+    await page.waitForTimeout(600); // the page glides there
+  };
+  const spoken = [];
+  const heard = (r) => { if (r.url().endsWith("/api/speak")) spoken.push(JSON.parse(r.postData()).text); };
+  page.on("request", heard);
+  const talk = async () => {
+    await circled("talk");
+    await page.locator('[data-guide="talk"]').click();
+    await phase("listening");
+    await page.waitForTimeout(1200);
+    await page.locator('[data-guide="talk"]').click();
+  };
+  await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
+  await go("/home");
+  await page.getByTestId("first-customer").click();
+  await page.waitForURL(/\/customers\/new\?guia=1$/);
+  await phase("customerTalk");
+  await circled("talk");
+  await shot(`hands-on-1-${lang}`, true);
+  await talk();
+  await phase("customerSave");
+  if (!(await page.inputValue("#name"))) throw new Error("the name wasn't written down");
+  // Half an address: the full ones it could be are offered first.
+  await page.getByRole("option", { name: "12 Main Street, White Plains, NY 10601" }).click();
+  await page.getByTestId("guide-show").click();
+  await circled("save");
+  await shot(`hands-on-2-${lang}`, true);
+  await page.locator('[data-guide="save"]').click();
+  // Never back on Home until the end.
+  await page.waitForURL(/\/estimates\/new\?customer=[0-9a-f-]{36}&guia=1$/);
+  const who = new URL(page.url()).searchParams.get("customer");
+  await phase("jobTalk");
+  await circled("talk");
+  await shot(`hands-on-3-${lang}`, true);
+  await talk();
+  await phase("build");
+  await circled("build");
+  await shot(`hands-on-4-${lang}`, true);
+  await page.locator('[data-guide="build"]').click();
+  await page.locator('[data-testid="guide"]:is([data-phase="price"], [data-phase="estimateSave"], [data-phase="question"])').waitFor({ timeout: 20000 });
+  if (await page.locator('[data-phase="question"]').count()) await page.getByTestId("ai-question").getByRole("button").last().click();
+  for (let i = 0; i < 12 && (await page.locator('[data-phase="price"]').count()); i++) {
+    const boxes = page.locator('input[id^="p-"]');
+    for (let n = 0; n < (await boxes.count()); n++) if (!(await boxes.nth(n).inputValue())) { await boxes.nth(n).fill("25"); await boxes.nth(n).blur(); break; }
+    await page.waitForTimeout(200);
+  }
+  await phase("estimateSave");
+  await page.getByTestId("guide-show").click();
+  await circled("save");
+  await shot(`hands-on-5-${lang}`, true);
+  await page.locator('[data-guide="save"]').click();
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}\?guia=1$/);
+  const made = new URL(page.url()).pathname.split("/").pop();
+  await phase("send");
+  await circled("send");
+  await shot(`hands-on-6-${lang}`, true);
+  await unfold("share-more");
+  await tap(w.copy);
+  await page.getByTestId("first-steps-done").waitFor();
+  if (await page.getByTestId("guide").count()) throw new Error("the pointers should be gone once it's sent");
+  await shot(`hands-on-done-${lang}`, true);
+  page.off("request", heard);
+  if (spoken[0] !== w.say) throw new Error(`said first: ${spoken[0]}`);
+  // Nothing is said over an open microphone, and the save pointer leaves the talking to the form.
+  if (spoken.some((s) => /escucho|listening|Revisa que|Check that/.test(s))) throw new Error(`said too much: ${spoken.join(" | ")}`);
+  // A fresh start for the steps after this one.
+  await admin(`estimates?id=eq.${made}`, { method: "DELETE", rest: true });
+  await admin(`customers?id=eq.${who}`, { method: "DELETE", rest: true });
+  await page.evaluate(() => localStorage.clear());
+  await ctx.addCookies([{ name: "lang", value: "es", url: BASE }]);
 });
 
 await step("logo-upload", async () => {
@@ -358,12 +442,12 @@ const openFirstEstimate = async () => {
   if (await page.getByTestId("unfinished-estimates").count()) throw new Error("the saved estimate still shows as unfinished");
   await shot("first-steps-send-next", true);
   await page.getByTestId("first-send").click();
-  await page.waitForURL(/\/learn\/send$/);
-  while (await page.getByTestId("lesson-next").count()) await page.getByTestId("lesson-next").click();
-  await page.getByTestId("lesson-do").click();
-  await page.waitForURL(/\/estimates$/);
-  await page.locator('main a[href^="/estimates/"]:visible:not([href="/estimates/new"])').first().click();
-  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}\?guia=1$/);
+  await page.locator('[data-testid="guide"][data-phase="send"]').waitFor();
+  // Skip puts the pointers away.
+  await page.getByTestId("guide-skip").click();
+  await page.getByTestId("guide").waitFor({ state: "detached" });
+  await go(new URL(page.url()).pathname);
 };
 
 await step("add-customer-1", async () => {

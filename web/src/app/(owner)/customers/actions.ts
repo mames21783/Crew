@@ -8,6 +8,7 @@ import { CUSTOMER_SOURCES } from "@/config/sources";
 import { createClient } from "@/lib/supabase/server";
 import { notesWithoutAddress } from "@/lib/address";
 import { formValues, type FormState } from "@/lib/forms";
+import { guided } from "@/lib/guide";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -56,6 +57,8 @@ export async function createCustomer(_prev: FormState, formData: FormData): Prom
   }
   revalidatePath("/customers");
   revalidatePath("/home");
+  // Practicing with the pointers: straight on to the estimate, for the person just added.
+  if (role !== "support" && formData.get("$guia") === "1") redirect(guided(`/estimates/new?customer=${data.id}`));
   // Still on the first steps (no estimate yet): back to that list, where the next step is, not the customer's full page.
   redirect(role !== "support" && (await hasEstimates(0)) ? "/home" : `/customers/${data.id}`);
 }

@@ -56,6 +56,7 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Learning to use Cuadrix",
     facts: [
+      "A new owner sees First steps on Home. Each one opens the real screen with one pointer at a time, also said out loud: add yourself as a customer, make an estimate by talking, and send it to yourself. {aiSkip} closes the pointers.",
       "{learnTitle}, in the {helpButton} button, has short lessons with pictures and voice: adding a customer, making an estimate by talking, sending it, getting paid, messages, and putting Cuadrix on the phone.",
       "A new owner sees {firstTitle} on {tabHome}. It says to add themselves as a customer and practice, so nothing goes to a real customer. Each step checks itself off, and the list goes away after they send an estimate. A practice customer or estimate can be deleted afterwards.",
       "To put Cuadrix on the phone like an app, open the lesson {installTitle}: it shows what to tap on that phone. On an iPhone, it asks for a sign-in code again the first time it's opened from its new icon. The information is the same.",

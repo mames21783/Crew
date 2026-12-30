@@ -214,12 +214,12 @@ export function AiDraft({
       {transcribing && <p className="text-sm font-semibold text-brand-dark" aria-live="polite">{t.aiTranscribing}</p>}
       <div className="grid grid-cols-[auto_1fr] gap-2.5">
         {mode && (
-          <button type="button" onClick={toggleMic} aria-pressed={listening && !answering} disabled={transcribing || answering || pending}
+          <button type="button" data-guide="talk" onClick={toggleMic} aria-pressed={listening && !answering} disabled={transcribing || answering || pending}
             className={`rounded-xl border px-4 py-3 font-bold ${listening && !answering ? "border-red-300 bg-red-50 text-red-700" : "border-brand/40 bg-white text-brand-dark"}`}>
             {listening && !answering ? `■ ${t.aiStop}` : `🎙️ ${t.aiTalk}`}
           </button>
         )}
-        <button type="button" className="btn-primary" onClick={() => {
+        <button type="button" data-guide="build" className="btn-primary" onClick={() => {
           unlockVoice();
           build();
         }} disabled={pending || transcribing || answering || text.trim().length === 0}>
@@ -239,7 +239,7 @@ export function AiDraft({
           {answering && interim && <p className="mt-1 text-sm">“{interim}”</p>}
           <div className="mt-2 flex gap-2">
             {mode && (
-              <button type="button" onClick={tapAnswer} disabled={transcribing || (listening && !answering)} aria-pressed={answering}
+              <button type="button" data-guide="answer" onClick={tapAnswer} disabled={transcribing || (listening && !answering)} aria-pressed={answering}
                 className={`min-h-11 flex-1 rounded-xl border px-4 font-bold disabled:opacity-60 ${answering ? "border-red-300 bg-red-50 text-red-700" : "border-amber-300 bg-white text-amber-900"}`}>
                 {answering ? `■ ${t.voiceDone}` : `🎙️ ${t.aiAnswer}`}
               </button>

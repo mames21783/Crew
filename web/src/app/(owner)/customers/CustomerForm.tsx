@@ -8,6 +8,7 @@ import type { Customer } from "@/lib/data";
 import { CUSTOMER_SOURCES } from "@/config/sources";
 import { AddressInput } from "@/components/AddressInput";
 import { CheckedForm } from "@/components/CheckedForm";
+import { GuideMark } from "@/components/Guide";
 import { VoiceCommand, type VoiceAnswer } from "@/components/VoiceCommand";
 import { customerReadback } from "@/lib/voice-forms";
 import { hearCustomer } from "../voice-actions";
@@ -21,7 +22,10 @@ export function CustomerForm({
   cancelHref,
   appLang,
   serverVoice,
+  guided = false,
 }: {
+  /** Opened from the first steps, with the pointers on. */
+  guided?: boolean;
   t: Dict;
   action: Action;
   customer?: Customer;
@@ -70,6 +74,7 @@ export function CustomerForm({
       }}>
       <VoiceCommand t={t} lang={appLang} serverVoice={serverVoice} title={t.voiceCustomerTitle} help={t.voiceCustomerHelp}
         onWords={fillIn} testId="voice-customer" />
+      {guided && <GuideMark />}
       {customer && <input type="hidden" name="$id" value={customer.id} />}
       <div>
         <label htmlFor="name" className="field-label">{t.name}</label>
@@ -129,7 +134,7 @@ export function CustomerForm({
       {state.error === "errorGeneric" && <p className="text-sm text-red-600">{t.errorGeneric}</p>}
       <div className="grid grid-cols-2 gap-3 pt-2">
         <Link href={cancelHref} className="btn-secondary">{t.cancel}</Link>
-        <button className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
+        <button data-guide="save" className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
       </div>
     </CheckedForm>
   );

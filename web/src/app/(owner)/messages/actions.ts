@@ -1,5 +1,6 @@
 "use server";
 
+import { guided } from "@/lib/guide";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCustomer, getEstimate, getInvoice, getViewer, requireBusiness, hasEstimates } from "@/lib/data";
@@ -56,12 +57,15 @@ export async function sendDocByWhatsApp(form: FormData) {
   const kind = form.get("kind") === "invoice" ? "invoice" : "estimate";
   const id = String(form.get("$id") ?? "");
   const back = kind === "invoice" ? `/invoices/${id}` : `/estimates/${id}`;
+  // From the first steps, with the pointers on.
+  const practice = kind === "estimate" && form.get("$guia") === "1";
+  const problemAt = (wa: string) => (practice ? guided(`${back}?wa=${wa}`) : `${back}?wa=${wa}`);
   const s = await sender();
-  if (!s || !s.ready) redirect(`${back}?wa=config`);
+  if (!s || !s.ready) redirect(problemAt("config"));
   const doc = kind === "invoice" ? await getInvoice(id) : await getEstimate(id);
-  if (!doc?.customers) redirect(`${back}?wa=other`);
+  if (!doc?.customers) redirect(problemAt("other"));
   const customer = await getCustomer(doc.customers.id);
-  if (!customer) redirect(`${back}?wa=other`);
+  if (!customer) redirect(problemAt("other"));
   const origin = await siteOrigin();
   let out: SendOutcome;
   try {
@@ -73,10 +77,11 @@ export async function sendDocByWhatsApp(form: FormData) {
     console.error("sendDocByWhatsApp failed", error);
     out = { ok: false, problem: "other" };
   }
-  if (!out.ok) redirect(`${back}?wa=${out.problem}`);
+  if (!out.ok) redirect(problemAt(out.problem));
   if (kind === "invoice") await markInvoiceSent(id);
   else await markEstimateSent(id);
   // The first estimate sent ends the first steps: its page says so and leads back to Home.
+  if (practice) redirect(guided(back));
   if (kind === "estimate" && (await hasEstimates(1))) redirect(back);
   redirect(`/messages/${customer.id}`);
 }

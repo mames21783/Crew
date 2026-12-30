@@ -17,7 +17,7 @@ export function AppTopBar({ t, lang, business, serverVoice = false }: {
   serverVoice?: boolean;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-2.5 bg-brand lg:hidden px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 text-white">
+    <header data-topbar className="sticky top-0 z-20 flex items-center gap-2.5 bg-brand lg:hidden px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 text-white">
       <Link href="/home" className="flex min-w-0 items-center gap-2">
         {business?.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
