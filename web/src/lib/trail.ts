@@ -16,7 +16,7 @@ export function isTracked(url: string): boolean {
 const isForm = (url: string) => /\/(new|edit|recibo)$/.test(path(url));
 
 /** One-time messages ("Saved", an error) aren't shown again on the way back. */
-const ONCE = ["nuevo", "saved", "guardado", "updated", "error", "wa", "review", "sent", "bad", "summary", "recibo", "invoice", "stripe", "detail", "billing"];
+const ONCE = ["nuevo", "saved", "guardado", "updated", "error", "wa", "review", "sent", "bad", "summary", "recibo", "invoice", "stripe", "detail", "billing", "anotar"];
 function withoutNotices(url: string): string {
   const q = new URLSearchParams(search(url));
   ONCE.forEach((k) => q.delete(k));
