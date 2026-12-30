@@ -90,6 +90,24 @@ export default async function HomePage() {
   // The laptop column is never shown on a phone, so phones skip its queries.
   const phone = /iPhone|Android.+Mobile/.test((await headers()).get("user-agent") ?? "");
 
+  // Right under New estimate: the schedule shouldn't take scrolling to find.
+  const schedule = todayJobs.length > 0 ? (
+        <section data-testid="home-jobs">
+          <div className="flex items-baseline justify-between">
+            <h2 className="section-title">📅 {t.homeJobsToday} · {todayJobs.length}</h2>
+            <Link href="/schedule" className="text-sm font-semibold text-brand">{t.scheduleTitle}</Link>
+          </div>
+          <div className="space-y-2.5">
+            {todayJobs.slice(0, 3).map((job) => <JobCard key={job.id} job={job} day={today} t={t} lang={lang} href={`/schedule/${job.id}`} />)}
+          </div>
+        </section>
+      ) : role !== "support" && !brandNew && (
+        <Link href="/schedule" data-testid="home-schedule" className="flex items-center gap-2 rounded-2xl border border-line bg-white px-3.5 py-3 text-sm font-semibold active:bg-gray-50">
+          📅 <span className="flex-1">{t.scheduleTitle}<span className="block text-xs font-medium text-muted">{t.homeNoJobsToday}</span></span>
+          <ChevronRightIcon className="h-4 w-4 text-gray-400" />
+        </Link>
+      );
+
   return (
     <main className="px-4 pt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
       <div className="min-w-0">
@@ -162,6 +180,7 @@ export default async function HomePage() {
           </span>
           <ChevronRightIcon className="h-5 w-5 opacity-80" />
         </Link>
+        {schedule}
         {/* Talking to a customer in person shouldn't take starting an estimate. */}
         {role !== "support" && (
           <Link href="/translator" data-testid="home-translator"
@@ -196,22 +215,6 @@ export default async function HomePage() {
         </div>
       </div>}
 
-      {todayJobs.length > 0 ? (
-        <section className="mt-4" data-testid="home-jobs">
-          <div className="flex items-baseline justify-between">
-            <h2 className="section-title">📅 {t.homeJobsToday} · {todayJobs.length}</h2>
-            <Link href="/schedule" className="text-sm font-semibold text-brand">{t.scheduleTitle}</Link>
-          </div>
-          <div className="space-y-2.5">
-            {todayJobs.slice(0, 3).map((job) => <JobCard key={job.id} job={job} day={today} t={t} lang={lang} href={`/schedule/${job.id}`} />)}
-          </div>
-        </section>
-      ) : role !== "support" && !brandNew && (
-        <Link href="/schedule" data-testid="home-schedule" className="mt-3 flex items-center gap-2 rounded-2xl border border-line bg-white px-3.5 py-3 text-sm font-semibold active:bg-gray-50">
-          📅 <span className="flex-1">{t.scheduleTitle}<span className="block text-xs font-medium text-muted">{t.homeNoJobsToday}</span></span>
-          <ChevronRightIcon className="h-4 w-4 text-gray-400" />
-        </Link>
-      )}
       {duePapers.length > 0 && (
         <Link href="/papers" data-testid="home-papers" className="mt-3 flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm font-semibold text-amber-900 active:bg-amber-100">
           📋 <span className="flex-1">{t.paperAlertHome} · {duePapers.length}<span className="block truncate text-xs font-medium">{duePapers.map((p) => p.name).join(", ")}</span></span>

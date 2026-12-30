@@ -5,6 +5,7 @@ import { requireBusiness } from "@/lib/data";
 import { listCrew, listJobs } from "@/lib/jobs";
 import { listEntries, openEntries } from "@/lib/timeclock";
 import { getT } from "@/lib/i18n";
+import { CrewTabs } from "../schedule/CrewTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { addDays, isIsoDay, jobsForDay, mondayOf, todayIso, weekOf } from "@/lib/schedule";
@@ -38,7 +39,8 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
 
   return (
     <main className="pb-6">
-      <PageHeader title={t.hoursTitle} backHref="/schedule" backLabel={t.back} />
+      <PageHeader title={t.scheduleTitle} />
+      <CrewTabs t={t} at="hours" />
       <div className="space-y-4 px-4">
         {crew.length === 0 ? (
           <div className="card text-center">
