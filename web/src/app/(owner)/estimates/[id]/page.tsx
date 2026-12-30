@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { priceCheck } from "@/lib/price-check-server";
 import { notFound } from "next/navigation";
-import { getEstimate, hasEstimates, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
+import { getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
 import { listDocs, signedMoney } from "@/lib/customer-docs";
 import { DocList } from "../../documents/DocList";
 import { siteOrigin } from "@/lib/origin";
@@ -23,6 +23,7 @@ import { EstimatePhotos, type PhotoWords } from "./EstimatePhotos";
 import { jobsFor } from "@/lib/jobs";
 import { estimateSteps } from "@/lib/estimate-steps";
 import { NextStepCard } from "./NextStepCard";
+import { hasEstimates } from "@/lib/data";
 import { FirstStepsDone } from "./FirstStepsDone";
 
 function formatDate(iso: string, lang: "es" | "en") {
