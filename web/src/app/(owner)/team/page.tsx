@@ -8,6 +8,7 @@ import { shareLinks } from "@/lib/share";
 import { canInvite, seatLimit } from "@/lib/crew-rules";
 import { formatMoney } from "@/lib/money";
 import { fill } from "@/lib/dictionary";
+import { CrewTabs } from "../schedule/CrewTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { SupportLocked } from "../SupportLocked";
 import { AddCrewForm } from "./AddCrewForm";
@@ -26,7 +27,8 @@ export default async function TeamPage() {
 
   return (
     <main className="pb-6">
-      <PageHeader title={t.teamTitle} backHref="/schedule" backLabel={t.back} />
+      <PageHeader title={t.scheduleTitle} />
+      <CrewTabs t={t} at="team" />
       <div className="space-y-4 px-4">
         <p className="text-sm text-gray-700">{t.teamIntro}</p>
         <p className="rounded-xl bg-page px-3 py-2 text-sm font-medium text-muted" data-testid="team-seats">

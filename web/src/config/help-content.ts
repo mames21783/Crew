@@ -48,9 +48,9 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Finding your way around",
     facts: [
-      "On a phone, the tabs at the bottom are {tabHome}, {tabEstimate}, {tabCustomers}, {tabMessages} and {tabMoney}. {settings} is the gear at the top. On a laptop, everything is in the menu on the left.",
+      "On a phone, the tabs at the bottom are {tabHome}, {tabEstimate}, {tabSchedule}, {tabCustomers}, {tabMessages} and {tabMoney}. {settings} is the gear at the top. On a laptop, everything is in the menu on the left.",
       "The app's language is changed with the ES / EN switch: at the top on a phone, under the business name on a laptop. It changes only what the owner sees. Each customer still gets their own language.",
-      "Expenses, the business report and the QuickBooks export are linked from {tabMoney}. The team and hours are linked from {scheduleTitle}. {settings} has four parts that open with a tap: {yourBusiness} (name, logo, kinds of work and prices), {setCustomers} (automatic reminders and the Monday summary), {setTeam} (team, paperwork, QuickBooks and the agreement) and {setAccount} (plan, referrals, privacy, sign-in, signing out and deleting the account).",
+      "Expenses, the business report and the QuickBooks export are linked from {tabMoney}. {tabSchedule} has three parts side by side at the top: {crewTabCalendar}, {hoursTitle} and {crewTabTeam}. {settings} has four parts that open with a tap: {yourBusiness} (name, logo, kinds of work and prices), {setCustomers} (automatic reminders and the Monday summary), {setTeam} (team, paperwork, QuickBooks and the agreement) and {setAccount} (plan, referrals, privacy, sign-in, signing out and deleting the account).",
     ],
   },
   {
@@ -202,7 +202,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Schedule and jobs",
     facts: [
-      "To put a job on the calendar: {scheduleTitle}, then {jobNew}. Or open an accepted estimate and tap {jobScheduleIt}. Choose the day, the time and who is going.",
+      "{tabSchedule} opens on the week: each day, its jobs and who is going. {viewMonth} shows the whole month, and tapping a day there shows that day. A yellow mark means no one is assigned yet.",
+      "To put a job on the calendar: {tabSchedule}, then {jobNew}, or the + next to a day. Or open an accepted estimate and tap {jobScheduleIt}. Choose the day, the time and who is going.",
       "Open the job to change it with {edit}, tell the crew with {jobNotifyCrew}, or tap {jobStart} and {jobFinish}.",
       "The job page also shows {profitTitle}: the price minus expenses and crew hours. It needs the job price and each person's pay.",
     ],
@@ -210,13 +211,13 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Team, hours and pay",
     facts: [
-      "To add someone: {settings}, {setTeam}, then {teamTitle}, then fill in {teamAdd} and tap {teamAddButton}.",
+      "To add someone: {tabSchedule}, then {crewTabTeam}, then fill in {teamAdd} and tap {teamAddButton}.",
       "{crewInvite} makes a link. The person opens it and signs in with their own number or email. Workers see only their own jobs, never prices or money. {roleOffice} is for someone who helps run the business.",
       "Each plan covers a number of people with the app. The team screen shows how many are used. Changing the plan is in {myPlan}.",
       "The crew clocks in and out from their phone. {hoursTitle} shows who is working, the week's hours and the pay, and has {hoursExport}.",
       "If someone forgot to clock in, use {hoursAddShift} in {hoursTitle}. The day starts on today: tap it to pick an earlier day. After saving, the week of that day opens.",
-      "Set each person's pay, per hour or per day, in {teamTitle}.",
-      "To take someone off, tap {crewRemove} next to their name in {teamTitle}.",
+      "Set each person's pay, per hour or per day, in {tabSchedule}, {crewTabTeam}.",
+      "To take someone off, tap {crewRemove} next to their name in {tabSchedule}, {crewTabTeam}.",
     ],
   },
   {

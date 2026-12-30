@@ -56,6 +56,21 @@ export function formatTime(time: string | null | undefined, lang: "es" | "en"): 
   return d.toLocaleTimeString(lang === "es" ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 }
 
+/** Every day shown on a month calendar: whole weeks, Monday first. */
+export function monthGrid(iso: string): string[] {
+  const first = `${iso.slice(0, 7)}-01`;
+  const next = addMonths(iso, 1);
+  const out: string[] = [];
+  for (let d = mondayOf(first); d < next || out.length % 7; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** The first day of the month n months away. */
+export function addMonths(iso: string, n: number): string {
+  const [y, m] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1, 12)).toISOString().slice(0, 10);
+}
+
 /** Seven days from a Monday, with short weekday names. */
 export function weekOf(monday: string, lang: "es" | "en", today = todayIso()) {
   const locale = lang === "es" ? "es-US" : "en-US";
