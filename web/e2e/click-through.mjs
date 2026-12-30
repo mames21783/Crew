@@ -2051,6 +2051,42 @@ await step("day-rate-worker-pay", async () => {
   if (!/Rosa Dia TEST TOTAL,.*,200\.00,Daily,200\.00,1/.test(csv)) throw new Error(`day rate missing from payroll file: ${csv.split("\n").filter((l) => l.includes("Rosa")).join(" | ")}`);
 });
 
+await step("hours-add-shift-on-a-past-day", async () => {
+  await go("/hours");
+  const past = new Date(Date.now() - 14 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const form = page.getByTestId("add-shift");
+  await form.getByLabel("Día (toca para cambiarlo)").fill(past);
+  await form.locator('input[name="in"]').fill("09:00");
+  await form.locator('input[name="out"]').fill("11:15");
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  // The week the shift went to opens by itself, with the shift in view.
+  await page.waitForURL(/semana=/);
+  const saved = page.getByTestId("hours-shifts").filter({ hasText: "09:00–11:15" });
+  await saved.waitFor();
+  await page.waitForTimeout(800);
+  const box = await saved.boundingBox();
+  const bar = await page.locator("header").first().boundingBox();
+  if (!box || box.y < bar.y + bar.height || box.y > page.viewportSize().height / 2) throw new Error(`saved shift is not in view: ${JSON.stringify({ box, bar, scroll: await page.evaluate(() => scrollY) })}`);
+});
+
+await step("hours-same-time-is-asked-not-saved", async () => {
+  await go("/hours");
+  const shifts = async () => (await admin("time_entries?select=id", { rest: true })).length;
+  const before = await shifts();
+  const form = page.getByTestId("add-shift");
+  await form.locator("#shift-in").fill("21:25");
+  await form.locator("#shift-out").fill("21:25");
+  await form.locator("button.btn-secondary.w-full").click();
+  await see("La entrada y la salida tienen la misma hora");
+  await page.waitForTimeout(500);
+  if (await shifts() !== before) throw new Error("a shift with the same time twice was saved");
+  // Past midnight still works, and saving goes through once the time is changed.
+  await form.locator("#shift-out").fill("01:25");
+  await form.locator("button.btn-secondary.w-full").click();
+  await page.waitForURL(/semana=/);
+  await page.getByTestId("hours-shifts").filter({ hasText: "21:25–01:25 · 4 h" }).waitFor();
+});
+
 await step("owner-snaps-receipt-and-sees-job-profit", async () => {
   await go(`/schedule/${jobId}`);
   await page.getByTestId("job-profit").waitFor();

@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireBusiness } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { nyToIso } from "@/lib/hours";
-import { addDays, isIsoDay } from "@/lib/schedule";
+import { addDays, isIsoDay, mondayOf } from "@/lib/schedule";
 
 async function manager() {
   const { business, role } = await requireBusiness();
@@ -49,15 +50,21 @@ export async function addShift(formData: FormData) {
   const ctx = await manager();
   if (!ctx) return;
   const parsed = shift.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return;
+  // The same time twice would count as 24 hours; the form asks about it before it gets here.
+  if (!parsed.success || parsed.data.in === parsed.data.out) return;
   const { member, day, job } = parsed.data;
   const clockIn = nyToIso(day, parsed.data.in);
-  const clockOut = nyToIso(parsed.data.out <= parsed.data.in ? addDays(day, 1) : day, parsed.data.out);
+  const clockOut = nyToIso(parsed.data.out < parsed.data.in ? addDays(day, 1) : day, parsed.data.out);
   const { error } = await ctx.supabase.from("time_entries").insert({
     business_id: ctx.business.id, crew_member_id: member, job_id: job || null, clock_in: clockIn, clock_out: clockOut, source: "manager",
   });
-  if (error) console.error("addShift failed", error);
   done();
+  if (error) {
+    console.error("addShift failed", error);
+    return;
+  }
+  // Show the week the shift went to: saved on an earlier week, it looked like nothing happened.
+  redirect(`/hours?semana=${mondayOf(day)}#shifts`);
 }
 
 export async function deleteShift(formData: FormData) {
