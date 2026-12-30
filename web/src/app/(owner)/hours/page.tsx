@@ -123,7 +123,7 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
         )}
 
         {entries.length > 0 && (
-          <section className="card">
+          <section id="shifts" className="card scroll-mt-32" data-testid="hours-shifts">
             <h2 className="font-bold">{t.hoursShifts}</h2>
             <ul className="mt-2 divide-y divide-line text-sm">
               {[...entries].reverse().map((e) => (
@@ -152,7 +152,8 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
               {crew.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             {/* The day gets its own row: side by side, a phone cut off the year and AM/PM. */}
-            <input name="day" type="date" className="field-input" defaultValue={today} aria-label={t.jobDay} required />
+            <label className="block"><span className="field-label">{t.hoursPickDay}</span>
+              <input name="day" type="date" className="field-input" defaultValue={today} required /></label>
             <div className="grid grid-cols-2 gap-2">
               <label className="min-w-0"><span className="field-label">{t.clockIn}</span>
                 <input name="in" type="time" className="field-input" defaultValue="08:00" required /></label>
