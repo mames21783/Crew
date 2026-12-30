@@ -598,7 +598,7 @@ export function Conversation({
         </div>
       )}
       {(listening || talking) && (talking
-        ? <p className="text-sm font-semibold text-brand-dark">🔊 {t.callSpeaking} <span className="font-normal text-gray-600">{t.convVolume}</span></p>
+        ? <p className="text-sm font-semibold text-brand-dark">🔊 {t.callSpeaking}{call && <span className="font-normal text-gray-600"> {t.convVolume}</span>}</p>
         : <p className="text-sm font-semibold text-brand-dark">● {t.convListening}</p>)}
       {!listening && heard.length === 0 && <p className="text-xs text-gray-500">{t.convTell}</p>}
 
@@ -614,6 +614,11 @@ export function Conversation({
             {voiceOn ? t.convVoiceOn : t.convVoiceOff}
           </button>
         </div>
+      )}
+
+      {/* The page can't tell that the phone's volume is down, so this stays up. */}
+      {hasVoice && !call && !fresh && voiceOn && lastSaid && (!silent || talking) && (
+        <p className="text-sm text-gray-600">{t.convVolumeAgain}</p>
       )}
 
       <div className={fresh ? "grid" : "grid grid-cols-2 gap-2.5"}>
