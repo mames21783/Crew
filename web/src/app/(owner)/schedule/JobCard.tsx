@@ -30,7 +30,9 @@ export function JobCard({ job, day, t, lang, href }: { job: Job; day: string; t:
         <p className="truncate text-sm text-muted">{[job.customer?.name, jobAddress(job.address, job.customer?.address ?? "")].filter(Boolean).join(" · ")}</p>
         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
           <span className={`rounded-full px-2 py-0.5 font-bold ${STATUS_STYLE[job.status]}`}>{statusLabel(t, job.status)}</span>
-          {job.crew.length > 0 && <span className="truncate text-muted">👷 {job.crew.map((c) => c.name.split(" ")[0]).join(", ")}</span>}
+          {job.crew.length > 0
+            ? <span className="truncate text-muted">👷 {job.crew.map((c) => c.name.split(" ")[0]).join(", ")}</span>
+            : job.status === "scheduled" && <span className="truncate font-semibold text-amber-800">{t.jobNobody}</span>}
         </p>
       </div>
       <ChevronRightIcon className="h-5 w-5 shrink-0 text-gray-400" />

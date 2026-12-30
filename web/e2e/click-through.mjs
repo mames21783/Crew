@@ -1814,7 +1814,7 @@ await step("customer-accepts-from-link", async () => {
 let jobId, inviteLink;
 await step("team-add-crew-member", async () => {
   await go("/team");
-  await see("Tu equipo");
+  await page.locator('[data-testid="crew-tabs"] a[href="/team"][aria-current="page"]').waitFor();
   await page.fill("#crew-name", "Pedro Crew TEST");
   await page.fill("#crew-phone", "(914) 555-0177");
   await page.fill("#crew-hourly", "25");
@@ -1910,8 +1910,28 @@ await step("shopping-list-from-estimate", async () => {
 
 await step("schedule-week-and-home", async () => {
   await go("/schedule");
-  await page.getByTestId("week-strip").waitFor();
-  await page.getByTestId("job-card").first().waitFor();
+  // The week: today's job with who is going, and + on a day opens the form with that date.
+  await page.getByTestId("week-list").getByTestId("week-job").filter({ hasText: "Pedro" }).first().waitFor();
+  await page.getByTestId("week-list").locator('a[href^="/schedule/new?dia="]').last().click();
+  await page.waitForURL(/\/schedule\/new\?dia=/);
+  const sunday = new URL(page.url()).searchParams.get("dia");
+  if ((await page.inputValue("#day")) !== sunday) throw new Error("the day tapped isn't in the form");
+  await page.locator("main header a").first().click();
+  await page.waitForURL(new RegExp(`/schedule\\?dia=${sunday}`));
+  // The month: letters for who is working, and the chosen day's jobs under it.
+  await page.getByTestId("schedule-view").getByRole("link", { name: "Mes" }).click();
+  await page.getByTestId("month-grid").waitFor();
+  await go("/schedule?vista=mes");
+  await page.getByTestId("job-card").filter({ hasText: "Pedro" }).first().waitFor();
+  // Hours and Team are one tap away and one tap back.
+  const tabs = page.getByTestId("crew-tabs");
+  await tabs.getByRole("link", { name: /Horas/ }).click();
+  await page.getByTestId("hours-now").waitFor();
+  await tabs.getByRole("link", { name: /Equipo/ }).click();
+  await page.getByTestId("crew-row").first().waitFor();
+  await page.locator('nav.fixed a[href="/schedule"][aria-current="page"]').waitFor();
+  await tabs.getByRole("link", { name: /Agenda/ }).click();
+  await page.getByTestId("week-list").waitFor();
   await go("/home");
   await page.getByTestId("home-jobs").waitFor();
   await see("Trabajos de hoy");

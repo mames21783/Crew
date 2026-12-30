@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, dayOfJob, formatTime, isIsoDay, isOnDay, jobsForDay, lastDay, mondayOf, todayIso } from "./schedule.ts";
+import { addDays, addMonths, dayOfJob, formatTime, isIsoDay, isOnDay, jobsForDay, lastDay, mondayOf, monthGrid, todayIso } from "./schedule.ts";
 
 test("adds days across months and years", () => {
   assert.equal(addDays("2026-12-30", 3), "2027-01-02");
@@ -43,4 +43,14 @@ test("times and dates", () => {
   assert.ok(isIsoDay("2027-02-28"));
   assert.ok(!isIsoDay("2027-02-30"));
   assert.ok(!isIsoDay("tomorrow"));
+});
+
+test("months: whole weeks, Monday first, across the new year", () => {
+  assert.equal(addMonths("2026-12-31", 1), "2027-01-01");
+  assert.equal(addMonths("2027-01-31", -1), "2026-12-01");
+  assert.equal(addMonths("2027-01-31", 1), "2027-02-01");
+  const dec = monthGrid("2026-12-15");
+  assert.equal(dec[0], "2026-11-30");
+  assert.equal(dec.at(-1), "2027-01-03");
+  assert.equal(monthGrid("2027-02-10").length, 28); // starts on a Monday, ends on a Sunday
 });
