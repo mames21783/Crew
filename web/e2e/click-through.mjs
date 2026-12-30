@@ -1832,6 +1832,17 @@ await step("team-invite-link", async () => {
   await see("Invitado");
 });
 
+/** The same page with the app switched to English, then back to Spanish. */
+async function inEnglish(fn) {
+  const flip = async (to) => {
+    await page.getByRole("button", { name: to, exact: true }).first().click();
+    await page.waitForFunction((l) => document.documentElement.lang === l, to.toLowerCase());
+    await page.waitForLoadState("networkidle");
+  };
+  await flip("EN");
+  await fn();
+  await flip("ES");
+}
 await step("deposit-invoice", async () => {
   await go(`/estimates/${estimateId}`);
   await page.locator('[data-testid="next-step"][data-step="bill"]').waitFor();
@@ -1841,6 +1852,11 @@ await step("deposit-invoice", async () => {
   await page.goto(`${BASE}/schedule/new?estimate=${estimateId}`, { waitUntil: "networkidle" });
   if (!page.url().includes(`/estimates/${estimateId}`)) throw new Error("the job form opened before the deposit was paid");
   await shot("steps-ask-deposit");
+  await inEnglish(async () => {
+    await see("Next: ask for the deposit");
+    await page.getByRole("button", { name: /Create deposit invoice/ }).waitFor();
+    await shot("steps-ask-deposit-en", true);
+  });
   await page.locator('label:has(input[name="percent"][value="50"])').click();
   await tap(/Crear factura de depósito/);
   await page.waitForURL(/\/invoices\//);
@@ -1850,6 +1866,11 @@ await step("deposit-invoice", async () => {
   await go(`/estimates/${estimateId}`);
   await see("Ahora: manda la factura de");
   await shot("steps-send-deposit");
+  await inEnglish(async () => {
+    await see("Next: send the");
+    await see("They paid me: record it");
+    await shot("steps-send-deposit-en", true);
+  });
   const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
   const p = await customer.newPage();
   await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
@@ -1890,6 +1911,10 @@ await step("schedule-job-from-accepted-estimate", async () => {
   await go(`/estimates/${estimateId}`);
   await see("Ahora agenda el trabajo.");
   await shot("steps-schedule");
+  await inEnglish(async () => {
+    await see("Now schedule the job.");
+    await shot("steps-schedule-en", true);
+  });
   await page.getByTestId("schedule-job").click();
   await page.waitForURL(/\/schedule\/new/);
   if (!(await page.inputValue("#title"))) throw new Error("title not filled from the estimate");
@@ -1938,6 +1963,11 @@ await step("customer-is-emailed-when-scheduled-moved-and-canceled", async () => 
   const id = new URL(page.url()).pathname.split("/").pop();
   await page.getByTestId("customer-emailed").waitFor();
   await shot("customer-emailed");
+  await inEnglish(async () => {
+    await see("We emailed the confirmation to Jane");
+    await page.getByTestId("tell-customer").scrollIntoViewIfNeeded();
+    await page.getByTestId("tell-customer").screenshot({ path: path.join(OUT, "tell-customer-en.png") });
+  });
   await expect(start + 1, "Your job is scheduled for March 9, 2099 at 8:00");
   // New notes are not news. A new day is.
   await go(`/schedule/${id}/edit`);

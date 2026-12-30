@@ -56,7 +56,7 @@ export function TellCustomer({ job, business, address, hasEmail, canEmail, t, la
             <div className="mt-2 grid grid-cols-2 gap-2">
               <a href={whatsappHref} target="_blank" rel="noreferrer" data-testid="tell-customer-wa"
                 className="flex min-h-12 items-center justify-center rounded-[14px] bg-[#25d366] px-2 py-3 text-center font-bold text-white active:bg-[#1da851]">WhatsApp</a>
-              <a href={smsHref!} data-testid="tell-customer-sms" className="btn-secondary">{t.sendByText}</a>
+              <a href={smsHref!} data-testid="tell-customer-sms" className="btn-secondary text-center">{t.sendByText}</a>
             </div>
           )}
         </>

@@ -29,11 +29,11 @@ export function NextStepCard({ estimateId, totalCents, name, steps, invoice, can
 
   return (
     <section className="card mx-4 mt-3" data-testid="next-step" data-step={next}>
-      <ol className="flex" aria-label={t.stepsTitle}>
+      <ol className="isolate flex" aria-label={t.stepsTitle}>
         {labels.map((label, i) => (
           <li key={i} aria-current={i === current ? "step" : undefined} className="relative flex-1 text-center">
             {i > 0 && <span aria-hidden="true" className={`absolute top-3 right-1/2 h-0.5 w-full ${done[i] ? "bg-brand" : "bg-line"}`} />}
-            <span aria-hidden="true" className={`relative mx-auto grid h-6 w-6 place-items-center rounded-full border-2 text-xs font-bold ${
+            <span aria-hidden="true" className={`relative z-10 mx-auto grid h-6 w-6 place-items-center rounded-full border-2 text-xs font-bold ${
               done[i] ? "border-brand bg-brand text-white" : i === current ? "border-brand bg-white text-brand" : "border-line bg-white text-muted"}`}>
               {done[i] ? "✓" : i + 1}
             </span>
