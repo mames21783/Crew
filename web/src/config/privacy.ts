@@ -90,8 +90,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Resend",
-        does: "Envía correos: recordatorios a sus clientes, si usted los activa, nuestras respuestas a usted y nuestra copia de lo que usted pide en Ayuda",
-        gets: "El correo de su cliente y el texto del recordatorio. Si pide ayuda: su nombre y negocio, el número para llamarle si lo pide, lo que escribió o dijo, la página de la app y el tipo de teléfono o computadora. Nunca la foto de la pantalla.",
+        does: "Envía correos: recordatorios a sus clientes, si usted los activa, la confirmación cuando usted agenda, cambia o cancela su trabajo, nuestras respuestas a usted y nuestra copia de lo que usted pide en Ayuda",
+        gets: "El correo de su cliente y el texto del recordatorio o de la confirmación (su nombre, el día, la hora y la dirección del trabajo). Si pide ayuda: su nombre y negocio, el número para llamarle si lo pide, lo que escribió o dijo, la página de la app y el tipo de teléfono o computadora. Nunca la foto de la pantalla.",
       },
       {
         name: "Deepgram",
@@ -217,8 +217,8 @@ export const privacy: Record<Lang, PrivacyNote> = {
       },
       {
         name: "Resend",
-        does: "Sends emails: reminders to your customers, if you turn them on, our answers to you, and our copy of what you ask in Help",
-        gets: "Your customer's email and the text of the reminder. If you ask for help: your name and business, the number to call you back if you ask for that, what you typed or said, the app page and the kind of phone or computer. Never the picture of the screen.",
+        does: "Sends emails: reminders to your customers, if you turn them on, the confirmation when you schedule, move or cancel their job, our answers to you, and our copy of what you ask in Help",
+        gets: "Your customer's email and the text of the reminder or confirmation (their name, the day, time and address of the job). If you ask for help: your name and business, the number to call you back if you ask for that, what you typed or said, the app page and the kind of phone or computer. Never the picture of the screen.",
       },
       {
         name: "Deepgram",

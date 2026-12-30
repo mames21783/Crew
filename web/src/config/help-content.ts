@@ -151,8 +151,11 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     title: "Invoices and deposits",
     facts: [
-      "When a customer accepts, open the estimate and tap {createInvoice}. Then send it the same way as an estimate.",
-      "For money up front: open the accepted estimate, open {askDeposit}, choose a percent or an amount, and tap {createDeposit}. When the job is done, tap {billRest}.",
+      "Each estimate shows its steps at the top: {stepSent}, {stepAccepted}, {stepDeposit}, {stepPaid}, {stepScheduled}, and the one thing to do now.",
+      "For money up front: open the accepted estimate, choose a percent or an amount, and tap {createDeposit}. Then send it the same way as an estimate. When the job is done, tap {billRest}.",
+      "No deposit: tap {createInvoice} on the accepted estimate to bill the whole job at once.",
+      "When a job is scheduled, moved or canceled, Cuadrix emails the customer the day and time by itself, in their language, if they have an email saved. The job's page shows when it went out, and has WhatsApp and text buttons with the same message.",
+      "{jobScheduleIt} shows on the estimate once the deposit (or the whole job) is paid, online or recorded by the owner. A job without an estimate or a deposit can be added from {scheduleTitle}, {jobNew}.",
       "Some states limit deposits. In California the most is 10% or $1,000, whichever is less.",
       "If the customer paid with cash, a check, Zelle or Venmo: open the invoice, open {markPaidTitle}, choose how they paid and tap {markPaid}. {markUnpaid} takes it back.",
       "An unpaid invoice can be deleted from its page. It can't be undone.",

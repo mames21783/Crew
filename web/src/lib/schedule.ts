@@ -10,6 +10,14 @@ export function todayIso(now = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: BUSINESS_TIME_ZONE });
 }
 
+/** True once a job's day and start time are behind us (New York time). */
+export function startPassed(job: { day: string; start_time: string | null }, now = new Date()): boolean {
+  const today = todayIso(now);
+  if (job.day !== today) return job.day < today;
+  const clock = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: BUSINESS_TIME_ZONE });
+  return Boolean(job.start_time) && job.start_time!.slice(0, 5) < clock;
+}
+
 /** Adds whole days to a YYYY-MM-DD date. */
 export function addDays(iso: string, n: number): string {
   const d = new Date(`${iso}T12:00:00Z`);

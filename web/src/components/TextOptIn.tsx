@@ -13,6 +13,8 @@ const WORDS = {
     save: "Save",
     done: "You're signed up for texts about this job. Reply STOP at any time to stop.",
     on: (p: string) => `You get texts about this job at ${p}. Reply STOP at any time to stop.`,
+    // Before the carriers approve texting, nothing is sent yet, so it doesn't say they already get texts.
+    soon: "Saved. When our texting starts, you'll get texts about this job. Until then, we'll call or write to you.",
     phoneError: "Enter a 10-digit US mobile number.",
     agreeError: "Check the box to get texts.",
     other: "Something went wrong. Please try again.",
@@ -26,6 +28,7 @@ const WORDS = {
     save: "Guardar",
     done: "Listo, recibirá textos sobre este trabajo. Responda STOP cuando quiera para dejar de recibirlos.",
     on: (p: string) => `Recibe textos sobre este trabajo al ${p}. Responda STOP cuando quiera para dejar de recibirlos.`,
+    soon: "Guardado. Cuando empecemos a enviar textos, recibirá los de este trabajo. Mientras tanto, le llamamos o le escribimos.",
     phoneError: "Escriba un número de celular de EE. UU. de 10 dígitos.",
     agreeError: "Marque la casilla para recibir textos.",
     other: "Algo salió mal. Intente otra vez.",
@@ -37,8 +40,8 @@ const WORDS = {
  * "Text me about this job" on the customer's estimate and invoice pages: the opt-in
  * Cuadrix shows carriers for its A2P 10DLC campaign. Starts unchecked, always.
  */
-export function TextOptIn({ kind, token, lang, business, phone, on, disabled }: {
-  kind: "estimate" | "invoice"; token: string; lang: "es" | "en"; business: string; phone: string; on: boolean; disabled: boolean;
+export function TextOptIn({ kind, token, lang, business, phone, on, live, disabled }: {
+  kind: "estimate" | "invoice"; token: string; lang: "es" | "en"; business: string; phone: string; on: boolean; /** Texting is approved and on. */ live: boolean; disabled: boolean;
 }) {
   const w = WORDS[lang];
   const [state, action, pending] = useActionState<OptInState, FormData>(optInToTexts, {});
@@ -46,7 +49,7 @@ export function TextOptIn({ kind, token, lang, business, phone, on, disabled }: 
   if (on || state.done) {
     return (
       <p role="status" className="card mt-3 text-sm text-gray-700 print:hidden" data-testid="text-optin-on">
-        📱 {state.done ? w.done : w.on(formatPhone(phone))}
+        📱 {!live ? w.soon : state.done ? w.done : w.on(formatPhone(phone))}
       </p>
     );
   }

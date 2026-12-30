@@ -16,6 +16,7 @@ import { InvoiceStatusBadge, methodLabel } from "../../money/InvoiceList";
 import { markInvoicePaid, markInvoiceUnpaid } from "../../money/actions";
 import { DeleteInvoiceButton } from "./DeleteInvoiceButton";
 import { formatDay } from "@/lib/dates";
+import { jobsFor } from "@/lib/jobs";
 import { whatsappConfigured } from "@/lib/whatsapp";
 
 function formatDate(iso: string, lang: "es" | "en") {
@@ -25,7 +26,8 @@ function formatDate(iso: string, lang: "es" | "en") {
 export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   if ((await requireBusiness()).role === "support") return <SupportLocked what="This invoice" />;
   const { id } = await params;
-  const waProblem = String((await searchParams).wa ?? "");
+  const query = await searchParams;
+  const waProblem = String(query.wa ?? "");
   const { t, lang } = await getT();
   const [{ business }, invoice, setup] = await Promise.all([requireBusiness(), getInvoice(id), getPaymentSetup()]);
   if (!invoice) notFound();
@@ -43,6 +45,9 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const paidOnline = invoice.status === "paid" && (invoice.paid_method === "card" || invoice.paid_method === "bank");
   const paidByHand = invoice.status === "paid" && !paidOnline;
   const money = (c: number) => formatMoney(c, lang);
+  // Paid, so the job can go on the schedule (unless it's there already).
+  const canSchedule = invoice.status === "paid" && invoice.kind !== "balance" && Boolean(invoice.estimate_id)
+    && !(await jobsFor({ estimateId: invoice.estimate_id! }).catch(() => [])).some((j) => j.status !== "canceled");
 
   return (
     <main className="pb-6">
@@ -77,6 +82,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           </Link>
         )}
       </div>
+
+      {canSchedule && (
+        <div className="mx-4 mt-3">
+          <Link href={`/schedule/new?estimate=${invoice.estimate_id}`} data-testid="schedule-job" className="btn-primary">📅 {t.jobScheduleIt}</Link>
+        </div>
+      )}
 
       <ul className="card mx-4 mt-3 divide-y divide-gray-100 py-1">
         {invoice.invoice_items.map((item) => (
@@ -172,7 +183,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       )}
 
       {invoice.status === "open" && (
-        <details className="card mx-4 mt-4">
+        <details id="mark-paid" className="card mx-4 mt-4" open={query.anotar === "1"}>
         <summary className="cursor-pointer font-semibold text-gray-700">{t.markPaidTitle}</summary>
         <form action={markInvoicePaid} className="mt-3 space-y-3">
           <p className="text-sm text-muted">{t.markPaidHelp}</p>

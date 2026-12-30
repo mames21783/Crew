@@ -66,7 +66,8 @@ const callUs = (business: { name: string; phone: string }, lang: Lang) => (busin
 
 const hello = (name: string, lang: Lang) => (lang === "es" ? `Hola, ${name}.` : `Hello, ${name}.`);
 
-export function estimateSpeech(e: EstimateFacts): string[] {
+/** `next.note` is the line the page shows about what happens now; `next.payable` = an invoice waits to be paid. */
+export function estimateSpeech(e: EstimateFacts, next: { note?: string; payable?: boolean } = {}): string[] {
   const lang = e.customer.language;
   const es = lang === "es";
   const total = spokenMoney(e.total_cents, lang);
@@ -84,7 +85,8 @@ export function estimateSpeech(e: EstimateFacts): string[] {
   }
   if (e.status === "accepted") {
     out.push(es ? "Este presupuesto ya fue aceptado." : "This estimate was already accepted.");
-    if (e.invoice_token) out.push(es ? "Para ver la factura y pagar, toque el botón verde." : "To see the invoice and pay, tap the green button.");
+    if (next.note) out.push(...sentencesOf(next.note));
+    if (e.invoice_token && next.payable !== false) out.push(es ? "Para ver la factura y pagar, toque el botón verde." : "To see the invoice and pay, tap the green button.");
   } else if (e.status === "declined") {
     out.push(es ? "Este presupuesto fue rechazado." : "This estimate was declined.");
   } else {
@@ -173,7 +175,7 @@ export function docSpeech(d: DocFacts): string[] {
 }
 
 /** `pay` says which buttons the page shows right now. */
-export function invoiceSpeech(i: InvoiceFacts, pay: { card: boolean; bank: boolean }): string[] {
+export function invoiceSpeech(i: InvoiceFacts, pay: { card: boolean; bank: boolean }, note = ""): string[] {
   const lang = i.customer.language;
   const es = lang === "es";
   const total = spokenMoney(i.total_cents, lang);
@@ -206,5 +208,5 @@ export function invoiceSpeech(i: InvoiceFacts, pay: { card: boolean; bank: boole
     if (pay.bank) out.push(es ? "Para pagar desde su cuenta de banco, toque el botón blanco." : "To pay from your bank account, tap the white button.");
     if (!pay.card && !pay.bank) out.push(es ? `Para pagar, comuníquese con ${from}.` : `To pay, please contact ${from}.`);
   }
-  return [...out, ...callUs(i.business, lang)];
+  return [...out, ...sentencesOf(note), ...callUs(i.business, lang)];
 }

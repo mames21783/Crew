@@ -42,6 +42,9 @@ export type Job = {
   quoted_cents: number;
   started_at: string | null;
   finished_at: string | null;
+  /** What the customer was last emailed about this job, and when (0064). Missing before 0064. */
+  told_for?: string;
+  told_at?: string | null;
   customer: { id: string; name: string; phone: string; address: string; language: "en" | "es" } | null;
   crew: { id: string; name: string }[];
 };
