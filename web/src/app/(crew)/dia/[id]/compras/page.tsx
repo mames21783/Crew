@@ -1,3 +1,4 @@
+import { jobAddress } from "@/lib/address";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getT } from "@/lib/i18n";
@@ -21,7 +22,7 @@ export default async function CrewShoppingPage({ params }: PageProps<"/dia/[id]/
       </Link>
       <h1 className="text-2xl font-bold tracking-tight">🛒 {t.shopTitle}</h1>
       <p className="text-sm text-muted">{job.title}</p>
-      <ShoppingList lines={lines} business={self.business.name} job={job.title} address={job.address || job.customer?.address || ""}
+      <ShoppingList lines={lines} business={self.business.name} job={job.title} address={jobAddress(job.address, job.customer?.address ?? "")}
         appLang={lang} storageKey={`cx-shop-job-${job.id}`} labels={shoppingLabels(t)} />
     </main>
   );

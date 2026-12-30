@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { crewJob } from "@/lib/jobs";
 import { getT } from "@/lib/i18n";
+import { jobAddress } from "@/lib/address";
 import { formatDay, formatDayTime } from "@/lib/dates";
 import { formatTime, lastDay, mapsLink } from "@/lib/schedule";
 import { ChevronLeftIcon } from "@/components/Icons";
@@ -21,7 +22,7 @@ export default async function CrewJobPage({ params, searchParams }: PageProps<"/
   if (!job) notFound();
   const [clock, photos] = await Promise.all([myClock(0).catch(() => null), jobPhotos(job.id)]);
   const labels = { clockIn: t.clockInHere, clockOut: t.clockOut, locating: t.clockLocating, failed: t.errorGeneric };
-  const address = job.address || job.customer?.address || "";
+  const address = jobAddress(job.address, job.customer?.address ?? "");
   const button = (status: "started" | "done", label: string) => (
     <form action={crewSetStatus}>
       <input type="hidden" name="id" value={job.id} />

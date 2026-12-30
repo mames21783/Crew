@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseMoney, parseQuantity, totals, typedNumber } from "./money.ts";
+import { parseMoney, parseQuantity, tidyMoney, totals, typedNumber } from "./money.ts";
 
 const items = [{ quantity: 2, unit_price_cents: 50_000 }];
 
@@ -37,4 +37,14 @@ test("anything that could be read two ways is asked for again", () => {
   for (const s of ["", "abc", "1,2,3", "12,34.5", "1.200", "-5", "."]) assert.equal(parseMoney(s), null, s);
   assert.equal(parseQuantity("0"), null);
   assert.ok(Number.isNaN(typedNumber("ciento")));
+});
+
+test("a price box shows commas, reads back the same, and leaves what isn't a price alone", () => {
+  assert.equal(tidyMoney("9800"), "9,800");
+  assert.equal(tidyMoney("9800.00"), "9,800");
+  assert.equal(tidyMoney("$1250.5"), "1,250.50");
+  assert.equal(tidyMoney("45,50"), "45.50");
+  assert.equal(tidyMoney(""), "");
+  assert.equal(tidyMoney("abc"), "abc");
+  assert.equal(parseMoney(tidyMoney("1234567.89")), 123_456_789);
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MIN_ADDRESS_QUERY } from "@/lib/address";
+import { MIN_ADDRESS_QUERY, needsZip } from "@/lib/address";
 
 /**
  * Address box that suggests full addresses (with ZIP) as the owner types.
@@ -22,14 +22,16 @@ export function AddressInput({
   placeholder?: string;
   maxLength?: number;
   describedBy?: string;
-  /** An address the owner said out loud: goes in the box, with the full addresses it could be. */
+  /** An address from elsewhere (said out loud, or the chosen customer's): goes in the box, with the full addresses it could be. */
   fill?: { text: string; n: number };
 }) {
   const [value, setValue] = useState(defaultValue ?? "");
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const typed = useRef(false);
+  // A saved address without its ZIP: tapping the box offers the full ones.
+  const typed = useRef(needsZip(defaultValue ?? ""));
+  const root = useRef<HTMLDivElement>(null);
   const cache = useRef(new Map<string, string[]>());
 
   useEffect(() => {
@@ -67,10 +69,20 @@ export function AddressInput({
     if (!fill || fill.n === filled.current) return;
     filled.current = fill.n;
     // Already complete with its ZIP: nothing to suggest.
-    typed.current = !/\b\d{5}(-\d{4})?$/.test(fill.text.trim());
+    typed.current = needsZip(fill.text);
     setValue(fill.text);
     setOpen(typed.current);
   }, [fill]);
+
+  // The list can open without the box being tapped (see fill): a tap anywhere else closes it.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
 
   function pick(s: string) {
     typed.current = false;
@@ -83,7 +95,7 @@ export function AddressInput({
   const listId = `${id}-suggestions`;
 
   return (
-    <div className="relative">
+    <div ref={root} className="relative">
       <input
         id={id}
         name={name}

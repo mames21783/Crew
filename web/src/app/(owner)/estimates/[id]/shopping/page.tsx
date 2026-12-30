@@ -1,3 +1,4 @@
+import { jobAddress } from "@/lib/address";
 import { notFound } from "next/navigation";
 import { getCustomer, requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export default async function ShoppingPage({ params }: PageProps<"/estimates/[id
     estimate.customer_id ? getCustomer(estimate.customer_id) : Promise.resolve(null),
     jobsFor({ estimateId: estimate.id }).catch(() => []),
   ]);
-  const address = jobs.find((j) => j.address)?.address || customer?.address || "";
+  const address = jobAddress(jobs.find((j) => j.address)?.address ?? "", customer?.address ?? "");
   const total = lines.reduce((n, l) => n + l.cents, 0);
   return (
     <main className="pb-6">

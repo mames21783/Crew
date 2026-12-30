@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatSuggestion, suggestionsFrom } from "./address.ts";
+import { formatSuggestion, suggestionsFrom, jobAddress, needsZip } from "./address.ts";
 import { taxForAddress } from "./tax.ts";
 
 test("formats a full US address with the ZIP last", () => {
@@ -43,4 +43,21 @@ test("drops 'City of' and 'Village of' from place names", () => {
     formatSuggestion({ housenumber: "25", street: "Midland Avenue", village: "Village of Tuckahoe", state_code: "NY", postcode: "10707" }, "25"),
     "25 Midland Avenue, Tuckahoe, NY 10707",
   );
+});
+
+test("a job with only the street gets the customer's whole address", () => {
+  const saved = "25 Midland Ave, Yonkers, NY 10704";
+  assert.equal(jobAddress("25 midland ave", saved), saved);
+  assert.equal(jobAddress("25 Midland Ave, Yonkers", saved), saved);
+  assert.equal(jobAddress("", saved), saved);
+  // A different place, or a number that only starts the same, is the owner's to keep.
+  assert.equal(jobAddress("2", saved), "2");
+  assert.equal(jobAddress("9 Oak St, Rye, NY 10580", saved), "9 Oak St, Rye, NY 10580");
+  assert.equal(jobAddress("25 Midland Ave", ""), "25 Midland Ave");
+});
+
+test("needsZip", () => {
+  assert.equal(needsZip("25 Midland Ave"), true);
+  assert.equal(needsZip("25 Midland Ave, Yonkers, NY 10704"), false);
+  assert.equal(needsZip(" "), false);
 });

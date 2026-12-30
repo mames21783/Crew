@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import { AddressInput } from "@/components/AddressInput";
 import { CheckedForm } from "@/components/CheckedForm";
 import { KeptSelect } from "@/components/KeptSelect";
+import { MoneyInput } from "@/components/MoneyInput";
+import { jobAddress } from "@/lib/address";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
@@ -37,6 +39,19 @@ export function JobForm({ t, lang, serverVoice, action, job, customers, crew, ca
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const v = { ...job, ...(state.values ?? {}) } as Record<string, string | number | string[]>;
   const bad = state.fieldErrors ?? {};
+  const [address, setAddress] = useState<{ text: string; n: number } | undefined>();
+  const savedAddress = (id: string) => customers.find((c) => c.id === id)?.address.trim() ?? "";
+  const lastCustomer = useRef(String(v.customer_id ?? ""));
+
+  /** The customer's saved address goes in the box, unless the owner wrote a different one. */
+  const customerChosen = (select: HTMLSelectElement) => {
+    const now = (select.form?.elements.namedItem("address") as HTMLInputElement | null)?.value.trim() ?? "";
+    const before = savedAddress(lastCustomer.current);
+    const next = savedAddress(select.value);
+    lastCustomer.current = select.value;
+    const text = !now || now === before ? next : jobAddress(now, next);
+    if (text !== now) setAddress((a) => ({ text, n: (a?.n ?? 0) + 1 }));
+  };
 
   return (
     <CheckedForm action={formAction} className="space-y-4 px-4" t={t} lang={lang} serverVoice={serverVoice} errors={state.fieldErrors} pending={pending}>
@@ -50,14 +65,15 @@ export function JobForm({ t, lang, serverVoice, action, job, customers, crew, ca
       </div>
       <div>
         <label htmlFor="customer_id" className="field-label">{t.customer}</label>
-        <KeptSelect id="customer_id" name="customer_id" className="field-input" defaultValue={String(v.customer_id ?? "")}>
+        <KeptSelect id="customer_id" name="customer_id" className="field-input" defaultValue={String(v.customer_id ?? "")}
+          onChange={(e) => customerChosen(e.currentTarget)}>
           <option value="">{t.jobNoCustomer}</option>
           {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </KeptSelect>
       </div>
       <div>
         <label htmlFor="address" className="field-label">{t.address}</label>
-        <AddressInput id="address" name="address" defaultValue={String(v.address ?? "")} maxLength={300} placeholder={t.jobAddressPh} />
+        <AddressInput id="address" name="address" defaultValue={String(v.address ?? "")} maxLength={300} placeholder={t.jobAddressPh} fill={address} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -76,7 +92,7 @@ export function JobForm({ t, lang, serverVoice, action, job, customers, crew, ca
         </div>
         <div>
           <label htmlFor="quoted" className="field-label">{t.jobQuoted}</label>
-          <input id="quoted" name="quoted" inputMode="decimal" className="field-input" defaultValue={String(v.quoted ?? "")} placeholder="$0" maxLength={20} />
+          <MoneyInput id="quoted" name="quoted" defaultValue={String(v.quoted ?? "")} invalid={bad.quoted} />
         </div>
       </div>
       <fieldset>

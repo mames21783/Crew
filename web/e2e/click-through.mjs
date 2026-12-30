@@ -1843,7 +1843,48 @@ await step("schedule-job-from-accepted-estimate", async () => {
   jobId = page.url().split("/").pop().split("?")[0];
   await see("Trabajo agendado");
   await see("Pedro Crew TEST");
-  await page.getByTestId("job-notify-crew").waitFor();
+  // The crew's message carries its own map link, to the customer's whole address.
+  const notice = new URL(await page.getByTestId("job-notify-crew").getAttribute("href")).searchParams.get("text") ?? "";
+  if (!notice.includes(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("12 Main Street, White Plains, NY 10601")}`)) throw new Error(`no map link for the crew: ${notice}`);
+});
+
+await step("schedule-job-by-hand-address-and-price", async () => {
+  const full = "12 Main Street, White Plains, NY 10601";
+  await go("/schedule/new");
+  const customer = page.locator("#customer_id");
+  const jane = await customer.locator("option", { hasText: "Jane Testcustomer" }).first().getAttribute("value");
+  // Picking the customer brings their whole address, also over the street-only one an iPhone fills in.
+  await customer.selectOption(jane);
+  await page.waitForFunction((a) => document.querySelector("#address").value === a, full);
+  await customer.selectOption("");
+  await page.waitForFunction(() => document.querySelector("#address").value === "");
+  await page.fill("#address", "12 Main Street");
+  await customer.selectOption(jane);
+  await page.waitForFunction((a) => document.querySelector("#address").value === a, full);
+  // A different address the owner wrote stays.
+  await page.fill("#address", "9 Other Rd, Rye, NY 10580");
+  await customer.selectOption("");
+  await customer.selectOption(jane);
+  if ((await page.inputValue("#address")) !== "9 Other Rd, Rye, NY 10580") throw new Error("the owner's own address was replaced");
+  // Only the street, typed after choosing the customer: the saved job still has the whole address.
+  await page.fill("#address", "12 Main Street");
+  await page.fill("#title", "Cerca TEST");
+  await page.fill("#quoted", "9800");
+  await page.locator("#quoted").blur();
+  if ((await page.inputValue("#quoted")) !== "9,800") throw new Error("no comma in the job price");
+  await page.locator("#title").click();
+  await page.screenshot({ path: "e2e/shots/job-form-price.png" });
+  await tap(/Guardar/);
+  await page.waitForURL(/\/schedule\/[0-9a-f-]{36}/);
+  await see(full);
+  await see("$9,800.00");
+  await go(`${new URL(page.url()).pathname}/edit`);
+  if ((await page.inputValue("#quoted")) !== "9,800" || (await page.inputValue("#address")) !== full) throw new Error("price or address changed on edit");
+  // Not left on the agenda: later steps open the first job of the day.
+  await page.goBack();
+  page.once("dialog", (d) => d.accept());
+  await tap(/Borrar|Eliminar/);
+  await page.waitForURL(/\/schedule$/);
 });
 
 await step("shopping-list-from-estimate", async () => {
