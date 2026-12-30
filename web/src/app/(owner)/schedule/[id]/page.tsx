@@ -5,6 +5,7 @@ import { getJob, listCrew } from "@/lib/jobs";
 import { getT } from "@/lib/i18n";
 import { siteOrigin } from "@/lib/origin";
 import { PageHeader } from "@/components/PageHeader";
+import { jobAddress } from "@/lib/address";
 import { formatDay, formatDayTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { addDays, formatTime, lastDay, mapsLink } from "@/lib/schedule";
@@ -59,13 +60,13 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
   const spent = expenses.reduce((n, e) => n + e.amount_cents, 0);
   const profit = jobProfit(job.quoted_cents, spent, labor.cents);
   const healthStyle = { good: "bg-brand-light text-brand-dark", thin: "bg-amber-100 text-amber-800", loss: "bg-red-50 text-red-700", unknown: "bg-page text-muted" }[profit.health];
-  const address = job.address || job.customer?.address || "";
+  const address = jobAddress(job.address, job.customer?.address ?? "");
   const when = [
     formatDay(job.day, lang, "long") + (job.days > 1 ? ` → ${formatDay(lastDay(job), lang, "long")}` : ""),
     job.start_time ? formatTime(job.start_time, lang) : "",
   ].filter(Boolean).join(" · ");
   const crewNotice = (name: string) => fill(t.jobCrewNotice, name.split(" ")[0])
-    .replace("{job}", job.title).replace("{when}", when).replace("{address}", address || "—")
+    .replace("{job}", job.title).replace("{when}", when).replace("{address}", address ? `${address}\n🗺️ ${t.jobDirections}: ${mapsLink(address)}` : "—")
     .replace("{link}", `${origin}/dia/${job.id}`);
   const statusButton = (status: string, label: string, primary = false) => (
     <form action={setJobStatus}>
@@ -80,7 +81,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
       <PageHeader title={job.title} backHref={`/schedule?dia=${job.day}`} backLabel={t.back}
         action={canEdit ? <Link href={`/schedule/${job.id}/edit`} className="text-sm font-semibold text-brand">{t.edit}</Link> : undefined} />
       <div className="space-y-4 px-4">
-        {created && <p role="status" className="rounded-xl bg-brand-light px-4 py-3 text-sm font-medium text-brand-dark">✓ {t.jobSaved}</p>}
+        {created && <p role="status" className="rounded-xl bg-brand-light px-4 py-3 text-sm font-medium text-brand-dark">✓ {job.crew.length ? t.jobSaved : t.jobSavedAlone}</p>}
         <section className="card space-y-2">
           <p className="text-sm"><span className="font-semibold">{statusLabel(t, job.status)}</span>
             {job.started_at && <span className="text-muted"> · {t.jobStartedAt} {formatDayTime(job.started_at, lang)}</span>}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { Job } from "@/lib/jobs";
+import { jobAddress } from "@/lib/address";
 import { dayOfJob, formatTime } from "@/lib/schedule";
 import { ChevronRightIcon } from "@/components/Icons";
 
@@ -26,7 +27,7 @@ export function JobCard({ job, day, t, lang, href }: { job: Job; day: string; t:
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{job.title}</p>
-        <p className="truncate text-sm text-muted">{[job.customer?.name, job.address || job.customer?.address].filter(Boolean).join(" · ")}</p>
+        <p className="truncate text-sm text-muted">{[job.customer?.name, jobAddress(job.address, job.customer?.address ?? "")].filter(Boolean).join(" · ")}</p>
         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
           <span className={`rounded-full px-2 py-0.5 font-bold ${STATUS_STYLE[job.status]}`}>{statusLabel(t, job.status)}</span>
           {job.crew.length > 0
