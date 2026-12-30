@@ -2711,13 +2711,21 @@ await step("auto-reminders-switch-on-and-preview", async () => {
 await step("auto-reminders-morning-run-sends-once", async () => {
   const CRON = { headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` } };
   if ((await page.request.get(`${BASE}/api/cron/reminders`)).status() !== 401) throw new Error("runs without the secret");
+  // José hasn't written in the last 24 hours, so his go inside the WhatsApp message Meta approved.
+  const [chat] = await admin(`conversations?select=id,last_inbound_at&customer_id=eq.${customerB}`, { rest: true });
+  const lastWrote = (at) => chat && admin(`conversations?id=eq.${chat.id}`, { method: "PATCH", rest: true, body: { last_inbound_at: at } });
+  await lastWrote(null);
   const first = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
   if (!first.ok || first.sent < 2) throw new Error(`reminders not sent: ${JSON.stringify(first)}`);
   const second = await (await page.request.get(`${BASE}/api/cron/reminders`, CRON)).json();
   if (second.sent !== 0) throw new Error(`sent twice: ${JSON.stringify(second)}`);
+  await lastWrote(chat?.last_inbound_at ?? null);
   if (MOCK_TWILIO) {
     const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
     if (!sent.some((m) => m.To === "whatsapp:+19145550122")) throw new Error("José got no WhatsApp reminder");
+    // The approved message already greets and asks for a reply: the reminder inside it doesn't again.
+    const inside = sent.filter((m) => m.ContentVariables).map((m) => JSON.parse(m.ContentVariables)["3"] ?? "").find((v) => /pintar la cerca TEST/i.test(v));
+    if (!inside || /\b(Hola|Hi) |contésteme|reply here/.test(inside)) throw new Error(`reminder says hello twice: ${inside}`);
     // Jane has an email: she also gets one, from the business via Cuadrix, with the link as a button.
     const mail = sent.find((m) => m.email && m.to?.[0] === "jane@example.com" && !/your job/.test(m.subject));
     if (!mail) throw new Error("Jane got no reminder email");

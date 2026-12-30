@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanReviewLink, planAppointmentReminders, planFollowupReminders, planReviewRequests, reminderText } from "./auto-reminders.ts";
+import { cleanReviewLink, insideTemplate, planAppointmentReminders, planFollowupReminders, planReviewRequests, reminderText } from "./auto-reminders.ts";
 import type { Followup } from "./followups.ts";
 
 const on = { estimates: true, invoices: true, appointments: true };
@@ -32,6 +32,18 @@ test("appointment reminders: tomorrow's scheduled jobs, once", () => {
   assert.equal(r[0].text, "Hola Rosa, le recordamos que vamos mañana a las 8:00 a. m. para pintar la sala. Si necesita cambiar algo, contésteme aquí.");
   assert.equal(planAppointmentReminders(jobs, "2027-01-05", new Set(["j1"]), on, "es", String).length, 0);
   assert.equal(planAppointmentReminders(jobs, "2027-01-05", new Set(), { ...on, appointments: false }, "es", String).length, 0);
+});
+
+test("inside the approved WhatsApp message, one greeting and one ask for a reply", () => {
+  const v = { name: "Sarah M", number: 3, link: "https://x/e/1", when: "at 8:00 AM", job: "fence" };
+  assert.equal(insideTemplate(reminderText("appointment", "en", v), v.name),
+    "A reminder that we're coming tomorrow at 8:00 AM for fence. If you need to change anything, please let us know.");
+  assert.equal(insideTemplate(reminderText("appointment", "es", { ...v, when: "a las 8:00 a. m.", job: "la cerca" }), v.name),
+    "Le recordamos que vamos mañana a las 8:00 a. m. para la cerca. Si necesita cambiar algo, avísenos por favor.");
+  assert.match(insideTemplate(reminderText("estimate", "es", v), v.name), /^¿Pudo ver el presupuesto #3\?/);
+  for (const kind of ["estimate", "invoice", "review", "appointment"] as const) for (const lang of ["en", "es"] as const) {
+    assert.doesNotMatch(insideTemplate(reminderText(kind, lang, v), v.name), /^(Hi|Hola)|reply here|contésteme/);
+  }
 });
 
 test("reminder words", () => {

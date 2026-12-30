@@ -87,7 +87,8 @@ export async function sendFromOwner(db: SupabaseClient, opts: {
   origin: string;
   demo: boolean;
   /** voice: the customer also gets the translation as a WhatsApp voice note, for people who'd rather listen than read. */
-  message: { kind: "text"; text: string; voice?: boolean } | { kind: "estimate" | "invoice"; number: number; link: string };
+  /** inTemplate: the same words without the greeting, for when they go inside the approved message, which has its own. */
+  message: { kind: "text"; text: string; voice?: boolean; inTemplate?: string } | { kind: "estimate" | "invoice"; number: number; link: string };
 }): Promise<SendOutcome> {
   const { business, customer, message } = opts;
   const phone = waPhone(customer.phone);
@@ -150,11 +151,15 @@ export async function sendFromOwner(db: SupabaseClient, opts: {
   } else if (!opts.demo) {
     const free = windowOpen(conv.last_inbound_at, now);
     const callback = opts.origin.startsWith("https://") ? `${opts.origin}/api/twilio/status` : undefined;
+    let inside = customerReads;
+    if (!free && message.kind === "text" && message.inTemplate) {
+      inside = (await translateChat(business.id, message.inTemplate, custLang, true))?.text || customerReads;
+    }
     const sent = free
       ? await sendWhatsApp(phone, { text: withBusinessName(business.name, customerReads) }, callback)
       : await sendWhatsApp(phone, {
         template: message.kind === "text" ? "message" : message.kind, lang: custLang,
-        values: { ...values, "3": message.kind === "text" ? templateValue(customerReads) : message.link },
+        values: { ...values, "3": message.kind === "text" ? templateValue(inside) : message.link },
       }, callback);
     if (sent.ok) {
       await db.from("messages").update({ twilio_sid: sent.sid || null, status: sent.status === "sent" ? "sent" : "queued" }).eq("id", inserted.id);
