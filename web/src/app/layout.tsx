@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { brand } from "@/config/brand";
 import { getLang } from "@/lib/i18n";
 import "./globals.css";
+import { Suspense } from "react";
+import { Trail } from "@/components/Trail";
 import { ErrorCatcher } from "@/components/ErrorCatcher";
 
 export const metadata: Metadata = {
@@ -29,6 +31,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html lang={lang} className="h-full antialiased">
       <body className="min-h-full">
         <ErrorCatcher />
+        <Suspense fallback={null}><Trail /></Suspense>
         {children}
       </body>
     </html>

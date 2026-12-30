@@ -2085,6 +2085,59 @@ await step("schedule-week-and-home", async () => {
   await see("Trabajos de hoy");
 });
 
+// The back arrow returns to the screen before, wherever that was (lib/trail.ts).
+await step("back-arrow-returns-to-previous-screen", async () => {
+  const back = () => page.locator("main header a").first().click();
+  const at = (p) => page.waitForURL((u) => u.pathname === p, { timeout: 15000 }).catch(() => { throw new Error(`expected ${p}, on ${page.url()}`); });
+  const job = `/schedule/${jobId}`;
+  // Opened from a link, with nothing before it: the calendar.
+  await page.evaluate(() => sessionStorage.clear());
+  await go(job);
+  await back();
+  await at("/schedule");
+  // Home, job, customer, and back the same way.
+  await go("/home");
+  await page.getByTestId("home-jobs").locator(`a[href="${job}"]`).click();
+  await at(job);
+  const customer = await page.locator('main a[href^="/customers/"]').first().getAttribute("href");
+  await page.locator(`main a[href="${customer}"]`).first().click();
+  await at(customer);
+  await back();
+  await at(job);
+  // Saving a change, then back: not the form again.
+  await page.locator(`main a[href="${job}/edit"]`).click();
+  await at(`${job}/edit`);
+  await tap(/^Guardar$/);
+  await at(job);
+  await back();
+  await at("/home");
+  // Canceling the form doesn't leave it in the way either.
+  await page.getByTestId("home-jobs").locator(`a[href="${job}"]`).click();
+  await at(job);
+  await page.locator(`main a[href="${job}/edit"]`).click();
+  await at(`${job}/edit`);
+  await page.getByRole("link", { name: "Cancelar" }).click();
+  await at(job);
+  await back();
+  await at("/home");
+  // The month stays the month.
+  await go("/schedule?vista=mes");
+  await page.getByTestId("job-card").locator(`xpath=self::*[@href="${job}"]`).click();
+  await at(job);
+  await back();
+  await page.getByTestId("month-grid").waitFor();
+  // The phone's own back works together with the arrow.
+  await go("/home");
+  await page.getByTestId("home-jobs").locator(`a[href="${job}"]`).click();
+  await at(job);
+  await page.locator(`main a[href="${customer}"]`).first().click();
+  await at(customer);
+  await page.goBack();
+  await at(job);
+  await back();
+  await at("/home");
+});
+
 await step("crew-member-joins-from-invite", async () => {
   const crewCtx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" });
   const p = await crewCtx.newPage();

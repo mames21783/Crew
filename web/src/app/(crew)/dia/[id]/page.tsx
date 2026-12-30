@@ -5,6 +5,7 @@ import { getT } from "@/lib/i18n";
 import { jobAddress } from "@/lib/address";
 import { formatDay, formatDayTime } from "@/lib/dates";
 import { formatTime, lastDay, mapsLink } from "@/lib/schedule";
+import { BackLink } from "@/components/Trail";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { statusLabel } from "../../../(owner)/schedule/JobCard";
 import { crewClock, crewSetStatus } from "../actions";
@@ -32,9 +33,9 @@ export default async function CrewJobPage({ params, searchParams }: PageProps<"/
   );
   return (
     <main className="space-y-4 px-4 pt-3">
-      <Link href="/dia" className="-ml-1 inline-flex items-center gap-1 text-sm font-semibold text-brand">
+      <BackLink href="/dia" className="-ml-1 inline-flex items-center gap-1 text-sm font-semibold text-brand">
         <ChevronLeftIcon className="h-5 w-5" /> {t.back}
-      </Link>
+      </BackLink>
       <h1 className="text-2xl font-bold tracking-tight">{job.title}</h1>
       <section className="card space-y-2">
         <p className="text-sm font-semibold">{statusLabel(t, job.status)}
