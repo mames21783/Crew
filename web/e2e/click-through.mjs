@@ -919,6 +919,36 @@ const sayIt = async (box) => {
   await box.getByRole("button", { name: "Listo, ya lo dije" }).click();
 };
 
+await step("address-street-only-from-iphone", async () => {
+  await go("/customers/new");
+  // What an iPhone does: fills in the street while another box has the focus.
+  await page.locator("#phone").focus();
+  const autofill = (text) => page.locator("#address").evaluate((b, v) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(b, v);
+    b.dispatchEvent(new Event("input", { bubbles: true }));
+    b.dispatchEvent(new Event("blur"));
+  }, text);
+  await autofill("12 Main Street");
+  await see("Toca la dirección completa");
+  await page.getByRole("option", { name: /White Plains/ }).scrollIntoViewIfNeeded();
+  await shot("address-which-one");
+  // Saving asks for the town and ZIP...
+  const guide = page.getByTestId("missing-guide");
+  await tap(/^Guardar$/);
+  await guide.getByText("Te faltan 2").or(guide.getByText(/2/)).first().waitFor();
+  if ((await page.locator("#address").getAttribute("data-missing")) === null) throw new Error("street-only address not asked about");
+  // ...once: an owner who doesn't have them can go on (the name is still missing here).
+  await page.locator("form button.btn-primary").last().click();
+  await page.waitForFunction(() => !document.querySelector("#address").hasAttribute("data-missing"), null, { timeout: 5000 });
+  await page.locator("#name").and(page.locator("[data-missing]")).waitFor();
+  // Tapping the full one is all it takes.
+  await page.fill("#name", "Solo Calle TEST");
+  await page.getByRole("option", { name: "12 Main Street, White Plains, NY 10601" }).click();
+  if ((await page.inputValue("#address")) !== "12 Main Street, White Plains, NY 10601") throw new Error("full address not filled in");
+  await page.waitForFunction(() => !document.querySelector("[data-missing]"), null, { timeout: 5000 });
+  if (await page.getByText("Toca la dirección completa").count()) throw new Error("the list stayed after choosing");
+});
+
 await step("add-customer-by-voice", async () => {
   await go("/customers/new");
   await page.evaluate(() => { window.__voiceMs = 30; });
@@ -2105,6 +2135,8 @@ await step("schedule-job-by-hand-address-and-price", async () => {
   // Only the street, typed after choosing the customer: the saved job still has the whole address.
   await page.fill("#address", "12 Main Street");
   await page.fill("#title", "Cerca TEST");
+  // The iPhone also puts the street in the notes: not saved as a note.
+  await page.fill("#notes", "12 Main St");
   await page.fill("#quoted", "9800");
   await page.locator("#quoted").blur();
   if ((await page.inputValue("#quoted")) !== "9,800") throw new Error("no comma in the job price");
@@ -2114,6 +2146,7 @@ await step("schedule-job-by-hand-address-and-price", async () => {
   await page.waitForURL(/\/schedule\/[0-9a-f-]{36}/);
   await see(full);
   await see("$9,800.00");
+  if (await page.getByText("12 Main St", { exact: true }).count()) throw new Error("the street was saved as a note");
   await go(`${new URL(page.url()).pathname}/edit`);
   if ((await page.inputValue("#quoted")) !== "9,800" || (await page.inputValue("#address")) !== full) throw new Error("price or address changed on edit");
   // Not left on the agenda: later steps open the first job of the day.

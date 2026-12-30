@@ -85,7 +85,7 @@ export function CustomerForm({
       <div>
         <label htmlFor="address" className="field-label">{t.address}</label>
         <AddressInput id="address" name="address" defaultValue={v.address}
-          maxLength={300} placeholder={t.addressPh} describedBy="address-help" fill={address} />
+          maxLength={300} placeholder={t.addressPh} describedBy="address-help" fill={address} which={t.addressWhich} />
         <p id="address-help" className="mt-1 text-xs text-gray-500">{t.addressHelp}</p>
       </div>
       <div>
@@ -123,7 +123,7 @@ export function CustomerForm({
       </fieldset>
       <div>
         <label htmlFor="notes" className="field-label">{t.notes}</label>
-        <textarea id="notes" name="notes" rows={3} className="field-input" placeholder={t.notesPh}
+        <textarea id="notes" name="notes" autoComplete="off" rows={3} className="field-input" placeholder={t.notesPh}
           defaultValue={v.notes} maxLength={2000} />
       </div>
       {state.error === "errorGeneric" && <p className="text-sm text-red-600">{t.errorGeneric}</p>}

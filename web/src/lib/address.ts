@@ -62,6 +62,24 @@ export function jobAddress(own: string, saved: string): string {
   return a;
 }
 
+const words = (text: string) => text.toLowerCase().split(/[\s,.]+/).filter(Boolean);
+
+/**
+ * An iPhone filling in a contact also puts the street in the big Notes box. Notes that are only
+ * this same address say nothing, so they're left out; anything else the owner wrote stays.
+ * "Ave" and "Avenue" are the same street: the last word only has to start alike.
+ */
+export function notesWithoutAddress(notes: string, address: string): string {
+  const [line, ...rest] = notes.trim().split(/[\n,]/);
+  const street = words(line);
+  const own = words(address.split(",")[0]);
+  if (street.length < 2 || !/^\d/.test(street[0]) || street.length !== own.length) return notes;
+  const last = street.length - 1;
+  const same = street.every((w, i) => (i === last && i > 1 ? w[0] === own[i][0] : w === own[i]));
+  const all = new Set(words(address));
+  return same && words(rest.join(" ")).every((w) => all.has(w)) ? "" : notes;
+}
+
 /** Up to `limit` distinct, formatted suggestions. */
 export function suggestionsFrom(results: GeoapifyResult[], typed: string, limit = 5): string[] {
   const out: string[] = [];

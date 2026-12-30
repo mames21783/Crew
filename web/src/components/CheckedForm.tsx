@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
+import { needsZip } from "@/lib/address";
 import { unlockAloud } from "@/lib/aloud";
 import { MissingGuide, type MissingItem } from "./MissingGuide";
 import type { VoiceAnswer } from "./VoiceCommand";
@@ -44,13 +45,22 @@ export function CheckedForm({ t, lang, serverVoice, errors, check, onWords, pend
   // What the server refused, with the value it had: wrong until it changes.
   const refused = useRef(new Map<string, string>());
 
-  const scan = (): MissingItem[] => {
+  // An address without its town and ZIP is asked about once: not every owner has them.
+  const askedAddress = useRef(new Map<string, string>());
+
+  const scan = (saving = false): MissingItem[] => {
     const f = el.current;
     if (!f) return [];
     const extra = check?.(f) ?? {};
     return [...f.elements].filter(isBox).flatMap((b) => {
       const missing = b.required && (b.validity.valueMissing || !b.value.trim());
       const wrong = !b.validity.valid || refused.current.get(b.id) === b.value;
+      const street = b.dataset.wholeAddress !== undefined && needsZip(b.value)
+        && !(saving && askedAddress.current.get(b.id) === b.value);
+      if (street && !wrong && !extra[b.id]) {
+        if (saving) askedAddress.current.set(b.id, b.value);
+        return [{ id: b.id, text: t.addressAskZip, talk: Boolean(onWords) }];
+      }
       const own = missing ? undefined : extra[b.id];
       if (!missing && !wrong && !own) return [];
       const text = own ?? (missing ? t.missField : t.missFix).replace("{field}", () => nameOf(b));
@@ -107,7 +117,7 @@ export function CheckedForm({ t, lang, serverVoice, errors, check, onWords, pend
         else if (ref) ref.current = f;
       }}
       onSubmit={(e) => {
-        const found = scan();
+        const found = scan(true);
         setItems(found);
         if (!found.length) return setRun(0);
         e.preventDefault();

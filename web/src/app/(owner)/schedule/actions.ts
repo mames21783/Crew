@@ -8,6 +8,7 @@ import { paidToSchedule } from "@/lib/estimate-steps";
 import { createClient } from "@/lib/supabase/server";
 import { loadJobMail, tellCustomerByEmail } from "@/lib/job-email";
 import { newsKey } from "@/lib/job-email-rules";
+import { notesWithoutAddress } from "@/lib/address";
 import { typedNumber } from "@/lib/money";
 import { formValues, type FormState } from "@/lib/forms";
 import { isIsoDay } from "@/lib/schedule";
@@ -44,7 +45,7 @@ function row(data: z.infer<typeof schema>) {
     day: data.day,
     start_time: data.start_time || null,
     days: data.days,
-    notes: data.notes,
+    notes: notesWithoutAddress(data.notes, data.address),
     quoted_cents: Number.isFinite(quoted) && quoted > 0 ? quoted : 0,
   };
 }
