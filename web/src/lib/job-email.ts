@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { jobAddress } from "@/lib/address";
 import { EMAIL_COST } from "@/lib/costs";
 import { isDemoBusiness } from "@/lib/demo-server";
 import { emailConfigured, sendEmail } from "@/lib/email";
@@ -29,7 +30,7 @@ export async function loadJobMail(jobId: string, businessId: string): Promise<Jo
   }
   const customer = one(data.customers as unknown as (JobMail["customer"] & { address: string }) | null);
   return {
-    ...(data as unknown as JobMail), address: (data.address as string) || customer?.address || "", customer,
+    ...(data as unknown as JobMail), address: jobAddress((data.address as string) ?? "", customer?.address ?? ""), customer,
     business: one(data.businesses as unknown as { name: string } | null)?.name ?? "",
   };
 }
