@@ -170,6 +170,7 @@ export default async function HomePage() {
         </Link>
       </div>}
 
+      {brandNew && customers === 0 && todayJobs.length > 0 && <div className="mt-3.5">{schedule}</div>}
       {(!brandNew || customers > 0) && <div className="mt-3.5 space-y-2.5">
         <Link href={customers === 0 ? "/customers/new" : "/estimates/new"}
           className="flex items-center gap-3 rounded-2xl border border-brand bg-brand px-4 py-4 font-bold text-white active:bg-brand-dark">

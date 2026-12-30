@@ -21,7 +21,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/schedule/
   ]);
   const customerId = estimate?.customer_id ?? customerParam?.id ?? "";
   const customer = customers.find((c) => c.id === customerId);
-  const back = estimate ? `/estimates/${estimate.id}` : customerParam ? `/customers/${customerParam.id}` : "/schedule";
+  const back = estimate ? `/estimates/${estimate.id}` : customerParam ? `/customers/${customerParam.id}` : isIsoDay(str("dia")) ? `/schedule?dia=${str("dia")}` : "/schedule";
   return (
     <main className="pb-6">
       <PageHeader title={t.jobNew} backHref={back} backLabel={t.back} />

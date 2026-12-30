@@ -33,7 +33,7 @@ export function WeekList({ monday, today, jobs, crew, t, lang }: {
                 </Link>
               ))}
             </div>
-            <Link href={`/schedule/new?dia=${d.key}`} aria-label={fill(t.jobAddOn.replace("{day}", "{n}"), formatDay(d.key, lang))}
+            <Link href={`/schedule/new?dia=${d.key}`} aria-label={fill(t.jobAddOn, formatDay(d.key, lang))}
               className="grid h-10 w-10 shrink-0 place-items-center self-center rounded-full bg-white text-xl font-bold text-brand shadow-sm active:bg-brand-light">＋</Link>
           </li>
         );
