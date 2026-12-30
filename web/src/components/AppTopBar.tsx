@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { brand } from "@/config/brand";
+import type { TradeKey } from "@/config/trades";
 import type { Dict, Lang } from "@/lib/dictionary";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { HelpButton } from "./HelpButton";
+import { BusinessSymbol } from "./TradeIcon";
 
 /**
  * The green bar at the top of every owner screen. Once the business is
- * known it shows the owner's own logo and business name, with a small
+ * known it shows the owner's own logo (or their trade's symbol) and name, with a small
  * Cuadrix mark under it; until then (and on first load) just Cuadrix.
  */
 export function AppTopBar({ t, lang, business, serverVoice = false }: {
   t: Dict;
   lang: Lang;
-  business?: { name: string; logoUrl: string | null };
+  business?: { name: string; logoUrl: string | null; trades: TradeKey[] };
   /** True when spoken notes can go to the speech-to-text service. */
   serverVoice?: boolean;
 }) {
@@ -23,7 +25,7 @@ export function AppTopBar({ t, lang, business, serverVoice = false }: {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={business.logoUrl} alt="" className="h-[34px] w-[34px] shrink-0 rounded-lg bg-white object-contain p-0.5" />
         ) : (
-          <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-white/20 text-[17px]" aria-hidden="true">🌿</span>
+          <BusinessSymbol trades={business?.trades} className="h-[30px] w-[30px] text-[17px]" size="h-[22px] w-[22px]" />
         )}
         {business ? (
           <span className="min-w-0 leading-tight max-[359px]:hidden">
