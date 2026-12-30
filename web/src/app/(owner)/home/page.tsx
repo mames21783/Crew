@@ -159,7 +159,7 @@ export default async function HomePage() {
 
       <UnfinishedEstimates t={t} lang={lang} businessId={business.id} max={1} className="mt-3" />
 
-      {steps && <FirstSteps t={t} steps={steps} />}
+      {steps && <FirstSteps t={t} steps={steps} draftId={recent[0]?.id} />}
       {demo && (
         <Link href="/learn" data-testid="home-learn" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-[15px] font-bold text-brand-dark">
           🎓 <span className="flex-1">{t.learnDemo}</span>

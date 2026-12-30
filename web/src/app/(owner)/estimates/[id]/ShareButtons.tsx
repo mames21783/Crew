@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { Dict } from "@/lib/dictionary";
+import { GuideMark } from "@/components/Guide";
 import { Fold } from "@/components/Fold";
 import { ChatIcon, EyeIcon, LinkIcon, MailIcon } from "@/components/Icons";
 import { markEstimateSent } from "../actions";
@@ -17,7 +18,7 @@ const waErrors: Record<string, keyof Dict> = {
 function CuadrixButton({ t }: { t: Dict }) {
   const { pending } = useFormStatus();
   return (
-    <button disabled={pending}
+    <button data-guide="send" disabled={pending}
       className="card flex w-full items-center gap-3 border-[#1da851] bg-[#25d366] py-3 text-left text-white active:bg-[#1da851] disabled:opacity-70">
       <ChatIcon className="h-6 w-6 shrink-0" />
       <span className="flex-1">
@@ -28,7 +29,9 @@ function CuadrixButton({ t }: { t: Dict }) {
   );
 }
 
-export function ShareButtons({ id, url, message, whatsappHref, smsHref, mailHref, t, kind = "estimate", cuadrix = false, waProblem }: {
+export function ShareButtons({ id, url, message, whatsappHref, smsHref, mailHref, t, kind = "estimate", cuadrix = false, waProblem, guided = false }: {
+  /** Opened from the first steps, with the pointers on. */
+  guided?: boolean;
   /** True when the Cuadrix WhatsApp number can send (or in the demo). */
   cuadrix?: boolean;
   /** Why the last Cuadrix WhatsApp send failed, from the page address. */
@@ -66,10 +69,11 @@ export function ShareButtons({ id, url, message, whatsappHref, smsHref, mailHref
         <form action={sendDocByWhatsApp}>
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="$id" value={id} />
+          {guided && <GuideMark />}
           <CuadrixButton t={t} />
         </form>
       ) : (
-        <a href={whatsappHref} target="_blank" rel="noreferrer" onClick={sent}
+        <a href={whatsappHref} data-guide="send" target="_blank" rel="noreferrer" onClick={sent}
           className="card flex items-center gap-3 border-[#1da851] bg-[#25d366] py-3 font-semibold text-white active:bg-[#1da851]">
           <ChatIcon className="h-5 w-5" /> {t.sendByWhatsApp}
         </a>

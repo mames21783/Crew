@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { hasEstimates, invoicesForEstimate, readDb, requireBusiness, writeDb } from "@/lib/data";
+import { guided } from "@/lib/guide";
 import { FIRST_ESTIMATE_SAVED } from "@/lib/estimate-drafts";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
@@ -189,6 +190,8 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
   }
   revalidatePath("/estimates");
   revalidatePath("/home");
+  // Practicing with the pointers: straight on to sending it.
+  if (!id && role !== "support" && formData.get("$guia") === "1") redirect(guided(`/estimates/${data}`));
   // The first estimate is one of the first steps: back to that list, where sending it is next.
   if (!id && role !== "support" && (await hasEstimates(1))) redirect(FIRST_ESTIMATE_SAVED);
   redirect(resend ? `/estimates/${data}?updated=1` : `/estimates/${data}`);

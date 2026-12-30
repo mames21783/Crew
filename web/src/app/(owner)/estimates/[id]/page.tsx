@@ -25,6 +25,8 @@ import { jobsFor } from "@/lib/jobs";
 import { estimateSteps } from "@/lib/estimate-steps";
 import { NextStepCard } from "./NextStepCard";
 import { hasEstimates } from "@/lib/data";
+import { Guide } from "@/components/Guide";
+import { voiceConfigured } from "@/lib/voice";
 import { FirstStepsDone } from "./FirstStepsDone";
 
 function formatDate(iso: string, lang: "es" | "en") {
@@ -40,6 +42,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const waProblem = String(query.wa ?? "");
   const { t, lang } = await getT();
   const [{ business, role }, estimate] = await Promise.all([requireBusiness(), getEstimate(id)]);
+  const guide = query.guia === "1" && role !== "support";
   if (!estimate) notFound();
 
   const customer = estimate.customers;
@@ -62,7 +65,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
     // Null until 0027_estimate_photos.sql is run: then the photo card stays hidden.
     listEstimatePhotos(db, [estimate.id]),
     // Their only estimate, just sent: that was the last of the first steps.
-    estimate.status === "sent" && role !== "support" ? hasEstimates(1) : false,
+    estimate.status === "sent" && role !== "support" ? guide || hasEstimates(1) : false,
   ]);
   const canEditPhotos = role === "owner" || role === "office";
   // Price check (owner and office only, before the customer answers). Extra: never blocks the page.
@@ -93,6 +96,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
 
   return (
     <main className="pb-6">
+      {guide && estimate.status === "draft" && <Guide kind="send" t={t} lang={lang} serverVoice={voiceConfigured} />}
       <PageHeader
         title={`${t.estimateNo}${estimate.number}`}
         backHref="/estimates"
@@ -235,7 +239,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           {role === "support" ? (
             <p className="text-sm text-muted">🔒 Admin mode can&apos;t send estimates. The owner sends it from their phone.</p>
           ) : (
-            <ShareButtons id={estimate.id} url={url} message={body} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
+            <ShareButtons guided={guide} id={estimate.id} url={url} message={body} whatsappHref={whatsappHref} smsHref={smsHref} mailHref={mailHref} t={t}
               cuadrix={whatsappConfigured || (await isDemoViewer())} waProblem={waProblem} />
           )}
           <Link href={`/estimates/${estimate.id}/edit`} className="btn-secondary mt-2">✏️ {t.editEstimate}</Link>

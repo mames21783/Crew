@@ -16,7 +16,7 @@ export function TabBar({ t }: { t: Dict }) {
     { href: "/money", label: t.tabMoney, icon: "💵" },
   ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav data-tabbar className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="mx-auto grid max-w-md grid-cols-6 px-0.5 py-1.5">
         {tabs.map(({ href, label, icon }) => {
           const active = href && (path === href || path.startsWith(href + "/") || (href === "/money" && path.startsWith("/invoices/")) || (href === "/schedule" && /^\/(hours|team)(\/|$)/.test(path)));

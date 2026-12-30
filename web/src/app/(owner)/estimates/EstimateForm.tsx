@@ -15,6 +15,7 @@ import { AiDraft } from "./AiDraft";
 import { VoiceCommand, type VoiceAnswer } from "@/components/VoiceCommand";
 import { KeptSelect } from "@/components/KeptSelect";
 import { Fold } from "@/components/Fold";
+import { GuideMark } from "@/components/Guide";
 import { MissingGuide, type MissingItem } from "@/components/MissingGuide";
 import { unlockAloud } from "@/lib/aloud";
 import { estimateProblems, type EstimateProblem } from "@/lib/estimate-check";
@@ -85,6 +86,7 @@ export function EstimateForm({
   serverVoice = false,
   note,
   businessId,
+  guided = false,
   draftId,
   kept,
 }: {
@@ -106,6 +108,8 @@ export function EstimateForm({
   /** Shown at the top, e.g. that the customer already has this estimate. */
   note?: string;
   businessId: string;
+  /** Opened from the first steps, with the pointers on. */
+  guided?: boolean;
   /** Where this estimate is kept on the phone while it isn't saved. */
   draftId?: string;
   /** What the owner had filled in before leaving without saving. */
@@ -455,6 +459,7 @@ export function EstimateForm({
       unlockAloud(serverVoice);
       setRefusals((n) => n + 1);
     }} className="space-y-4 overflow-x-clip px-4 pb-6">
+      {guided && <GuideMark />}
       {estimate && <input type="hidden" name="$id" value={estimate.id} />}
       {note && <p role="note" className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900">{note}</p>}
       <input type="hidden" name="$items" value={JSON.stringify(rows.map((r) => ({ kind: r.kind, description: r.description, description_customer: r.description_customer, quantity: r.quantity, price: r.price })))} />
@@ -754,7 +759,7 @@ export function EstimateForm({
       {unsaved && onPhone && <p className="text-center text-xs text-gray-500" data-testid="kept-on-phone">✓ {t.keptAuto}</p>}
       <div className="grid grid-cols-2 gap-3 pt-2">
         <LeaveEstimate t={t} on={unsaved && !pending} kept={onPhone} editing={Boolean(estimate)} cancelHref={cancelHref} onDrop={forget} />
-        <button className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
+        <button data-guide="save" className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
       </div>
       <MissingGuide t={t} lang={lang} serverVoice={serverVoice} items={toFix} run={refusals} pending={pending} onWords={answerMissing} />
     </form>
