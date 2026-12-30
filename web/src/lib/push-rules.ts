@@ -9,6 +9,8 @@ export type PushLang = "es" | "en";
 export type PushEvent =
   | { kind: "estimateAccepted"; customer: string; url: string }
   | { kind: "estimateDeclined"; customer: string; url: string }
+  | { kind: "documentSigned"; doc: "change_order" | "agreement"; customer: string; amount: string; url: string }
+  | { kind: "documentDeclined"; doc: "change_order" | "agreement"; customer: string; url: string }
   | { kind: "invoicePaid"; customer: string; amount: string; url: string }
   | { kind: "paymentProcessing"; customer: string; amount: string; url: string }
   | { kind: "customerMessage"; customer: string; text: string; url: string }
@@ -28,9 +30,18 @@ export function pushText(event: PushEvent, lang: PushLang): PushMessage {
   const es = lang === "es";
   switch (event.kind) {
     case "estimateAccepted":
-      return { title: es ? "✅ Presupuesto aceptado" : "✅ Estimate accepted", body: es ? `${name} firmó y aceptó tu presupuesto.` : `${name} signed and accepted your estimate.`, url: event.url };
+      return { title: es ? "✅ Estimado aceptado" : "✅ Estimate accepted", body: es ? `${name} firmó y aceptó tu estimado.` : `${name} signed and accepted your estimate.`, url: event.url };
     case "estimateDeclined":
-      return { title: es ? "Presupuesto rechazado" : "Estimate declined", body: es ? `${name} rechazó tu presupuesto.` : `${name} declined your estimate.`, url: event.url };
+      return { title: es ? "Estimado rechazado" : "Estimate declined", body: es ? `${name} rechazó tu estimado.` : `${name} declined your estimate.`, url: event.url };
+    case "documentSigned": {
+      const what = event.doc === "change_order" ? (es ? "la orden de cambio" : "the change order") : (es ? "el acuerdo" : "the agreement");
+      const amount = event.amount ? ` (${event.amount})` : "";
+      return { title: es ? "✍️ Tu cliente firmó. Falta tu firma." : "✍️ Your customer signed. Your signature is next.", body: es ? `${name} firmó ${what}${amount}. Ábrelo para firmar tú.` : `${name} signed ${what}${amount}. Open it to sign for your business.`, url: event.url };
+    }
+    case "documentDeclined": {
+      const what = event.doc === "change_order" ? (es ? "la orden de cambio" : "the change order") : (es ? "el acuerdo" : "the agreement");
+      return { title: event.doc === "change_order" ? (es ? "Orden de cambio rechazada" : "Change order declined") : (es ? "Acuerdo rechazado" : "Agreement declined"), body: es ? `${name} no aceptó ${what}.` : `${name} declined ${what}.`, url: event.url };
+    }
     case "invoicePaid":
       return { title: es ? "💵 Te pagaron" : "💵 You got paid", body: es ? `${name} pagó ${event.amount}.` : `${name} paid ${event.amount}.`, url: event.url };
     case "paymentProcessing":

@@ -1,11 +1,14 @@
 "use server";
 
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { validSignaturePng } from "@/lib/esign/common";
 import { requestMeta } from "@/lib/esign/server";
-import { docByToken, docFingerprint, initialParts } from "@/lib/customer-docs";
+import { docByToken, docFingerprint, initialParts, signedMoney } from "@/lib/customer-docs";
+import { siteOrigin } from "@/lib/origin";
+import { alertOwner } from "@/lib/owner-alert";
 
 export type DocSignState = { error?: "consentNeeded" | "nameNeeded" | "needInitials" | "tryAgain"; missing?: number; done?: "signed" | "declined" };
 
@@ -70,6 +73,14 @@ export async function signDocument(_prev: DocSignState, form: FormData): Promise
     ...initialed.map((i) => ({ ...base, event: "initialed", detail: `${i.part === 0 ? (es ? "cambio de precio" : "price change") : `${es ? "sección" : "section"} ${i.part}`}, ${initials}` })),
     { ...base, event: "signed", detail: png ? `${es ? "firma dibujada y" : "drawn signature and"} ${nameHow}` : nameHow },
   ]);
+  // Signed on the owner's own phone: they were there. Home still asks for their signature.
+  if (!inPerson) {
+    const origin = await siteOrigin();
+    after(() => alertOwner(db, doc.business_id, {
+      kind: "documentSigned", doc: doc.kind, customer: doc.customers?.name || name, url: `/documents/${doc.id}`,
+      amount: doc.kind === "change_order" && doc.amount_cents !== null ? signedMoney(doc.amount_cents, "en") : "",
+    }, origin));
+  }
   revalidatePath(`/s/${token}`);
   revalidatePath(`/documents/${doc.id}`);
   return { done: "signed" };
@@ -82,7 +93,11 @@ export async function declineDocument(_prev: DocSignState, form: FormData): Prom
   const doc = await docByToken(db, token);
   if (!doc || doc.status !== "sent") return { error: "tryAgain" };
   const { ip, userAgent } = await requestMeta();
-  await db.from("customer_documents").update({ status: "declined", declined_at: new Date().toISOString() }).eq("id", doc.id).eq("status", "sent");
+  const { data: declined } = await db.from("customer_documents").update({ status: "declined", declined_at: new Date().toISOString() })
+    .eq("id", doc.id).eq("status", "sent").select("id").maybeSingle();
+  if (!declined) return { error: "tryAgain" };
+  const origin = await siteOrigin();
+  after(() => alertOwner(db, doc.business_id, { kind: "documentDeclined", doc: doc.kind, customer: doc.customers?.name ?? "", url: `/documents/${doc.id}` }, origin));
   await db.from("customer_document_events").insert({ document_id: doc.id, business_id: doc.business_id, actor: "customer", event: "declined", ip, user_agent: userAgent });
   revalidatePath(`/s/${token}`);
   revalidatePath(`/documents/${doc.id}`);

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { priceCheck } from "@/lib/price-check-server";
 import { notFound } from "next/navigation";
 import { getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
-import { listDocs, signedMoney } from "@/lib/customer-docs";
+import { listDocs, ownerDocTitle, signedMoney } from "@/lib/customer-docs";
+import { isSignedChange, jobTotal, signedChangeCents } from "@/lib/change-orders";
 import { DocList } from "../../documents/DocList";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
@@ -73,8 +74,8 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const balance = live.find((i) => i.kind === "balance");
   const steps = estimateSteps(estimate.status, estimate.total_cents, live, jobs);
   // Change orders the customer signed are billed with the job, unless its last invoice was made before.
-  const signedChanges = docs.filter((d) => d.kind === "change_order" && (d.status === "signed" || d.status === "complete"));
-  const changesTotal = signedChanges.reduce((sum, d) => sum + (d.amount_cents ?? 0), 0);
+  const signedChanges = docs.filter((d) => d.kind === "change_order" && isSignedChange(d));
+  const changesTotal = signedChangeCents(signedChanges);
   const lastInvoice = full ?? balance;
   const notBilled = lastInvoice
     ? signedChanges.filter((d) => d.signed_at && d.signed_at > lastInvoice.created_at).reduce((sum, d) => sum + (d.amount_cents ?? 0), 0)
@@ -178,6 +179,19 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
         <div className="flex justify-between text-xl font-bold">
           <dt>{t.total}</dt><dd className="tabular-nums">{formatMoney(estimate.total_cents, lang)}</dd>
         </div>
+        {signedChanges.length > 0 && (
+          <div data-testid="total-with-changes" className="mt-2 space-y-1 border-t border-line pt-2">
+            {signedChanges.toReversed().map((d) => (
+              <div key={d.id} className="flex justify-between gap-3 text-gray-600">
+                <dt><Link href={`/documents/${d.id}`} className="text-brand">{ownerDocTitle(d, lang).split(" · ")[0]}</Link></dt>
+                <dd className="tabular-nums">{signedMoney(d.amount_cents ?? 0, lang)}</dd>
+              </div>
+            ))}
+            <div className="flex justify-between text-xl font-bold">
+              <dt>{t.totalWithChanges}</dt><dd className="tabular-nums">{formatMoney(jobTotal({ ...estimate, changes: signedChanges }), lang)}</dd>
+            </div>
+          </div>
+        )}
         {estimate.valid_until && (
           <p className="pt-1 text-sm text-gray-500">{t.validUntil}: {formatDate(estimate.valid_until, lang)}</p>
         )}

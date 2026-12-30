@@ -5,7 +5,8 @@ import { adminClient } from "@/lib/supabase/admin";
 import { initialsOf, validSignaturePng } from "@/lib/esign/common";
 import { requestMeta } from "@/lib/esign/server";
 import { after } from "next/server";
-import { notifyBusiness } from "@/lib/push";
+import { alertOwner } from "@/lib/owner-alert";
+import { siteOrigin } from "@/lib/origin";
 import { isLinkToken } from "@/lib/link-token";
 
 export type RespondState = { error?: "nameNeeded" | "tryAgain" | "consentNeeded"; done?: "accepted" | "declined" };
@@ -32,28 +33,30 @@ export async function respondToEstimate(_prev: RespondState, formData: FormData)
     return { error: "tryAgain" };
   }
   if (data === "accepted") {
-    // The signature record, written by the server (0018). If that isn't set up yet, the acceptance still stands.
+    // The signature record, written by the server (0018). Always this signature: an estimate changed
+    // after it was accepted is signed again, and must not keep the one from the earlier version. If that isn't set up yet, the acceptance still stands.
     const db = adminClient();
     if (db) {
       const { ip, userAgent } = await requestMeta();
       const { error: signError } = await db.from("estimates").update({
         signer_initials: initialsOf(name), signature_png: png, signature_consent_at: new Date().toISOString(),
         signer_ip: ip, signer_user_agent: userAgent,
-      }).eq("public_token", token).eq("status", "accepted").is("signature_consent_at", null);
+      }).eq("public_token", token).eq("status", "accepted");
       if (signError) console.error("estimate signature not saved", signError.message);
     }
   }
   if (data === "accepted" || data === "declined") {
-    // A push to the owner's phone (store app), after the customer already sees "thanks".
+    const origin = await siteOrigin();
+    // An alert to the owner, after the customer already sees "thanks".
     after(async () => {
       const db = adminClient();
       if (!db) return;
       const { data: est } = await db.from("estimates").select("id, business_id, customers (name)").eq("public_token", token).maybeSingle();
       if (!est) return;
       const customer = (Array.isArray(est.customers) ? est.customers[0] : est.customers) as { name: string } | null;
-      await notifyBusiness(est.business_id as string, {
+      await alertOwner(db, est.business_id as string, {
         kind: data === "accepted" ? "estimateAccepted" : "estimateDeclined", customer: customer?.name || name, url: `/estimates/${est.id}`,
-      }, db);
+      }, origin);
     });
   }
   // null means it was already answered; the page will show the answer that stands.

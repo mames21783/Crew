@@ -15,6 +15,14 @@ test("push words in both languages", () => {
   assert.ok(msg.body.length <= 180 && msg.body.endsWith("…"));
 });
 
+test("a signed change order asks for the owner's signature", () => {
+  const event = { kind: "documentSigned", doc: "change_order", customer: "Ana López", amount: "+$250.00", url: "/documents/1" } as const;
+  assert.equal(pushText(event, "en").title, "✍️ Your customer signed. Your signature is next.");
+  assert.equal(pushText(event, "en").body, "Ana López signed the change order (+$250.00). Open it to sign for your business.");
+  assert.equal(pushText({ ...event, doc: "agreement", amount: "" }, "es").body, "Ana López firmó el acuerdo. Ábrelo para firmar tú.");
+  assert.equal(pushText({ kind: "documentDeclined", doc: "change_order", customer: "Bob", url: "/documents/1" }, "en").body, "Bob declined the change order.");
+});
+
 test("a tapped notice only opens Cuadrix screens", () => {
   assert.equal(safePath("/estimates/abc-123"), "/estimates/abc-123");
   assert.equal(safePath("https://evil.example"), "/home");

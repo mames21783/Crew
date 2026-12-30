@@ -1815,6 +1815,33 @@ await step("customer-accepts-from-link", async () => {
   await see("Aceptado");
 });
 
+/** The alert emails the owner got about signatures. */
+const ownerAlerts = async () => (MOCK_TWILIO ? await (await fetch(`${MOCK_TWILIO}/sent`)).json() : []).filter((m) => m.email && m.to?.[0] === EMAIL);
+await step("owner-is-told-the-estimate-was-signed", async () => {
+  await go("/home");
+  await page.locator(`[data-testid="home-signed"] a[href="/estimates/${estimateId}"]`).waitFor();
+  await see("firmó y aceptó");
+  if (MOCK_TWILIO) {
+    const mail = (await ownerAlerts()).at(-1);
+    if (!mail || !mail.subject.includes("Estimado aceptado") || !mail.text.includes(`/estimates/${estimateId}?link=1`)) throw new Error(`alert email: ${JSON.stringify(mail)}`);
+  }
+});
+
+await step("signing-again-keeps-the-new-signature", async () => {
+  // As after "change and send again": open for an answer, with the first signature still on it.
+  await admin(`estimates?id=eq.${estimateId}`, { method: "PATCH", rest: true, body: { status: "sent", responded_at: null, responder_name: "", signature_consent_at: "2026-01-02T12:00:00Z", signer_initials: "OLD" } });
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
+  const p = await customer.newPage();
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await p.getByTestId("name-tap").click();
+  await p.getByLabel("I agree to sign electronically").check();
+  await p.getByRole("button", { name: /Accept and sign/ }).click();
+  await see("Next, we'll send you an invoice to get started", p);
+  await customer.close();
+  const [row] = await admin(`estimates?select=status,signature_consent_at,signer_initials&id=eq.${estimateId}`, { rest: true });
+  if (row.status !== "accepted" || row.signer_initials !== "JT" || row.signature_consent_at.startsWith("2026-01-02")) throw new Error(`the old signature stayed: ${JSON.stringify(row)}`);
+});
+
 // ---------- jobs, schedule and crew (0021) ----------
 let jobId, inviteLink;
 await step("team-add-crew-member", async () => {
@@ -2674,6 +2701,25 @@ await step("change-order-signed-in-person", async () => {
   const [signed] = await admin(`customer_document_events?select=detail&event=eq.signed&actor=eq.customer&document_id=eq.${changeOrderId}`, { rest: true });
   if (signed?.detail !== "name filled in with a tap") throw new Error(`signing record: ${signed?.detail}`);
 });
+await step("home-asks-for-the-owners-signature", async () => {
+  // The Estimates list says it too, with the new total, and so does the estimate.
+  const [{ total_cents: before }] = await admin(`estimates?select=total_cents&id=eq.${estimateId}`, { rest: true });
+  const total = `$${((Number(before) + 15000) / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+  await go("/estimates");
+  const row = page.locator(`ul a[href="/estimates/${estimateId}"]`).first();
+  const words = await row.innerText();
+  if (!words.includes("Orden de cambio +$150.00") || !words.includes("Falta tu firma") || !words.includes(total)) throw new Error(`list misses the change order or ${total}: ${words}`);
+  await shot("list-with-change-order", true);
+  await go(`/estimates/${estimateId}`);
+  const sums = await page.getByTestId("total-with-changes").innerText();
+  if (!sums.includes("+$150.00") || !sums.includes(total)) throw new Error(`estimate total: ${sums}`);
+  await go("/home");
+  await see("Jane Testcustomer firmó. Falta tu firma.");
+  await inEnglish(async () => { await see("Jane Testcustomer signed. Your signature is next."); await shot("home-signature-next-english", true); });
+  await page.locator(`[data-testid="home-signed"] a[href="/documents/${changeOrderId}"]`).click();
+  await page.waitForURL(/\/documents\//);
+  await page.getByRole("button", { name: /^Firmar como negocio$/ }).waitFor();
+});
 await step("change-order-owner-countersigns", async () => {
   await go(`/documents/${changeOrderId}`);
   await see("Tu cliente firmó");
@@ -2686,6 +2732,8 @@ await step("change-order-owner-countersigns", async () => {
   fs.writeFileSync(path.join(OUT, "change-order-both-signed.pdf"), body);
   await go(`/estimates/${estimateId}`);
   await see("Firmado por los dos");
+  await go("/home");
+  if (await page.locator(`a[href="/documents/${changeOrderId}"]`).count()) throw new Error("Home still asks for a signature already given");
 });
 await step("agreement-customer-signs-from-link", async () => {
   await go(`/customers/${customerB}`);
@@ -2745,6 +2793,10 @@ await step("agreement-customer-signs-from-link", async () => {
   await customer.close();
   const rows = await admin(`customer_documents?select=status,in_person,initialed,signature_png&id=eq.${docId}`, { rest: true });
   if (rows[0]?.status !== "signed" || rows[0].in_person || rows[0].initialed.length !== 9 || !rows[0].signature_png) throw new Error(`not signed right: ${JSON.stringify(rows[0]).slice(0, 200)}`);
+  if (MOCK_TWILIO) {
+    const mail = (await ownerAlerts()).at(-1);
+    if (!mail?.subject.includes("Falta tu firma") || !mail.text.includes(`/documents/${docId}?link=1`)) throw new Error(`alert email: ${JSON.stringify(mail)}`);
+  }
 });
 
 await step("import-customers-from-jobber-file", async () => {
