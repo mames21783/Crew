@@ -12,6 +12,7 @@ import { shareLinks } from "@/lib/share";
 import { fill } from "@/lib/dictionary";
 import { setJobStatus } from "../actions";
 import { statusLabel } from "../JobCard";
+import { TellCustomer } from "./TellCustomer";
 import { DeleteJobButton } from "./DeleteJobButton";
 import { entriesForJob, listEntries } from "@/lib/timeclock";
 import { entryDay, formatHours, isDaily, jobLaborCents, nyToIso } from "@/lib/hours";
@@ -28,7 +29,7 @@ const reviewErrors: Record<string, keyof Dict> = {
 };
 
 export default async function JobPage({ params, searchParams }: PageProps<"/schedule/[id]">) {
-  const { role } = await requireBusiness();
+  const { role, business } = await requireBusiness();
   const { id } = await params;
   const query = await searchParams;
   const created = query.nuevo === "1";
@@ -128,6 +129,8 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
             </ul>
           )}
         </section>
+
+        {canEdit && <TellCustomer job={job} business={business.name} address={address} t={t} />}
 
         {photos && (canEdit || photos.length > 0) && (
           <JobPhotos jobId={job.id} photos={photos} manager={canEdit} words={{ title: t.jobPhotosTitle, help: t.jobPhotosHelp, before: t.jobPhotoBefore, after: t.jobPhotoAfter, add: t.jobPhotoAdd,

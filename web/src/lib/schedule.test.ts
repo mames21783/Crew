@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, dayOfJob, formatTime, isIsoDay, isOnDay, jobsForDay, lastDay, mondayOf, todayIso } from "./schedule.ts";
+import { addDays, dayOfJob, formatTime, isIsoDay, isOnDay, jobsForDay, lastDay, mondayOf, startPassed, todayIso } from "./schedule.ts";
 
 test("adds days across months and years", () => {
   assert.equal(addDays("2026-12-30", 3), "2027-01-02");
@@ -43,4 +43,12 @@ test("times and dates", () => {
   assert.ok(isIsoDay("2027-02-28"));
   assert.ok(!isIsoDay("2027-02-30"));
   assert.ok(!isIsoDay("tomorrow"));
+});
+
+test("a start time that already went by, in New York", () => {
+  const night = new Date("2026-12-30T03:07:00Z"); // Dec 29, 10:07 PM in New York
+  assert.equal(startPassed({ day: "2026-12-29", start_time: "08:00:00" }, night), true);
+  assert.equal(startPassed({ day: "2026-12-29", start_time: null }, night), false);
+  assert.equal(startPassed({ day: "2026-12-30", start_time: "08:00:00" }, night), false);
+  assert.equal(startPassed({ day: "2026-12-28", start_time: null }, night), true);
 });

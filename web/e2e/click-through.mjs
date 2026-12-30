@@ -1797,13 +1797,14 @@ await step("customer-accepts-from-link", async () => {
   if (unsigned.status === "accepted") throw new Error("accepted without consent");
   await p.getByLabel("I agree to sign electronically").check();
   await p.getByRole("button", { name: /Accept|Aceptar/ }).first().click();
-  await see("We'll be in touch to schedule the work", p);
+  await see("Next, we'll send you an invoice to get started", p);
   // The owner's logo is on the customer's estimate, with the small Cuadrix mark below.
   if (!(await p.locator('article img[src*="/storage/v1/object/public/logos/"]').count())) throw new Error("no logo on the customer's estimate");
   await see("via Cuadrix", p);
   await p.reload({ waitUntil: "networkidle" });
   await see("Accepted by Jane Testcustomer", p);
   await see("Signed electronically", p);
+  await see("Once it's paid, we'll schedule the work", p);
   await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-accepted.png`), fullPage: true });
   await customer.close();
   await go(`/estimates/${estimateId}`);
@@ -1831,11 +1832,69 @@ await step("team-invite-link", async () => {
   await see("Invitado");
 });
 
+await step("deposit-invoice", async () => {
+  await go(`/estimates/${estimateId}`);
+  await page.locator('[data-testid="next-step"][data-step="bill"]').waitFor();
+  await see("Ahora: pide el depósito");
+  // Nobody schedules before the money is in, not even with the address of the form.
+  if (await page.getByTestId("schedule-job").count()) throw new Error("schedule button before the deposit");
+  await page.goto(`${BASE}/schedule/new?estimate=${estimateId}`, { waitUntil: "networkidle" });
+  if (!page.url().includes(`/estimates/${estimateId}`)) throw new Error("the job form opened before the deposit was paid");
+  await shot("steps-ask-deposit");
+  await page.locator('label:has(input[name="percent"][value="50"])').click();
+  await tap(/Crear factura de depósito/);
+  await page.waitForURL(/\/invoices\//);
+  invoiceId = page.url().split("/").pop();
+  await see("Factura");
+  if (await page.getByTestId("schedule-job").count()) throw new Error("schedule button on an unpaid invoice");
+  await go(`/estimates/${estimateId}`);
+  await see("Ahora: manda la factura de");
+  await shot("steps-send-deposit");
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+  const p = await customer.newPage();
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await see("Your invoice is ready. Once it's paid, we'll schedule the work.", p);
+  await see("View and pay invoice", p);
+  await customer.close();
+});
+
+await step("invoice-customer-view", async () => {
+  await go(`/invoices/${invoiceId}`);
+  if (await page.getByTestId("share-more").count()) await unfold("share-more");
+  await link(/Vista del cliente/);
+  await page.waitForURL(/\/i\//);
+  await page.locator('article img[src*="/logos/"]').first().waitFor({ timeout: 10000 });
+});
+
+await step("mark-deposit-paid-zelle", async () => {
+  // From the estimate, one tap opens the invoice with the payment form already open.
+  await go(`/estimates/${estimateId}`);
+  await page.getByTestId("record-payment").click();
+  await page.waitForURL(/\/invoices\/.*anotar=1/);
+  await page.locator("#method").waitFor();
+  await page.selectOption("#method", "zelle");
+  await page.fill("#note", "Zelle TEST");
+  await tap(/Anotar pago recibido|Marcar como pagada/);
+  await see("Zelle");
+  await page.getByTestId("schedule-job").waitFor();
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+  const p = await customer.newPage();
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await see("We received your payment. We'll be in touch to schedule the work.", p);
+  await see("View invoice", p);
+  await p.screenshot({ path: path.join(OUT, `${String(++shotNo).padStart(2, "0")}-customer-paid-next.png`), fullPage: true });
+  await customer.close();
+});
+
 await step("schedule-job-from-accepted-estimate", async () => {
   await go(`/estimates/${estimateId}`);
+  await see("Ahora agenda el trabajo.");
+  await shot("steps-schedule");
   await page.getByTestId("schedule-job").click();
   await page.waitForURL(/\/schedule\/new/);
   if (!(await page.inputValue("#title"))) throw new Error("title not filled from the estimate");
+  if (await page.inputValue("#day")) throw new Error("the app guessed the day");
+  await page.fill("#day", new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }));
   await page.locator('label:has-text("Pedro Crew TEST")').click();
   await page.fill("#notes", "Llave debajo del tapete TEST");
   await tap(/Guardar/);
@@ -1844,6 +1903,22 @@ await step("schedule-job-from-accepted-estimate", async () => {
   await see("Trabajo agendado");
   await see("Pedro Crew TEST");
   await page.getByTestId("job-notify-crew").waitFor();
+});
+
+await step("tell-customer-the-day", async () => {
+  const [mine] = await admin(`jobs?select=business_id,customer_id&id=eq.${jobId}`, { rest: true });
+  const job = (day) => admin("jobs", { method: "POST", rest: true, body: { ...mine, title: "Aviso TEST", day, start_time: "08:00", address: "12 Main Street, White Plains, NY 10601" } });
+  const [soon] = await job("2099-01-05");
+  await go(`/schedule/${soon.id}`);
+  // The owner's app is in Spanish; Jane reads English.
+  const text = new URL(await page.getByTestId("tell-customer-wa").getAttribute("href")).searchParams.get("text") ?? "";
+  if (!text.startsWith("Hi Jane") || !text.includes("January 5, 2099 at 8:00")) throw new Error(`customer notice wrong: ${text}`);
+  await shot("tell-customer");
+  const [past] = await job("2026-01-05");
+  await go(`/schedule/${past.id}`);
+  await see("Esa fecha y hora ya pasó");
+  if (await page.getByTestId("tell-customer-wa").count()) throw new Error("offers to announce a day that already passed");
+  await admin(`jobs?id=in.(${soon.id},${past.id})`, { method: "DELETE", rest: true });
 });
 
 await step("shopping-list-from-estimate", async () => {
@@ -2049,37 +2124,9 @@ await step("finished-job-in-profit-report", async () => {
   await see("Ganancia por trabajo");
 });
 
-await step("deposit-invoice", async () => {
-  await go(`/estimates/${estimateId}`);
-  await page.locator("summary", { hasText: "Pedir un depósito primero" }).click();
-  await page.locator('label:has(input[name="percent"][value="50"])').click();
-  await tap(/Crear factura de depósito/);
-  await page.waitForURL(/\/invoices\//);
-  invoiceId = page.url().split("/").pop();
-  await see("Factura");
-});
-
-await step("invoice-customer-view", async () => {
-  await go(`/invoices/${invoiceId}`);
-  if (await page.getByTestId("share-more").count()) await unfold("share-more");
-  await link(/Vista del cliente/);
-  await page.waitForURL(/\/i\//);
-  await page.locator('article img[src*="/logos/"]').first().waitFor({ timeout: 10000 });
-});
-
-await step("mark-deposit-paid-zelle", async () => {
-  await go(`/invoices/${invoiceId}`);
-  // "Mark as paid" is folded under "¿Te pagó fuera de la app?".
-  const fold = page.locator("summary", { hasText: "Te pagó" });
-  if (await fold.count()) await fold.evaluate((s) => { s.parentElement.open = true; });
-  await page.selectOption("#method", "zelle");
-  await page.fill("#note", "Zelle TEST");
-  await tap(/Anotar pago recibido|Marcar como pagada/);
-  await see("Zelle");
-});
-
 await step("bill-the-rest", async () => {
   await go(`/estimates/${estimateId}`);
+  await page.locator('[data-testid="next-step"][data-step="done"]').waitFor();
   await tap(/Cobrar el resto/);
   await page.waitForURL(/\/invoices\//);
   await see("depósito");
@@ -3201,7 +3248,6 @@ await step("signed-change-orders-are-billed", async () => {
   // Deposit, then the rest. The amount is typed the way a phone in Spanish does it: with a comma.
   const withDeposit = await accepted("Con depósito TEST");
   await go(`/estimates/${withDeposit.id}`);
-  await page.locator("summary", { hasText: "Pedir un depósito primero" }).click();
   await page.fill('input[name="amount"]', "mil");
   await tap(/Crear factura de depósito/);
   await page.waitForURL(/invoice=deposit/);

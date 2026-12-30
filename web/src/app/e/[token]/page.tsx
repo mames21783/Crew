@@ -17,8 +17,10 @@ import { linkPreview } from "@/lib/link-preview";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
 import { TextOptIn } from "@/components/TextOptIn";
 import { optInState } from "@/lib/text-optin";
+import { nextForCustomer } from "@/lib/customer-note";
 import { esignConsent, stampET } from "@/lib/esign/common";
 import { adminClient } from "@/lib/supabase/admin";
+import { smsReady } from "@/lib/whatsapp";
 import { publicEstimatePhotos } from "@/lib/estimate-photos";
 
 export async function generateMetadata({ params }: PageProps<"/e/[token]">): Promise<Metadata> {
@@ -66,7 +68,10 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
   const words = customerText[lang];
   const { t } = await getT();
   const { business, customer } = estimate;
-  const speech = estimateSpeech(estimate);
+  // One line about what really happens next, on the page and out loud.
+  const next = estimate.status === "accepted" ? await nextForCustomer("estimate", token) : null;
+  const note = next?.note ? words[next.note] : "";
+  const speech = estimateSpeech(estimate, { note, payable: next?.payable });
   const consent = esignConsent(lang, `${business.name}${business.phone ? ` (${formatPhone(business.phone)})` : ""}`);
   const answered = estimate.status === "accepted" || estimate.status === "declined";
   const formLocked = estimate.preview && !(await isDemoToken("estimates", token));
@@ -168,7 +173,7 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
       </article>
 
       {estimate.invoice_token && (
-        <a href={`/i/${estimate.invoice_token}${estimate.preview && fromApp ? "?vista=1" : ""}`} className="btn-primary mt-3 print:hidden">💳 {words.payInvoiceLink}</a>
+        <a href={`/i/${estimate.invoice_token}${estimate.preview && fromApp ? "?vista=1" : ""}`} className="btn-primary mt-3 print:hidden">{next && !next.payable ? `📄 ${words.seeInvoiceLink}` : `💳 ${words.payInvoiceLink}`}</a>
       )}
 
       <section className="card mt-3">
@@ -187,6 +192,7 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
             {signature?.signature_consent_at && (
               <p className="text-xs text-muted">{words.signedElectronically} · {stampET(signature.signature_consent_at, lang)}</p>
             )}
+            {note && <p data-testid="customer-next" className="mt-3 rounded-xl bg-brand-light px-4 py-3 font-semibold text-brand-dark print:hidden">{note}</p>}
           </>
         ) : (
           <ResponseForm token={token} disabled={formLocked} customer={customer.name} lang={lang}
@@ -194,7 +200,7 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
             acceptTitle: words.acceptTitle, yourName: words.yourName, accept: words.signAndAccept,
             consentNeeded: words.consentNeeded, consentCheck: words.consentCheck, drawSignature: words.drawSignature,
             drawHint: words.drawHint, clear: words.clear, iAm: words.iAm, listenTerms: words.listenTerms, stopListening: words.stopListening,
-            decline: words.decline, thanksAccepted: words.thanksAccepted,
+            decline: words.decline, thanksAccepted: estimate.total_cents === 0 ? words.nextScheduleFree : words.nextInvoice,
             thanksDeclined: words.thanksDeclined, nameNeeded: words.nameNeeded, tryAgain: words.tryAgain,
           }} />
         )}
@@ -205,7 +211,7 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
       )}
 
       {textOptIn && (
-        <TextOptIn kind="estimate" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on}
+        <TextOptIn kind="estimate" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on} live={smsReady}
           disabled={formLocked} />
       )}
 

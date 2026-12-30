@@ -56,6 +56,14 @@ export function formatTime(time: string | null | undefined, lang: "es" | "en"): 
   return d.toLocaleTimeString(lang === "es" ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 }
 
+/** True once a job's day and start time are behind us (New York time). */
+export function startPassed(job: { day: string; start_time: string | null }, now = new Date()): boolean {
+  const today = todayIso(now);
+  if (job.day !== today) return job.day < today;
+  const clock = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: BUSINESS_TIME_ZONE });
+  return Boolean(job.start_time) && job.start_time!.slice(0, 5) < clock;
+}
+
 /** Seven days from a Monday, with short weekday names. */
 export function weekOf(monday: string, lang: "es" | "en", today = todayIso()) {
   const locale = lang === "es" ? "es-US" : "en-US";

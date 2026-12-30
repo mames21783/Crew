@@ -1,4 +1,6 @@
-import { getEstimate, getCustomer, listCustomers, requireBusiness } from "@/lib/data";
+import { redirect } from "next/navigation";
+import { getEstimate, getCustomer, invoicesForEstimate, listCustomers, requireBusiness } from "@/lib/data";
+import { paidToSchedule } from "@/lib/estimate-steps";
 import { listCrew } from "@/lib/jobs";
 import { getT } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
@@ -19,6 +21,8 @@ export default async function NewJobPage({ searchParams }: PageProps<"/schedule/
     listCustomers(),
     listCrew(),
   ]);
+  // Payment first: the estimate shows what is missing before this job can be scheduled.
+  if (estimate && !paidToSchedule(estimate.total_cents, (await invoicesForEstimate(estimate.id)).list)) redirect(`/estimates/${estimate.id}`);
   const customerId = estimate?.customer_id ?? customerParam?.id ?? "";
   const customer = customers.find((c) => c.id === customerId);
   const back = estimate ? `/estimates/${estimate.id}` : customerParam ? `/customers/${customerParam.id}` : "/schedule";
@@ -33,7 +37,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/schedule/
           customer_id: customerId,
           estimate_id: estimate?.id ?? "",
           address: customer?.address ?? "",
-          day: isIsoDay(str("dia")) ? str("dia") : todayIso(),
+          day: isIsoDay(str("dia")) ? str("dia") : estimate ? "" : todayIso(), // from an estimate the owner picks the day: today would be a guess
           start_time: "08:00",
           days: 1,
           notes: "",

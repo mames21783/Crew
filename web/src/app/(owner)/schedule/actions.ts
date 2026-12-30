@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireBusiness } from "@/lib/data";
+import { getEstimate, invoicesForEstimate, requireBusiness } from "@/lib/data";
+import { paidToSchedule } from "@/lib/estimate-steps";
 import { createClient } from "@/lib/supabase/server";
 import { typedNumber } from "@/lib/money";
 import { formValues, type FormState } from "@/lib/forms";
@@ -65,6 +66,12 @@ export async function createJob(_prev: FormState, formData: FormData): Promise<F
   if (!ctx) return { error: "errorGeneric" };
   const result = check(formData);
   if (!result.data) return result.state;
+  // A job from an estimate waits for its payment, also if the form was left open.
+  const estimateId = result.data.estimate_id;
+  if (estimateId) {
+    const [estimate, invoices] = await Promise.all([getEstimate(estimateId), invoicesForEstimate(estimateId)]);
+    if (!estimate || !paidToSchedule(estimate.total_cents, invoices.list)) redirect(`/estimates/${estimateId}`);
+  }
   const { data, error } = await ctx.supabase.from("jobs")
     .insert({ ...row(result.data), business_id: ctx.business.id }).select("id").single();
   if (error || !data) {
