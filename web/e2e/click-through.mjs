@@ -1986,23 +1986,6 @@ await step("hours-add-shift-and-payroll-file", async () => {
   if (!/Pedro Crew TEST TOTAL,.*,25\.00,/.test(csv)) throw new Error("payroll file has no pay rate");
 });
 
-await step("hours-add-shift-on-a-past-day", async () => {
-  await go("/hours");
-  const past = new Date(Date.now() - 14 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const form = page.getByTestId("add-shift");
-  await form.getByLabel("Día (toca para cambiarlo)").fill(past);
-  await form.locator('input[name="in"]').fill("09:00");
-  await form.locator('input[name="out"]').fill("11:15");
-  await form.getByRole("button", { name: /Guardar/ }).click();
-  // The week the shift went to opens by itself, with the shift in view.
-  await page.waitForURL(/semana=/);
-  const saved = page.getByTestId("hours-shifts").filter({ hasText: "09:00–11:15" });
-  await saved.waitFor();
-  await page.waitForTimeout(800);
-  const box = await saved.boundingBox();
-  if (!box || box.y < 0 || box.y > page.viewportSize().height) throw new Error(`saved shift is off screen: ${JSON.stringify(box)}`);
-});
-
 await step("day-rate-worker-pay", async () => {
   await go("/team");
   await page.fill("#crew-name", "Rosa Dia TEST");
@@ -2025,6 +2008,24 @@ await step("day-rate-worker-pay", async () => {
   await page.getByTestId("hours-daily").filter({ hasText: "1 día(s) × $200.00 por día" }).waitFor();
   const csv = await (await page.request.get(`${BASE}/hours/csv`)).text();
   if (!/Rosa Dia TEST TOTAL,.*,200\.00,Daily,200\.00,1/.test(csv)) throw new Error(`day rate missing from payroll file: ${csv.split("\n").filter((l) => l.includes("Rosa")).join(" | ")}`);
+});
+
+await step("hours-add-shift-on-a-past-day", async () => {
+  await go("/hours");
+  const past = new Date(Date.now() - 14 * 86400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const form = page.getByTestId("add-shift");
+  await form.getByLabel("Día (toca para cambiarlo)").fill(past);
+  await form.locator('input[name="in"]').fill("09:00");
+  await form.locator('input[name="out"]').fill("11:15");
+  await form.getByRole("button", { name: /Guardar/ }).click();
+  // The week the shift went to opens by itself, with the shift in view.
+  await page.waitForURL(/semana=/);
+  const saved = page.getByTestId("hours-shifts").filter({ hasText: "09:00–11:15" });
+  await saved.waitFor();
+  await page.waitForTimeout(800);
+  const box = await saved.boundingBox();
+  const bar = await page.locator("header").first().boundingBox();
+  if (!box || box.y < bar.y + bar.height || box.y > page.viewportSize().height / 2) throw new Error(`saved shift is not in view: ${JSON.stringify({ box, bar, scroll: await page.evaluate(() => scrollY) })}`);
 });
 
 await step("owner-snaps-receipt-and-sees-job-profit", async () => {
