@@ -215,7 +215,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "{crewInvite} makes a link. The person opens it and signs in with their own number or email. Workers see only their own jobs, never prices or money. {roleOffice} is for someone who helps run the business.",
       "Each plan covers a number of people with the app. The team screen shows how many are used. Changing the plan is in {myPlan}.",
       "The crew clocks in and out from their phone. {hoursTitle} shows who is working, the week's hours and the pay, and has {hoursExport}.",
-      "If someone forgot to clock in, use {hoursAddShift} in {hoursTitle}.",
+      "If someone forgot to clock in, use {hoursAddShift} in {hoursTitle}. The day starts on today: tap it to pick an earlier day. After saving, the week of that day opens.",
       "Set each person's pay, per hour or per day, in {tabSchedule}, {crewTabTeam}.",
       "To take someone off, tap {crewRemove} next to their name in {tabSchedule}, {crewTabTeam}.",
     ],

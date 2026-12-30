@@ -13,7 +13,9 @@ import { entryDay, entryHours, formatHours, nyTime, nyToIso, rateCents, summariz
 import { formatDay, formatDayTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { SupportLocked } from "../SupportLocked";
-import { addShift, deleteShift, managerClock } from "./actions";
+import { voiceConfigured } from "@/lib/voice";
+import { AddShiftForm } from "./AddShiftForm";
+import { deleteShift, managerClock } from "./actions";
 
 /** Horas: who's working now, each person's week, overtime and pay, and the payroll file. */
 export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
@@ -125,7 +127,7 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
         )}
 
         {entries.length > 0 && (
-          <section className="card">
+          <section id="shifts" className="card scroll-mt-32" data-testid="hours-shifts">
             <h2 className="font-bold">{t.hoursShifts}</h2>
             <ul className="mt-2 divide-y divide-line text-sm">
               {[...entries].reverse().map((e) => (
@@ -148,25 +150,9 @@ export default async function HoursPage({ searchParams }: PageProps<"/hours">) {
         )}
 
         {crew.length > 0 && (
-          <form action={addShift} className="card space-y-3" data-testid="add-shift">
-            <h2 className="font-bold">➕ {t.hoursAddShift}</h2>
-            <select name="member" className="field-input" aria-label={t.name} required>
-              {crew.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            {/* The day gets its own row: side by side, a phone cut off the year and AM/PM. */}
-            <input name="day" type="date" className="field-input" defaultValue={today} aria-label={t.jobDay} required />
-            <div className="grid grid-cols-2 gap-2">
-              <label className="min-w-0"><span className="field-label">{t.clockIn}</span>
-                <input name="in" type="time" className="field-input" defaultValue="08:00" required /></label>
-              <label className="min-w-0"><span className="field-label">{t.clockOut}</span>
-                <input name="out" type="time" className="field-input" defaultValue="16:00" required /></label>
-            </div>
-            <select name="job" className="field-input" aria-label={t.jobsTitle} defaultValue="">
-              <option value="">{t.hoursNoJob}</option>
-              {jobs.map((j) => <option key={j.id} value={j.id}>{j.title} · {formatDay(j.day, lang)}</option>)}
-            </select>
-            <button className="btn-secondary w-full">{t.save}</button>
-          </form>
+          <AddShiftForm t={t} lang={lang} serverVoice={voiceConfigured} today={today}
+            crew={crew.map((c) => ({ id: c.id, label: c.name }))}
+            jobs={jobs.map((j) => ({ id: j.id, label: `${j.title} · ${formatDay(j.day, lang)}` }))} />
         )}
       </div>
     </main>
