@@ -21,6 +21,8 @@ import { linkPreview } from "@/lib/link-preview";
 import { BusinessBrand, ViaBrand } from "@/components/BusinessBrand";
 import { TextOptIn } from "@/components/TextOptIn";
 import { optInState } from "@/lib/text-optin";
+import { nextForCustomer } from "@/lib/customer-note";
+import { smsReady } from "@/lib/whatsapp";
 
 export async function generateMetadata({ params }: PageProps<"/i/[token]">): Promise<Metadata> {
   const { token } = await params;
@@ -70,7 +72,11 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const textOptIn = await optInState("invoice", token);
   const phoneHref = business.phone ? `tel:${business.phone.replace(/[^\d+]/g, "")}` : null;
 
-  const speech = invoiceSpeech(invoice, { card: demo || canPayOnline, bank: demo || (canPayOnline && invoice.can_pay_bank) });
+  // On the deposit invoice, what happens after paying it.
+  const next = invoice.kind === "deposit" ? await nextForCustomer("invoice", token) : null;
+  const note = !next?.note ? "" : next.note === "nextPay" ? words.depositThenSchedule : next.note === "nextBank" ? words.bankThenSchedule
+    : next.note === "nextSchedule" ? words.paidThenSchedule : next.note === "nextScheduled" ? words.nextScheduled : "";
+  const speech = invoiceSpeech(invoice, { card: demo || canPayOnline, bank: demo || (canPayOnline && invoice.can_pay_bank) }, note);
 
   const payButton = (method: "card" | "bank", label: string, sub: string, icon: string, primary: boolean) => (
     <form action={payInvoice}>
@@ -128,14 +134,16 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
           ) : (
             <p className="text-sm text-gray-700">{words.payOffline(business.name)}</p>
           )}
+          {note && <p data-testid="customer-next" className="text-sm font-semibold text-brand-dark">📅 {note}</p>}
         </section>
       )}
       {invoice.status === "processing" && (
-        <p role="status" className="mb-3 rounded-xl bg-blue-50 px-4 py-3 font-semibold text-blue-800">🏦 {words.processing}</p>
+        <p role="status" className="mb-3 rounded-xl bg-blue-50 px-4 py-3 font-semibold text-blue-800">🏦 {words.processing} {note}</p>
       )}
       {invoice.status === "paid" && (
         <p role="status" className="mb-3 rounded-xl bg-brand-light px-4 py-3 font-semibold text-brand-dark">
           ✓ {returned ? words.thanksPaid : `${words.paidOn} ${invoice.paid_at ? formatDate(invoice.paid_at, lang) : ""}`}
+          {note && <span data-testid="customer-next" className="mt-1 block font-medium">📅 {note}</span>}
         </p>
       )}
       {invoice.status === "void" && (
@@ -243,7 +251,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
       )}
 
       {textOptIn && (
-        <TextOptIn kind="invoice" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on}
+        <TextOptIn kind="invoice" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on} live={smsReady}
           disabled={invoice.preview && !(await isDemoToken("invoices", token))} />
       )}
 

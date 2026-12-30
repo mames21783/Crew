@@ -523,7 +523,7 @@ export async function getInvoice(id: string): Promise<InvoiceWithItems | null> {
   return { ...local.row, invoice_items: local.items };
 }
 
-export type EstimateInvoice = { id: string; number: number; status: InvoiceStatus; kind: InvoiceKind; total_cents: number; created_at: string };
+export type EstimateInvoice = { id: string; number: number; status: InvoiceStatus; kind: InvoiceKind; total_cents: number; created_at: string; sent_at: string | null };
 
 /**
  * Every invoice made from an estimate (there can be a deposit and a balance), and whether any of
@@ -534,7 +534,7 @@ export async function invoicesForEstimate(estimateId: string): Promise<{ list: E
   const supabase = await readDb();
   const { data, error } = await supabase
     .from("invoices")
-    .select("id, number, status, kind, total_cents, created_at")
+    .select("id, number, status, kind, total_cents, created_at, sent_at")
     .eq("business_id", business.id)
     .eq("estimate_id", estimateId)
     .order("number");
