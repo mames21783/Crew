@@ -12,7 +12,7 @@ E2E_ONLY="sign-in|onboarding|add-customer|my-step" bash e2e/run-local.sh   # jus
 bash e2e/run-local.sh test   # the cuadrix-test Supabase project (TEST_SUPABASE_* env vars)
 ```
 
-It ends with "208 of 208 steps passed" in local mode (fewer in test mode, which skips the text/WhatsApp sign-in steps). Midway it also signs in on a laptop-size screen (1440×900) and checks the office view: side menu, the estimates/invoices/customers tables (search, filter, sort), Home's calendar space and month numbers, the two-pane Mensajes, and the Cuadrix HQ side menu. It also checks that the phone still has its bottom tabs and no side menu. Look at the screenshots of the screens you changed.
+It ends with "209 of 209 steps passed" in local mode (fewer in test mode, which skips the text/WhatsApp sign-in steps). Midway it also signs in on a laptop-size screen (1440×900) and checks the office view: side menu, the estimates/invoices/customers tables (search, filter, sort), Home's calendar space and month numbers, the two-pane Mensajes, and the Cuadrix HQ side menu. It also checks that the phone still has its bottom tabs and no side menu. Look at the screenshots of the screens you changed.
 
 ## How it works
 

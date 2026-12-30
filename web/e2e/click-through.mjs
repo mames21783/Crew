@@ -2028,6 +2028,24 @@ await step("hours-add-shift-on-a-past-day", async () => {
   if (!box || box.y < bar.y + bar.height || box.y > page.viewportSize().height / 2) throw new Error(`saved shift is not in view: ${JSON.stringify({ box, bar, scroll: await page.evaluate(() => scrollY) })}`);
 });
 
+await step("hours-same-time-is-asked-not-saved", async () => {
+  await go("/hours");
+  const shifts = async () => (await admin("time_entries?select=id", { rest: true })).length;
+  const before = await shifts();
+  const form = page.getByTestId("add-shift");
+  await form.locator("#shift-in").fill("21:25");
+  await form.locator("#shift-out").fill("21:25");
+  await form.locator("button.btn-secondary.w-full").click();
+  await see("La entrada y la salida tienen la misma hora");
+  await page.waitForTimeout(500);
+  if (await shifts() !== before) throw new Error("a shift with the same time twice was saved");
+  // Past midnight still works, and saving goes through once the time is changed.
+  await form.locator("#shift-out").fill("01:25");
+  await form.locator("button.btn-secondary.w-full").click();
+  await page.waitForURL(/semana=/);
+  await page.getByTestId("hours-shifts").filter({ hasText: "21:25–01:25 · 4 h" }).waitFor();
+});
+
 await step("owner-snaps-receipt-and-sees-job-profit", async () => {
   await go(`/schedule/${jobId}`);
   await page.getByTestId("job-profit").waitFor();

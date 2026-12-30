@@ -50,10 +50,11 @@ export async function addShift(formData: FormData) {
   const ctx = await manager();
   if (!ctx) return;
   const parsed = shift.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return;
+  // The same time twice would count as 24 hours; the form asks about it before it gets here.
+  if (!parsed.success || parsed.data.in === parsed.data.out) return;
   const { member, day, job } = parsed.data;
   const clockIn = nyToIso(day, parsed.data.in);
-  const clockOut = nyToIso(parsed.data.out <= parsed.data.in ? addDays(day, 1) : day, parsed.data.out);
+  const clockOut = nyToIso(parsed.data.out < parsed.data.in ? addDays(day, 1) : day, parsed.data.out);
   const { error } = await ctx.supabase.from("time_entries").insert({
     business_id: ctx.business.id, crew_member_id: member, job_id: job || null, clock_in: clockIn, clock_out: clockOut, source: "manager",
   });
