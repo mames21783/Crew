@@ -130,6 +130,13 @@ export const customerText = {
     docNotFound: "This link isn't valid anymore. Please contact the business for a new one.",
     jobScheduledMessage: (name: string, business: string, day: string, time: string, address: string) =>
       `Hi ${name}, this is ${business}. Your job is scheduled for ${day}${time ? ` at ${time}` : ""}${address ? `, at ${address}` : ""}. If that doesn't work for you, please let us know.`,
+    jobScheduledSubject: (business: string, day: string) => `${business}: your job is scheduled for ${day}`,
+    jobMovedMessage: (name: string, business: string, day: string, time: string, address: string) =>
+      `Hi ${name}, this is ${business}. Your job was moved. The new date is ${day}${time ? ` at ${time}` : ""}${address ? `, at ${address}` : ""}. If that doesn't work for you, please let us know.`,
+    jobMovedSubject: (business: string, day: string) => `${business}: new date for your job, ${day}`,
+    jobCanceledMessage: (name: string, business: string, day: string, time: string) =>
+      `Hi ${name}, this is ${business}. Your job on ${day}${time ? ` at ${time}` : ""} was canceled. If you have any questions, please let us know.`,
+    jobCanceledSubject: (business: string) => `${business}: your job was canceled`,
     docTextMessage: (name: string, business: string, title: string, url: string) =>
       `Hi ${name}, ${business} sent you "${title}" to sign on your phone: ${url}`,
     docEmailSubject: (business: string, title: string) => `Please sign: ${title} (${business})`,
@@ -259,6 +266,13 @@ export const customerText = {
     docNotFound: "Este enlace ya no es válido. Pida uno nuevo al negocio.",
     jobScheduledMessage: (name: string, business: string, day: string, time: string, address: string) =>
       `Hola ${name}, le habla ${business}. Su trabajo está programado para el ${day}${time ? ` a las ${time}` : ""}${address ? `, en ${address}` : ""}. Si no le queda bien, avísenos por favor.`,
+    jobScheduledSubject: (business: string, day: string) => `${business}: su trabajo está programado para el ${day}`,
+    jobMovedMessage: (name: string, business: string, day: string, time: string, address: string) =>
+      `Hola ${name}, le habla ${business}. Cambiamos la fecha de su trabajo. La nueva fecha es el ${day}${time ? ` a las ${time}` : ""}${address ? `, en ${address}` : ""}. Si no le queda bien, avísenos por favor.`,
+    jobMovedSubject: (business: string, day: string) => `${business}: nueva fecha de su trabajo, ${day}`,
+    jobCanceledMessage: (name: string, business: string, day: string, time: string) =>
+      `Hola ${name}, le habla ${business}. Su trabajo del ${day}${time ? ` a las ${time}` : ""} fue cancelado. Si tiene preguntas, avísenos por favor.`,
+    jobCanceledSubject: (business: string) => `${business}: su trabajo fue cancelado`,
     docTextMessage: (name: string, business: string, title: string, url: string) =>
       `Hola ${name}, ${business} le envió "${title}" para firmar en su teléfono: ${url}`,
     docEmailSubject: (business: string, title: string) => `Para firmar: ${title} (${business})`,

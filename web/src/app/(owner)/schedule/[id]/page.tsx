@@ -9,6 +9,10 @@ import { formatDay, formatDayTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { addDays, formatTime, lastDay, mapsLink } from "@/lib/schedule";
 import { shareLinks } from "@/lib/share";
+import { emailConfigured } from "@/lib/email";
+import { goodEmail } from "@/lib/reminder-channels";
+import { jobNews } from "@/lib/job-email-rules";
+import { isDemoViewer } from "@/lib/demo-server";
 import { fill } from "@/lib/dictionary";
 import { setJobStatus } from "../actions";
 import { statusLabel } from "../JobCard";
@@ -39,13 +43,17 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
   if (!job) notFound();
   const canEdit = role === "owner" || role === "office";
   const askReview = canEdit && job.status === "done" && Boolean(job.customer?.phone);
-  const [shifts, expenses, reviewAsked, photos] = await Promise.all([
+  const [shifts, expenses, reviewAsked, photos, contact, demo] = await Promise.all([
     entriesForJob(job.id).catch(() => []),
     canEdit ? listExpenses({ jobId: job.id }).catch(() => []) : Promise.resolve([]),
     askReview
       ? readDb().then((db) => db.from("reminder_log").select("sent_at, ok").eq("kind", "review").eq("ref_id", job.customer!.id).maybeSingle()).then((r) => r.data)
       : Promise.resolve(null),
     jobPhotos(job.id),
+    canEdit && job.customer
+      ? readDb().then((db) => db.from("customers").select("email").eq("id", job.customer!.id).maybeSingle()).then((r) => r.data as { email: string } | null)
+      : null,
+    isDemoViewer(),
   ]);
   // Day-rate people split their day across that day's jobs: read their other shifts on those days.
   const dailyIds = new Set(roster.filter((m) => isDaily(m)).map((m) => m.id));
@@ -130,7 +138,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
           )}
         </section>
 
-        {canEdit && <TellCustomer job={job} business={business.name} address={address} t={t} />}
+        {canEdit && <TellCustomer job={job} business={business.name} address={address} hasEmail={Boolean(goodEmail(contact?.email))} canEmail={emailConfigured && !demo} t={t} lang={lang} />}
 
         {photos && (canEdit || photos.length > 0) && (
           <JobPhotos jobId={job.id} photos={photos} manager={canEdit} words={{ title: t.jobPhotosTitle, help: t.jobPhotosHelp, before: t.jobPhotoBefore, after: t.jobPhotoAfter, add: t.jobPhotoAdd,
@@ -196,7 +204,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
             {job.status === "scheduled" && statusButton("canceled", t.jobCancel)}
           </div>
         )}
-        {canEdit && <DeleteJobButton id={job.id} t={t} />}
+        {canEdit && <DeleteJobButton id={job.id} tells={job.status === "scheduled" && emailConfigured && jobNews({ ...job, status: "canceled" }, job.told_for ?? "") === "canceled"} t={t} />}
       </div>
     </main>
   );

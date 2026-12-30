@@ -1921,6 +1921,45 @@ await step("tell-customer-the-day", async () => {
   await admin(`jobs?id=in.(${soon.id},${past.id})`, { method: "DELETE", rest: true });
 });
 
+await step("customer-is-emailed-when-scheduled-moved-and-canceled", async () => {
+  const mails = async () => (MOCK_TWILIO ? await (await fetch(`${MOCK_TWILIO}/sent`)).json() : []).filter((m) => m.email && m.to?.[0] === "jane@example.com" && /your job/.test(m.subject));
+  const expect = async (n, words) => {
+    const all = await mails();
+    if (all.length !== n || (words && !all.at(-1).text.includes(words))) throw new Error(`expected ${n} emails, the last with "${words}": ${JSON.stringify(all.map((m) => m.text))}`);
+  };
+  const start = (await mails()).length;
+  await go("/schedule/new");
+  await page.fill("#title", "Correo TEST");
+  const jane = await page.locator("#customer_id option", { hasText: "Jane Testcustomer" }).first().getAttribute("value");
+  await page.selectOption("#customer_id", jane);
+  await page.fill("#day", "2099-03-09");
+  await tap(/Guardar/);
+  await page.waitForURL(/\/schedule\/[0-9a-f-]{36}/);
+  const id = new URL(page.url()).pathname.split("/").pop();
+  await page.getByTestId("customer-emailed").waitFor();
+  await shot("customer-emailed");
+  await expect(start + 1, "Your job is scheduled for March 9, 2099 at 8:00");
+  // New notes are not news. A new day is.
+  await go(`/schedule/${id}/edit`);
+  await page.fill("#notes", "Nota TEST");
+  await tap(/Guardar/);
+  await page.waitForURL(new RegExp(`/schedule/${id}$`));
+  await expect(start + 1);
+  await go(`/schedule/${id}/edit`);
+  await page.fill("#day", "2099-03-10");
+  await tap(/Guardar/);
+  await page.waitForURL(new RegExp(`/schedule/${id}$`));
+  await expect(start + 2, "Your job was moved. The new date is March 10, 2099");
+  await tap(/Cancelar trabajo|Cancelar/);
+  await page.getByRole("button", { name: /Volver a agendar/ }).first().waitFor();
+  await expect(start + 3, "Your job on March 10, 2099 at 8:00");
+  // Deleting a job already canceled says nothing more.
+  page.once("dialog", (d) => d.accept());
+  await tap(/Borrar|Eliminar/);
+  await page.waitForURL(/\/schedule$/);
+  await expect(start + 3);
+});
+
 await step("shopping-list-from-estimate", async () => {
   await go(`/estimates/${estimateId}`);
   await page.getByTestId("estimate-shopping").click();
@@ -2231,7 +2270,7 @@ await step("auto-reminders-morning-run-sends-once", async () => {
     const sent = await (await fetch(`${MOCK_TWILIO}/sent`)).json();
     if (!sent.some((m) => m.To === "whatsapp:+19145550122")) throw new Error("José got no WhatsApp reminder");
     // Jane has an email: she also gets one, from the business via Cuadrix, with the link as a button.
-    const mail = sent.find((m) => m.email && m.to?.[0] === "jane@example.com");
+    const mail = sent.find((m) => m.email && m.to?.[0] === "jane@example.com" && !/your job/.test(m.subject));
     if (!mail) throw new Error("Jane got no reminder email");
     if (!/via Cuadrix" <no-reply@cuadrix\.app>$/.test(mail.from) || !/cuadrix|localhost|127\.0\.0\.1/.test(mail.html)) throw new Error(`email looks wrong: ${mail.from}`);
   }

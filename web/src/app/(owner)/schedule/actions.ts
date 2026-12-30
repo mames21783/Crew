@@ -6,6 +6,8 @@ import { z } from "zod";
 import { getEstimate, invoicesForEstimate, requireBusiness } from "@/lib/data";
 import { paidToSchedule } from "@/lib/estimate-steps";
 import { createClient } from "@/lib/supabase/server";
+import { loadJobMail, tellCustomerByEmail } from "@/lib/job-email";
+import { newsKey } from "@/lib/job-email-rules";
 import { typedNumber } from "@/lib/money";
 import { formValues, type FormState } from "@/lib/forms";
 import { isIsoDay } from "@/lib/schedule";
@@ -80,6 +82,8 @@ export async function createJob(_prev: FormState, formData: FormData): Promise<F
   }
   const crewError = await setCrew(ctx.supabase, ctx.business.id, data.id, result.crew);
   if (crewError) console.error("createJob crew failed", crewError);
+  // The customer hears the day and time by email, in their language.
+  await tellCustomerByEmail(await loadJobMail(data.id, ctx.business.id));
   revalidatePath("/schedule");
   revalidatePath("/home");
   redirect(`/schedule/${data.id}?nuevo=1`);
@@ -91,6 +95,7 @@ export async function updateJob(_prev: FormState, formData: FormData): Promise<F
   const id = String(formData.get("$id") ?? "");
   const result = check(formData);
   if (!result.data) return result.state;
+  const before = await loadJobMail(id, ctx.business.id);
   const { error } = await ctx.supabase.from("jobs").update(row(result.data)).eq("id", id).eq("business_id", ctx.business.id);
   if (error) {
     console.error("updateJob failed", error);
@@ -98,6 +103,9 @@ export async function updateJob(_prev: FormState, formData: FormData): Promise<F
   }
   const crewError = await setCrew(ctx.supabase, ctx.business.id, id, result.crew);
   if (crewError) console.error("updateJob crew failed", crewError);
+  // Only a new day, time or customer is news; changing the notes or the crew emails nobody.
+  const after = before && (await loadJobMail(id, ctx.business.id));
+  if (before && after && newsKey(before) !== newsKey(after)) await tellCustomerByEmail(after);
   revalidatePath("/schedule");
   redirect(`/schedule/${id}`);
 }
@@ -119,8 +127,11 @@ export async function setJobStatus(formData: FormData) {
   const stamp = { ...STATUS_STAMP[status] };
   if (status === "started") stamp.started_at = now;
   if (status === "done") stamp.finished_at = now;
+  const before = await loadJobMail(id, ctx.business.id);
   const { error } = await ctx.supabase.from("jobs").update({ status, ...stamp }).eq("id", id).eq("business_id", ctx.business.id);
   if (error) console.error("setJobStatus failed", error);
+  // Canceled, or back on after being canceled. Starting and finishing are not news.
+  else if (before && (status === "canceled" || before.status === "canceled")) await tellCustomerByEmail({ ...before, status });
   revalidatePath(`/schedule/${id}`);
   revalidatePath("/schedule");
   revalidatePath("/home");
@@ -130,8 +141,19 @@ export async function deleteJob(formData: FormData) {
   const ctx = await manager();
   if (!ctx) return;
   const id = String(formData.get("id") ?? "");
+  const gone = await loadJobMail(id, ctx.business.id);
   const { error } = await ctx.supabase.from("jobs").delete().eq("id", id).eq("business_id", ctx.business.id);
   if (error) console.error("deleteJob failed", error);
+  else await tellCustomerByEmail(gone, true);
   revalidatePath("/schedule");
   redirect("/schedule");
+}
+
+/** "Email the confirmation": for a job scheduled before the customer had an email, or when the email failed. */
+export async function emailJobToCustomer(formData: FormData) {
+  const ctx = await manager();
+  if (!ctx) return;
+  const id = String(formData.get("id") ?? "");
+  await tellCustomerByEmail(await loadJobMail(id, ctx.business.id));
+  revalidatePath(`/schedule/${id}`);
 }
