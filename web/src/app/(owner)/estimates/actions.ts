@@ -190,6 +190,54 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
   redirect(resend ? `/estimates/${data}?updated=1` : `/estimates/${data}`);
 }
 
+/**
+ * One tap in the price check: changes the price of one line and works out the totals again.
+ * `from` is the price the owner was looking at; if the line changed meanwhile, nothing is saved.
+ * Only before the customer answers (save_estimate refuses an answered one).
+ */
+export async function changeLinePrice(id: string, position: number, from: number, to: number): Promise<{ ok: boolean }> {
+  const { business, role } = await requireBusiness();
+  if (role !== "owner" && role !== "office") return { ok: false };
+  const input = z.object({ id: z.uuid(), position: z.int().min(0), from: z.int().min(0), to: z.int().min(0).max(999_999_999) }).safeParse({ id, position, from, to });
+  if (!input.success) return { ok: false };
+  const supabase = await writeDb(role, "estimates", `changed a line price on estimate ${id}`);
+  if (!supabase) return { ok: false };
+  const { data: est } = await supabase
+    .from("estimates")
+    .select("status, viewed_at, customer_id, title, message, notes, tax_percent, discount_kind, discount_value, valid_until, estimate_items (position, kind, description, description_customer, quantity, unit_price_cents)")
+    .eq("id", id)
+    .eq("business_id", business.id)
+    .order("position", { referencedTable: "estimate_items", ascending: true })
+    .maybeSingle();
+  if (!est || (est.status !== "draft" && est.status !== "sent")) return { ok: false };
+  const line = est.estimate_items.find((i) => i.position === position);
+  if (!line || Number(line.unit_price_cents) !== from) return { ok: false };
+
+  // Everything else goes back exactly as saved, so both language versions stay as they are.
+  const { error } = await supabase.rpc("save_estimate", {
+    p_estimate_id: id,
+    p_business_id: business.id,
+    p_customer_id: est.customer_id,
+    p_title: est.title,
+    p_message: est.message,
+    p_notes: est.notes,
+    p_tax_percent: est.tax_percent,
+    p_discount_kind: est.discount_kind,
+    p_discount_value: est.discount_value,
+    p_valid_until: est.valid_until,
+    p_items: est.estimate_items.map((i) => (i === line ? { ...i, unit_price_cents: to } : i)),
+  });
+  if (error) {
+    console.error("changeLinePrice failed", error);
+    return { ok: false };
+  }
+  // The customer hasn't seen this version yet.
+  if (est.viewed_at) await supabase.from("estimates").update({ viewed_at: null }).eq("id", id).eq("business_id", business.id);
+  revalidatePath(`/estimates/${id}`);
+  revalidatePath("/estimates");
+  return { ok: true };
+}
+
 type Db = NonNullable<Awaited<ReturnType<typeof writeDb>>>;
 
 /**

@@ -1367,6 +1367,9 @@ const es = {
   priceCheckUsual: "{line}: cobras {yours}, normalmente cobras {usual} ({pct}% menos).",
   priceCheckZero: "{line} está en $0.",
   priceCheckWins: "Ganaste {won} de tus últimos {decided} estimados. Cuando ganas casi todos, puede que estés cobrando poco.",
+  priceCheckChange: "Cambiar a {price}",
+  priceCheckChanged: "{line}: ahora {price}.",
+  priceCheckChangeFailed: "No se pudo cambiar el precio. Actualiza la página e inténtalo de nuevo.",
   priceCheckFix: "Cambiar precios",
   priceCheckOnlyYou: "Solo tú lo ves. Tu cliente no.",
   // File downloads that keep the app open
@@ -2734,6 +2737,9 @@ const en: typeof es = {
   priceCheckUsual: "{line}: you charge {yours}, you usually charge {usual} ({pct}% less).",
   priceCheckZero: "{line} is at $0.",
   priceCheckWins: "You won {won} of your last {decided} estimates. Winning almost every one can mean you're charging too little.",
+  priceCheckChange: "Change to {price}",
+  priceCheckChanged: "{line}: now {price}.",
+  priceCheckChangeFailed: "The price couldn't be changed. Refresh the page and try again.",
   priceCheckFix: "Change prices",
   priceCheckOnlyYou: "Only you see this, not your customer.",
   // File downloads that keep the app open

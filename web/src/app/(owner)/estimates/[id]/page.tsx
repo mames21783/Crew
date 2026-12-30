@@ -22,6 +22,7 @@ import { listEstimatePhotos, PHOTO_LIMIT } from "@/lib/estimate-photos";
 import { EstimatePhotos, type PhotoWords } from "./EstimatePhotos";
 import { jobsFor } from "@/lib/jobs";
 import { estimateSteps } from "@/lib/estimate-steps";
+import { PriceFlags } from "./PriceFlags";
 import { NextStepCard } from "./NextStepCard";
 
 function formatDate(iso: string, lang: "es" | "en") {
@@ -186,18 +187,8 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
       {flags && (
         <section className={`card mx-4 mt-3 ${flags.length ? "border-amber-300 bg-amber-50" : ""}`} data-testid="price-check">
           <h2 className="font-bold">📊 {t.priceCheckTitle}</h2>
-          {flags.length === 0 ? <p className="mt-1 text-sm text-muted" data-testid="price-check-ok">✓ {t.priceCheckOk}</p> : (
-            <ul className="mt-2 space-y-1.5 text-sm text-amber-900">
-              {flags.map((f, i) => (
-                <li key={i}>⚠️ {
-                  f.kind === "below_typical" ? (f.local ? t.priceCheckTypicalLocal : t.priceCheckTypical).replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{typical}", formatMoney(f.typical, lang)).replace("{pct}", String(f.pct))
-                    : f.kind === "below_usual" ? t.priceCheckUsual.replace("{line}", f.line).replace("{yours}", formatMoney(f.yours, lang)).replace("{usual}", formatMoney(f.usual, lang)).replace("{pct}", String(f.pct))
-                      : f.kind === "zero" ? t.priceCheckZero.replace("{line}", f.line)
-                        : t.priceCheckWins.replace("{won}", String(f.won)).replace("{decided}", String(f.decided))
-                }</li>
-              ))}
-            </ul>
-          )}
+          <PriceFlags estimateId={estimate.id} flags={flags} lang={lang} t={t}
+            sendAgain={estimate.status === "sent" ? t.updatedSendAgain.replace("{name}", firstName || t.customer) : ""} />
           {flags.length > 0 && !locked && <Link href={`/estimates/${estimate.id}/edit`} className="mt-2 block text-sm font-semibold text-brand">{t.priceCheckFix} →</Link>}
           {check?.area && <p className="mt-2 text-xs text-muted" data-testid="price-check-area">📍 {t.priceCheckArea.replace("{area}", check.area.name)}</p>}
           <p className="mt-2 text-xs text-muted">{t.priceCheckOnlyYou}</p>

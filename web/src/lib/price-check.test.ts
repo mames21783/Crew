@@ -36,6 +36,13 @@ test("flags: under typical, under usual, zero, and winning too often", () => {
   assert.deepEqual(checkPrices([], new Map(), { won: 6, decided: 10 }), []);
 });
 
+test("a flag says which line it is, so repeated names change the right one", () => {
+  const line = { description: "Pintura (galón)", kind: "material", quantity: 1 };
+  const flags = checkPrices([{ ...line, position: 0, unit_price_cents: 5000 }, { ...line, position: 1, unit_price_cents: 3000 }], new Map(), { won: 0, decided: 0 });
+  assert.equal(flags.length, 1);
+  assert.equal(flags[0].kind === "below_typical" && flags[0].position, 1);
+});
+
 test("ZIP code areas: metro, rural, state fallback, unknown", () => {
   const westchester = areaForZip("10573");
   assert.match(westchester!.name, /New York-Newark/);

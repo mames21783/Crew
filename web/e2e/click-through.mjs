@@ -2602,6 +2602,19 @@ await step("price-check-warns-before-sending", async () => {
   await page.getByTestId("price-check").waitFor();
   await see("el precio típico es $50.00 (40% menos)");
   await see("Solo tú lo ves");
+  // One tap changes that line and the total; undo puts the old price back.
+  const total = () => page.locator("dl", { hasText: "Total" }).first().innerText();
+  const totalIs = async (amount) => {
+    for (let i = 0; i < 40; i++) { if ((await total()).includes(amount)) return; await page.waitForTimeout(250); }
+    throw new Error(`total should be ${amount}: ${await total()}`);
+  };
+  await page.getByTestId("price-change").click();
+  await see("Pintura (galón): ahora $50.00.");
+  await totalIs("$200.00");
+  await shot("price-check-changed");
+  await page.getByTestId("price-undo").click();
+  await see("el precio típico es $50.00 (40% menos)");
+  await totalIs("$120.00");
   // The customer's page never shows it.
   const href = await page.locator('a[href*="/e/"]').first().getAttribute("href").catch(() => null);
   if (href) {
@@ -2622,6 +2635,29 @@ await step("price-check-local-labor-by-zip", async () => {
   await page.getByTestId("price-check").waitFor();
   await see("el precio típico en tu zona es $25.00 (24% menos)");
   if (!(await page.getByTestId("price-check-area").innerText()).includes("New York-Newark")) throw new Error("area missing");
+  // Already with the customer, with a discount and tax: one tap works the total out again,
+  // says to send it again, and leaves the rest of the estimate alone.
+  const id = page.url().split("/").pop();
+  const row = `estimates?id=eq.${id}`;
+  const all = "&select=title,message,notes,valid_until,discount_value,tax_percent,estimate_items(kind,description,description_customer,quantity)";
+  await admin(row, { rest: true, method: "PATCH", body: { status: "sent", viewed_at: new Date().toISOString(), discount_kind: "percent", discount_value: 10, tax_percent: 8, notes: "Nota privada TEST" } });
+  const before = JSON.stringify(await admin(row + all, { rest: true }));
+  await go(`/estimates/${id}`);
+  await page.getByTestId("price-change").click();
+  await see("Construcción de deck (por pie²): ahora $25.00.");
+  await see("Mándalo otra vez para que");
+  await see("$2,430.00");
+  const [now] = await admin(`${row}&select=status,viewed_at,total_cents`, { rest: true });
+  if (now.status !== "sent" || now.viewed_at || Number(now.total_cents) !== 243000) throw new Error(`after the change: ${JSON.stringify(now)}`);
+  if (JSON.stringify(await admin(row + all, { rest: true })) !== before) throw new Error("the change touched more than the price");
+  // The customer answered while the owner had the page open: the price stays.
+  await page.waitForTimeout(500);
+  await admin(row, { rest: true, method: "PATCH", body: { status: "accepted" } });
+  await page.getByTestId("price-undo").click();
+  await see("No se pudo cambiar el precio");
+  const [kept] = await admin(`${row}&select=total_cents`, { rest: true });
+  if (Number(kept.total_cents) !== 243000) throw new Error("an accepted price changed");
+  await admin(row, { rest: true, method: "PATCH", body: { status: "draft" } });
 });
 
 await step("customer-history", async () => {
