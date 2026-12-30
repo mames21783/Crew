@@ -7,9 +7,11 @@ import {
   apnsJwt, apnsPayload, deadToken, fcmPayload, googleAssertion, normalizePem, parseServiceAccount, pushText,
   type PushEvent, type PushLang, type PushMessage, type PushPlatform,
 } from "@/lib/push-rules";
+import { sendWeb, webPushKeys } from "@/lib/web-push";
+import { worthAnAlert } from "@/lib/web-push-rules";
 
-// Push notifications to the store app (iPhone through Apple, Android through Firebase).
-// Nothing is sent until the keys are in Vercel; the web app works the same without them.
+// Push notifications: Cuadrix on the home screen (web-push.ts, works by itself), and the store
+// app (iPhone through Apple, Android through Firebase), which needs these keys in Vercel:
 //
 // iPhone:  APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (the .p8 file's text), APNS_BUNDLE_ID (default app.cuadrix)
 // Android: FCM_SERVICE_ACCOUNT (the Firebase service account JSON, whole file)
@@ -25,7 +27,7 @@ const fcm = parseServiceAccount((process.env.FCM_SERVICE_ACCOUNT ?? "").trim());
 
 export const pushConfigured = { ios: Boolean(apns.keyId && apns.teamId && apns.key), android: Boolean(fcm) };
 
-type Device = { id: string; token: string; platform: PushPlatform; lang: PushLang };
+type Device = { id: string; token: string; platform: PushPlatform; lang: PushLang; p256dh: string; auth_key: string };
 type Result = { ok: boolean; dead: boolean };
 
 let apnsToken: { jwt: string; at: number } | null = null;
@@ -97,28 +99,36 @@ async function sendGoogle(devices: Device[], messages: Record<PushLang, PushMess
   }));
 }
 
+async function sendWebAll(db: SupabaseClient, devices: Device[], messages: Record<PushLang, PushMessage>): Promise<Result[]> {
+  const keys = await webPushKeys(db);
+  if (!keys) return devices.map(() => ({ ok: false, dead: false }));
+  return Promise.all(devices.map((d) => sendWeb(keys, { endpoint: d.token, p256dh: d.p256dh, auth: d.auth_key }, messages[d.lang])));
+}
+
 /**
  * Tell the owner (and office helpers) of a business, on every phone where they
  * turned notifications on. Never throws: a push is a nice-to-have.
  */
 export async function notifyBusiness(businessId: string, event: PushEvent, db: SupabaseClient | null = adminClient()): Promise<number> {
-  if (!db || (!pushConfigured.ios && !pushConfigured.android)) return 0;
+  if (!db) return 0;
   try {
     const { data: members } = await db.from("business_members").select("user_id").eq("business_id", businessId).in("role", ["owner", "office"]);
     const users = (members ?? []).map((m) => m.user_id as string);
     if (!users.length) return 0;
-    const { data } = await db.from("push_devices").select("id, token, platform, lang").in("user_id", users).limit(50);
+    const { data } = await db.from("push_devices").select("*").in("user_id", users).limit(50);
     const devices = (data ?? []) as Device[];
     if (!devices.length) return 0;
     const messages = { es: pushText(event, "es"), en: pushText(event, "en") };
     const ios = pushConfigured.ios ? devices.filter((d) => d.platform === "ios") : [];
     const android = pushConfigured.android ? devices.filter((d) => d.platform === "android") : [];
-    const [iosResults, androidResults] = await Promise.all([
+    const web = worthAnAlert(event) ? devices.filter((d) => d.platform === "web") : [];
+    const [iosResults, androidResults, webResults] = await Promise.all([
       ios.length ? sendApple(ios, messages) : Promise.resolve([]),
       android.length ? sendGoogle(android, messages) : Promise.resolve([]),
+      web.length ? sendWebAll(db, web, messages) : Promise.resolve([]),
     ]);
-    const sent = [...ios, ...android];
-    const results = [...iosResults, ...androidResults];
+    const sent = [...ios, ...android, ...web];
+    const results = [...iosResults, ...androidResults, ...webResults];
     const dead = sent.filter((_, i) => results[i]?.dead).map((d) => d.id);
     if (dead.length) await db.from("push_devices").delete().in("id", dead);
     return results.filter((r) => r.ok).length;

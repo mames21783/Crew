@@ -16,6 +16,7 @@ import type { Lang } from "@/lib/dictionary";
 import { voiceConfigured } from "@/lib/voice";
 import { SeenPing } from "@/components/SeenPing";
 import { StoreApp } from "@/components/StoreApp";
+import { PhoneAlerts } from "@/components/PhoneAlerts";
 
 // The green top bar and the bottom tabs only need the language cookie, so
 // they show the moment the app opens. Anything that needs the database waits
@@ -46,6 +47,9 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
       <TabBar t={t} />
       <SeenPing />
       <StoreApp words={{ title: t.pushAskTitle, body: t.pushAskBody, yes: t.pushAskYes, later: t.pushAskLater }} />
+      <Suspense fallback={null}>
+        <PhoneAlertsSlot t={t} />
+      </Suspense>
     </div>
   );
 }
@@ -80,6 +84,12 @@ async function DemoBanner({ t }: { t: Dict }) {
       </form>
     </div>
   );
+}
+
+/** Alerts for Cuadrix on the home screen: never for the demo or for Cuadrix in admin mode. */
+async function PhoneAlertsSlot({ t }: { t: Dict }) {
+  if ((await isDemoViewer()) || (await getSupportSession())) return null;
+  return <PhoneAlerts words={{ title: t.pushAskTitle, body: t.alertsAskBody, yes: t.alertsTurnOn, later: t.pushAskLater }} />;
 }
 
 async function DemoGuard({ t }: { t: Dict }) {

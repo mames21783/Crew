@@ -193,6 +193,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "For the owner's own contract: open the customer and tap {docAgreementNew}. Fill in the parts in [brackets]. Cuadrix doesn't give legal advice.",
       "After the customer signs a change order or an agreement, the owner signs it too. Then both can download the signed PDF.",
       "When a customer signs from their own phone, the owner gets an email right away (if they gave Cuadrix an email), and it shows at the top of {tabHome} until the owner signs. An accepted estimate shows there too, for a week or until it is billed.",
+      "Alerts on the phone when a customer signs, declines or pays: {settings}, {setCustomers}, {alertsTitle}. On an iPhone, Cuadrix must first be on the home screen and opened from there. Each phone is turned on by itself.",
       "The owner's own agreement with Cuadrix is in {settings}, {setTeam}, under {agreementLink}. Questions about what it means: pass to a person.",
     ],
   },

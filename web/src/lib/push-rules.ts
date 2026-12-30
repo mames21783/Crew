@@ -2,7 +2,7 @@
 // or network, so they can be tested. Sending lives in push.ts.
 import { createSign, sign as cryptoSign } from "node:crypto";
 
-export type PushPlatform = "ios" | "android";
+export type PushPlatform = "ios" | "android" | "web";
 export type PushLang = "es" | "en";
 
 /** What happened, for the owner. Each kind has its own words in both languages. */
@@ -15,7 +15,9 @@ export type PushEvent =
   | { kind: "paymentProcessing"; customer: string; amount: string; url: string }
   | { kind: "customerMessage"; customer: string; text: string; url: string }
   | { kind: "missedCall"; customer: string; url: string }
-  | { kind: "helpReply"; text: string; url: string };
+  | { kind: "helpReply"; text: string; url: string }
+  /** Right after turning alerts on, so the owner sees one. */
+  | { kind: "alertsOn"; url: string };
 
 export type PushMessage = { title: string; body: string; url: string };
 
@@ -50,6 +52,8 @@ export function pushText(event: PushEvent, lang: PushLang): PushMessage {
       return { title: name, body: clip(event.text || "📎", 180), url: event.url };
     case "missedCall":
       return { title: es ? "📞 Llamada perdida" : "📞 Missed call", body: es ? `${name} te llamó por Cuadrix.` : `${name} called you through Cuadrix.`, url: event.url };
+    case "alertsOn":
+      return { title: es ? "🔔 Avisos activados" : "🔔 Alerts are on", body: es ? "Te avisamos cuando un cliente firme o pague." : "We'll tell you when a customer signs or pays.", url: event.url };
     case "helpReply":
       return { title: es ? "Respuesta de Cuadrix" : "An answer from Cuadrix", body: clip(event.text, 180), url: event.url };
   }
@@ -105,7 +109,7 @@ export function fcmPayload(token: string, msg: PushMessage) {
 }
 
 /** Apple or Google said this phone's token will never work again: forget it. */
-export function deadToken(platform: PushPlatform, status: number, reason: string): boolean {
+export function deadToken(platform: "ios" | "android", status: number, reason: string): boolean {
   if (platform === "ios") return status === 410 || (status === 400 && /BadDeviceToken|DeviceTokenNotForTopic/.test(reason));
   return status === 404 || /UNREGISTERED/.test(reason) || (status === 400 && /registration token is not a valid|INVALID_ARGUMENT/.test(reason) && /token/i.test(reason));
 }

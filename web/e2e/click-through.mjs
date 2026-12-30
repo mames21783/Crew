@@ -43,6 +43,8 @@ async function admin(pathname, { method = "GET", body, rest = false } = {}) {
 // A fake microphone (it beeps), for the customer translator.
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: Number(process.env.SHOT_SCALE) || 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
+// The question about alerts would cover the bottom of Home; its own step brings it back.
+await ctx.addInitScript(() => { if (!window.name.includes("ask-alerts")) localStorage.setItem("cuadrix_push_asked", "1"); });
 // `page` is the phone. The laptop steps swap in a laptop-size page for a while.
 let page = await ctx.newPage();
 let problems = [];
@@ -1840,6 +1842,80 @@ await step("signing-again-keeps-the-new-signature", async () => {
   await customer.close();
   const [row] = await admin(`estimates?select=status,signature_consent_at,signer_initials&id=eq.${estimateId}`, { rest: true });
   if (row.status !== "accepted" || row.signer_initials !== "JT" || row.signature_consent_at.startsWith("2026-01-02")) throw new Error(`the old signature stayed: ${JSON.stringify(row)}`);
+});
+
+await step("phone-alerts-on-and-off", async () => {
+  if (!MOCK_TWILIO) return;
+  const pushes = async () => (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).filter((m) => m.webpush);
+  const main = page;
+  await ctx.grantPermissions(["notifications"]);
+  page = await ctx.newPage();
+  watch(page);
+  try {
+    // Stand-ins for the phone: it hasn't been asked yet, says yes, and gives an address at the test's push service.
+    await page.addInitScript((origin) => {
+      window.name = "ask-alerts";
+      if (!sessionStorage.getItem("cleared")) { localStorage.removeItem("cuadrix_push_asked"); sessionStorage.setItem("cleared", "1"); }
+      const said = () => sessionStorage.getItem("allowed") || "default";
+      Object.defineProperty(Notification, "permission", { get: said });
+      Notification.requestPermission = async () => { sessionStorage.setItem("allowed", "granted"); return "granted"; };
+      const keys = { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" };
+      PushManager.prototype.subscribe = async function (o) {
+        if (!o.userVisibleOnly || !o.applicationServerKey) throw new Error("bad subscribe");
+        return { toJSON: () => ({ endpoint: `${origin}/webpush/phone1`, keys }) };
+      };
+    }, new URL(MOCK_TWILIO).origin);
+    await go("/home");
+    await page.getByTestId("push-ask").waitFor();
+    await shot("alerts-question", true);
+    const before = (await pushes()).length;
+    await tap(/^Activar avisos$/);
+    await page.getByTestId("push-ask").waitFor({ state: "detached" });
+    const rows = async () => admin("push_devices?select=platform,lang,p256dh&platform=eq.web", { rest: true });
+    if ((await rows()).length !== 1) throw new Error(`saved phones: ${JSON.stringify(await rows())}`);
+    for (let i = 0; i < 20 && (await pushes()).length === before; i++) await page.waitForTimeout(250);
+    const hello = (await pushes()).at(-1);
+    if (!hello || hello.encoding !== "aes128gcm" || !/^vapid t=.+k=/.test(hello.auth) || hello.urgency !== "high") throw new Error(`first alert: ${JSON.stringify(hello)}`);
+    // A customer saying no reaches the phone too.
+    const [other] = await admin(`estimates?select=id,public_token,status&id=eq.${estimateId}`, { rest: true });
+    await admin(`estimates?id=eq.${other.id}`, { method: "PATCH", rest: true, body: { status: "sent" } });
+    const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+    const p = await customer.newPage();
+    await p.goto(`${BASE}/e/${other.public_token}`, { waitUntil: "networkidle" });
+    await p.getByTestId("name-tap").click();
+    await p.getByLabel("I agree to sign electronically").check();
+    await p.getByRole("button", { name: /Accept and sign/ }).click();
+    await see("Next, we'll send you an invoice to get started", p);
+    await customer.close();
+    for (let i = 0; i < 20 && (await pushes()).length === before + 1; i++) await page.waitForTimeout(250);
+    if ((await pushes()).length !== before + 2) throw new Error(`alerts sent: ${(await pushes()).length - before}, expected 2`);
+    // What the phone does with one: shows it, with the words and the screen to open.
+    // (The test browser never allows real ones, so this catches it at the last step.)
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => null));
+    const worker = ctx.serviceWorkers().find((w) => w.url().endsWith("/sw.js"));
+    if (!worker) throw new Error("no service worker");
+    const shown = await worker.evaluate(async () => {
+      const got = [];
+      self.registration.showNotification = async (title, o) => { got.push({ title, url: o.data.url }); };
+      self.dispatchEvent(new PushEvent("push", { data: JSON.stringify({ title: "Firmó TEST", body: "x", url: "/estimates" }) }));
+      self.dispatchEvent(new PushEvent("push", { data: "not json" }));
+      await new Promise((r) => setTimeout(r, 200));
+      return got;
+    });
+    if (shown[0]?.title !== "Firmó TEST" || shown[0].url !== "/estimates" || shown[1]?.title !== "Cuadrix") throw new Error(`shown: ${JSON.stringify(shown)}`);
+    // Off again, in Settings.
+    await go("/settings");
+    await unfold("settings-customers");
+    await page.locator('[data-testid="phone-alerts"][data-state="on"]').waitFor();
+    await tap(/^Desactivar avisos$/);
+    await page.locator('[data-testid="phone-alerts"][data-state="off"]').waitFor();
+    if ((await rows()).length) throw new Error("the phone stayed saved after turning alerts off");
+    await go("/home");
+    if (await page.getByTestId("push-ask").count()) throw new Error("asked again");
+  } finally {
+    await page.close();
+    page = main;
+  }
 });
 
 // ---------- jobs, schedule and crew (0021) ----------
