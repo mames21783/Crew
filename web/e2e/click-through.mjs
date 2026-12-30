@@ -345,6 +345,27 @@ await step("logo-upload", async () => {
   await see("Rivera Painting TEST");
 });
 
+const openCustomer = async (name) => {
+  await go("/customers");
+  await page.locator('main a[href^="/customers/"]:visible', { hasText: name }).first().click();
+  await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+};
+/** Saving the only estimate goes back to the first steps, with sending it next. Opens it from there. */
+const openFirstEstimate = async () => {
+  await page.waitForURL(/\/home\?saved=estimate$/);
+  await page.getByTestId("first-estimate-done").waitFor();
+  await page.getByTestId("first-send").waitFor();
+  if (await page.getByTestId("unfinished-estimates").count()) throw new Error("the saved estimate still shows as unfinished");
+  await shot("first-steps-send-next", true);
+  await page.getByTestId("first-send").click();
+  await page.waitForURL(/\/learn\/send$/);
+  while (await page.getByTestId("lesson-next").count()) await page.getByTestId("lesson-next").click();
+  await page.getByTestId("lesson-do").click();
+  await page.waitForURL(/\/estimates$/);
+  await page.locator('main a[href^="/estimates/"]:visible:not([href="/estimates/new"])').first().click();
+  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+};
+
 await step("add-customer-1", async () => {
   await go("/customers/new");
   await page.fill("#name", "Jane Testcustomer");
@@ -357,9 +378,14 @@ await step("add-customer-1", async () => {
   await page.locator('label:has(input[name="source"][value="referral"])').click();
   await page.fill("#notes", "Prefers mornings");
   await tap(/^Guardar$/);
-  await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+  // The first customer is a first step: back to the list, with the next step ready.
+  await page.waitForURL(/\/home$/);
+  await page.getByTestId("first-customer-done").waitFor();
+  await page.getByTestId("first-estimate").waitFor();
+  await page.screenshot({ path: new URL("./shots/first-steps-next.png", import.meta.url).pathname });
+  await openCustomer("Jane Testcustomer");
   customerA = page.url().split("/").pop();
-  await see("Jane Testcustomer");
+  await see("Contratos con este cliente");
 });
 
 await step("add-customer-2-spanish", async () => {
@@ -369,7 +395,9 @@ await step("add-customer-2-spanish", async () => {
   await page.locator('label:has(input[name="language"][value="es"])').click();
   await page.locator('label:has(input[name="source"][value="facebook"])').click();
   await tap(/^Guardar$/);
-  await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+  // No estimate yet, so still on the first steps.
+  await page.waitForURL(/\/home$/);
+  await openCustomer("José Prueba");
   customerB = page.url().split("/").pop();
 });
 
@@ -509,7 +537,7 @@ await step("unfinished-estimate-stays", async () => {
   await page.getByTestId("estimate-restored").waitFor();
   await page.locator('input[id^="p-"]').first().fill("450");
   await tap(/^Guardar$/);
-  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await openFirstEstimate();
   const id = page.url().split("/").pop();
   if (await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("cuadrix-estimate-draft:")))) throw new Error("a saved estimate is still kept as unfinished");
 
@@ -781,9 +809,26 @@ await step("voice-estimate-ai-draft", async () => {
   const drafted = await page.locator('[id^="d-"]').evaluateAll((els) => els.map((e) => e.value));
   if (!drafted.includes("Masilla TEST (tubo)")) throw new Error("voice draft skipped the owner's own item");
   await tap(/^Guardar$/);
-  await page.waitForURL(/\/estimates\/[0-9a-f-]{36}$/);
+  await openFirstEstimate();
   estimateId = page.url().split("/").pop();
   await see("Pintura interior TEST");
+});
+
+await step("first-steps-end-after-sending", async () => {
+  await go(`/estimates/${estimateId}`);
+  if (await page.getByTestId("first-steps-done").count()) throw new Error("not sent yet");
+  await unfold("share-more");
+  await tap(/Copiar mensaje con enlace/);
+  await page.getByTestId("first-steps-done").waitFor();
+  await page.waitForTimeout(400);
+  if (!(await page.getByTestId("first-steps-done").evaluate((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }))) throw new Error("the finish card is off the screen");
+  await shot("first-steps-done", true);
+  await page.getByTestId("first-steps-done").getByRole("link").click();
+  await page.waitForURL(/\/home$/);
+  await page.getByTestId("home-refer").waitFor();
+  if (await page.getByTestId("first-steps").count()) throw new Error("the first steps should be over");
+  // Later steps send it again from the start.
+  await admin(`estimates?id=eq.${estimateId}`, { method: "PATCH", rest: true, body: { status: "draft", sent_at: null } });
 });
 
 // Sizes with no price, one question at most, and warnings that go away once fixed.
@@ -2813,7 +2858,7 @@ await step("change-order-owner-countersigns", async () => {
 });
 await step("agreement-customer-signs-from-link", async () => {
   await go(`/customers/${customerB}`);
-  await link(/Acuerdo para firmar/);
+  await link(/Nuevo contrato con este cliente/);
   await page.waitForURL(/\/documents\/new/);
   // Starts from the plain-language template, in the customer's language.
   const template = await page.locator("#body").inputValue();

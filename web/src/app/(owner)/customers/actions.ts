@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireBusiness, writeDb } from "@/lib/data";
+import { hasEstimates, requireBusiness, writeDb } from "@/lib/data";
 import { CUSTOMER_SOURCES } from "@/config/sources";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
@@ -54,7 +54,9 @@ export async function createCustomer(_prev: FormState, formData: FormData): Prom
     return { error: "errorGeneric", values: result.values };
   }
   revalidatePath("/customers");
-  redirect(`/customers/${data.id}`);
+  revalidatePath("/home");
+  // Still on the first steps (no estimate yet): back to that list, where the next step is, not the customer's full page.
+  redirect(role !== "support" && (await hasEstimates(0)) ? "/home" : `/customers/${data.id}`);
 }
 
 export async function updateCustomer(_prev: FormState, formData: FormData): Promise<FormState> {

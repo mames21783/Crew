@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { invoicesForEstimate, readDb, requireBusiness, writeDb } from "@/lib/data";
+import { hasEstimates, invoicesForEstimate, readDb, requireBusiness, writeDb } from "@/lib/data";
+import { FIRST_ESTIMATE_SAVED } from "@/lib/estimate-drafts";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
 import { parseMoney, parseQuantity, typedNumber } from "@/lib/money";
@@ -187,6 +188,9 @@ export async function saveEstimate(_prev: FormState, formData: FormData): Promis
     await supabase.from("estimates").update({ viewed_at: null }).eq("id", data).eq("business_id", business.id);
   }
   revalidatePath("/estimates");
+  revalidatePath("/home");
+  // The first estimate is one of the first steps: back to that list, where sending it is next.
+  if (!id && role !== "support" && (await hasEstimates(1))) redirect(FIRST_ESTIMATE_SAVED);
   redirect(resend ? `/estimates/${data}?updated=1` : `/estimates/${data}`);
 }
 
@@ -242,6 +246,7 @@ export async function markEstimateSent(id: string) {
   if (error) console.error("markEstimateSent failed", error);
   revalidatePath(`/estimates/${id}`);
   revalidatePath("/estimates");
+  revalidatePath("/home");
 }
 
 export async function deleteEstimate(formData: FormData) {

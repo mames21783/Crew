@@ -193,6 +193,23 @@ export async function countCustomers(): Promise<number> {
   return count ?? 0;
 }
 
+/** How many estimates the business has. The first steps are over once the first one is sent. */
+export async function countEstimates(): Promise<number> {
+  const { business } = await requireBusiness();
+  const supabase = await readDb();
+  const { count, error } = await supabase
+    .from("estimates")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", business.id);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/** For choosing where a first step goes next. If the count fails, the normal screen opens: the work is saved either way. */
+export async function hasEstimates(n: 0 | 1): Promise<boolean> {
+  return countEstimates().then((count) => count === n, (error) => { console.error("countEstimates failed", error); return false; });
+}
+
 export async function getCustomer(id: string): Promise<Customer | null> {
   const { business } = await requireBusiness();
   const supabase = await readDb();
