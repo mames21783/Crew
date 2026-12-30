@@ -350,6 +350,17 @@ for (const [lang, w] of Object.entries({
   };
   await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
   await go("/home");
+  // A slow phone, and every pointer it shows, even for a moment.
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await page.evaluate(() => {
+    window.__pointers = [];
+    const note = () => {
+      const p = document.querySelector('[data-testid="guide"]')?.dataset.phase;
+      if (p && p !== window.__pointers.at(-1)) window.__pointers.push(p);
+    };
+    new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-phase"] });
+  });
   await page.getByTestId("first-customer").click();
   await page.waitForURL(/\/customers\/new\?guia=1$/);
   await phase("customerTalk");
@@ -369,6 +380,10 @@ for (const [lang, w] of Object.entries({
   const who = new URL(page.url()).searchParams.get("customer");
   await phase("jobTalk");
   await circled("talk");
+  // This phone has a microphone: it never says to type instead.
+  const pointers = await page.evaluate(() => window.__pointers);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  if (!pointers?.includes("customerTalk") || pointers.some((p) => /Type$/.test(p))) throw new Error(`pointers so far: ${pointers}`);
   await shot(`hands-on-3-${lang}`, true);
   await talk();
   await phase("build");

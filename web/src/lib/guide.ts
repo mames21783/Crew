@@ -10,8 +10,10 @@ export type GuidePhase =
   | "listening" | "wait";
 
 export type GuideScreen = {
-  /** The app has a Talk button (some browsers can't listen). */
+  /** This device can listen (some browsers can't). */
   canTalk: boolean;
+  /** The Talk button is on the screen. It comes a moment after the page, later on a slow phone. */
+  talkShown: boolean;
   listening: boolean;
   /** Writing down what was said, building or saving. */
   busy: boolean;
@@ -24,8 +26,10 @@ export type GuideScreen = {
   noPrice: boolean;
 };
 
-export function guidePhase(kind: GuideKind, s: GuideScreen): GuidePhase {
+/** Null while the screen is still loading: nothing to point at yet. */
+export function guidePhase(kind: GuideKind, s: GuideScreen): GuidePhase | null {
   if (kind === "send") return "send";
+  if (s.canTalk && !s.talkShown) return null;
   if (s.listening) return "listening";
   if (s.busy) return "wait";
   if (kind === "customer") return s.name ? "customerSave" : s.canTalk ? "customerTalk" : "customerType";

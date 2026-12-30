@@ -7,6 +7,7 @@ import { GUIDE_STEPS, guidePhase, guideStep, type GuideKind, type GuidePhase, ty
 import { lessonText } from "@/lib/lessons";
 import { unlockAloud } from "@/lib/aloud";
 import { micAllowed } from "@/lib/device-voice";
+import { listeningMode } from "./useDictation";
 import { useSayAll } from "./useSayAll";
 
 const at = (name: string) => document.querySelector<HTMLElement>(`[data-guide="${name}"]`);
@@ -16,10 +17,11 @@ const off = (e: Element | null) => Boolean((e as HTMLButtonElement | null)?.disa
 const lineBoxes = () => [...document.querySelectorAll<HTMLTextAreaElement>('textarea[id^="d-"]')].filter((d) => d.value.trim());
 const priceless = () => lineBoxes().map((d) => document.getElementById(d.id.replace("d-", "p-")) as HTMLInputElement | null).find((p) => p && !p.value.trim()) ?? null;
 
-function look(): GuideScreen {
+function look(serverVoice: boolean): GuideScreen {
   const talk = at("talk"), build = at("build"), answer = at("answer");
   return {
-    canTalk: Boolean(talk),
+    canTalk: Boolean(listeningMode(serverVoice)),
+    talkShown: Boolean(talk),
     listening: pressed(talk) || pressed(answer),
     busy: off(at("save")) || (off(talk) && !pressed(answer)) || (has("ai-text") && off(build) && !pressed(answer)),
     name: has("name"),
@@ -80,7 +82,8 @@ export function Guide({ kind, t, lang, serverVoice }: { kind: GuideKind; t: Dict
     const follow = () => {
       frame = requestAnimationFrame(follow);
       const busyTyping = typing();
-      const now = busyTyping && shown ? shown : guidePhase(kind, look());
+      const now = busyTyping && shown ? shown : guidePhase(kind, look(serverVoice)) ?? shown;
+      if (!now) return; // still loading
       if (now !== shown) {
         shown = now;
         setPhase(now);
@@ -103,7 +106,7 @@ export function Guide({ kind, t, lang, serverVoice }: { kind: GuideKind; t: Dict
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [kind, closed]);
+  }, [kind, closed, serverVoice]);
 
   const bring = (p: GuidePhase) => target(p)?.scrollIntoView({ behavior: "smooth", block: "center" });
 
