@@ -32,6 +32,13 @@ export function parseMoney(input: string): number | null {
   return Math.round(parseFloat(clean) * 100);
 }
 
+/** A typed price as shown in a box that already has its "$": "9800" is "9,800", "45,5" is "45.50". What isn't a price stays as typed. */
+export function tidyMoney(input: string): string {
+  const cents = parseMoney(input);
+  if (cents === null) return input;
+  return (cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 });
+}
+
 /** A quantity like "1", "2.5". Null if it isn't one. */
 export function parseQuantity(input: string): number | null {
   const clean = plainNumber(input);

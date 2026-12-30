@@ -44,6 +44,24 @@ export function formatSuggestion(r: GeoapifyResult, typed: string): string | nul
   return [line1, city, stateZip].filter(Boolean).join(", ");
 }
 
+const HAS_ZIP = /\b\d{5}(-\d{4})?$/;
+
+/** True when an address has been started but doesn't end in its ZIP. */
+export function needsZip(address: string): boolean {
+  return Boolean(address.trim()) && !HAS_ZIP.test(address.trim());
+}
+
+/**
+ * Where a job is: its own address, or the customer's saved one when the job has none or
+ * only has the first part of it ("25 Midland Ave", which is all an iPhone fills in).
+ */
+export function jobAddress(own: string, saved: string): string {
+  const a = own.trim();
+  const full = saved.trim();
+  if (!a || full.toLowerCase().startsWith(`${a.toLowerCase()},`)) return full;
+  return a;
+}
+
 /** Up to `limit` distinct, formatted suggestions. */
 export function suggestionsFrom(results: GeoapifyResult[], typed: string, limit = 5): string[] {
   const out: string[] = [];
