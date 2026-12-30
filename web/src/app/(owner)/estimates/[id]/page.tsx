@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { priceCheck } from "@/lib/price-check-server";
 import { notFound } from "next/navigation";
-import { getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
+import { getEstimate, hasEstimates, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
 import { listDocs, signedMoney } from "@/lib/customer-docs";
 import { DocList } from "../../documents/DocList";
 import { siteOrigin } from "@/lib/origin";
@@ -23,6 +23,7 @@ import { EstimatePhotos, type PhotoWords } from "./EstimatePhotos";
 import { jobsFor } from "@/lib/jobs";
 import { estimateSteps } from "@/lib/estimate-steps";
 import { NextStepCard } from "./NextStepCard";
+import { FirstStepsDone } from "./FirstStepsDone";
 
 function formatDate(iso: string, lang: "es" | "en") {
   return formatDay(iso, lang);
@@ -51,13 +52,15 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const jobs = estimate.status === "accepted" ? await jobsFor({ estimateId: estimate.id }).catch(() => []) : [];
   const locked = invoices.locked;
   const db = await readDb();
-  const [docs, signature, photos] = await Promise.all([
+  const [docs, signature, photos, firstSent] = await Promise.all([
     estimate.status === "accepted" ? listDocs(db, { estimateId: estimate.id }) : Promise.resolve([]),
     // The customer's drawn signature (0018). Missing column = no signature shown.
     db.from("estimates").select("signature_png, signature_consent_at").eq("id", estimate.id).maybeSingle()
       .then(({ data }) => data as { signature_png: string; signature_consent_at: string | null } | null),
     // Null until 0027_estimate_photos.sql is run: then the photo card stays hidden.
     listEstimatePhotos(db, [estimate.id]),
+    // Their only estimate, just sent: that was the last of the first steps.
+    estimate.status === "sent" && role !== "support" ? hasEstimates(1) : false,
   ]);
   const canEditPhotos = role === "owner" || role === "office";
   // Price check (owner and office only, before the customer answers). Extra: never blocks the page.
@@ -93,6 +96,8 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
         backHref="/estimates"
         backLabel={t.back}
       />
+
+      {firstSent && <FirstStepsDone title={t.firstDone} sub={t.firstDoneSub} home={t.firstDoneHome} />}
 
       <div className="card mx-4">
         <div className="flex items-start justify-between gap-3">

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCustomer, getEstimate, getInvoice, getViewer, requireBusiness } from "@/lib/data";
+import { getCustomer, getEstimate, getInvoice, getViewer, requireBusiness, hasEstimates } from "@/lib/data";
 import { isDemoViewer } from "@/lib/demo-server";
 import { sendFromOwner, type SendOutcome } from "@/lib/inbox";
 import { summarizeConversation } from "@/lib/chat-summary";
@@ -76,6 +76,8 @@ export async function sendDocByWhatsApp(form: FormData) {
   if (!out.ok) redirect(`${back}?wa=${out.problem}`);
   if (kind === "invoice") await markInvoiceSent(id);
   else await markEstimateSent(id);
+  // The first estimate sent ends the first steps: its page says so and leads back to Home.
+  if (kind === "estimate" && (await hasEstimates(1))) redirect(back);
   redirect(`/messages/${customer.id}`);
 }
 

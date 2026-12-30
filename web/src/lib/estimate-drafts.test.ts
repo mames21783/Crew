@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conversationKey, dropDraft, estimateFromTalk, homeConversationKey, keepDraft, listDrafts, NOTHING_SAID, pickDraft, readDraft, savedRedirect, visitNotes, workIn, type DraftForm, type EstimateDraft } from "./estimate-drafts.ts";
+import { conversationKey, dropDraft, estimateFromTalk, FIRST_ESTIMATE_SAVED, homeConversationKey, keepDraft, listDrafts, NOTHING_SAID, pickDraft, readDraft, savedRedirect, visitNotes, workIn, type DraftForm, type EstimateDraft } from "./estimate-drafts.ts";
 
 function memory(full = false) {
   const m = new Map<string, string>();
@@ -69,6 +69,8 @@ test("only the move to the saved estimate counts as saved", () => {
   const id = "3f2b8a52-0000-4000-8000-1234567890ab";
   assert.equal(savedRedirect(to(`/estimates/${id}`)), true);
   assert.equal(savedRedirect(to(`/estimates/${id}?updated=1`)), true);
+  assert.equal(savedRedirect(to(FIRST_ESTIMATE_SAVED)), true);
+  assert.equal(savedRedirect(to("/home")), false);
   assert.equal(savedRedirect(to("/login")), false);
   assert.equal(savedRedirect(to("/estimates")), false);
   assert.equal(savedRedirect(new Error("offline")), false);

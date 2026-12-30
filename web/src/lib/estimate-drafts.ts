@@ -168,8 +168,11 @@ export function workIn(form: Omit<DraftForm, "drafted">, editing: boolean): stri
   return JSON.stringify([rows, own, discount, editing ? [form.customer_id, form.tax.trim()] : []]);
 }
 
-/** True when saving worked: the app moves on to the estimate's own page (not, say, to sign in). */
+/** Where saving the very first estimate goes: the first steps on Home, not the estimate's own page. */
+export const FIRST_ESTIMATE_SAVED = "/home?saved=estimate";
+
+/** True when saving worked: the app moves on to the estimate's own page or back to the first steps (not, say, to sign in). */
 export function savedRedirect(error: unknown): boolean {
   const digest = (error as { digest?: unknown } | null)?.digest;
-  return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT;") && /^(https?:\/\/[^/]+)?\/estimates\/[0-9a-f-]{36}(\?|$)/.test(digest.split(";").slice(2, -2).join(";"));
+  return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT;") && /^(https?:\/\/[^/]+)?\/(estimates\/[0-9a-f-]{36}(\?|$)|home\?saved=estimate$)/.test(digest.split(";").slice(2, -2).join(";"));
 }
