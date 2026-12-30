@@ -22,6 +22,8 @@ import { JobCard } from "../schedule/JobCard";
 import { firstSteps } from "@/lib/lessons";
 import { isDemoViewer } from "@/lib/demo-server";
 import { FirstSteps } from "./FirstSteps";
+import { listSigned, SignedCards } from "./SignedCards";
+import { AutoRefresh } from "@/components/AutoRefresh";
 
 /** What the pilot agreement card on Home should say: sign it, Cuadrix just signed, or nothing. */
 async function agreementCard(businessId: string, role: string): Promise<"sign" | "signed" | "done" | null> {
@@ -62,7 +64,7 @@ export default async function HomePage() {
   const today = todayIso();
   // Everything Home shows is asked for at once, so opening the app waits for one trip to the
   // database instead of one after another.
-  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread, jobs, papers, demo] = await Promise.all([
+  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread, jobs, papers, demo, signed] = await Promise.all([
     countCustomers(), estimateStats(), listEstimates(undefined, 5), owedTotal(), getPlatformSettings(), hasNewReply(business.id),
     // The follow-up card is extra: if it fails, Home still loads without it.
     listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
@@ -74,6 +76,8 @@ export default async function HomePage() {
     // Extra: papers expiring within 30 days or expired (0026).
     listPapers().catch(() => []),
     isDemoViewer(),
+    // What customers signed that waits for the owner. Extra: Home still loads without it.
+    listSigned(business.id, t, lang).catch((error) => { console.error("listSigned failed", error); return []; }),
   ]);
   // A new owner sees their first steps instead of cards that are still empty.
   const steps = role === "support" ? null : firstSteps({
@@ -115,6 +119,10 @@ export default async function HomePage() {
       <h1 className="mt-0.5 text-2xl font-bold tracking-tight">
         <Greeting t={t} name={firstName} /> 👋
       </h1>
+
+      {/* The app often stays open on Home: news shows up without closing it. */}
+      <AutoRefresh seconds={60} />
+      <SignedCards items={signed} t={t} />
 
       {announcement && (
         <p className="mt-3 rounded-2xl bg-accent-light px-3.5 py-3 text-sm font-medium text-amber-900">📣 {announcement}</p>

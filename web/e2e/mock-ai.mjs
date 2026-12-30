@@ -303,6 +303,12 @@ http.createServer((req, res) => {
         meta: { next_page_url: null },
       });
     }
+    // Phone alerts (Apple's push service): the message is locked, so only that it came can be checked.
+    if (req.method === "POST" && req.url.startsWith("/webpush/")) {
+      sent.push({ webpush: req.url, encoding: req.headers["content-encoding"], auth: req.headers.authorization, urgency: req.headers.urgency });
+      if (req.url.endsWith("/gone")) return json(410, {});
+      return json(201, {});
+    }
     // Resend (customer emails) shares this stand-in: POST /emails.
     if (req.method === "POST" && req.url === "/emails") {
       const id = `em_${Date.now().toString(16)}${sent.length}`;

@@ -43,6 +43,8 @@ async function admin(pathname, { method = "GET", body, rest = false } = {}) {
 // A fake microphone (it beeps), for the customer translator.
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const ctx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: Number(process.env.SHOT_SCALE) || 1, timezoneId: "America/New_York", locale: "es-US", permissions: ["clipboard-read", "clipboard-write", "microphone"] });
+// The question about alerts would cover the bottom of Home; its own step brings it back.
+await ctx.addInitScript(() => { if (!window.name.includes("ask-alerts")) localStorage.setItem("cuadrix_push_asked", "1"); });
 // `page` is the phone. The laptop steps swap in a laptop-size page for a while.
 let page = await ctx.newPage();
 let problems = [];
@@ -1815,6 +1817,107 @@ await step("customer-accepts-from-link", async () => {
   await see("Aceptado");
 });
 
+/** The alert emails the owner got about signatures. */
+const ownerAlerts = async () => (MOCK_TWILIO ? await (await fetch(`${MOCK_TWILIO}/sent`)).json() : []).filter((m) => m.email && m.to?.[0] === EMAIL);
+await step("owner-is-told-the-estimate-was-signed", async () => {
+  await go("/home");
+  await page.locator(`[data-testid="home-signed"] a[href="/estimates/${estimateId}"]`).waitFor();
+  await see("firmó y aceptó");
+  if (MOCK_TWILIO) {
+    const mail = (await ownerAlerts()).at(-1);
+    if (!mail || !mail.subject.includes("Estimado aceptado") || !mail.text.includes(`/estimates/${estimateId}?link=1`)) throw new Error(`alert email: ${JSON.stringify(mail)}`);
+  }
+});
+
+await step("signing-again-keeps-the-new-signature", async () => {
+  // As after "change and send again": open for an answer, with the first signature still on it.
+  await admin(`estimates?id=eq.${estimateId}`, { method: "PATCH", rest: true, body: { status: "sent", responded_at: null, responder_name: "", signature_consent_at: "2026-01-02T12:00:00Z", signer_initials: "OLD" } });
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
+  const p = await customer.newPage();
+  await p.goto(`${BASE}/e/${estimateToken}`, { waitUntil: "networkidle" });
+  await p.getByTestId("name-tap").click();
+  await p.getByLabel("I agree to sign electronically").check();
+  await p.getByRole("button", { name: /Accept and sign/ }).click();
+  await see("Next, we'll send you an invoice to get started", p);
+  await customer.close();
+  const [row] = await admin(`estimates?select=status,signature_consent_at,signer_initials&id=eq.${estimateId}`, { rest: true });
+  if (row.status !== "accepted" || row.signer_initials !== "JT" || row.signature_consent_at.startsWith("2026-01-02")) throw new Error(`the old signature stayed: ${JSON.stringify(row)}`);
+});
+
+await step("phone-alerts-on-and-off", async () => {
+  if (!MOCK_TWILIO) return;
+  const pushes = async () => (await (await fetch(`${MOCK_TWILIO}/sent`)).json()).filter((m) => m.webpush);
+  const main = page;
+  await ctx.grantPermissions(["notifications"]);
+  page = await ctx.newPage();
+  watch(page);
+  try {
+    // Stand-ins for the phone: it hasn't been asked yet, says yes, and gives an address at the test's push service.
+    await page.addInitScript((origin) => {
+      window.name = "ask-alerts";
+      if (!sessionStorage.getItem("cleared")) { localStorage.removeItem("cuadrix_push_asked"); sessionStorage.setItem("cleared", "1"); }
+      const said = () => sessionStorage.getItem("allowed") || "default";
+      Object.defineProperty(Notification, "permission", { get: said });
+      Notification.requestPermission = async () => { sessionStorage.setItem("allowed", "granted"); return "granted"; };
+      const keys = { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" };
+      PushManager.prototype.subscribe = async function (o) {
+        if (!o.userVisibleOnly || !o.applicationServerKey) throw new Error("bad subscribe");
+        return { toJSON: () => ({ endpoint: `${origin}/webpush/phone1`, keys }) };
+      };
+    }, new URL(MOCK_TWILIO).origin);
+    await go("/home");
+    await page.getByTestId("push-ask").waitFor();
+    await shot("alerts-question", true);
+    const before = (await pushes()).length;
+    await tap(/^Activar avisos$/);
+    await page.getByTestId("push-ask").waitFor({ state: "detached" });
+    const rows = async () => admin("push_devices?select=platform,lang,p256dh&platform=eq.web", { rest: true });
+    if ((await rows()).length !== 1) throw new Error(`saved phones: ${JSON.stringify(await rows())}`);
+    for (let i = 0; i < 20 && (await pushes()).length === before; i++) await page.waitForTimeout(250);
+    const hello = (await pushes()).at(-1);
+    if (!hello || hello.encoding !== "aes128gcm" || !/^vapid t=.+k=/.test(hello.auth) || hello.urgency !== "high") throw new Error(`first alert: ${JSON.stringify(hello)}`);
+    // A customer saying no reaches the phone too.
+    const [other] = await admin(`estimates?select=id,public_token,status&id=eq.${estimateId}`, { rest: true });
+    await admin(`estimates?id=eq.${other.id}`, { method: "PATCH", rest: true, body: { status: "sent" } });
+    const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
+    const p = await customer.newPage();
+    await p.goto(`${BASE}/e/${other.public_token}`, { waitUntil: "networkidle" });
+    await p.getByTestId("name-tap").click();
+    await p.getByLabel("I agree to sign electronically").check();
+    await p.getByRole("button", { name: /Accept and sign/ }).click();
+    await see("Next, we'll send you an invoice to get started", p);
+    await customer.close();
+    for (let i = 0; i < 20 && (await pushes()).length === before + 1; i++) await page.waitForTimeout(250);
+    if ((await pushes()).length !== before + 2) throw new Error(`alerts sent: ${(await pushes()).length - before}, expected 2`);
+    // What the phone does with one: shows it, with the words and the screen to open.
+    // (The test browser never allows real ones, so this catches it at the last step.)
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => null));
+    const worker = ctx.serviceWorkers().find((w) => w.url().endsWith("/sw.js"));
+    if (!worker) throw new Error("no service worker");
+    const shown = await worker.evaluate(async () => {
+      const got = [];
+      self.registration.showNotification = async (title, o) => { got.push({ title, url: o.data.url }); };
+      self.dispatchEvent(new PushEvent("push", { data: JSON.stringify({ title: "Firmó TEST", body: "x", url: "/estimates" }) }));
+      self.dispatchEvent(new PushEvent("push", { data: "not json" }));
+      await new Promise((r) => setTimeout(r, 200));
+      return got;
+    });
+    if (shown[0]?.title !== "Firmó TEST" || shown[0].url !== "/estimates" || shown[1]?.title !== "Cuadrix") throw new Error(`shown: ${JSON.stringify(shown)}`);
+    // Off again, in Settings.
+    await go("/settings");
+    await unfold("settings-customers");
+    await page.locator('[data-testid="phone-alerts"][data-state="on"]').waitFor();
+    await tap(/^Desactivar avisos$/);
+    await page.locator('[data-testid="phone-alerts"][data-state="off"]').waitFor();
+    if ((await rows()).length) throw new Error("the phone stayed saved after turning alerts off");
+    await go("/home");
+    if (await page.getByTestId("push-ask").count()) throw new Error("asked again");
+  } finally {
+    await page.close();
+    page = main;
+  }
+});
+
 // ---------- jobs, schedule and crew (0021) ----------
 let jobId, inviteLink;
 await step("team-add-crew-member", async () => {
@@ -2674,6 +2777,25 @@ await step("change-order-signed-in-person", async () => {
   const [signed] = await admin(`customer_document_events?select=detail&event=eq.signed&actor=eq.customer&document_id=eq.${changeOrderId}`, { rest: true });
   if (signed?.detail !== "name filled in with a tap") throw new Error(`signing record: ${signed?.detail}`);
 });
+await step("home-asks-for-the-owners-signature", async () => {
+  // The Estimates list says it too, with the new total, and so does the estimate.
+  const [{ total_cents: before }] = await admin(`estimates?select=total_cents&id=eq.${estimateId}`, { rest: true });
+  const total = `$${((Number(before) + 15000) / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+  await go("/estimates");
+  const row = page.locator(`ul a[href="/estimates/${estimateId}"]`).first();
+  const words = await row.innerText();
+  if (!words.includes("Orden de cambio +$150.00") || !words.includes("Falta tu firma") || !words.includes(total)) throw new Error(`list misses the change order or ${total}: ${words}`);
+  await shot("list-with-change-order", true);
+  await go(`/estimates/${estimateId}`);
+  const sums = await page.getByTestId("total-with-changes").innerText();
+  if (!sums.includes("+$150.00") || !sums.includes(total)) throw new Error(`estimate total: ${sums}`);
+  await go("/home");
+  await see("Jane Testcustomer firmó. Falta tu firma.");
+  await inEnglish(async () => { await see("Jane Testcustomer signed. Your signature is next."); await shot("home-signature-next-english", true); });
+  await page.locator(`[data-testid="home-signed"] a[href="/documents/${changeOrderId}"]`).click();
+  await page.waitForURL(/\/documents\//);
+  await page.getByRole("button", { name: /^Firmar como negocio$/ }).waitFor();
+});
 await step("change-order-owner-countersigns", async () => {
   await go(`/documents/${changeOrderId}`);
   await see("Tu cliente firmó");
@@ -2686,6 +2808,8 @@ await step("change-order-owner-countersigns", async () => {
   fs.writeFileSync(path.join(OUT, "change-order-both-signed.pdf"), body);
   await go(`/estimates/${estimateId}`);
   await see("Firmado por los dos");
+  await go("/home");
+  if (await page.locator(`a[href="/documents/${changeOrderId}"]`).count()) throw new Error("Home still asks for a signature already given");
 });
 await step("agreement-customer-signs-from-link", async () => {
   await go(`/customers/${customerB}`);
@@ -2745,6 +2869,10 @@ await step("agreement-customer-signs-from-link", async () => {
   await customer.close();
   const rows = await admin(`customer_documents?select=status,in_person,initialed,signature_png&id=eq.${docId}`, { rest: true });
   if (rows[0]?.status !== "signed" || rows[0].in_person || rows[0].initialed.length !== 9 || !rows[0].signature_png) throw new Error(`not signed right: ${JSON.stringify(rows[0]).slice(0, 200)}`);
+  if (MOCK_TWILIO) {
+    const mail = (await ownerAlerts()).at(-1);
+    if (!mail?.subject.includes("Falta tu firma") || !mail.text.includes(`/documents/${docId}?link=1`)) throw new Error(`alert email: ${JSON.stringify(mail)}`);
+  }
 });
 
 await step("import-customers-from-jobber-file", async () => {

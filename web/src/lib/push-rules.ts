@@ -2,18 +2,22 @@
 // or network, so they can be tested. Sending lives in push.ts.
 import { createSign, sign as cryptoSign } from "node:crypto";
 
-export type PushPlatform = "ios" | "android";
+export type PushPlatform = "ios" | "android" | "web";
 export type PushLang = "es" | "en";
 
 /** What happened, for the owner. Each kind has its own words in both languages. */
 export type PushEvent =
   | { kind: "estimateAccepted"; customer: string; url: string }
   | { kind: "estimateDeclined"; customer: string; url: string }
+  | { kind: "documentSigned"; doc: "change_order" | "agreement"; customer: string; amount: string; url: string }
+  | { kind: "documentDeclined"; doc: "change_order" | "agreement"; customer: string; url: string }
   | { kind: "invoicePaid"; customer: string; amount: string; url: string }
   | { kind: "paymentProcessing"; customer: string; amount: string; url: string }
   | { kind: "customerMessage"; customer: string; text: string; url: string }
   | { kind: "missedCall"; customer: string; url: string }
-  | { kind: "helpReply"; text: string; url: string };
+  | { kind: "helpReply"; text: string; url: string }
+  /** Right after turning alerts on, so the owner sees one. */
+  | { kind: "alertsOn"; url: string };
 
 export type PushMessage = { title: string; body: string; url: string };
 
@@ -28,9 +32,18 @@ export function pushText(event: PushEvent, lang: PushLang): PushMessage {
   const es = lang === "es";
   switch (event.kind) {
     case "estimateAccepted":
-      return { title: es ? "✅ Presupuesto aceptado" : "✅ Estimate accepted", body: es ? `${name} firmó y aceptó tu presupuesto.` : `${name} signed and accepted your estimate.`, url: event.url };
+      return { title: es ? "✅ Estimado aceptado" : "✅ Estimate accepted", body: es ? `${name} firmó y aceptó tu estimado.` : `${name} signed and accepted your estimate.`, url: event.url };
     case "estimateDeclined":
-      return { title: es ? "Presupuesto rechazado" : "Estimate declined", body: es ? `${name} rechazó tu presupuesto.` : `${name} declined your estimate.`, url: event.url };
+      return { title: es ? "Estimado rechazado" : "Estimate declined", body: es ? `${name} rechazó tu estimado.` : `${name} declined your estimate.`, url: event.url };
+    case "documentSigned": {
+      const what = event.doc === "change_order" ? (es ? "la orden de cambio" : "the change order") : (es ? "el acuerdo" : "the agreement");
+      const amount = event.amount ? ` (${event.amount})` : "";
+      return { title: es ? "✍️ Tu cliente firmó. Falta tu firma." : "✍️ Your customer signed. Your signature is next.", body: es ? `${name} firmó ${what}${amount}. Ábrelo para firmar tú.` : `${name} signed ${what}${amount}. Open it to sign for your business.`, url: event.url };
+    }
+    case "documentDeclined": {
+      const what = event.doc === "change_order" ? (es ? "la orden de cambio" : "the change order") : (es ? "el acuerdo" : "the agreement");
+      return { title: event.doc === "change_order" ? (es ? "Orden de cambio rechazada" : "Change order declined") : (es ? "Acuerdo rechazado" : "Agreement declined"), body: es ? `${name} no aceptó ${what}.` : `${name} declined ${what}.`, url: event.url };
+    }
     case "invoicePaid":
       return { title: es ? "💵 Te pagaron" : "💵 You got paid", body: es ? `${name} pagó ${event.amount}.` : `${name} paid ${event.amount}.`, url: event.url };
     case "paymentProcessing":
@@ -39,6 +52,8 @@ export function pushText(event: PushEvent, lang: PushLang): PushMessage {
       return { title: name, body: clip(event.text || "📎", 180), url: event.url };
     case "missedCall":
       return { title: es ? "📞 Llamada perdida" : "📞 Missed call", body: es ? `${name} te llamó por Cuadrix.` : `${name} called you through Cuadrix.`, url: event.url };
+    case "alertsOn":
+      return { title: es ? "🔔 Avisos activados" : "🔔 Alerts are on", body: es ? "Te avisamos cuando un cliente firme o pague." : "We'll tell you when a customer signs or pays.", url: event.url };
     case "helpReply":
       return { title: es ? "Respuesta de Cuadrix" : "An answer from Cuadrix", body: clip(event.text, 180), url: event.url };
   }
@@ -94,7 +109,7 @@ export function fcmPayload(token: string, msg: PushMessage) {
 }
 
 /** Apple or Google said this phone's token will never work again: forget it. */
-export function deadToken(platform: PushPlatform, status: number, reason: string): boolean {
+export function deadToken(platform: "ios" | "android", status: number, reason: string): boolean {
   if (platform === "ios") return status === 410 || (status === 400 && /BadDeviceToken|DeviceTokenNotForTopic/.test(reason));
   return status === 404 || /UNREGISTERED/.test(reason) || (status === 400 && /registration token is not a valid|INVALID_ARGUMENT/.test(reason) && /token/i.test(reason));
 }

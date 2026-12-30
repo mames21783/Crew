@@ -16,6 +16,8 @@ import { setWeeklySummary, updateBusiness, updateTrades } from "./actions";
 import { LogoForm } from "./LogoForm";
 import { logoUrl } from "@/lib/branding";
 import { SignInWays } from "./SignInWays";
+import { PhoneAlertsCard } from "@/components/PhoneAlerts";
+import { isDemoViewer } from "@/lib/demo-server";
 
 function Row({ href, icon, text, badge, testId }: { href: string; icon: string; text: string; badge?: ReactNode; testId?: string }) {
   return (
@@ -99,6 +101,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
 
       <Fold icon="💬" title={t.setCustomers} sub={t.setCustomersSub} open={at === "customers"} testId="settings-customers" className="mt-3 [&>summary]:mx-4 [&>*:not(summary)]:ml-8">
         <Row href="/settings/reminders" icon="⏰" text={t.remindTitle} testId="settings-reminders" />
+        {!support && !(await isDemoViewer()) && (
+          <PhoneAlertsCard words={{
+            title: t.alertsTitle, help: t.alertsHelp, on: t.weeklyIsOn, off: t.weeklyIsOff, turnOn: t.alertsTurnOn, turnOff: t.alertsTurnOff,
+            blocked: t.alertsBlocked, install: t.alertsInstall, installLink: t.alertsInstallLink, failed: t.alertsFailed,
+          }} />
+        )}
         {!support && (
           <form action={setWeeklySummary} className="card mx-4 mt-3" data-testid="weekly-summary">
             <div className="flex items-center gap-2">

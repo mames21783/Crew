@@ -3,6 +3,8 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import type { Estimate } from "@/lib/data";
 import { formatMoney } from "@/lib/money";
 import { ChevronRightIcon } from "@/components/Icons";
+import { jobTotal } from "@/lib/change-orders";
+import { ChangeLines } from "./ChangeLines";
 import { StatusBadge } from "./StatusBadge";
 
 export function EstimateList({ estimates, t, lang, showCustomer = true }: {
@@ -26,8 +28,9 @@ export function EstimateList({ estimates, t, lang, showCustomer = true }: {
                   {t.estimateNo}{e.number}{showCustomer && e.title ? ` · ${e.title}` : ""}
                 </span>
               </span>
+              <ChangeLines estimate={e} t={t} lang={lang} />
             </span>
-            <span className="font-bold tabular-nums">{formatMoney(e.total_cents, lang)}</span>
+            <span className="font-bold tabular-nums">{formatMoney(jobTotal(e), lang)}</span>
             <ChevronRightIcon className="h-5 w-5 text-[#b5bfba]" />
           </Link>
         </li>

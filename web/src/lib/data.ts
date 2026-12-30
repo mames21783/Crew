@@ -1,4 +1,5 @@
 import "server-only";
+import { jobTotal, signedChangeCents, type ChangeOrder } from "@/lib/change-orders";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -246,6 +247,8 @@ export type Estimate = {
   responder_name: string;
   created_at: string;
   customers: { id: string; name: string; phone: string; email: string; language: "en" | "es" } | null;
+  /** Its change orders (listEstimates only). */
+  changes?: ChangeOrder[];
 };
 
 export type EstimateWithItems = Estimate & { estimate_items: EstimateItem[] };
@@ -353,10 +356,11 @@ export async function listEstimates(customerId?: string, limit = 200): Promise<E
     if (customerId) query = query.eq("customer_id", customerId);
     return query;
   };
-  let { data, error } = await run(`${ESTIMATE_FIELDS}, ${ESTIMATE_TEXTS}`);
+  let { data, error } = await run(`${ESTIMATE_FIELDS}, ${ESTIMATE_TEXTS}, customer_documents (kind, status, amount_cents)`);
   if (textsJoinFailed(error)) ({ data, error } = await run(ESTIMATE_FIELDS));
   if (error) throw error;
-  const rows = (data ?? []) as unknown as Record<string, unknown>[];
+  const rows = ((data ?? []) as unknown as Record<string, unknown>[]).map(({ customer_documents: docs, ...row }): Record<string, unknown> =>
+    ({ ...row, changes: ((docs ?? []) as (ChangeOrder & { kind: string })[]).filter((d) => d.kind === "change_order") }));
   const known = takeTexts(rows, (r) => r.id);
   return localize(rows.map((row) => toEstimate<Estimate>(row)), (e) => e.id, known);
 }
@@ -392,15 +396,22 @@ export async function estimateStats() {
   const { business } = await requireBusiness();
   const supabase = await readDb();
   const monthStart = periodRange("month").from;
-  const { data, error } = await supabase
-    .from("estimates")
-    .select("status, total_cents, responded_at")
-    .eq("business_id", business.id)
-    .in("status", ["sent", "accepted"])
-    .limit(1000);
+  const [{ data, error }, changes] = await Promise.all([
+    supabase
+      .from("estimates")
+      .select("status, total_cents, responded_at")
+      .eq("business_id", business.id)
+      .in("status", ["sent", "accepted"])
+      .limit(1000),
+    // A signed change order counts in the month it was signed. Extra: without it, Home still loads.
+    supabase.from("customer_documents").select("status, amount_cents, estimates!inner (status)")
+      .eq("business_id", business.id).eq("kind", "change_order").eq("estimates.status", "accepted")
+      .in("status", ["signed", "complete"]).gte("signed_at", monthStart.toISOString()).limit(1000),
+  ]);
+  if (changes.error) console.error("change orders not read for the month", changes.error.message);
   if (error) throw error;
   let waiting = 0;
-  let acceptedThisMonth = 0;
+  let acceptedThisMonth = signedChangeCents(changes.data ?? []);
   for (const row of data ?? []) {
     const total = Number(row.total_cents);
     if (row.status === "sent") waiting += total;
@@ -665,7 +676,7 @@ export async function reportData(since: Date): Promise<{ estimates: ReportEstima
   const supabase = await createClient();
   const from = since.toISOString();
   const [est, inv, cust] = await Promise.all([
-    supabase.from("estimates").select("status, total_cents, sent_at, responded_at, created_at")
+    supabase.from("estimates").select("status, total_cents, sent_at, responded_at, created_at, customer_documents (kind, status, amount_cents)")
       .eq("business_id", business.id).neq("status", "draft").or(`created_at.gte."${from}",sent_at.gte."${from}"`).limit(5000),
     supabase.from("invoices").select("customer_id, status, total_cents, tax_cents, paid_at, paid_method, stripe_fee_cents, platform_fee_cents")
       .eq("business_id", business.id).or(`status.in.(open,processing),paid_at.gte."${from}"`).limit(5000),
@@ -677,7 +688,9 @@ export async function reportData(since: Date): Promise<{ estimates: ReportEstima
   if (cust.error) throw cust.error;
   const n = (v: unknown) => Number(v ?? 0);
   return {
-    estimates: (est.data ?? []).map((e) => ({ ...e, total_cents: n(e.total_cents) })) as ReportEstimate[],
+    estimates: (est.data ?? []).map(({ customer_documents: docs, ...e }) => ({
+      ...e, total_cents: jobTotal({ status: e.status, total_cents: n(e.total_cents), changes: docs.filter((d) => d.kind === "change_order") }),
+    })) as ReportEstimate[],
     invoices: (inv.data ?? []).map((i) => ({
       ...i,
       total_cents: n(i.total_cents),
