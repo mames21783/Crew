@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { jobEmailWords, jobNews, newsKey } from "./job-email-rules.ts";
+import { startPassed } from "./schedule.ts";
 
 const now = new Date("2026-12-30T03:07:00Z"); // Dec 29, 10:07 PM in New York
 const job = { customer_id: "c1", day: "2026-12-31", start_time: "08:00:00", status: "scheduled", address: "12 Main St" };
@@ -36,4 +37,12 @@ test("the words, in the customer's language", () => {
   assert.match(en.text, /^Hi Jane, this is Ames Handyman\. Your job is scheduled for December 31, 2026 at 8:00\sAM, at 12 Main St\./);
   const es = jobEmailWords("canceled", { name: "Ana", business: "Ames", lang: "es", job: { ...job, day: "2027-02-01" }, toldFor: told });
   assert.match(es.text, /31 de diciembre de 2026/);
+});
+
+test("a start time that already went by, in New York", () => {
+  const night = new Date("2026-12-30T03:07:00Z"); // Dec 29, 10:07 PM in New York
+  assert.equal(startPassed({ day: "2026-12-29", start_time: "08:00:00" }, night), true);
+  assert.equal(startPassed({ day: "2026-12-29", start_time: null }, night), false);
+  assert.equal(startPassed({ day: "2026-12-30", start_time: "08:00:00" }, night), false);
+  assert.equal(startPassed({ day: "2026-12-28", start_time: null }, night), true);
 });
