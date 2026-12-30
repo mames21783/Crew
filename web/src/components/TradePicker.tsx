@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TRADES, TRADE_INFO, isTrade } from "@/config/trades";
+import { TradeIcon } from "@/components/TradeIcon";
 import type { Dict, Lang } from "@/lib/dictionary";
 
 /**
@@ -42,7 +43,7 @@ export function TradePicker({ t, lang, selected, required = false }: { t: Dict; 
             <label key={value} className="flex min-h-13 items-center gap-3 px-3.5 py-2.5 has-[:checked]:bg-brand-light">
               <input type="checkbox" name="trades" value={value} className="h-6 w-6 shrink-0 accent-brand"
                 checked={picked.includes(value)} onChange={() => toggle(value)} />
-              <span className="text-xl" aria-hidden="true">{TRADE_INFO[value].emoji}</span>
+              <TradeIcon trade={value} className="h-7 w-7 shrink-0 text-brand-dark" />
               <span className="flex-1 text-[16px] font-medium">{TRADE_INFO[value][lang]}</span>
             </label>
           ))}
@@ -57,7 +58,10 @@ export function TradePicker({ t, lang, selected, required = false }: { t: Dict; 
       {!open && !all && picked.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-hidden="true">
           {picked.filter(isTrade).map((v) => (
-            <li key={v} className="rounded-full bg-brand-light px-3 py-1.5 text-sm font-semibold text-brand-dark">{TRADE_INFO[v].emoji} {TRADE_INFO[v][lang]}</li>
+            <li key={v} className="flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1.5 text-sm font-semibold text-brand-dark">
+              <TradeIcon trade={v} className="h-5 w-5 shrink-0" />
+              {TRADE_INFO[v][lang]}
+            </li>
           ))}
         </ul>
       )}

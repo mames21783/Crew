@@ -267,7 +267,8 @@ h2 { font-size: 17px; margin: 22px 0 10px; }
 .qi-sm { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; background: var(--accent-soft); flex-shrink: 0; }
 .trades { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 14px; }
 .trade { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; text-align: center; line-height: 1.2; min-height: 84px; }
-.trade span { font-size: 26px; }
+.trade-icon { width: 1.25em; height: 1.25em; vertical-align: -.25em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.trade .trade-icon { width: 32px; height: 32px; color: var(--brand); }
 .trade:active { background: var(--brand-soft); }
 .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 10px; }
 .calc-field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; line-height: 1.25; }

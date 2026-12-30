@@ -1233,18 +1233,20 @@
       <div style="margin-top:18px"><button class="btn" data-act="generate">✨ ${t("generate")}</button></div>`;
   }
 
+  const tradeIcon = (info) => `<svg class="trade-icon" viewBox="0 0 24 24" aria-hidden="true">${(info.icon || []).map((d) => `<path d="${d}"/>`).join("")}</svg>`;
+
   function packFor(trade) { return PACKLIB.PACKS.find((p) => p.trade === trade); }
 
   function viewCalc(custOpts) {
     const e = S.est;
     if (!e.trade) {
       const tiles = Object.entries(PACKLIB.TRADE_INFO).map(([k, info]) =>
-        `<button class="trade" data-act="picktrade" data-v="${k}"><span>${info.emoji}</span>${esc(info[S.lang] || info.es)}</button>`).join("");
+        `<button class="trade" data-act="picktrade" data-v="${k}">${tradeIcon(info)}${esc(info[S.lang] || info.es)}</button>`).join("");
       return `<h1>${t("pickTrade")}</h1><p class="muted small" style="margin-top:4px">${t("trades29")}</p><div class="trades">${tiles}</div>`;
     }
-    const info = PACKLIB.TRADE_INFO[e.trade] || { emoji: "", es: e.trade, en: e.trade };
+    const info = PACKLIB.TRADE_INFO[e.trade] || { es: e.trade, en: e.trade };
     const pack = packFor(e.trade);
-    const head = `<div class="row between"><h1 style="font-size:21px">${info.emoji} ${esc(info[S.lang] || info.es)}</h1><button class="chip" data-act="picktrade" data-v="">${t("changeTrade")}</button></div>`;
+    const head = `<div class="row between"><h1 style="font-size:21px">${tradeIcon(info)} ${esc(info[S.lang] || info.es)}</h1><button class="chip" data-act="picktrade" data-v="">${t("changeTrade")}</button></div>`;
     if (!pack) return head + `<div class="card" style="margin-top:12px">${t("customJob")}</div>`;
     const fields = pack.fields.map((f) => {
       const label = esc(f[S.lang] || f.es);
@@ -1313,7 +1315,7 @@
       <div class="card" style="margin-top:12px">
         <div class="row between"><div class="bold">${t("whatAiUnderstood")}</div><span class="pill green">${FREQ[e.freq][S.lang] || FREQ[e.freq].es}</span></div>
         <div class="tiny muted" style="margin:2px 0 4px">“${esc(e.text)}”</div>
-        ${e.trade && PACKLIB.TRADE_INFO[e.trade] ? `<div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0"><span class="pill blue">${PACKLIB.TRADE_INFO[e.trade].emoji} ${esc(PACKLIB.TRADE_INFO[e.trade][S.lang] || PACKLIB.TRADE_INFO[e.trade].es)}</span>${(e.notes || []).map((n) => `<span class="pill gray" style="white-space:normal">${esc(n[S.lang] || n.es)}</span>`).join("")}</div>` : ""}
+        ${e.trade && PACKLIB.TRADE_INFO[e.trade] ? `<div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0"><span class="pill blue">${tradeIcon(PACKLIB.TRADE_INFO[e.trade])} ${esc(PACKLIB.TRADE_INFO[e.trade][S.lang] || PACKLIB.TRADE_INFO[e.trade].es)}</span>${(e.notes || []).map((n) => `<span class="pill gray" style="white-space:normal">${esc(n[S.lang] || n.es)}</span>`).join("")}</div>` : ""}
         ${lines}
         <div class="row between" style="padding-top:10px"><span class="bold">${t("total")}</span><span class="bold" style="font-size:20px">${money2(total)}</span></div>
         ${e.sent ? "" : `<div class="tiny muted">${t("tapPrice")}</div>`}

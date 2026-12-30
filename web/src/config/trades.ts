@@ -3,42 +3,45 @@
 // "es" is what the owner sees; "en" is what an English-speaking customer sees.
 //
 // Trades are listed roughly by how common they are among the crews Cuadrix is
-// for. To add a trade: add it to TRADE_INFO (and LINE_TEMPLATES if you like).
+// for. To add a trade: add it to TRADE_INFO, draw it in
+// trade-icons.ts (and add LINE_TEMPLATES if you like).
 // No database change is needed.
+
+import { TRADE_ICONS } from "./trade-icons.ts";
 
 export type Words = { es: string; en: string };
 
 export const TRADE_INFO = {
-  landscaping: { es: "Jardinería", en: "Landscaping", emoji: "🌿" },
-  cleaning: { es: "Limpieza", en: "Cleaning", emoji: "🧽" },
-  construction: { es: "Construcción y remodelación", en: "Construction and remodeling", emoji: "🏗️" },
-  painting: { es: "Pintura", en: "Painting", emoji: "🎨" },
-  concrete: { es: "Concreto", en: "Concrete", emoji: "🧱" },
-  drywall: { es: "Drywall (tablaroca)", en: "Drywall", emoji: "📐" },
-  roofing: { es: "Techos", en: "Roofing", emoji: "🏠" },
-  fencing: { es: "Cercas", en: "Fencing", emoji: "🪵" },
-  pavers: { es: "Adoquines y muros", en: "Pavers and retaining walls", emoji: "🪨" },
-  flooring: { es: "Pisos", en: "Flooring", emoji: "🪚" },
-  tile: { es: "Azulejo", en: "Tile", emoji: "🔲" },
-  decks: { es: "Decks", en: "Decks", emoji: "🪜" },
-  siding: { es: "Siding", en: "Siding", emoji: "🏘️" },
-  gutters: { es: "Canaletas", en: "Gutters", emoji: "🌧️" },
-  framing: { es: "Estructura (framing)", en: "Framing", emoji: "🔨" },
-  demolition: { es: "Demolición", en: "Demolition", emoji: "💥" },
-  junk_removal: { es: "Retiro de basura", en: "Junk removal", emoji: "🚛" },
-  pressure_washing: { es: "Lavado a presión", en: "Pressure washing", emoji: "💦" },
-  tree_service: { es: "Árboles", en: "Tree service", emoji: "🌳" },
-  masonry: { es: "Albañilería y estuco", en: "Masonry and stucco", emoji: "🧱" },
-  insulation: { es: "Aislamiento", en: "Insulation", emoji: "🧶" },
-  windows_doors: { es: "Ventanas y puertas", en: "Windows and doors", emoji: "🚪" },
-  plumbing: { es: "Plomería", en: "Plumbing", emoji: "🚰" },
-  electrical: { es: "Electricidad", en: "Electrical", emoji: "💡" },
-  hvac: { es: "Aire acondicionado y calefacción", en: "HVAC", emoji: "❄️" },
-  pools: { es: "Albercas", en: "Pools", emoji: "🏊" },
-  irrigation: { es: "Riego", en: "Irrigation", emoji: "💧" },
-  handyman: { es: "Reparaciones generales", en: "Handyman", emoji: "🧰" },
-  other: { es: "Otro", en: "Other", emoji: "➕" },
-} as const satisfies Record<string, Words & { emoji: string }>;
+  landscaping: { es: "Jardinería", en: "Landscaping", icon: TRADE_ICONS.landscaping },
+  cleaning: { es: "Limpieza", en: "Cleaning", icon: TRADE_ICONS.cleaning },
+  construction: { es: "Construcción y remodelación", en: "Construction and remodeling", icon: TRADE_ICONS.construction },
+  painting: { es: "Pintura", en: "Painting", icon: TRADE_ICONS.painting },
+  concrete: { es: "Concreto", en: "Concrete", icon: TRADE_ICONS.concrete },
+  drywall: { es: "Drywall (tablaroca)", en: "Drywall", icon: TRADE_ICONS.drywall },
+  roofing: { es: "Techos", en: "Roofing", icon: TRADE_ICONS.roofing },
+  fencing: { es: "Cercas", en: "Fencing", icon: TRADE_ICONS.fencing },
+  pavers: { es: "Adoquines y muros", en: "Pavers and retaining walls", icon: TRADE_ICONS.pavers },
+  flooring: { es: "Pisos", en: "Flooring", icon: TRADE_ICONS.flooring },
+  tile: { es: "Azulejo", en: "Tile", icon: TRADE_ICONS.tile },
+  decks: { es: "Decks", en: "Decks", icon: TRADE_ICONS.decks },
+  siding: { es: "Siding", en: "Siding", icon: TRADE_ICONS.siding },
+  gutters: { es: "Canaletas", en: "Gutters", icon: TRADE_ICONS.gutters },
+  framing: { es: "Estructura (framing)", en: "Framing", icon: TRADE_ICONS.framing },
+  demolition: { es: "Demolición", en: "Demolition", icon: TRADE_ICONS.demolition },
+  junk_removal: { es: "Retiro de basura", en: "Junk removal", icon: TRADE_ICONS.junk_removal },
+  pressure_washing: { es: "Lavado a presión", en: "Pressure washing", icon: TRADE_ICONS.pressure_washing },
+  tree_service: { es: "Árboles", en: "Tree service", icon: TRADE_ICONS.tree_service },
+  masonry: { es: "Albañilería y estuco", en: "Masonry and stucco", icon: TRADE_ICONS.masonry },
+  insulation: { es: "Aislamiento", en: "Insulation", icon: TRADE_ICONS.insulation },
+  windows_doors: { es: "Ventanas y puertas", en: "Windows and doors", icon: TRADE_ICONS.windows_doors },
+  plumbing: { es: "Plomería", en: "Plumbing", icon: TRADE_ICONS.plumbing },
+  electrical: { es: "Electricidad", en: "Electrical", icon: TRADE_ICONS.electrical },
+  hvac: { es: "Aire acondicionado y calefacción", en: "HVAC", icon: TRADE_ICONS.hvac },
+  pools: { es: "Albercas", en: "Pools", icon: TRADE_ICONS.pools },
+  irrigation: { es: "Riego", en: "Irrigation", icon: TRADE_ICONS.irrigation },
+  handyman: { es: "Reparaciones generales", en: "Handyman", icon: TRADE_ICONS.handyman },
+  other: { es: "Otro", en: "Other", icon: TRADE_ICONS.other },
+} as const satisfies Record<string, Words & { icon: readonly string[] }>;
 
 export type TradeKey = keyof typeof TRADE_INFO;
 export const TRADES = Object.keys(TRADE_INFO) as [TradeKey, ...TradeKey[]];
