@@ -2233,6 +2233,59 @@ await step("schedule-week-and-home", async () => {
   await see("Trabajos de hoy");
 });
 
+// The back arrow returns to the screen before, wherever that was (lib/trail.ts).
+await step("back-arrow-returns-to-previous-screen", async () => {
+  const back = () => page.locator("main header a").first().click();
+  const at = (p) => page.waitForURL((u) => u.pathname === p, { timeout: 15000 }).catch(() => { throw new Error(`expected ${p}, on ${page.url()}`); });
+  const job = `/schedule/${jobId}`;
+  // Opened from a link, with nothing before it: the calendar.
+  await page.evaluate(() => sessionStorage.clear());
+  await go(job);
+  await back();
+  await at("/schedule");
+  // Home, job, customer, and back the same way.
+  await go("/home");
+  await page.getByTestId("home-jobs").locator(`a[href="${job}"]`).click();
+  await at(job);
+  const customer = await page.locator('main a[href^="/customers/"]').first().getAttribute("href");
+  await page.locator(`main a[href="${customer}"]`).first().click();
+  await at(customer);
+  await back();
+  await at(job);
+  // Saving a change, then back: not the form again.
+  await page.locator(`main header a[href="${job}/edit"]`).click();
+  await at(`${job}/edit`);
+  await tap(/^Guardar$/);
+  await at(job);
+  await back();
+  await at("/home");
+  // Canceling the form doesn't leave it in the way either.
+  await page.getByTestId("home-jobs").locator(`a[href="${job}"]`).click();
+  await at(job);
+  await page.locator(`main header a[href="${job}/edit"]`).click();
+  await at(`${job}/edit`);
+  await page.getByRole("link", { name: "Cancelar" }).click();
+  await at(job);
+  await back();
+  await at("/home");
+  // The month stays the month.
+  await go("/schedule?vista=mes");
+  await page.getByTestId("job-card").locator(`xpath=self::*[@href="${job}"]`).click();
+  await at(job);
+  await back();
+  await page.getByTestId("month-grid").waitFor();
+  // The phone's own back works together with the arrow.
+  await go("/home");
+  await page.getByTestId("home-jobs").locator(`a[href="${job}"]`).click();
+  await at(job);
+  await page.locator(`main a[href="${customer}"]`).first().click();
+  await at(customer);
+  await page.goBack();
+  await at(job);
+  await back();
+  await at("/home");
+});
+
 await step("crew-member-joins-from-invite", async () => {
   const crewCtx = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York", locale: "es-US" });
   const p = await crewCtx.newPage();
@@ -4222,6 +4275,26 @@ if (FOUNDER_EMAIL) {
     await go("/home");
     await page.waitForTimeout(800);
     if (await page.getByTestId("push-ask").count()) throw new Error("asked again after saying yes");
+  });
+  await step("new-owner-signs-and-returns-to-first-steps", async () => {
+    await go("/home");
+    await page.getByTestId("first-agreement").click();
+    await page.waitForURL(/\/agreement/);
+    for (const n of [3, 8, 9]) await page.getByTestId(`initial-${n}`).click();
+    await page.getByTestId("signature-pad").evaluate((c) => {
+      const r = c.getBoundingClientRect();
+      const fire = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: r.left + x, clientY: r.top + y }));
+      fire("pointerdown", 20, 80);
+      for (const [x, y] of [[60, 30], [110, 90], [160, 40], [220, 100]]) fire("pointermove", x, y);
+      fire("pointerup", 220, 100);
+    });
+    await page.getByLabel("Acepto firmar de forma electrónica").check();
+    await page.getByLabel(/Leí el aviso de privacidad/).check();
+    await tap(/Firmar acuerdo/);
+    await page.waitForURL(/\/home$/);
+    await page.getByTestId("first-agreement-done").waitFor();
+    // The next step is the green one.
+    await page.locator('[data-testid="first-customer"].bg-brand').waitFor();
   });
   await step("store-app-plan-has-no-prices-or-buy-buttons", async () => {
     await go("/plan");

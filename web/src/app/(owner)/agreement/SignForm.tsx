@@ -22,8 +22,11 @@ type Draft = { name: string; initials: string; touched: boolean; tapped: Record<
 
 const NAME = "{{name}}";
 
-export function SignForm({ docLang, title, parties, clauses, closing, consent, defaultName, privacyNote, words }: {
-  docLang: "es" | "en"; title: string; parties: string; clauses: Clause[]; closing: string; consent: string;
+export function SignForm({ docLang, fromSettings, title, parties, clauses, closing, consent, defaultName, privacyNote, words }: {
+  docLang: "es" | "en";
+  /** Opened from Settings: after signing, the owner stays with the agreement instead of going to their first steps. */
+  fromSettings: boolean;
+  title: string; parties: string; clauses: Clause[]; closing: string; consent: string;
   defaultName: string; privacyNote: ReactNode; words: Words;
 }) {
   const [state, action, pending] = useActionState<SignState, FormData>(signPilotAgreement, {});
@@ -71,6 +74,7 @@ export function SignForm({ docLang, title, parties, clauses, closing, consent, d
       try { sessionStorage.removeItem(DRAFT); sessionStorage.removeItem(DRAWN); } catch { /* fine */ }
     }}>
       <input type="hidden" name="doc_lang" value={docLang} />
+      {fromSettings && <input type="hidden" name="from" value="settings" />}
       <input type="hidden" name="initialed" value={JSON.stringify(Object.entries(tapped).map(([clause, at]) => ({ clause: Number(clause), at })))} />
 
       <article className="card space-y-3 text-[15px] leading-relaxed">

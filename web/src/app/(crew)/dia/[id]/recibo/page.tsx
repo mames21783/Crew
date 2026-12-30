@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { crewJob } from "@/lib/jobs";
 import { getT } from "@/lib/i18n";
 import { todayIso } from "@/lib/schedule";
 import { ExpenseForm } from "@/components/ExpenseForm";
+import { BackLink } from "@/components/Trail";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { crewSaveExpense, crewScanReceipt } from "../../actions";
 
@@ -15,9 +15,9 @@ export default async function CrewReceiptPage({ params }: PageProps<"/dia/[id]/r
   if (!job) notFound();
   return (
     <main className="space-y-3 pt-3 pb-6">
-      <Link href={`/dia/${job.id}`} className="ml-3 inline-flex items-center gap-1 text-sm font-semibold text-brand">
+      <BackLink href={`/dia/${job.id}`} className="ml-3 inline-flex items-center gap-1 text-sm font-semibold text-brand">
         <ChevronLeftIcon className="h-5 w-5" /> {t.back}
-      </Link>
+      </BackLink>
       <h1 className="px-4 text-2xl font-bold tracking-tight">{t.receiptSnap} · {job.title}</h1>
       <ExpenseForm t={t} lang={lang} scan={crewScanReceipt} save={crewSaveExpense} jobId={job.id} today={todayIso()} cancelHref={`/dia/${job.id}`} />
     </main>
