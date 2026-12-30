@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireBusiness, writeDb } from "@/lib/data";
 import { CUSTOMER_SOURCES } from "@/config/sources";
 import { createClient } from "@/lib/supabase/server";
+import { notesWithoutAddress } from "@/lib/address";
 import { formValues, type FormState } from "@/lib/forms";
 
 const schema = z.object({
@@ -32,7 +33,7 @@ function check(formData: FormData) {
   const values = formValues(formData);
   if (values.email) values.email = values.email.trim();
   const parsed = schema.safeParse(values);
-  if (parsed.success) return { values, data: parsed.data } as const;
+  if (parsed.success) return { values, data: { ...parsed.data, notes: notesWithoutAddress(parsed.data.notes, parsed.data.address) } } as const;
   const fieldErrors: Record<string, boolean> = {};
   parsed.error.issues.forEach((i) => (fieldErrors[String(i.path[0])] = true));
   return { values, state: { fieldErrors, error: "required", values } as FormState } as const;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatSuggestion, suggestionsFrom, jobAddress, needsZip } from "./address.ts";
+import { formatSuggestion, suggestionsFrom, jobAddress, needsZip, notesWithoutAddress } from "./address.ts";
 import { taxForAddress } from "./tax.ts";
 
 test("formats a full US address with the ZIP last", () => {
@@ -60,4 +60,15 @@ test("needsZip", () => {
   assert.equal(needsZip("25 Midland Ave"), true);
   assert.equal(needsZip("25 Midland Ave, Yonkers, NY 10704"), false);
   assert.equal(needsZip(" "), false);
+});
+
+test("the address an iPhone also puts in the notes is left out", () => {
+  const address = "25 Midland Avenue, Yonkers, NY 10704";
+  assert.equal(notesWithoutAddress("25 Midland Ave", address), "");
+  assert.equal(notesWithoutAddress("25 Midland Ave\nYonkers NY 10704", address), "");
+  assert.equal(notesWithoutAddress("12 Oak Rd", "12 Oak Road, Rye, NY 10580"), "");
+  for (const own of ["25 Midland Ave, back door", "25 Midland Ave\nDog in the yard", "27 Midland Ave", "Dog in the yard", "2 dogs", ""]) {
+    assert.equal(notesWithoutAddress(own, address), own);
+  }
+  assert.equal(notesWithoutAddress("25 Midland Ave", ""), "25 Midland Ave");
 });

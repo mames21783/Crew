@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
@@ -41,14 +41,14 @@ export function JobForm({ t, lang, serverVoice, action, job, customers, crew, ca
   const bad = state.fieldErrors ?? {};
   const [address, setAddress] = useState<{ text: string; n: number } | undefined>();
   const savedAddress = (id: string) => customers.find((c) => c.id === id)?.address.trim() ?? "";
-  const lastCustomer = useRef(String(v.customer_id ?? ""));
+  const [customer, setCustomer] = useState(String(v.customer_id ?? ""));
 
   /** The customer's saved address goes in the box, unless the owner wrote a different one. */
   const customerChosen = (select: HTMLSelectElement) => {
     const now = (select.form?.elements.namedItem("address") as HTMLInputElement | null)?.value.trim() ?? "";
-    const before = savedAddress(lastCustomer.current);
+    const before = savedAddress(customer);
     const next = savedAddress(select.value);
-    lastCustomer.current = select.value;
+    setCustomer(select.value);
     const text = !now || now === before ? next : jobAddress(now, next);
     if (text !== now) setAddress((a) => ({ text, n: (a?.n ?? 0) + 1 }));
   };
@@ -73,7 +73,8 @@ export function JobForm({ t, lang, serverVoice, action, job, customers, crew, ca
       </div>
       <div>
         <label htmlFor="address" className="field-label">{t.address}</label>
-        <AddressInput id="address" name="address" defaultValue={String(v.address ?? "")} maxLength={300} placeholder={t.jobAddressPh} fill={address} />
+        <AddressInput id="address" name="address" defaultValue={String(v.address ?? "")} maxLength={300} placeholder={t.jobAddressPh} fill={address}
+          known={savedAddress(customer)} which={t.addressWhich} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -114,7 +115,7 @@ export function JobForm({ t, lang, serverVoice, action, job, customers, crew, ca
       </fieldset>
       <div>
         <label htmlFor="notes" className="field-label">{t.jobNotes}</label>
-        <textarea id="notes" name="notes" rows={3} className="field-input" placeholder={t.jobNotesPh} defaultValue={String(v.notes ?? "")} maxLength={2000} />
+        <textarea id="notes" name="notes" autoComplete="off" rows={3} className="field-input" placeholder={t.jobNotesPh} defaultValue={String(v.notes ?? "")} maxLength={2000} />
       </div>
       {state.error === "errorGeneric" && <p className="text-sm text-red-600">{t.errorGeneric}</p>}
       <div className="grid grid-cols-2 gap-3 pt-2">

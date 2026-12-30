@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MIN_ADDRESS_QUERY, needsZip } from "@/lib/address";
+import { jobAddress, MIN_ADDRESS_QUERY, needsZip } from "@/lib/address";
 
 /**
  * Address box that suggests full addresses (with ZIP) as the owner types.
  * Tapping one fills the box. The owner can always ignore them and type freely.
+ *
+ * iPhones fill in only the street ("25 Midland Ave") and often leave the box right after, so an
+ * address without its ZIP keeps its suggestions under the box until it's whole. CheckedForm
+ * asks for what's missing before saving (data-whole-address).
  */
 export function AddressInput({
   id,
@@ -15,6 +19,8 @@ export function AddressInput({
   maxLength,
   describedBy,
   fill,
+  known,
+  which,
 }: {
   id: string;
   name: string;
@@ -24,6 +30,10 @@ export function AddressInput({
   describedBy?: string;
   /** An address from elsewhere (said out loud, or the chosen customer's): goes in the box, with the full addresses it could be. */
   fill?: { text: string; n: number };
+  /** The whole address when it's already on file: finishes one that only has its first part. */
+  known?: string;
+  /** Heading over the full addresses when the box was left without a ZIP. */
+  which: string;
 }) {
   const [value, setValue] = useState(defaultValue ?? "");
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -32,6 +42,20 @@ export function AddressInput({
   // A saved address without its ZIP: tapping the box offers the full ones.
   const typed = useRef(needsZip(defaultValue ?? ""));
   const root = useRef<HTMLDivElement>(null);
+  // Set a moment after the box is left, so the page doesn't move under a tap on something else.
+  const [left, setLeft] = useState(false);
+  useEffect(() => {
+    if (open) return;
+    const timer = setTimeout(() => setLeft(true), 300);
+    return () => {
+      clearTimeout(timer);
+      setLeft(false);
+    };
+  }, [open]);
+  // Tell the form when the box was filled by code: typing does that by itself.
+  useEffect(() => {
+    root.current?.dispatchEvent(new Event("input", { bubbles: true }));
+  }, [value]);
   const cache = useRef(new Map<string, string[]>());
 
   useEffect(() => {
@@ -71,18 +95,10 @@ export function AddressInput({
     // Already complete with its ZIP: nothing to suggest.
     typed.current = needsZip(fill.text);
     setValue(fill.text);
-    setOpen(typed.current);
   }, [fill]);
 
-  // The list can open without the box being tapped (see fill): a tap anywhere else closes it.
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open]);
+  /** "25 Midland Ave" when the whole address is on file: use that one. */
+  const finish = (text: string) => (known && text.trim() ? jobAddress(text, known) : text);
 
   function pick(s: string) {
     typed.current = false;
@@ -91,7 +107,8 @@ export function AddressInput({
     setOpen(false);
   }
 
-  const showList = open && suggestions.length > 0;
+  const waiting = !open && left && needsZip(value);
+  const showList = (open || waiting) && suggestions.length > 0;
   const listId = `${id}-suggestions`;
 
   return (
@@ -105,6 +122,7 @@ export function AddressInput({
         placeholder={placeholder}
         // Our own list replaces the browser's saved-address list.
         autoComplete="off"
+        data-whole-address=""
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={showList}
@@ -113,11 +131,16 @@ export function AddressInput({
         aria-describedby={describedBy}
         onChange={(e) => {
           typed.current = true;
-          setValue(e.target.value);
-          setOpen(true);
+          // Filled in by the phone while the owner is in another box: don't cover what's below.
+          const here = document.activeElement === e.target;
+          setValue(here ? e.target.value : finish(e.target.value));
+          setOpen(here);
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          setOpen(false);
+          setValue(finish);
+        }}
         onKeyDown={(e) => {
           if (!showList) return;
           if (e.key === "ArrowDown") {
@@ -135,7 +158,8 @@ export function AddressInput({
         }}
       />
       {showList && (
-        <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+        <div className={`mt-1 overflow-hidden rounded-xl border bg-white ${waiting ? "border-amber-400" : "absolute inset-x-0 top-full z-20 border-gray-200 shadow-lg"}`}>
+          {waiting && <p className="bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{which}</p>}
           <ul id={listId} role="listbox">
             {suggestions.map((s, i) => (
               <li
