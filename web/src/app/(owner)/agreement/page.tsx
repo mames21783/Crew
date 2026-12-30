@@ -30,7 +30,8 @@ async function noteOpened(businessId: string) {
 }
 
 export default async function AgreementPage({ searchParams }: PageProps<"/agreement">) {
-  const { read } = await searchParams;
+  const { read, from } = await searchParams;
+  const fromSettings = from === "settings";
   const { business, role } = await requireBusiness();
   const { t, lang } = await getT();
   const docLang = read === "en" || read === "es" ? read : lang;
@@ -91,7 +92,7 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
     <main className="space-y-4 px-4 pb-6">
       <PageHeader title={t.agreementTitle} backHref="/settings?open=team" backLabel={t.back} />
       <p className="text-[15px] text-gray-700">{t.agreementIntro}</p>
-      <Link href={`/agreement?read=${other}`} className="inline-block text-sm font-semibold text-brand">
+      <Link href={`/agreement?read=${other}${fromSettings ? "&from=settings" : ""}`} className="inline-block text-sm font-semibold text-brand">
         🌐 {docLang === "es" ? "Read it in English" : "Leer en español"}
       </Link>
       {notReady ? (
@@ -101,6 +102,7 @@ export default async function AgreementPage({ searchParams }: PageProps<"/agreem
       ) : (
         <SignForm
           docLang={docLang}
+          fromSettings={fromSettings}
           title={filled.title}
           parties={filled.parties}
           clauses={filled.clauses}

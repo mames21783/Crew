@@ -4,13 +4,28 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { agreementText, initialClauses, pilotAgreement, pilotVersion } from "@/config/pilot-agreement";
 import { privacyUpdated } from "@/config/privacy";
-import { getViewer, requireBusiness } from "@/lib/data";
+import { countCustomers, estimateStats, getViewer, listEstimates, requireBusiness } from "@/lib/data";
+import { firstSteps } from "@/lib/lessons";
 import { longDate, todayNY, validSignaturePng } from "@/lib/esign/common";
 import { requestMeta, sha256 } from "@/lib/esign/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { loadPilotAgreement } from "@/lib/pilot-agreement";
 
 export type SignState = { error?: "agreementNeedName" | "agreementNeedConsent" | "agreementNeedInitials" | "agreementError" | "agreementNotReady" | "agreementOwnerOnly"; missing?: number };
+
+/** A new owner in the middle of their first steps on Home. If it can't be read, no. */
+async function onFirstSteps(): Promise<boolean> {
+  try {
+    const [customers, recent, stats] = await Promise.all([countCustomers(), listEstimates(undefined, 5), estimateStats()]);
+    return firstSteps({
+      agreement: "signed", customer: customers > 0, estimate: recent.length > 0,
+      sent: stats.waiting > 0 || recent.some((e) => e.status !== "draft"),
+    }) !== null;
+  } catch (error) {
+    console.error("onFirstSteps failed", error);
+    return false;
+  }
+}
 
 /** The owner signs the pilot agreement. Times, IP and device are taken here on the server. */
 export async function signPilotAgreement(_prev: SignState, formData: FormData): Promise<SignState> {
@@ -105,6 +120,7 @@ export async function signPilotAgreement(_prev: SignState, formData: FormData): 
 
   revalidatePath("/agreement");
   revalidatePath("/home");
-  redirect("/agreement");
+  // Signing is one of the first steps: back to the list, with this one checked and the next one ready.
+  redirect(formData.get("from") !== "settings" && (await onFirstSteps()) ? "/home" : "/agreement");
 }
 

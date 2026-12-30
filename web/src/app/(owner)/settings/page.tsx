@@ -119,7 +119,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         <Row href="/team" icon="👷" text={t.teamTitle} />
         <Row href="/papers" icon="📋" text={t.papersLink} testId="settings-papers" />
         <Row href="/settings/export" icon="📤" text={t.qbLink} testId="settings-export" />
-        <Row href="/agreement" icon="📝" text={t.agreementLink} badge={badge} />
+        <Row href="/agreement?from=settings" icon="📝" text={t.agreementLink} badge={badge} />
       </Fold>
 
       <Fold icon="👤" title={t.setAccount} sub={t.setAccountSub} open={at === "account"} testId="settings-account" className="mt-3 [&>summary]:mx-4 [&>*:not(summary)]:ml-8">
