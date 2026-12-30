@@ -12,7 +12,7 @@ export const FEATURE_GROUPS: { es: string; en: string; items: Feature[] }[] = [
     es: "Estimados", en: "Estimates",
     items: [
       f("📝", "Estimados profesionales", "Professional estimates", "Tu cliente los acepta desde su teléfono.", "Your customer accepts from their phone.", true),
-      f("🧮", "Calculadora de materiales", "Materials calculator", "29 oficios: de medidas a materiales con tus precios.", "29 trades: from measurements to materials at your prices.", true),
+      f("🧮", "Calculadora de materiales", "Materials calculator", "30 oficios: de medidas a materiales con tus precios.", "30 trades: from measurements to materials at your prices.", true),
       f("💬", "Enviar por WhatsApp, texto o correo", "Send by WhatsApp, text or email", "Con un toque, desde tu propio teléfono.", "One tap, from your own phone.", true),
       f("🌎", "Tú en español, tu cliente en inglés", "You in Spanish, your customer in English", "Cuadrix escribe el inglés por ti.", "Cuadrix writes the English for you.", true),
       f("💬", "WhatsApp traducido en los dos sentidos", "Two-way translated WhatsApp", "Tu cliente te contesta en inglés y tú lo lees en español. Cuadrix traduce los dos lados.", "Your customer replies in English and you read it in Spanish. Cuadrix translates both ways.", true),

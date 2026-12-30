@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getViewer } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { formValues, type FormState } from "@/lib/forms";
-import { TRADES } from "@/config/trades";
+import { TRADES, inTradeOrder } from "@/config/trades";
 import { REF_COOKIE, linkNewBusiness } from "@/lib/referrals";
 
 const schema = z.object({
@@ -28,14 +28,15 @@ export async function createBusiness(_prev: FormState, formData: FormData): Prom
     return { fieldErrors, error: "required", values };
   }
 
+  const main = inTradeOrder(parsed.data.trades);
   const supabase = await createClient();
   const lang = formData.get("lang") === "en" ? "en" : "es";
   const { error } = await supabase.rpc("create_business", {
     p_name: parsed.data.name,
     p_owner_name: parsed.data.owner_name,
     p_phone: parsed.data.phone,
-    p_trade: parsed.data.trades[0] ?? "other",
-    p_trades: parsed.data.trades.length ? parsed.data.trades : ["other"],
+    p_trade: main[0] ?? "other",
+    p_trades: main.length ? main : ["other"],
     p_owner_language: lang,
   });
   // "already has a business" means a double tap; just continue.

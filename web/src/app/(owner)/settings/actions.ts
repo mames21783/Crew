@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireBusiness, writeDb } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
-import { TRADES } from "@/config/trades";
+import { TRADES, inTradeOrder } from "@/config/trades";
 import { randomBytes } from "node:crypto";
 import { LOGO_BUCKET, LOGO_MAX_BYTES, LOGO_TYPES, sniffImage } from "@/lib/branding";
 
@@ -13,7 +13,7 @@ export async function updateTrades(formData: FormData) {
   const { business, role } = await requireBusiness();
   const parsed = z.array(z.enum(TRADES)).max(40).safeParse(formData.getAll("trades").map(String));
   if (!parsed.success) redirect("/settings");
-  const trades = parsed.data.length ? parsed.data : ["other" as const];
+  const trades = parsed.data.length ? inTradeOrder(parsed.data) : ["other" as const];
   const supabase = await writeDb(role, "trades", trades.join(", "));
   if (!supabase) return;
   const { error } = await supabase

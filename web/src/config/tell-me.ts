@@ -18,6 +18,7 @@ export const TELL_ME: Record<TradeKey, { es: string[]; en: string[] }> = {
   siding: { es: ["Tamaño de las paredes", "Material", "Puertas y ventanas", "Quitar el siding viejo"], en: ["Size of the walls", "Material", "Doors and windows", "Old siding to remove"] },
   gutters: { es: ["Cuántos pies", "Cuántas bajadas", "Cuántos pisos", "Quitar las viejas", "Protectores"], en: ["How many feet", "How many downspouts", "How many floors", "Old gutters to remove", "Gutter guards"] },
   framing: { es: ["Cuántos pies de pared", "Altura", "Puertas y ventanas", "Quién compra la madera"], en: ["How many feet of wall", "Height", "Doors and windows", "Who buys the lumber"] },
+  moving: { es: ["Cuántas recámaras", "De dónde a dónde", "Escaleras o elevador", "Piano o cosas pesadas", "Si vas a empacar"], en: ["How many bedrooms", "From where to where", "Stairs or elevator", "Piano or heavy items", "Packing or not"] },
   demolition: { es: ["Qué se va a quitar", "Tamaño", "Quién se lleva el escombro", "Permiso"], en: ["What comes out", "Size", "Who hauls the debris", "Permit"] },
   junk_removal: { es: ["Qué te vas a llevar", "Cuánto es", "Escaleras", "Cosas pesadas"], en: ["What you're taking", "How much there is", "Stairs", "Heavy items"] },
   pressure_washing: { es: ["Qué vas a lavar", "Tamaño", "Cuántos pisos", "Si hay que sellar"], en: ["What you're washing", "Size", "How many floors", "Sealing or not"] },

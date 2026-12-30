@@ -8,7 +8,7 @@ Michael reviews and merges. The order can change after owner interviews.
 - Sign-in with an emailed one-time code, the business profile, and customers.
 - Estimates: lines, totals, a customer link to accept, sharing by text and email, and bilingual customer text.
 - Trade packs: calculators that turn measurements into priced materials, with each business's own prices.
-- 29 trades to choose from, each with quick-add lines.
+- 30 trades to choose from, each with quick-add lines.
 - Sending estimates by WhatsApp, text or email from the owner's own phone (no account needed).
 - Fence calculator covers 10 fence types: wood panels, wood privacy built on site, picket, vinyl, composite, aluminum, wrought iron, chain link, split rail and farm wire, plus pool gate hardware.
 - A calculator for every trade on the list (measured materials, or flat-rate price lists for plumbing, electrical, HVAC, pools, irrigation and handyman).

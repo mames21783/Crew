@@ -276,6 +276,10 @@ await step("onboarding", async () => {
   await tap(/Guardar y seguir/);
   await takenTo("trades-box");
   await page.getByTestId("trades-open").click();
+  const names = await page.getByTestId("trades-list").locator("label").allInnerTexts();
+  const az = [...names.slice(0, -1)].sort(new Intl.Collator("es").compare);
+  if (names.at(-1) !== "Otro" || names.slice(0, -1).join() !== az.join()) throw new Error("the trades should read A to Z, with Otro last");
+  if (!names.includes("Mudanzas")) throw new Error("moving company is missing from the trades");
   await page.locator('input[name="trades"][value="painting"]').check();
   await shot("trades-open", true);
   await page.getByTestId("trades-done").click();

@@ -363,3 +363,17 @@ test("a size typed with a comma for thousands is not read as a tiny one", () => 
   const size = roofing.fields.find((f) => f.type === "number")!.id;
   assert.deepEqual(runPack(roofing, { [size]: "1,800" }).lines, runPack(roofing, { [size]: "1800" }).lines);
 });
+
+test("moving: by home size, by the owner's own crew and hours, and only a piano", () => {
+  const moving = getPack("moving")!;
+  const two = runPack(moving, { home: "2" });
+  assert.deepEqual(two.numbers, { crew: 3, hours: 6 });
+  assert.equal(qty(two, "move_labor_hour"), 18);
+  assert.equal(qty(two, "move_truck"), 1);
+  // Fewer people take longer; the work is the same.
+  assert.deepEqual(runPack(moving, { home: "2", movers: 2 }).numbers, { crew: 2, hours: 9 });
+  assert.equal(qty(runPack(moving, { movers: 2, hours: 1 }), "move_labor_hour"), 6); // 3 hour minimum
+  const piano = runPack(moving, { pianos: 1 });
+  assert.deepEqual(piano.lines.map((l) => l.key), ["move_piano"]);
+  assert.deepEqual(runPack(moving, {}).lines, []);
+});
