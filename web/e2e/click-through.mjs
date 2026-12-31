@@ -2326,6 +2326,109 @@ await step("customer-is-emailed-when-scheduled-moved-and-canceled", async () => 
   await expect(start + 3);
 });
 
+// The customer only asks: the job moves when the owner picks the new day.
+await step("customer-needs-to-reschedule", async () => {
+  const mails = async () => (MOCK_TWILIO ? await (await fetch(`${MOCK_TWILIO}/sent`)).json() : []).filter((m) => m.email);
+  const toJane = async () => (await mails()).filter((m) => m.to?.[0] === "jane@example.com" && /your job/.test(m.subject));
+  const start = (await toJane()).length;
+  await go("/schedule/new");
+  await page.fill("#title", "Mover TEST");
+  await page.selectOption("#customer_id", await page.locator("#customer_id option", { hasText: "Jane Testcustomer" }).first().getAttribute("value"));
+  await page.fill("#day", "2099-04-06");
+  await tap(/Guardar/);
+  await page.waitForURL(/\/schedule\/[0-9a-f-]{36}/);
+  const id = new URL(page.url()).pathname.split("/").pop();
+  const job = async () => (await admin(`jobs?select=*&id=eq.${id}`, { rest: true }))[0];
+  const { public_token: token } = await job();
+  await page.getByTestId("customer-emailed").waitFor();
+  if (MOCK_TWILIO) {
+    const mail = (await toJane()).at(-1);
+    if (!mail.text.includes(`Need to reschedule? Ask here: `) || !mail.text.includes(`/j/${token}`) || !/>Need to Reschedule</.test(mail.html)) throw new Error(`no reschedule button: ${mail.text}`);
+    // "Email it again": the same news, once more, and not twice for two quick taps.
+    await admin(`jobs?id=eq.${id}`, { method: "PATCH", rest: true, body: { told_at: new Date(Date.now() - 3600_000).toISOString() } });
+    await page.reload({ waitUntil: "networkidle" });
+    const again = page.getByTestId("email-again");
+    await again.getByText("jane@example.com").waitFor();
+    await again.getByRole("button").click();
+    await see("Correo enviado");
+    await inEnglish(async () => {
+      await page.getByTestId("email-again").getByRole("button", { name: "Email it again" }).waitFor();
+      await page.getByTestId("tell-customer").screenshot({ path: path.join(OUT, "email-again-en.png") });
+    });
+    const after = await toJane();
+    if (after.length !== start + 2 || after.at(-1).text !== mail.text) throw new Error(`email again sent ${after.length - start}`);
+    await page.getByTestId("email-again").getByRole("button").click();
+    await see("El correo no salió");
+    if ((await toJane()).length !== start + 2) throw new Error("two quick taps sent two emails");
+  }
+  const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
+  const c = await customer.newPage();
+  try {
+    await c.goto(`${BASE}/j/${token}`, { waitUntil: "networkidle" });
+    await c.getByText("April 6, 2099").waitFor();
+    const form = c.getByTestId("reschedule-form");
+    await form.getByRole("heading", { name: /Need to Reschedule/ }).waitFor();
+    await c.screenshot({ path: path.join(OUT, "customer-reschedule.png"), fullPage: true });
+    await form.getByRole("button", { name: "Send my request" }).click();
+    await c.getByText("Pick a day or tell us what works better.").waitFor();
+    await form.locator("#day").fill("2099-04-09");
+    await form.locator("#note").fill("Afternoons are better TEST");
+    await form.getByRole("button", { name: "Send my request" }).click();
+    await c.getByTestId("job-note").getByText("you need another day").waitFor();
+    if (await c.getByTestId("reschedule-form").count()) throw new Error("can ask twice");
+    await c.screenshot({ path: path.join(OUT, "customer-reschedule-sent.png"), fullPage: true });
+    const asked = await job();
+    if (asked.day !== "2099-04-06" || asked.resched_day !== "2099-04-09" || !asked.resched_at) throw new Error(`the job moved or the request is missing: ${JSON.stringify(asked)}`);
+    // The owner sees it on Home, on the calendar and on the job, in the language of the app.
+    await go("/home");
+    await page.getByText("Jane necesita cambiar el día").or(page.getByText("Jane Testcustomer necesita cambiar el día")).first().waitFor();
+    await shot("home-reschedule");
+    await go(`/schedule/${id}`);
+    const request = page.getByTestId("reschedule-request");
+    await request.getByText("9 de abril de 2099").waitFor();
+    await shot("job-reschedule");
+    await inEnglish(async () => {
+      await see("Jane needs to reschedule");
+      await page.screenshot({ path: path.join(OUT, "job-reschedule-en.png") });
+    });
+    // "Keep the same day" only clears the request; the customer can ask again.
+    await page.getByTestId("reschedule-request").getByRole("button", { name: /Dejar el mismo día/ }).click();
+    await page.getByTestId("reschedule-request").waitFor({ state: "detached" });
+    if ((await job()).day !== "2099-04-06") throw new Error("keeping the day moved the job");
+    // In Spanish, for a customer who reads Spanish.
+    await admin(`customers?id=eq.${asked.customer_id}`, { method: "PATCH", rest: true, body: { language: "es" } });
+    await c.goto(`${BASE}/j/${token}`, { waitUntil: "networkidle" });
+    await c.getByRole("heading", { name: /Necesito cambiar el día/ }).waitFor();
+    await c.screenshot({ path: path.join(OUT, "customer-reschedule-es.png"), fullPage: true });
+    await c.locator("#day").fill("2099-04-10");
+    await c.getByRole("button", { name: "Enviar mi solicitud" }).click();
+    await c.getByTestId("job-note").getByText("necesita otro día").waitFor();
+    await admin(`customers?id=eq.${asked.customer_id}`, { method: "PATCH", rest: true, body: { language: "en" } });
+    // Picking the new day: already filled in, the request is gone and the customer hears it.
+    await go(`/schedule/${id}`);
+    await page.getByTestId("reschedule-request").getByRole("link", { name: /Elegir el día nuevo/ }).click();
+    await page.waitForURL(/\/edit\?dia=2099-04-10/);
+    if ((await page.inputValue("#day")) !== "2099-04-10") throw new Error("the day they asked for isn't filled in");
+    await tap(/Guardar/);
+    await page.waitForURL(new RegExp(`/schedule/${id}$`));
+    if (await page.getByTestId("reschedule-request").count() || (await job()).resched_at) throw new Error("the request is still there after moving the job");
+    if (MOCK_TWILIO) {
+      const last = (await toJane()).at(-1);
+      if (!last.text.includes("The new date is April 10, 2099")) throw new Error(`customer not told the new day: ${last.text}`);
+      const alerts = (await mails()).filter((m) => /cambiar el día|Reschedule/.test(m.subject));
+      if (alerts.length !== 2) throw new Error(`owner alerts: ${JSON.stringify((await mails()).map((m) => m.subject))}`);
+    }
+    await admin(`jobs?id=eq.${id}`, { method: "PATCH", rest: true, body: { status: "canceled" } });
+    await c.goto(`${BASE}/j/${token}`, { waitUntil: "networkidle" });
+    await c.getByText("This job was canceled.").first().waitFor();
+    await c.goto(`${BASE}/j/abcdefghjkmnpqrs`, { waitUntil: "networkidle" });
+    await c.getByText("This link isn't valid anymore").waitFor();
+  } finally {
+    await customer.close();
+    await admin(`jobs?id=eq.${id}`, { method: "DELETE", rest: true });
+  }
+});
+
 await step("shopping-list-from-estimate", async () => {
   await go(`/estimates/${estimateId}`);
   await page.getByTestId("estimate-shopping").click();
@@ -2751,7 +2854,7 @@ await step("auto-reminders-morning-run-sends-once", async () => {
     if (!sent.some((m) => m.To === "whatsapp:+19145550122")) throw new Error("José got no WhatsApp reminder");
     // The approved message already greets and asks for a reply: the reminder inside it doesn't again.
     const inside = sent.filter((m) => m.ContentVariables).map((m) => JSON.parse(m.ContentVariables)["3"] ?? "").find((v) => /pintar la cerca TEST/i.test(v));
-    if (!inside || /\b(Hola|Hi) |contésteme|reply here/.test(inside)) throw new Error(`reminder says hello twice: ${inside}`);
+    if (!inside || !/\/j\/\w{16}$/.test(inside) || /\b(Hola|Hi) |contésteme|reply here/.test(inside)) throw new Error(`reminder says hello twice or has no reschedule link: ${inside}`);
     // Jane has an email: she also gets one, from the business via Cuadrix, with the link as a button.
     const mail = sent.find((m) => m.email && m.to?.[0] === "jane@example.com" && !/your job/.test(m.subject));
     if (!mail) throw new Error("Jane got no reminder email");

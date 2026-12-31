@@ -20,7 +20,7 @@ export type PlannedReminder = {
   text: string;
   /** How it will go out (WhatsApp first, then email), as the owner chose. */
   via: Channel[];
-  /** The estimate, invoice or review link inside the text, for the email's button. */
+  /** The estimate, invoice, job or review link inside the text, for the email's button. */
   link?: string;
   number?: number;
 };
@@ -36,14 +36,14 @@ export function reminderText(kind: ReminderKind, lang: Lang, v: { name: string; 
       : `Hola ${n}, ¿pudo ver el presupuesto #${v.number}? Si tiene preguntas, aquí estoy. Puede verlo y aprobarlo aquí: ${v.link}`;
     if (kind === "invoice") return `Hola ${n}, un recordatorio amable de la factura #${v.number}. Puede pagarla aquí con tarjeta o banco: ${v.link} ¡Gracias!`;
     if (kind === "review") return `Hola ${n}, ¡gracias por confiar en nosotros! Si quedó contento con el trabajo, nos ayudaría mucho una reseña en Google. Solo toma un minuto: ${v.link}`;
-    return `Hola ${n}, le recordamos que vamos mañana ${v.when} para ${v.job}. Si necesita cambiar algo, contésteme aquí.`;
+    return `Hola ${n}, le recordamos que vamos mañana ${v.when} para ${v.job}. ${v.link ? `¿Necesita cambiar el día? Pídalo aquí: ${v.link}` : "Si necesita cambiar algo, contésteme aquí."}`;
   }
   if (kind === "estimate") return v.step && v.step > 1
     ? `Hi ${n}, following up again on estimate #${v.number}. If you have questions or want to change anything, I'm happy to adjust it. You can see and approve it here: ${v.link}`
     : `Hi ${n}, did you get a chance to look at estimate #${v.number}? Happy to answer any questions. You can see and approve it here: ${v.link}`;
   if (kind === "invoice") return `Hi ${n}, a friendly reminder about invoice #${v.number}. You can pay it here by card or bank: ${v.link} Thank you!`;
   if (kind === "review") return `Hi ${n}, thank you for trusting us! If you're happy with the work, a Google review would help us a lot. It only takes a minute: ${v.link}`;
-  return `Hi ${n}, a reminder that we're coming tomorrow ${v.when} for ${v.job}. If you need to change anything, just reply here.`;
+  return `Hi ${n}, a reminder that we're coming tomorrow ${v.when} for ${v.job}. ${v.link ? `Need to reschedule? Ask here: ${v.link}` : "If you need to change anything, just reply here."}`;
 }
 
 /**
@@ -83,17 +83,18 @@ export function planFollowupReminders(
   return out;
 }
 
-export type TomorrowJob = { id: string; title: string; start_time: string | null; day: string; customer: { id: string; name: string; phone: string; email?: string } | null; status: string };
+export type TomorrowJob = { id: string; title: string; start_time: string | null; day: string; customer: { id: string; name: string; phone: string; email?: string } | null; status: string; public_token?: string };
 
 /** Jobs starting tomorrow with a customer we can reach (phone or email): one reminder each. */
-export function planAppointmentReminders(jobs: TomorrowJob[], tomorrow: string, already: Set<string>, settings: ReminderSettings, lang: Lang, formatTime: (t: string) => string): PlannedReminder[] {
+export function planAppointmentReminders(jobs: TomorrowJob[], tomorrow: string, already: Set<string>, settings: ReminderSettings, lang: Lang, formatTime: (t: string) => string, origin = ""): PlannedReminder[] {
   if (!settings.appointments) return [];
   return jobs
     .filter((j) => j.day === tomorrow && j.status === "scheduled" && plannedChannels(settings, j.customer).length > 0 && !already.has(j.id))
-    .map((j) => ({
-      kind: "appointment" as const, refId: j.id, step: 1, customerId: j.customer!.id, via: plannedChannels(settings, j.customer),
+    .map((j) => ({ j, link: j.public_token ? `${origin}/j/${j.public_token}` : undefined }))
+    .map(({ j, link }) => ({
+      kind: "appointment" as const, link, refId: j.id, step: 1, customerId: j.customer!.id, via: plannedChannels(settings, j.customer),
       text: reminderText("appointment", lang, {
-        name: j.customer!.name, job: j.title.charAt(0).toLowerCase() + j.title.slice(1),
+        name: j.customer!.name, link, job: j.title.charAt(0).toLowerCase() + j.title.slice(1),
         when: j.start_time ? (lang === "es" ? `a las ${formatTime(j.start_time)}` : `at ${formatTime(j.start_time)}`) : "",
       }).replace(/\s+para/, " para").replace(/ {2,}/g, " "),
     }));

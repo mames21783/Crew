@@ -14,6 +14,8 @@ export type PushEvent =
   | { kind: "invoicePaid"; customer: string; amount: string; url: string }
   | { kind: "paymentProcessing"; customer: string; amount: string; url: string }
   | { kind: "customerMessage"; customer: string; text: string; url: string }
+  /** They asked for another day. Nothing moved yet. */
+  | { kind: "rescheduleAsked"; customer: string; url: string }
   | { kind: "missedCall"; customer: string; url: string }
   | { kind: "helpReply"; text: string; url: string }
   /** Right after turning alerts on, so the owner sees one. */
@@ -50,10 +52,12 @@ export function pushText(event: PushEvent, lang: PushLang): PushMessage {
       return { title: es ? "🏦 Pago en camino" : "🏦 Payment on the way", body: es ? `${name} pagó ${event.amount} por banco. Llega en unos días.` : `${name} paid ${event.amount} by bank. It clears in a few days.`, url: event.url };
     case "customerMessage":
       return { title: name, body: clip(event.text || "📎", 180), url: event.url };
+    case "rescheduleAsked":
+      return { title: es ? "📅 Piden cambiar el día" : "📅 Need to Reschedule", body: es ? `${name} necesita cambiar el día de su trabajo. Ábrelo para elegir otro.` : `${name} needs to reschedule their job. Open it to pick a new day.`, url: event.url };
     case "missedCall":
       return { title: es ? "📞 Llamada perdida" : "📞 Missed call", body: es ? `${name} te llamó por Cuadrix.` : `${name} called you through Cuadrix.`, url: event.url };
     case "alertsOn":
-      return { title: es ? "🔔 Avisos activados" : "🔔 Alerts are on", body: es ? "Te avisamos cuando un cliente firme o pague." : "We'll tell you when a customer signs or pays.", url: event.url };
+      return { title: es ? "🔔 Avisos activados" : "🔔 Alerts are on", body: es ? "Te avisamos cuando un cliente firme, pague o necesite otro día." : "We'll tell you when a customer signs, pays or needs another day.", url: event.url };
     case "helpReply":
       return { title: es ? "Respuesta de Cuadrix" : "An answer from Cuadrix", body: clip(event.text, 180), url: event.url };
   }

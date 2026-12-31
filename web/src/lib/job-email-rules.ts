@@ -27,7 +27,7 @@ export function jobNews(job: JobFacts, toldFor: string, now = new Date()): JobNe
 }
 
 /** The customer's words, in their language. A canceled job names the day they were told. */
-export function jobEmailWords(news: JobNews, v: { name: string; business: string; lang: "es" | "en"; job: JobFacts; toldFor: string }): { subject: string; text: string } {
+export function jobEmailWords(news: JobNews, v: { name: string; business: string; lang: "es" | "en"; job: JobFacts; toldFor: string; /** Where they can ask for another day. */ link?: string }): { subject: string; text: string } {
   const words = customerText[v.lang];
   const first = v.name.trim().split(/\s+/)[0] ?? "";
   const [, toldDay, toldTime] = v.toldFor.split("|");
@@ -36,5 +36,5 @@ export function jobEmailWords(news: JobNews, v: { name: string; business: string
   if (news === "canceled") return { subject: words.jobCanceledSubject(v.business), text: words.jobCanceledMessage(first, v.business, day, time) };
   const say = news === "moved" ? words.jobMovedMessage : words.jobScheduledMessage;
   const subject = news === "moved" ? words.jobMovedSubject : words.jobScheduledSubject;
-  return { subject: subject(v.business, day), text: say(first, v.business, day, time, v.job.address) };
+  return { subject: subject(v.business, day), text: say(first, v.business, day, time, v.job.address, v.link) };
 }

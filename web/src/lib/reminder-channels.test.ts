@@ -57,3 +57,11 @@ test("customers with only an email still get reminders", () => {
   assert.equal(r.link, "https://cuadrix.app/i/tok");
   assert.equal(planFollowupReminders([f], {}, { ...on, by_email: false }, "en", "x").length, 0);
 });
+
+test("asking for another day is an outlined button that says so", () => {
+  const link = "https://x/j/abc";
+  const mail = (lang: "en" | "es") => emailBody({ business: "R", text: `Tomorrow at 8. Ask here: ${link}`, link, lang, canReply: true });
+  assert.match(mail("en").html, /border:2px solid[^>]*>Need to Reschedule</);
+  assert.match(mail("es").html, />Necesito cambiar el día</);
+  assert.ok(mail("en").text.includes(link));
+});

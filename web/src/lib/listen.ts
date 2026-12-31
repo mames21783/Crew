@@ -5,18 +5,18 @@ import { listenParts } from "@/lib/listen-parts";
 import { speechConfigured } from "@/lib/speech";
 import { hasAdminKey } from "@/lib/supabase/admin";
 
-// The natural voice on customers' pages (/e, /i, /s), where nobody is signed in.
+// The natural voice on customers' pages (/e, /i, /s, /j), where nobody is signed in.
 // It costs money, so it only reads what our own page wrote: each piece of text goes out
 // with a seal made with a server key, and /api/listen refuses anything without it.
 
 type Lang = "es" | "en";
 
 /** Where a customer's link points: its table and secret token. */
-export type ListenLink = { kind: "e" | "i" | "s"; token: string };
+export type ListenLink = { kind: "e" | "i" | "s" | "j"; token: string };
 /** What a Listen button needs to use the natural voice. */
 export type ListenVoice = ListenLink & { parts: { text: string; seal: string }[] };
 
-export const LISTEN_TABLES = { e: "estimates", i: "invoices", s: "customer_documents" } as const;
+export const LISTEN_TABLES = { e: "estimates", i: "invoices", s: "customer_documents", j: "jobs" } as const;
 
 const secret = clean(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY, "SUPABASE_SECRET_KEY");
 

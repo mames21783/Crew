@@ -92,7 +92,7 @@ async function openMic(): Promise<Mic> {
 }
 
 export function useDictation({ t, serverVoice, speechLang, onText, onEnd, onError }: {
-  t: Dict;
+  t: Pick<Dict, "aiMicBlocked" | "aiNoMic" | "voiceMicSilent" | "aiErrBusy" | "aiErrOff">;
   /** True when the app can send recordings to the speech-to-text service. */
   serverVoice: boolean;
   /** The browser's own dictation listens for this language; the service tries it when it catches nothing. */

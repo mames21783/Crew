@@ -36,10 +36,14 @@ test("appointment reminders: tomorrow's scheduled jobs, once", () => {
 
 test("inside the approved WhatsApp message, one greeting and one ask for a reply", () => {
   const v = { name: "Sarah M", number: 3, link: "https://x/e/1", when: "at 8:00 AM", job: "fence" };
-  assert.equal(insideTemplate(reminderText("appointment", "en", v), v.name),
+  assert.equal(insideTemplate(reminderText("appointment", "en", { ...v, link: undefined }), v.name),
     "A reminder that we're coming tomorrow at 8:00 AM for fence. If you need to change anything, please let us know.");
-  assert.equal(insideTemplate(reminderText("appointment", "es", { ...v, when: "a las 8:00 a. m.", job: "la cerca" }), v.name),
+  assert.equal(insideTemplate(reminderText("appointment", "es", { ...v, link: undefined, when: "a las 8:00 a. m.", job: "la cerca" }), v.name),
     "Le recordamos que vamos mañana a las 8:00 a. m. para la cerca. Si necesita cambiar algo, avísenos por favor.");
+  // With the customer's link to the job, they ask for another day there.
+  const j = { ...v, link: "https://x/j/1" };
+  assert.match(insideTemplate(reminderText("appointment", "en", j), v.name), /^A reminder.* for fence\. Need to reschedule\? Ask here: https:\/\/x\/j\/1$/);
+  assert.match(insideTemplate(reminderText("appointment", "es", j), v.name), /¿Necesita cambiar el día\? Pídalo aquí: https:\/\/x\/j\/1$/);
   assert.match(insideTemplate(reminderText("estimate", "es", v), v.name), /^¿Pudo ver el presupuesto #3\?/);
   for (const kind of ["estimate", "invoice", "review", "appointment"] as const) for (const lang of ["en", "es"] as const) {
     assert.doesNotMatch(insideTemplate(reminderText(kind, lang, v), v.name), /^(Hi|Hola)|reply here|contésteme/);

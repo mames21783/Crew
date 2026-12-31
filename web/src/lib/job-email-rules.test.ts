@@ -34,7 +34,9 @@ test("canceling is only news to someone who was told, about a day still ahead", 
 
 test("the words, in the customer's language", () => {
   const en = jobEmailWords("scheduled", { name: "Jane Test", business: "Ames Handyman", lang: "en", job, toldFor: "" });
-  assert.match(en.text, /^Hi Jane, this is Ames Handyman\. Your job is scheduled for December 31, 2026 at 8:00\sAM, at 12 Main St\./);
+  assert.match(en.text, /^Hi Jane, this is Ames Handyman\. Your job is scheduled for December 31, 2026 at 8:00\sAM, at 12 Main St\. If that doesn't work/);
+  const link = jobEmailWords("moved", { name: "Jane Test", business: "Ames Handyman", lang: "en", job, toldFor: told, link: "https://x/j/1" });
+  assert.match(link.text, /Need to reschedule\? Ask here: https:\/\/x\/j\/1$/);
   const es = jobEmailWords("canceled", { name: "Ana", business: "Ames", lang: "es", job: { ...job, day: "2027-02-01" }, toldFor: told });
   assert.match(es.text, /31 de diciembre de 2026/);
 });

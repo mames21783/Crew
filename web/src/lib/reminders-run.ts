@@ -56,12 +56,12 @@ export async function planForBusiness(db: SupabaseClient, businessId: string, se
   const plan = planFollowupReminders(dueFollowups(estimates, invoices, now), sent, settings, lang, origin);
   if (settings.appointments) {
     const tomorrow = addDays(todayIso(now), 1);
-    const { data: jobs } = await db.from("jobs").select("id, title, start_time, day, status, customers (id, name, phone, email)")
+    const { data: jobs } = await db.from("jobs").select("*, customers (id, name, phone, email)")
       .eq("business_id", businessId).eq("day", tomorrow).eq("status", "scheduled");
     const list = ((jobs ?? []) as unknown as (TomorrowJob & { customers: TomorrowJob["customer"] | TomorrowJob["customer"][] })[])
       .map((j) => ({ ...j, customer: Array.isArray(j.customers) ? j.customers[0] ?? null : j.customers }));
     const already = new Set(Object.keys(sent));
-    plan.push(...planAppointmentReminders(list, tomorrow, already, settings, lang, (t) => formatTime(t, lang)));
+    plan.push(...planAppointmentReminders(list, tomorrow, already, settings, lang, (t) => formatTime(t, lang), origin));
   }
   if (settings.reviews && settings.review_link) {
     const asked = new Set((log ?? []).filter((l) => l.kind === "review").map((l) => l.ref_id as string));

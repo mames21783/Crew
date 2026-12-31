@@ -45,6 +45,13 @@ export type Job = {
   /** What the customer was last emailed about this job, and when (0064). Missing before 0064. */
   told_for?: string;
   told_at?: string | null;
+  /** The secret in the customer's link to this job, and their request for another day (0066). Missing before 0066. */
+  public_token?: string;
+  resched_at?: string | null;
+  resched_day?: string | null;
+  resched_note?: string;
+  resched_note_tr?: string;
+  resched_note_lang?: string;
   customer: { id: string; name: string; phone: string; address: string; language: "en" | "es" } | null;
   crew: { id: string; name: string }[];
 };

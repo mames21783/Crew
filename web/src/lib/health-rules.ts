@@ -25,7 +25,7 @@ export function normalizeMessage(message: string): string {
   return message
     .replace(/https?:\/\/\S+/g, "<url>")
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<id>")
-    .replace(/\/([eis])\/[0-9a-z]{16,}/g, "/$1/<hex>") // a customer's secret link
+    .replace(/\/([eisj])\/[0-9a-z]{16,}/g, "/$1/<hex>") // a customer's secret link
     .replace(/\b[0-9a-f]{16,}\b/gi, "<hex>")
     .replace(/\d+/g, "#")
     .replace(/\s+/g, " ")

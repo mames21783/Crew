@@ -27,7 +27,7 @@ export function readSubscription(raw: unknown, testOrigin = ""): WebSubscription
   return { endpoint: s.endpoint, p256dh: String(s.keys!.p256dh), auth: String(s.keys!.auth) };
 }
 
-/** Only what an owner wants to stop for: a customer signed, said no, or paid. */
+/** Only what an owner wants to stop for: a customer signed, said no, paid, or needs another day. */
 export function worthAnAlert(event: PushEvent): boolean {
-  return ["estimateAccepted", "estimateDeclined", "documentSigned", "documentDeclined", "invoicePaid", "paymentProcessing"].includes(event.kind);
+  return ["estimateAccepted", "estimateDeclined", "documentSigned", "documentDeclined", "invoicePaid", "paymentProcessing", "rescheduleAsked"].includes(event.kind);
 }
