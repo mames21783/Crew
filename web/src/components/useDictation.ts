@@ -31,6 +31,11 @@ function canRecord(): boolean {
   return typeof window !== "undefined" && typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 }
 
+/** How this device can listen, if at all. Only the browser knows, so not while the page is being made on the server. */
+export function listeningMode(serverVoice: boolean): "server" | "browser" | null {
+  return serverVoice && canRecord() ? "server" : recognitionCtor() ? "browser" : null;
+}
+
 function recordingType(): string {
   for (const t of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) {
     if (MediaRecorder.isTypeSupported?.(t)) return t;
@@ -119,7 +124,7 @@ export function useDictation({ t, serverVoice, speechLang, onText, onEnd, onErro
   // Only known after the page loads in the browser.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMode(serverVoice && canRecord() ? "server" : recognitionCtor() ? "browser" : null);
+    setMode(listeningMode(serverVoice));
   }, [serverVoice]);
   useEffect(() => {
     gone.current = false;
