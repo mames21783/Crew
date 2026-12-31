@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { dict } from "./dictionary.ts";
 import { lessonText } from "./lessons.ts";
-import { LESSONS } from "../config/lessons.ts";
+import { LESSONS, LESSON_GROUPS, LESSON_KEYS } from "../config/lessons.ts";
 
 test("every lesson step has its words and its picture in both languages", () => {
   for (const [key, lesson] of Object.entries(LESSONS)) {
@@ -16,4 +16,8 @@ test("every lesson step has its words and its picture in both languages", () => 
       }
     }
   }
+});
+
+test("every lesson is in the Help list once", () => {
+  assert.deepEqual(LESSON_GROUPS.flatMap((g) => g.keys).sort(), [...LESSON_KEYS].sort());
 });
