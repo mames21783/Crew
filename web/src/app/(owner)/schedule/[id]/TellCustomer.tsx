@@ -6,6 +6,7 @@ import { jobEmailWords, newsKey } from "@/lib/job-email-rules";
 import { startPassed } from "@/lib/schedule";
 import { shareLinks } from "@/lib/share";
 import { emailJobToCustomer } from "../actions";
+import { EmailButton } from "./EmailButton";
 
 /**
  * The day and time for the customer, in their language. Cuadrix emails it by itself when the job is
@@ -17,7 +18,7 @@ export function TellCustomer({ job, business, address, email, link, justSent, ca
   email: string | null;
   /** The customer's page for this job, where they can ask for another day. */
   link: string;
-  /** Right after tapping an email button: "1" it went out, "0" it didn't. */
+  /** Right after tapping an email button: how it went (Told). */
   justSent: string;
   /** Cuadrix can send email (never from a demo). */
   canEmail: boolean;
@@ -50,7 +51,7 @@ export function TellCustomer({ job, business, address, email, link, justSent, ca
                 <input type="hidden" name="id" value={job.id} />
                 <input type="hidden" name="again" value="1" />
                 <p className="text-sm break-words text-muted">✉️ {email} · <Link href={`/customers/${customer.id}/edit`} className="font-semibold text-brand">{t.edit}</Link></p>
-                <button className="btn-secondary mt-2">{t.tellCustomerEmailAgain}</button>
+                <EmailButton label={t.tellCustomerEmailAgain} sending={t.sending} />
               </form>
             )}
             </>
@@ -58,15 +59,15 @@ export function TellCustomer({ job, business, address, email, link, justSent, ca
             <form action={emailJobToCustomer} className="mt-1">
               <input type="hidden" name="id" value={job.id} />
               <p className="text-sm text-muted">{say(t.tellCustomerNotYet)}</p>
-              <button className="btn-secondary mt-2">✉️ {t.tellCustomerEmail}</button>
+              <EmailButton label={`✉️ ${t.tellCustomerEmail}`} sending={t.sending} />
             </form>
           ) : (
             <p className="mt-1 text-sm text-muted">
               {say(t.tellCustomerNoEmail)} <Link href={`/customers/${customer.id}/edit`} className="font-semibold text-brand">{t.tellCustomerAddEmail}</Link>
             </p>
           ))}
-          {justSent === "1" && emailed && <p role="status" className="mt-2 rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark">✓ {t.tellCustomerSentNow}</p>}
-          {justSent === "0" && <p role="alert" className="mt-2 text-sm font-medium text-red-600">{t.tellCustomerNotSent}</p>}
+          {(justSent === "sent" || justSent === "already") && emailed && <p role="status" className="mt-2 rounded-xl bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark">✓ {justSent === "sent" ? t.tellCustomerSentNow : t.tellCustomerAlready}</p>}
+          {justSent === "failed" && <p role="alert" className="mt-2 text-sm font-medium text-red-600">{t.tellCustomerNotSent}</p>}
           <p className="mt-2 rounded-xl bg-page px-3 py-2 text-sm" lang={customer.language}>{text}</p>
           {customer.phone && (
             <div className="mt-2 grid grid-cols-2 gap-2">

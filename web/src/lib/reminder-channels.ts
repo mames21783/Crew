@@ -85,7 +85,7 @@ export function emailSubject(kind: string, business: string, lang: Lang, number?
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The email: the same words as the WhatsApp, with the link as a button. Plain and readable on a phone. */
-export function emailBody(v: { business: string; text: string; link?: string; lang: Lang; canReply: boolean }): { html: string; text: string } {
+export function emailBody(v: { business: string; text: string; link?: string; lang: Lang; canReply: boolean; /** A quieter line under the button. */ hint?: string }): { html: string; text: string } {
   const { business, lang } = v;
   const words = v.link ? v.text.replace(v.link, "").replace(/\s{2,}/g, " ").trim() : v.text.trim();
   // Asking for another day is a side door, not what the email is for: outlined instead of filled.
@@ -102,8 +102,9 @@ export function emailBody(v: { business: string; text: string; link?: string; la
     `<p style="margin:0 0 16px">${esc(words)}</p>`,
     v.link ? `<p style="margin:0 0 16px"><a href="${esc(v.link)}" style="display:inline-block;${reschedule ? "background:#fff;color:#0f766e;border:2px solid #0f766e" : "background:#0f766e;color:#fff"};text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px">${button}</a></p>` : "",
     v.link ? `<p style="margin:0 0 16px;font-size:13px;color:#6b7280;word-break:break-all">${esc(v.link)}</p>` : "",
+    v.hint ? `<p style="margin:0 0 16px;font-size:14px;color:#4b5563">${esc(v.hint)}</p>` : "",
     `<p style="margin:24px 0 0;font-size:12px;color:#9ca3af">${esc(foot)}</p>`,
     `</div>`,
   ].join("");
-  return { html, text: `${v.text.trim()}\n\n— ${foot}` };
+  return { html, text: `${v.text.trim()}${v.hint ? `\n\n${v.hint}` : ""}\n\n— ${foot}` };
 }
