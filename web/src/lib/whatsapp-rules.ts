@@ -74,7 +74,7 @@ export function nextStatus(current: MessageStatus, twilio: string): MessageStatu
 export function sendProblem(code: number | null | undefined): "window" | "template" | "number" | "other" {
   if (code === 63016) return "window"; // outside the 24-hour window without a template
   if (code === 63112 || code === 63027 || code === 63041 || code === 63049) return "template";
-  if (code === 21211 || code === 63003 || code === 21614) return "number"; // not a WhatsApp number
+  if (code === 21211 || code === 63003 || code === 63024 || code === 21614) return "number"; // not a WhatsApp number
   return "other";
 }
 

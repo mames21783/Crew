@@ -80,6 +80,12 @@ export async function updateCustomer(_prev: FormState, formData: FormData): Prom
     return { error: "errorGeneric", values: result.values };
   }
   revalidatePath("/customers");
+  const estimate = String(formData.get("$estimate") ?? "");
+  if (/^[0-9a-f-]{36}$/.test(estimate)) {
+    const back = `/estimates/${estimate}`;
+    revalidatePath(back);
+    redirect(formData.get("$guia") === "1" ? guided(back) : back);
+  }
   redirect(`/customers/${id}`);
 }
 

@@ -411,15 +411,68 @@ for (const [lang, w] of Object.entries({
   await phase("send");
   await circled("send");
   await shot(`hands-on-6-${lang}`, true);
-  await unfold("share-more");
-  await tap(w.copy);
-  await page.getByTestId("first-steps-done").waitFor();
+  if (lang === "es") {
+    await unfold("share-more");
+    await tap(w.copy);
+  } else if (process.env.MOCK_TWILIO) {
+    // From the Cuadrix number: "accepted" is not "arrived", and the owner is told which number it went to.
+    const twilioSays = async (MessageStatus, extra = {}) => {
+      const { sid } = (await (await fetch(`${process.env.MOCK_TWILIO}/sent`)).json()).at(-1);
+      const url = `${BASE}/api/twilio/status`;
+      const params = { MessageSid: sid, MessageStatus, ...extra };
+      const data = Object.keys(params).sort().reduce((acc, k) => acc + k + params[k], url);
+      const signature = createHmac("sha1", process.env.TWILIO_AUTH_TOKEN || "test-token").update(data).digest("base64");
+      const res = await fetch(url, { method: "POST", headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params) });
+      if (!res.ok) throw new Error(`status webhook answered ${res.status}`);
+    };
+    await page.locator('[data-guide="send"]').click();
+    await page.getByTestId("delivery-waiting").waitFor();
+    if (await page.getByTestId("first-steps-done").count()) throw new Error("it can't be finished before it arrived");
+    await shot("hands-on-waiting-en", true);
+    await twilioSays("undelivered", { ErrorCode: "63024" });
+    // Without touching anything.
+    await page.getByTestId("delivery-failed").waitFor({ timeout: 15000 });
+    await shot("hands-on-failed-en", true);
+    await page.getByRole("link", { name: "Fix the number" }).click();
+    await page.waitForURL(/\/edit\?estimate=/);
+    await page.fill("#phone", "(914) 555-0177");
+    await tap(/^Save$/);
+    await page.waitForURL(/\/estimates\/[0-9a-f-]{36}\?guia=1$/);
+    await phase("send");
+    await circled("send");
+    await page.locator('[data-guide="send"]').click();
+    await page.getByTestId("delivery-waiting").getByText("(914) 555-0177").waitFor();
+    await twilioSays("delivered");
+    await page.getByTestId("first-steps-done").getByRole("link", { name: "Open WhatsApp" }).waitFor({ timeout: 15000 });
+  }
+  await page.getByTestId("first-steps-done").waitFor({ timeout: 15000 });
   if (await page.getByTestId("guide").count()) throw new Error("the pointers should be gone once it's sent");
   await shot(`hands-on-done-${lang}`, true);
+  if (lang === "en") {
+    // The link from WhatsApp opens where the owner is signed in. It's not them: they can't sign, and see why first.
+    const [{ public_token: link }] = await admin(`estimates?id=eq.${made}&select=public_token`, { rest: true });
+    await go(`/e/${link}`);
+    await page.getByTestId("owner-cant-sign").waitFor();
+    if (await page.locator('button[value="accept"]').isEnabled()) throw new Error("the business could sign for a customer");
+    await shot("cant-sign-for-a-customer", true);
+    // To themselves (the business's own number): they sign it like the customer does, and go back.
+    const [{ phone: mine }] = await admin(`businesses?select=phone&id=eq.${(await admin(`estimates?id=eq.${made}&select=business_id`, { rest: true }))[0].business_id}`, { rest: true });
+    await admin(`customers?id=eq.${who}`, { method: "PATCH", rest: true, body: { phone: mine } });
+    await go(`/e/${link}`);
+    await page.getByTestId("practice-note").waitFor();
+    await page.fill("#name", "Practice Owner");
+    await page.check('input[name="consent"]');
+    await shot("practice-sign", true);
+    await page.locator('button[value="accept"]').click();
+    await page.getByTestId("practice-note").getByText("Done.").waitFor();
+    await shot("practice-signed", true);
+    await page.getByRole("link", { name: "Back to Cuadrix" }).click();
+    await page.waitForURL(/\/home$/);
+  }
   page.off("request", heard);
   if (spoken[0] !== w.say) throw new Error(`said first: ${spoken[0]}`);
   // Nothing is said over an open microphone, and the save pointer leaves the talking to the form.
-  if (spoken.some((s) => /escucho|listening|Revisa que|Check that/.test(s))) throw new Error(`said too much: ${spoken.join(" | ")}`);
+  if (spoken.some((s) => /escucho|listening|Revisa que esté bien|Check that it/.test(s))) throw new Error(`said too much: ${spoken.join(" | ")}`);
   // A fresh start for the steps after this one.
   await admin(`estimates?id=eq.${made}`, { method: "DELETE", rest: true });
   await admin(`customers?id=eq.${who}`, { method: "DELETE", rest: true });

@@ -125,8 +125,8 @@ export function Guide({ kind, t, lang, serverVoice }: { kind: GuideKind; t: Dict
       if (panel.current?.contains(e.target as Node)) return;
       hush();
       micAllowed();
-      // Building and saving bring the next pointer, which can only talk if this tap made a sound.
-      if ((e.target as Element | null)?.closest('[data-guide="save"], [data-guide="build"]')) unlockAloud(serverVoice);
+      // Building, saving and sending bring the next pointer, which can only talk if this tap made a sound.
+      if ((e.target as Element | null)?.closest('[data-guide="save"], [data-guide="build"], [data-guide="send"]')) unlockAloud(serverVoice);
     };
     window.addEventListener("click", tapped, true);
     return () => window.removeEventListener("click", tapped, true);

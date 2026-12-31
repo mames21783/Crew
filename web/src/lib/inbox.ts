@@ -389,10 +389,11 @@ export async function finishIncoming(db: SupabaseClient, messageId: string, conv
 }
 
 /** Twilio reports a message was sent, delivered, read or failed. */
-export async function applyStatus(db: SupabaseClient, sid: string, twilioStatus: string, errorCode: string | null, next: (current: MessageStatus) => MessageStatus) {
+export async function applyStatus(db: SupabaseClient, sid: string, twilioStatus: string, errorCode: string | null, next: (current: MessageStatus) => MessageStatus): Promise<boolean> {
   const { data } = await db.from("messages").select("id, status").eq("twilio_sid", sid).maybeSingle();
-  if (!data) return;
+  if (!data) return false;
   const status = next(data.status as MessageStatus);
-  if (status === data.status) return;
+  if (status === data.status) return true;
   await db.from("messages").update({ status, ...(status === "failed" ? { error: `${errorCode ?? ""} ${twilioStatus}`.trim().slice(0, 300) } : {}) }).eq("id", data.id);
+  return true;
 }

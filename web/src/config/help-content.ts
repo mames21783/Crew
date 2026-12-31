@@ -107,7 +107,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "The customer needs a phone number for WhatsApp or text. Add it on the customer's page with {edit}.",
       "{seeAsCustomer} shows exactly what the customer sees.",
       "The estimate shows {viewedByCustomer} once the customer opens it.",
-      "The customer accepts and signs from their own phone, with no app and no account. While signed in as the business, the owner can't accept or pay for the customer.",
+      "The customer accepts and signs from their own phone, with no app and no account. While signed in as the business, the owner can't accept or pay for the customer. The exception is an estimate the owner sent to themselves to practice: they can accept and sign that one.",
     ],
   },
   {
@@ -125,7 +125,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       "In {tabMessages}, pick the customer or tap {newMessage}. The owner writes or taps {chatTalk} in their own language, and the customer gets it in theirs. Replies come back translated.",
       "Tap {chatHearEs} or {chatHearEn} under a message to hear it.",
       "Voice notes and photos the customer sends also arrive there.",
-      "If a message says {chatStatusFailed}, check that the number is right and is on WhatsApp.",
+      "If a message says {chatStatusFailed}, check that the number is right and is on WhatsApp. An estimate's page also says if it arrived, and {sentFixNumber} corrects the number.",
       "WhatsApp has a rule: a voice note can go only if the customer wrote in the last 24 hours. Otherwise the message goes as text.",
       "Regular text messages (SMS) go only to customers who asked for them on their estimate or invoice, or who texted first.",
     ],

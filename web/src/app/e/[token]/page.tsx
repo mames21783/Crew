@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getT } from "@/lib/i18n";
 import { CustomerViewBar } from "@/components/CustomerViewBar";
 import { customerText } from "@/lib/estimate-text";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
-import { getPublicEstimate } from "./data";
+import { answerLocked, getPublicEstimate } from "./data";
 import { isDemoToken } from "@/lib/demo-server";
 import { ResponseForm } from "./ResponseForm";
 import { PrintButton } from "./PrintButton";
@@ -74,17 +75,28 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
   const speech = estimateSpeech(estimate, { note, payable: next?.payable });
   const consent = esignConsent(lang, `${business.name}${business.phone ? ` (${formatPhone(business.phone)})` : ""}`);
   const answered = estimate.status === "accepted" || estimate.status === "declined";
-  const formLocked = estimate.preview && !(await isDemoToken("estimates", token));
+  const formLocked = await answerLocked(token, estimate.preview);
+  // They sent it to themselves in the first steps: the real thing, and then the way back.
+  const practice = estimate.preview && !formLocked && !(await isDemoToken("estimates", token));
   const signature = estimate.status === "accepted" ? await estimateSignature(token) : null;
   const photos = await publicEstimatePhotos(token);
   // Customers can ask for texts here (the 10DLC opt-in). The owner sees it, but can't tick it for them.
   const textOptIn = await optInState("estimate", token);
+
+  const practiceNote = practice && (
+    <div data-testid="practice-note" className="mt-3 mb-3 rounded-xl bg-brand-light p-3 font-sans text-[15px] font-semibold text-brand-dark print:hidden">
+      <p>{answered ? `✅ ${t.practiceSigned}` : `👀 ${t.practiceSign}`}</p>
+      {answered && <Link href="/home" className="btn-primary mt-2">{t.practiceBack}</Link>}
+    </div>
+  );
 
   return (
     <main lang={lang} className="mx-auto max-w-xl px-4 pt-[max(env(safe-area-inset-top),1.5rem)] pb-12 print:pt-0">
       {estimate.preview && fromApp && (
         <CustomerViewBar title={t.customerView} back={t.back} fallback="/estimates" />
       )}
+
+      {!answered && practiceNote}
 
       <ListenButton sentences={speech} voice={listenVoice({ kind: "e", token }, lang, speech)} lang={lang} label={words.listenEstimate} stopLabel={words.stopListening} />
 
@@ -176,6 +188,11 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
         <a href={`/i/${estimate.invoice_token}${estimate.preview && fromApp ? "?vista=1" : ""}`} className="btn-primary mt-3 print:hidden">{next && !next.payable ? `📄 ${words.seeInvoiceLink}` : `💳 ${words.payInvoiceLink}`}</a>
       )}
 
+      {formLocked && !answered && (
+        <p role="note" data-testid="owner-cant-sign" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 font-sans text-[15px] font-semibold text-amber-900 print:hidden">🔒 {t.ownerSignedInNote}</p>
+      )}
+      {answered && practiceNote}
+
       <section className="card mt-3">
         {answered ? (
           <>
@@ -205,10 +222,6 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
           }} />
         )}
       </section>
-
-      {formLocked && !answered && !fromApp && (
-        <p className="mt-2 text-center font-sans text-xs text-muted print:hidden">{t.ownerSignedInNote}</p>
-      )}
 
       {textOptIn && (
         <TextOptIn kind="estimate" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on} live={smsReady}

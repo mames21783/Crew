@@ -1,3 +1,4 @@
+import { deliveryOf, type Delivery } from "./delivery";
 import "server-only";
 import { jobTotal, signedChangeCents, type ChangeOrder } from "@/lib/change-orders";
 import { cache } from "react";
@@ -208,6 +209,22 @@ export async function countEstimates(): Promise<number> {
 /** For choosing where a first step goes next. If the count fails, the normal screen opens: the work is saved either way. */
 export async function hasEstimates(n: 0 | 1): Promise<boolean> {
   return countEstimates().then((count) => count === n, (error) => { console.error("countEstimates failed", error); return false; });
+}
+
+/** Whether the estimate last sent from the Cuadrix number arrived. Null when it never went that way. */
+export async function estimateDelivery(estimate: { public_token: string; customers: { id: string; phone: string } | null }): Promise<Delivery | null> {
+  if (!estimate.customers) return null;
+  const { data, error } = await (await readDb()).from("messages")
+    .select("status, created_at, conversations!inner(customer_id, phone)")
+    .eq("conversations.customer_id", estimate.customers.id).eq("kind", "estimate").eq("direction", "out")
+    .like("body", `%/e/${estimate.public_token}%`)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) {
+    console.error("estimateDelivery failed", error.message);
+    return null;
+  }
+  const chat = data?.conversations as unknown as { phone: string } | undefined;
+  return deliveryOf(data, chat?.phone ?? "", estimate.customers.phone);
 }
 
 export async function getCustomer(id: string): Promise<Customer | null> {

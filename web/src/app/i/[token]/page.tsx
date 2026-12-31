@@ -103,6 +103,10 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
       <ListenButton lang={lang} label={words.listenInvoice} stopLabel={words.stopListening}
         sentences={speech} voice={listenVoice({ kind: "i", token }, lang, speech)} />
 
+      {invoice.preview && invoice.status === "open" && !demo && (
+        <p role="note" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 font-sans text-[15px] font-semibold text-amber-900 print:hidden">🔒 {t.ownerSignedInNote}</p>
+      )}
+
       {invoice.status === "open" && (
         <section className="card mb-3 space-y-2.5 print:hidden">
           <p className="text-sm font-semibold text-muted">{words.amountDue}</p>
@@ -245,10 +249,6 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
           </section>
         )}
       </article>
-
-      {invoice.preview && invoice.status === "open" && !demo && query.vista !== "1" && (
-        <p className="mt-2 text-center font-sans text-xs text-muted print:hidden">{t.ownerSignedInNote}</p>
-      )}
 
       {textOptIn && (
         <TextOptIn kind="invoice" token={token} lang={lang} business={business.name} phone={textOptIn.phone} on={textOptIn.on} live={smsReady}
