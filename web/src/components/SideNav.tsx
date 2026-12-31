@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { brand } from "@/config/brand";
+import type { TradeKey } from "@/config/trades";
 import type { Dict, Lang } from "@/lib/dictionary";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { HelpButton } from "./HelpButton";
+import { BusinessSymbol } from "./TradeIcon";
 
 /**
  * Laptop and desktop only (lg and up): the menu down the left side, in place
@@ -14,7 +16,7 @@ import { HelpButton } from "./HelpButton";
 export function SideNav({ t, lang, business, serverVoice = false }: {
   t: Dict;
   lang: Lang;
-  business?: { name: string; logoUrl: string | null };
+  business?: { name: string; logoUrl: string | null; trades: TradeKey[] };
   serverVoice?: boolean;
 }) {
   const path = usePathname();
@@ -55,7 +57,7 @@ export function SideNav({ t, lang, business, serverVoice = false }: {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={business.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5" />
           ) : (
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/20 text-lg" aria-hidden="true">🌿</span>
+            <BusinessSymbol trades={business?.trades} className="h-9 w-9 text-lg" size="h-6 w-6" />
           )}
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-[16px] font-extrabold tracking-tight">{business?.name ?? brand.name}</span>

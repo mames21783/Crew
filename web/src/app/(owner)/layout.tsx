@@ -57,13 +57,13 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
 /** The top bar with the owner's own logo and business name. */
 async function BusinessTopBar({ t, lang }: { t: Dict; lang: Lang }) {
   const { business } = await requireBusiness();
-  return <AppTopBar t={t} lang={lang} serverVoice={voiceConfigured} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
+  return <AppTopBar t={t} lang={lang} serverVoice={voiceConfigured} business={{ name: business.name, logoUrl: logoUrl(business.logo_path), trades: business.trades }} />;
 }
 
 /** The laptop side menu, with the owner's logo and business name. */
 async function BusinessSideNav({ t, lang }: { t: Dict; lang: Lang }) {
   const { business } = await requireBusiness();
-  return <SideNav t={t} lang={lang} serverVoice={voiceConfigured} business={{ name: business.name, logoUrl: logoUrl(business.logo_path) }} />;
+  return <SideNav t={t} lang={lang} serverVoice={voiceConfigured} business={{ name: business.name, logoUrl: logoUrl(business.logo_path), trades: business.trades }} />;
 }
 
 async function SupportBannerSlot() {

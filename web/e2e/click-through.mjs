@@ -408,6 +408,13 @@ for (const [lang, w] of Object.entries({
   await ctx.addCookies([{ name: "lang", value: "es", url: BASE }]);
 });
 
+await step("trade-symbol-by-the-name", async () => {
+  // No logo yet: the owner's own trade, never the Cuadrix leaf.
+  await go("/home");
+  await page.locator('header [data-symbol="painting"] svg').waitFor({ timeout: 10000 });
+  await shot("trade-symbol-by-the-name");
+});
+
 await step("logo-upload", async () => {
   await go("/settings");
   await unfold("settings-business");
