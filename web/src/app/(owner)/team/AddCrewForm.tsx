@@ -4,9 +4,10 @@ import { useActionState, useEffect, useRef } from "react";
 import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import { CheckedForm } from "@/components/CheckedForm";
+import { GuideMark } from "@/components/Guide";
 import { addCrewMember } from "./actions";
 
-export function AddCrewForm({ t, lang, serverVoice, canAddOffice }: { t: Dict; lang: Lang; serverVoice: boolean; canAddOffice: boolean }) {
+export function AddCrewForm({ t, lang, serverVoice, canAddOffice, guided = false }: { /** From the tutorial, with the pointers on. */ guided?: boolean; t: Dict; lang: Lang; serverVoice: boolean; canAddOffice: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addCrewMember, {});
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state.ok) form.current?.reset(); }, [state]);
@@ -14,6 +15,7 @@ export function AddCrewForm({ t, lang, serverVoice, canAddOffice }: { t: Dict; l
   return (
     <CheckedForm ref={form} action={action} className="card space-y-3" data-testid="add-crew-form"
       t={t} lang={lang} serverVoice={serverVoice} errors={state.fieldErrors} pending={pending}>
+      {guided && <GuideMark />}
       <h2 className="font-bold">➕ {t.teamAdd}</h2>
       <div>
         <label htmlFor="crew-name" className="field-label">{t.name}</label>
@@ -47,7 +49,7 @@ export function AddCrewForm({ t, lang, serverVoice, canAddOffice }: { t: Dict; l
         </div>
       </fieldset>
       {state.error && <p className="text-sm text-red-600">{state.error === "required" ? t.missField.replace("{field}", t.name) : t.errorGeneric}</p>}
-      <button className="btn-primary w-full" disabled={pending}>{pending ? t.saving : t.teamAddButton}</button>
+      <button data-guide="save" className="btn-primary w-full" disabled={pending}>{pending ? t.saving : t.teamAddButton}</button>
     </CheckedForm>
   );
 }

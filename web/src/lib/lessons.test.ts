@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { dict } from "./dictionary.ts";
-import { firstSteps, lessonText } from "./lessons.ts";
+import { lessonText } from "./lessons.ts";
 import { LESSONS } from "../config/lessons.ts";
 
 test("every lesson step has its words and its picture in both languages", () => {
@@ -16,11 +16,4 @@ test("every lesson step has its words and its picture in both languages", () => 
       }
     }
   }
-});
-
-test("first steps check themselves off and then go away", () => {
-  const fresh = { agreement: "sign", customer: false, estimate: false, sent: false } as const;
-  assert.deepEqual(firstSteps(fresh)?.map((s) => [s.key, s.done]), [["agreement", false], ["customer", false], ["estimate", false], ["send", false]]);
-  assert.deepEqual(firstSteps({ ...fresh, agreement: "none", customer: true })?.map((s) => s.done), [true, false, false]);
-  assert.equal(firstSteps({ ...fresh, customer: true, estimate: true, sent: true }), null);
 });

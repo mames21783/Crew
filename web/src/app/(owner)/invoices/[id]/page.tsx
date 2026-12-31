@@ -10,6 +10,9 @@ import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
 import { paymentsConfigured } from "@/lib/stripe";
 import { isDemoViewer } from "@/lib/demo-server";
+import { Guide, GuideMark } from "@/components/Guide";
+import { voiceConfigured } from "@/lib/voice";
+import { afterChapter } from "@/lib/tutorial-server";
 import { PageHeader } from "@/components/PageHeader";
 import { ShareButtons } from "../../estimates/[id]/ShareButtons";
 import { InvoiceStatusBadge, methodLabel } from "../../money/InvoiceList";
@@ -29,6 +32,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const query = await searchParams;
   const waProblem = String(query.wa ?? "");
   const { t, lang } = await getT();
+  const guide = query.guia === "1";
+  const seen = query.visto === "1";
   const [{ business }, invoice, setup] = await Promise.all([requireBusiness(), getInvoice(id), getPaymentSetup()]);
   if (!invoice) notFound();
 
@@ -49,9 +54,19 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const canSchedule = invoice.status === "paid" && invoice.kind !== "balance" && Boolean(invoice.estimate_id)
     && !(await jobsFor({ estimateId: invoice.estimate_id! }).catch(() => [])).some((j) => j.status !== "canceled");
 
+  const next = guide && invoice.status === "paid" ? await afterChapter("paid") : "/learn";
+
   return (
     <main className="pb-6">
+      {guide && invoice.status === "open" && <Guide kind={seen ? "pay" : "invoice"} t={t} lang={lang} serverVoice={voiceConfigured} />}
       <PageHeader title={`${t.invoiceNo}${invoice.number}`} backHref="/money" backLabel={t.back} />
+
+      {guide && invoice.status === "open" && !seen && (
+        <div className="mx-4 mb-3"><Link href={`/i/${invoice.public_token}?practica=1`} data-guide="see" className="btn-primary">👀 {t.tutSeeInvoice}</Link></div>
+      )}
+      {guide && invoice.status === "paid" && (
+        <div className="mx-4 mb-3"><Link href={next} data-testid="tutorial-next" className="btn-primary">{t.tutNext} →</Link></div>
+      )}
 
       <div className="card mx-4">
         <div className="flex items-start justify-between gap-3">
@@ -183,11 +198,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       )}
 
       {invoice.status === "open" && (
-        <details id="mark-paid" className="card mx-4 mt-4" open={query.anotar === "1"}>
+        <details id="mark-paid" className="card mx-4 mt-4" open={query.anotar === "1" || (guide && seen)}>
         <summary className="cursor-pointer font-semibold text-gray-700">{t.markPaidTitle}</summary>
         <form action={markInvoicePaid} className="mt-3 space-y-3">
           <p className="text-sm text-muted">{t.markPaidHelp}</p>
           <input type="hidden" name="$id" value={invoice.id} />
+          {guide && <GuideMark />}
           <div>
             <label htmlFor="method" className="field-label">{t.markPaidMethod}</label>
             <select id="method" name="method" className="field-input" defaultValue="cash">
@@ -202,7 +218,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             <label htmlFor="note" className="field-label">{t.markPaidNote}</label>
             <input id="note" name="note" maxLength={300} placeholder={t.markPaidNotePh} className="field-input" />
           </div>
-          <button className="btn-secondary">✓ {t.markPaid}</button>
+          <button data-guide="pay" className="btn-secondary">✓ {t.markPaid}</button>
         </form>
         </details>
       )}

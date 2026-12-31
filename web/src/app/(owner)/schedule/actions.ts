@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { afterChapter } from "@/lib/tutorial-server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getEstimate, invoicesForEstimate, requireBusiness } from "@/lib/data";
@@ -87,6 +88,7 @@ export async function createJob(_prev: FormState, formData: FormData): Promise<F
   await tellCustomerByEmail(await loadJobMail(data.id, ctx.business.id));
   revalidatePath("/schedule");
   revalidatePath("/home");
+  if (formData.get("$guia") === "1") redirect(await afterChapter("schedule"));
   redirect(`/schedule/${data.id}?nuevo=1`);
 }
 

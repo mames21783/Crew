@@ -6,6 +6,7 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import type { FormState } from "@/lib/forms";
 import { AddressInput } from "@/components/AddressInput";
 import { CheckedForm } from "@/components/CheckedForm";
+import { GuideMark } from "@/components/Guide";
 import { KeptSelect } from "@/components/KeptSelect";
 import { MoneyInput } from "@/components/MoneyInput";
 import { jobAddress } from "@/lib/address";
@@ -26,7 +27,9 @@ export type JobFormValues = {
   crew: string[];
 };
 
-export function JobForm({ t, lang, serverVoice, action, job, customers, crew, cancelHref }: {
+export function JobForm({ t, lang, serverVoice, action, job, customers, crew, cancelHref, guided = false }: {
+  /** From the tutorial, with the pointers on. */
+  guided?: boolean;
   t: Dict;
   lang: Lang;
   serverVoice: boolean;
@@ -56,6 +59,7 @@ export function JobForm({ t, lang, serverVoice, action, job, customers, crew, ca
   return (
     <CheckedForm action={formAction} className="space-y-4 px-4" t={t} lang={lang} serverVoice={serverVoice} errors={state.fieldErrors} pending={pending}>
       {job.id && <input type="hidden" name="$id" value={job.id} />}
+      {guided && <GuideMark />}
       <input type="hidden" name="estimate_id" value={job.estimate_id} />
       <div>
         <label htmlFor="title" className="field-label">{t.jobWhat}</label>
@@ -120,7 +124,7 @@ export function JobForm({ t, lang, serverVoice, action, job, customers, crew, ca
       {state.error === "errorGeneric" && <p className="text-sm text-red-600">{t.errorGeneric}</p>}
       <div className="grid grid-cols-2 gap-3 pt-2">
         <Link href={cancelHref} className="btn-secondary">{t.cancel}</Link>
-        <button className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
+        <button data-guide="save" className="btn-primary" disabled={pending}>{pending ? t.saving : t.save}</button>
       </div>
     </CheckedForm>
   );

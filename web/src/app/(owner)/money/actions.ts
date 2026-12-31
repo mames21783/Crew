@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { guided } from "@/lib/guide";
+import { afterChapter } from "@/lib/tutorial-server";
 import { revalidatePath } from "next/cache";
 import { parseMoney } from "@/lib/money";
 import { requireBusiness } from "@/lib/data";
@@ -21,6 +23,7 @@ export async function createInvoice(formData: FormData) {
   const { role } = await requireBusiness();
   if (!canManage(role)) return;
   const estimateId = String(formData.get("$estimate") ?? "");
+  const guide = formData.get("$guia") === "1";
   const rawKind = String(formData.get("kind") ?? "full");
   const kind = rawKind === "deposit" || rawKind === "balance" ? rawKind : "full";
   const supabase = await createClient();
@@ -33,7 +36,7 @@ export async function createInvoice(formData: FormData) {
     const percent = Number(formData.get("percent") ?? 0);
     // An amount that can't be read is asked for again, never swapped for the percent.
     depositCents = typed ? parseMoney(typed) : Math.round((total * percent) / 100);
-    if (depositCents === null || !(depositCents >= 1 && depositCents < total)) redirect(`/estimates/${estimateId}?invoice=deposit`);
+    if (depositCents === null || !(depositCents >= 1 && depositCents < total)) redirect(`/estimates/${estimateId}?invoice=deposit${guide ? "&guia=1" : ""}`);
   }
 
   const { data, error } = await supabase.rpc("create_invoice_from_estimate", {
@@ -43,11 +46,11 @@ export async function createInvoice(formData: FormData) {
   });
   if (error || !data) {
     console.error("createInvoice failed", error);
-    redirect(`/estimates/${estimateId}?invoice=error`);
+    redirect(`/estimates/${estimateId}?invoice=error${guide ? "&guia=1" : ""}`);
   }
   revalidatePath("/money");
   revalidatePath(`/estimates/${estimateId}`);
-  redirect(`/invoices/${data}`);
+  redirect(guide ? guided(`/invoices/${data}`) : `/invoices/${data}`);
 }
 
 /** Called when the owner sends or copies the invoice link. */
@@ -83,6 +86,7 @@ export async function markInvoicePaid(formData: FormData) {
   if (error) console.error("markInvoicePaid failed", error);
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/money");
+  if (!error && formData.get("$guia") === "1") redirect(await afterChapter("paid"));
 }
 
 /** Undo a payment the owner marked by mistake (only ones marked by hand). */

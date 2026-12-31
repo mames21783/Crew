@@ -3,10 +3,13 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import type { EstimateInvoice } from "@/lib/data";
 import type { EstimateSteps } from "@/lib/estimate-steps";
 import { formatMoney } from "@/lib/money";
+import { GuideMark } from "@/components/Guide";
 import { createInvoice } from "../../money/actions";
 
 /** Sent, accepted, deposit, paid, scheduled: where this job is, and the one thing to do now. */
-export function NextStepCard({ estimateId, totalCents, name, steps, invoice, canAct, depositFailed, invoiceFailed, t, lang }: {
+export function NextStepCard({ estimateId, totalCents, name, steps, invoice, canAct, depositFailed, invoiceFailed, guided = false, t, lang }: {
+  /** From the tutorial, with the pointers on. */
+  guided?: boolean;
   estimateId: string;
   totalCents: number;
   /** The customer's first name. */
@@ -51,6 +54,7 @@ export function NextStepCard({ estimateId, totalCents, name, steps, invoice, can
             <h2 className="font-bold">{t.nextDeposit}</h2>
             <input type="hidden" name="$estimate" value={estimateId} />
             <input type="hidden" name="kind" value="deposit" />
+            {guided && <GuideMark />}
             <div className="grid grid-cols-3 gap-2">
               {[10, 25, 50].map((pct) => (
                 <label key={pct} className="flex cursor-pointer flex-col items-center rounded-xl border border-line p-2 has-checked:border-brand has-checked:bg-brand-light">
@@ -65,7 +69,7 @@ export function NextStepCard({ estimateId, totalCents, name, steps, invoice, can
               <input name="amount" inputMode="decimal" placeholder="0.00" className="field-input mt-1" />
             </label>
             {depositFailed && <p role="alert" className="text-sm font-medium text-red-600">{t.depositError}</p>}
-            <button className="btn-primary">💵 {t.createDeposit}</button>
+            <button data-guide="bill" className="btn-primary">💵 {t.createDeposit}</button>
             <p className="text-xs text-gray-500">{t.depositLawHint}</p>
           </form>
           <form action={createInvoice} className="mt-3 border-t border-line pt-3">

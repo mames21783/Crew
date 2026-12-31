@@ -19,7 +19,8 @@ import { UnfinishedEstimates } from "../estimates/UnfinishedEstimates";
 import { listJobs } from "@/lib/jobs";
 import { jobsForDay, todayIso } from "@/lib/schedule";
 import { JobCard } from "../schedule/JobCard";
-import { firstSteps } from "@/lib/lessons";
+import { onHome } from "@/lib/tutorial";
+import { getTutorial } from "@/lib/tutorial-server";
 import { isDemoViewer } from "@/lib/demo-server";
 import { FirstSteps } from "./FirstSteps";
 import { listSigned, SignedCards } from "./SignedCards";
@@ -64,7 +65,7 @@ export default async function HomePage() {
   const today = todayIso();
   // Everything Home shows is asked for at once, so opening the app waits for one trip to the
   // database instead of one after another.
-  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread, jobs, papers, demo, signed] = await Promise.all([
+  const [customers, stats, recent, owed, settings, newReply, followups, origin, agreement, unread, jobs, papers, demo, signed, tutorial] = await Promise.all([
     countCustomers(), estimateStats(), listEstimates(undefined, 5), owedTotal(), getPlatformSettings(), hasNewReply(business.id),
     // The follow-up card is extra: if it fails, Home still loads without it.
     listFollowups().catch((error) => { console.error("listFollowups failed", error); return []; }),
@@ -78,14 +79,10 @@ export default async function HomePage() {
     isDemoViewer(),
     // What customers signed that waits for the owner. Extra: Home still loads without it.
     listSigned(business.id, t, lang).catch((error) => { console.error("listSigned failed", error); return []; }),
+    getTutorial(),
   ]);
-  // A new owner sees their first steps instead of cards that are still empty.
-  const steps = role === "support" ? null : firstSteps({
-    agreement: agreement === "sign" ? "sign" : agreement ? "signed" : "none",
-    customer: customers > 0,
-    estimate: recent.length > 0,
-    sent: stats.waiting > 0 || recent.some((e) => e.status !== "draft"),
-  });
+  // A new owner sees the tutorial, instead of cards that are still empty.
+  const steps = tutorial && onHome(tutorial) ? tutorial : null;
   const brandNew = Boolean(steps) && recent.length === 0;
   const todayJobs = jobsForDay(jobs, today);
   const duePapers = papers.filter((p) => ["soon", "expired"].includes(paperStatus(p.expires_on, today).state));
@@ -159,7 +156,7 @@ export default async function HomePage() {
 
       <UnfinishedEstimates t={t} lang={lang} businessId={business.id} max={1} className="mt-3" />
 
-      {steps && <FirstSteps t={t} steps={steps} draftId={recent[0]?.id} />}
+      {steps && <FirstSteps t={t} tutorial={steps} agreement={agreement === "sign" ? "sign" : agreement ? "signed" : undefined} />}
       {demo && (
         <Link href="/learn" data-testid="home-learn" className="mt-3 flex items-center gap-2 rounded-2xl bg-brand-light px-3.5 py-3 text-[15px] font-bold text-brand-dark">
           🎓 <span className="flex-1">{t.learnDemo}</span>

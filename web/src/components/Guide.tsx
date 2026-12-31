@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { GUIDE } from "@/config/guide";
 import type { Dict, Lang } from "@/lib/dictionary";
-import { GUIDE_STEPS, guidePhase, guideStep, type GuideKind, type GuidePhase, type GuideScreen } from "@/lib/guide";
+import { CHAPTER_OF, guidePhase, type GuideKind, type GuidePhase, type GuideScreen } from "@/lib/guide";
 import { lessonText } from "@/lib/lessons";
 import { unlockAloud } from "@/lib/aloud";
 import { micAllowed } from "@/lib/device-voice";
+import Link from "next/link";
+import { skipChapter } from "@/app/(owner)/learn/actions";
+import { CHAPTERS } from "@/lib/tutorial";
 import { listeningMode } from "./useDictation";
 import { useSayAll } from "./useSayAll";
 
@@ -30,6 +33,9 @@ function look(serverVoice: boolean): GuideScreen {
     question: Boolean(document.querySelector('[data-testid="ai-question"]')),
     lines: lineBoxes().length > 0,
     noPrice: Boolean(priceless()),
+    crewName: has("crew-name"),
+    jobTitle: has("title"),
+    jobDay: has("day"),
   };
 }
 
@@ -43,8 +49,12 @@ function target(phase: GuidePhase): HTMLElement | null {
     case "build": return at("build");
     case "question": return at("answer");
     case "price": return priceless();
-    case "customerSave": case "estimateSave": return at("save");
-    case "send": return at("send");
+    case "customerSave": case "estimateSave": case "business": case "crewAdd": case "jobSave": return at("save");
+    case "send": case "bill": case "pay": return at(phase);
+    case "invoiceSee": return at("see");
+    case "crewName": return document.getElementById("crew-name");
+    case "jobTitle": return document.getElementById("title");
+    case "jobDay": return document.getElementById("day");
     default: return null;
   }
 }
@@ -66,16 +76,14 @@ export const GuideMark = () => <input type="hidden" name="$guia" defaultValue="1
  */
 export function Guide({ kind, t, lang, serverVoice }: { kind: GuideKind; t: Dict; lang: Lang; serverVoice: boolean }) {
   const [phase, setPhase] = useState<GuidePhase | null>(null);
-  const [step, setStep] = useState(kind === "customer" ? 1 : kind === "estimate" ? 3 : GUIDE_STEPS);
   const [away, setAway] = useState(false);
-  const [closed, setClosed] = useState(false);
+  const chapter = CHAPTER_OF[kind];
   const panel = useRef<HTMLElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const { sayAll, hush } = useSayAll(lang, serverVoice);
 
   // Follows the screen: what the owner has done so far, and where the thing to tap is now.
   useEffect(() => {
-    if (closed) return;
     let frame = 0;
     let shown: GuidePhase | null = null;
     let drawn = "";
@@ -87,7 +95,6 @@ export function Guide({ kind, t, lang, serverVoice }: { kind: GuideKind; t: Dict
       if (now !== shown) {
         shown = now;
         setPhase(now);
-        setStep((n) => guideStep(now, n));
       }
       const top = document.querySelector<HTMLElement>("[data-topbar]")?.offsetHeight ?? 0;
       if (panel.current) panel.current.style.top = `${top}px`;
@@ -106,18 +113,18 @@ export function Guide({ kind, t, lang, serverVoice }: { kind: GuideKind; t: Dict
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [kind, closed, serverVoice]);
+  }, [kind, serverVoice]);
 
   const bring = (p: GuidePhase) => target(p)?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   // A new pointer: say it, and bring what to tap onto the screen. Not for Save: they check it on the way down.
   const text = phase && lessonText(GUIDE[phase][lang], t);
   useEffect(() => {
-    if (!phase || !text || closed) return;
+    if (!phase || !text) return;
     if (!GUIDE[phase].quiet) sayAll([text]);
-    if (!["customerSave", "estimateSave", "listening", "wait"].includes(phase)) bring(phase);
+    if (!["customerSave", "estimateSave", "business", "listening", "wait"].includes(phase)) bring(phase);
     return hush;
-  }, [phase, text, closed, sayAll, hush]);
+  }, [phase, text, sayAll, hush]);
 
   // Any tap on the screen cuts the voice: an open microphone would hear it.
   useEffect(() => {
@@ -126,31 +133,32 @@ export function Guide({ kind, t, lang, serverVoice }: { kind: GuideKind; t: Dict
       hush();
       micAllowed();
       // Building, saving and sending bring the next pointer, which can only talk if this tap made a sound.
-      if ((e.target as Element | null)?.closest('[data-guide="save"], [data-guide="build"], [data-guide="send"]')) unlockAloud(serverVoice);
+      if ((e.target as Element | null)?.closest('[data-guide="save"], [data-guide="build"], [data-guide="send"], [data-guide="bill"], [data-guide="pay"], [data-guide="see"]')) unlockAloud(serverVoice);
     };
     window.addEventListener("click", tapped, true);
     return () => window.removeEventListener("click", tapped, true);
   }, [hush, serverVoice]);
 
-  if (closed || !phase || !text) return null;
+  if (!phase || !text) return null;
   return (
     <>
-      <section ref={panel} data-testid="guide" data-phase={phase} aria-label={t.firstTitle} className="sticky top-0 z-[15] bg-brand-dark px-4 pt-2 pb-3 text-white shadow-md lg:rounded-2xl">
+      <section ref={panel} data-testid="guide" data-phase={phase} aria-label={t.tutTitle} className="sticky top-0 z-[15] bg-brand-dark px-4 pt-2 pb-3 text-white shadow-md lg:rounded-2xl">
         <div className="flex items-center gap-1 text-[13px] font-semibold">
-          <span className="flex-1 opacity-90">{t.learnStep.replace("{n}", String(step)).replace("{of}", String(GUIDE_STEPS))}</span>
+          <Link href="/learn" data-testid="guide-list" onClick={hush} className="-ml-3 min-h-11 content-center rounded-xl px-3 font-bold active:bg-white/10">☰ {t.tutSteps}</Link>
+          <span className="flex-1 text-center opacity-90">{t.tutOf.replace("{n}", String(CHAPTERS.indexOf(chapter) + 1)).replace("{of}", String(CHAPTERS.length))}</span>
           <button type="button" data-testid="guide-listen" disabled={phase === "listening" || phase === "wait"} onClick={() => {
             hush();
             unlockAloud(serverVoice);
             sayAll([text]);
           }} className="min-h-11 rounded-xl px-3 font-bold active:bg-white/10 disabled:opacity-40">🔊 {t.listen}</button>
-          <button type="button" data-testid="guide-skip" onClick={() => {
+          <form action={skipChapter} onSubmit={() => {
             hush();
-            micAllowed();
-            // Saving goes where it normally does from here on.
-            const mark = document.querySelector<HTMLInputElement>('input[name="$guia"]');
-            if (mark) mark.value = "";
-            setClosed(true);
-          }} className="-mr-3 min-h-11 rounded-xl px-3 font-bold active:bg-white/10">{t.aiSkip}</button>
+            // The next chapter can only talk if this tap made a sound.
+            unlockAloud(serverVoice);
+          }}>
+            <input type="hidden" name="chapter" value={chapter} />
+            <button data-testid="guide-skip" className="-mr-3 min-h-11 rounded-xl px-3 font-bold active:bg-white/10">{t.aiSkip}</button>
+          </form>
         </div>
         <p className="text-[18px] leading-snug font-bold" aria-live="polite">{text}</p>
         {away && phase !== "wait" && (
