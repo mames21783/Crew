@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emailBody, emailSubject, goodEmail, plannedChannels, smsBody, textInstead } from "./reminder-channels.ts";
+import { emailBody, emailSubject, goodEmail, plannedChannels, smsBody, textInstead, ownerEmailBody } from "./reminder-channels.ts";
 import { planFollowupReminders } from "./auto-reminders.ts";
 import type { Followup } from "./followups.ts";
 
@@ -64,5 +64,14 @@ test("asking for another day is an outlined button that says so", () => {
   assert.match(mail("en").html, /border:2px solid[^>]*>Need to Reschedule</);
   assert.match(mail("es").html, />Necesito cambiar el día</);
   assert.ok(mail("en").text.includes(link));
-  assert.match(emailBody({ business: "R", text: "x", lang: "en", canReply: false, hint: "Open <it>" }).html, /Open &lt;it&gt;/);
+});
+
+test("the owner's email says to open the app from its icon, before one small link and no button", () => {
+  for (const lang of ["en", "es"] as const) {
+    const e = ownerEmailBody({ business: "R & Co", text: "Ana <b> signed.", link: "https://x/estimates/1?link=1", lang });
+    assert.ok(e.html.indexOf("📱") > 0 && e.html.indexOf("📱") < e.html.indexOf("href="));
+    assert.equal(e.html.match(/https:/g)?.length, 1); // the address itself isn't shown: Gmail would make it a second link
+    assert.doesNotMatch(e.html, /inline-block|<b>/);
+    assert.ok(e.text.includes("https://x/estimates/1?link=1"));
+  }
 });
