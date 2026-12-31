@@ -47,6 +47,17 @@ export function reminderText(kind: ReminderKind, lang: Lang, v: { name: string; 
 }
 
 /**
+ * The same reminder for inside Cuadrix's approved WhatsApp message, which already says
+ * "Hi Ana, ..." on top and "Reply to this message" below, so neither is said twice.
+ */
+export function insideTemplate(text: string, name: string): string {
+  const n = first(name);
+  const hello = [`Hi ${n}, `, `Hola ${n}, `].find((h) => text.startsWith(h));
+  return (hello ? text.slice(hello.length).replace(/\p{L}/u, (c) => c.toUpperCase()) : text)
+    .replace(/just reply here\.$/, "please let us know.").replace(/contésteme aquí\.$/, "avísenos por favor.");
+}
+
+/**
  * Estimates and invoices due a reminder today: the same ones "Para hoy" shows
  * (lib/followups), while the owner's switch is on and the limit isn't reached.
  * `sent` counts the reminders already sent per estimate or invoice id.

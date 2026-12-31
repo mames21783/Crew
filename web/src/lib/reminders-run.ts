@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dueFollowups, type FollowupSource } from "@/lib/followups";
-import { planAppointmentReminders, planFollowupReminders, planReviewRequests, REVIEW_WINDOW_DAYS, type PlannedReminder, type ReviewMoment, type ReminderSettings, type TomorrowJob } from "@/lib/auto-reminders";
+import { insideTemplate, planAppointmentReminders, planFollowupReminders, planReviewRequests, REVIEW_WINDOW_DAYS, type PlannedReminder, type ReviewMoment, type ReminderSettings, type TomorrowJob } from "@/lib/auto-reminders";
 import { ensureConversation, sendFromOwner } from "@/lib/inbox";
 import { channelChoice, emailBody, emailSubject, goodEmail, plannedChannels, smsBody, textInstead, type Channel } from "@/lib/reminder-channels";
 import { translateChat } from "@/lib/chat-translate";
@@ -127,7 +127,7 @@ async function deliver(db: SupabaseClient, v: {
   if (via.includes("whatsapp")) {
     const res = await sendFromOwner(db, {
       business: { id: business.id, name: business.name, owner_language: ownerLang }, customer,
-      userId: v.userId, origin: v.origin, demo: false, message: { kind: "text", text: r.text },
+      userId: v.userId, origin: v.origin, demo: false, message: { kind: "text", text: r.text, inTemplate: insideTemplate(r.text, customer.name) },
     }).catch((e) => { console.error("reminder send failed", e); return { ok: false as const, problem: "other" as const }; });
     if (res.ok) out.sent.push("whatsapp");
     else {
