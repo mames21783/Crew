@@ -33,8 +33,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="card mt-8">
         <h1 className="text-xl font-bold">{t.loginTitle}</h1>
         <p className="mt-1 text-sm text-gray-600">{next ? t.loginThenLink : t.loginIntro}</p>
+        {next && <p className="mt-2 rounded-xl bg-brand-light px-3 py-2 text-sm text-brand-dark" data-testid="login-icon-hint">📱 {t.loginIconHint}</p>}
         <div className="mt-3">
-          <ListenButton small sentences={[t.loginListen]} lang={lang} label={t.listen} stopLabel={t.listenStop} />
+          <ListenButton small sentences={next ? [t.loginThenLink, t.loginIconHint, t.loginListen] : [t.loginListen]} lang={lang} label={t.listen} stopLabel={t.listenStop} />
         </div>
         <LinkError
           initial={error === "browser" ? t.linkOtherBrowser : error === "link" ? t.linkFailed

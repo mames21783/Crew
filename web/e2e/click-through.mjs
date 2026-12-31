@@ -2411,7 +2411,12 @@ await step("customer-needs-to-reschedule", async () => {
     const after = await toJane();
     if (after.length !== start + 2 || after.at(-1).text !== mail.text) throw new Error(`email again sent ${after.length - start}`);
     await page.getByTestId("email-again").getByRole("button").click();
-    await see("El correo no salió");
+    await see("El correo ya salió hace un momento");
+    if (await page.getByText("El correo no salió").count()) throw new Error("says the email failed when it went out");
+    await inEnglish(async () => {
+      await page.goto(`${page.url().split(/[?#]/)[0]}?correo=already`, { waitUntil: "networkidle" });
+      await page.getByTestId("tell-customer").screenshot({ path: path.join(OUT, "email-already-en.png") });
+    });
     if ((await toJane()).length !== start + 2) throw new Error("two quick taps sent two emails");
   }
   const customer = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, timezoneId: "America/New_York" });
@@ -2469,6 +2474,13 @@ await step("customer-needs-to-reschedule", async () => {
       const last = (await toJane()).at(-1);
       if (!last.text.includes("The new date is April 10, 2099")) throw new Error(`customer not told the new day: ${last.text}`);
       const alerts = (await mails()).filter((m) => /cambiar el día|Reschedule/.test(m.subject));
+      // The button in the alert: signed out (the browser on an iPhone), it asks to sign in and remembers the job.
+      if (!/its icon|su ícono/.test(alerts[0]?.html ?? "")) throw new Error("the alert email doesn't say to open the app from its icon");
+      const href = alerts[0].html.match(/href="([^"]+)"/)[1].replace(/&amp;/g, "&");
+      await c.goto(BASE + new URL(href).pathname + new URL(href).search, { waitUntil: "networkidle" });
+      if (new URL(c.url()).searchParams.get("next") !== `/schedule/${id}`) throw new Error(`signing in doesn't lead to the job: ${c.url()}`);
+      await c.getByTestId("login-icon-hint").waitFor();
+      await c.screenshot({ path: path.join(OUT, "login-icon-hint.png") });
       if (alerts.length !== 2) throw new Error(`owner alerts: ${JSON.stringify((await mails()).map((m) => m.subject))}`);
     }
     await admin(`jobs?id=eq.${id}`, { method: "PATCH", rest: true, body: { status: "canceled" } });

@@ -156,9 +156,9 @@ export async function emailJobToCustomer(formData: FormData) {
   if (!ctx) return;
   const id = String(formData.get("id") ?? "");
   if (!z.uuid().safeParse(id).success) return;
-  const sent = await tellCustomerByEmail(await loadJobMail(id, ctx.business.id), { again: formData.get("again") === "1" });
+  const told = await tellCustomerByEmail(await loadJobMail(id, ctx.business.id), { again: formData.get("again") === "1" });
   revalidatePath(`/schedule/${id}`);
-  redirect(`/schedule/${id}?correo=${sent ? "1" : "0"}#tell-customer`);
+  redirect(`/schedule/${id}?correo=${told}#tell-customer`);
 }
 
 /** "Keep this day": the owner and the customer talked and the job stays where it is. */

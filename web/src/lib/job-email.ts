@@ -16,6 +16,9 @@ export type JobMail = JobFacts & {
   customer: { name: string; email: string; language: "es" | "en" } | null; business: string;
 };
 
+/** "already": the same email went out moments ago, so this tap sent nothing more. Not a failure. */
+export type Told = "sent" | "already" | "failed";
+
 /** "Email it again" waits this long after the last one. */
 const AGAIN_WAIT_MS = 30_000;
 
@@ -50,24 +53,24 @@ export async function ownerEmail(db: SupabaseClient, businessId: string): Promis
 /**
  * Emails the customer what changed about their job (scheduled, moved or canceled), if anything.
  * Never throws: the job is saved either way. What was told is written first, so a double tap can't
- * send twice, and put back if the email fails, so the owner can try again. True when an email went out.
+ * send twice, and put back if the email fails, so the owner can try again.
  * `again`: the same news once more, when the owner asks for it (the first one had a wrong address, say).
  */
-export async function tellCustomerByEmail(job: JobMail | null, how: { deleted?: boolean; again?: boolean } = {}): Promise<boolean> {
+export async function tellCustomerByEmail(job: JobMail | null, how: { deleted?: boolean; again?: boolean } = {}): Promise<Told> {
   const { deleted = false, again = false } = how;
   try {
     const db = adminClient();
     const to = goodEmail(job?.customer?.email);
-    if (!job || !db || !to || !emailConfigured || !job.customer) return false;
+    if (!job || !db || !to || !emailConfigured || !job.customer) return "failed";
     const news = jobNews(deleted && job.status === "scheduled" ? { ...job, status: "canceled" } : job, again ? "" : job.told_for);
     // A second tap right after the first is the same tap.
-    if (again && job.told_at && Date.now() - Date.parse(job.told_at) < AGAIN_WAIT_MS) return false;
-    if (!news || (await isDemoBusiness(job.business_id)) || (await spendCeilingReached(job.business_id))) return false;
+    if (again && job.told_at && Date.now() - Date.parse(job.told_at) < AGAIN_WAIT_MS) return "already";
+    if (!news || (await isDemoBusiness(job.business_id)) || (await spendCeilingReached(job.business_id))) return "failed";
     if (!deleted) {
       const claim = db.from("jobs").update({ told_for: news === "canceled" ? "" : newsKey(job), told_at: new Date().toISOString() })
         .eq("id", job.id).eq("told_for", job.told_for);
       const { data: claimed } = await (job.told_at ? claim.eq("told_at", job.told_at) : claim.is("told_at", null)).select("id");
-      if (!claimed?.length) return false;
+      if (!claimed?.length) return "already";
     }
     const lang = job.customer.language === "es" ? "es" : "en";
     const link = news !== "canceled" && job.public_token ? `${await siteOrigin()}/j/${job.public_token}` : undefined;
@@ -76,9 +79,9 @@ export async function tellCustomerByEmail(job: JobMail | null, how: { deleted?: 
     const res = await sendEmail({ to, fromName: job.business, replyTo, subject, ...emailBody({ business: job.business, text, link, lang, canReply: Boolean(replyTo) }) });
     if (res.ok) await logUsage(job.business_id, "email", 1, Math.round(EMAIL_COST * 1_000_000));
     else if (!deleted) await db.from("jobs").update({ told_for: job.told_for, told_at: job.told_at }).eq("id", job.id);
-    return res.ok;
+    return res.ok ? "sent" : "failed";
   } catch (error) {
     console.error("job email failed", error);
-    return false;
+    return "failed";
   }
 }

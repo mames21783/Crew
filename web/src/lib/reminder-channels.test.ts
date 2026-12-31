@@ -64,4 +64,5 @@ test("asking for another day is an outlined button that says so", () => {
   assert.match(mail("en").html, /border:2px solid[^>]*>Need to Reschedule</);
   assert.match(mail("es").html, />Necesito cambiar el día</);
   assert.ok(mail("en").text.includes(link));
+  assert.match(emailBody({ business: "R", text: "x", lang: "en", canReply: false, hint: "Open <it>" }).html, /Open &lt;it&gt;/);
 });
