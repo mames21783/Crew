@@ -2,6 +2,8 @@
 // email, or a mix, as the owner chose in Ajustes → Recordatorios automáticos.
 // Pure, so it can be tested.
 
+import { customerText } from "./estimate-text.ts";
+
 export type Channel = "whatsapp" | "sms" | "email";
 /** The owner's choice. A missing value (before 0052 ran, or a new business) means on. */
 export type ChannelSettings = { by_whatsapp?: boolean | null; by_sms?: boolean | null; by_email?: boolean | null };
@@ -86,7 +88,9 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export function emailBody(v: { business: string; text: string; link?: string; lang: Lang; canReply: boolean }): { html: string; text: string } {
   const { business, lang } = v;
   const words = v.link ? v.text.replace(v.link, "").replace(/\s{2,}/g, " ").trim() : v.text.trim();
-  const button = lang === "es"
+  // Asking for another day is a side door, not what the email is for: outlined instead of filled.
+  const reschedule = Boolean(v.link?.includes("/j/"));
+  const button = reschedule ? customerText[lang].reschedule : lang === "es"
     ? (v.link?.includes("/i/") ? "Ver y pagar" : "Ver")
     : (v.link?.includes("/i/") ? "View and pay" : "View");
   const foot = lang === "es"
@@ -96,7 +100,7 @@ export function emailBody(v: { business: string; text: string; link?: string; la
     `<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f2937;max-width:520px;margin:0 auto;padding:16px">`,
     `<p style="font-weight:700;font-size:18px;margin:0 0 12px">${esc(business)}</p>`,
     `<p style="margin:0 0 16px">${esc(words)}</p>`,
-    v.link ? `<p style="margin:0 0 16px"><a href="${esc(v.link)}" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px">${button}</a></p>` : "",
+    v.link ? `<p style="margin:0 0 16px"><a href="${esc(v.link)}" style="display:inline-block;${reschedule ? "background:#fff;color:#0f766e;border:2px solid #0f766e" : "background:#0f766e;color:#fff"};text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px">${button}</a></p>` : "",
     v.link ? `<p style="margin:0 0 16px;font-size:13px;color:#6b7280;word-break:break-all">${esc(v.link)}</p>` : "",
     `<p style="margin:24px 0 0;font-size:12px;color:#9ca3af">${esc(foot)}</p>`,
     `</div>`,

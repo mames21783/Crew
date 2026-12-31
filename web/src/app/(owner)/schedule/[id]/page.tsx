@@ -17,6 +17,7 @@ import { isDemoViewer } from "@/lib/demo-server";
 import { fill } from "@/lib/dictionary";
 import { setJobStatus } from "../actions";
 import { statusLabel } from "../JobCard";
+import { RescheduleRequest } from "./RescheduleRequest";
 import { TellCustomer } from "./TellCustomer";
 import { DeleteJobButton } from "./DeleteJobButton";
 import { entriesForJob, listEntries } from "@/lib/timeclock";
@@ -91,6 +92,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
         action={canEdit ? <Link href={`/schedule/${job.id}/edit`} className="text-sm font-semibold text-brand">{t.edit}</Link> : undefined} />
       <div className="space-y-4 px-4">
         {created && <p role="status" className="rounded-xl bg-brand-light px-4 py-3 text-sm font-medium text-brand-dark">✓ {job.crew.length ? t.jobSaved : t.jobSavedAlone}</p>}
+        {canEdit && <RescheduleRequest job={job} t={t} lang={lang} />}
         <section className="card space-y-2">
           <p className="text-sm"><span className="font-semibold">{statusLabel(t, job.status)}</span>
             {job.started_at && <span className="text-muted"> · {t.jobStartedAt} {formatDayTime(job.started_at, lang)}</span>}
@@ -139,7 +141,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/sche
           )}
         </section>
 
-        {canEdit && <TellCustomer job={job} business={business.name} address={address} hasEmail={Boolean(goodEmail(contact?.email))} canEmail={emailConfigured && !demo} t={t} lang={lang} />}
+        {canEdit && <TellCustomer job={job} business={business.name} address={address} email={goodEmail(contact?.email)} link={job.public_token ? `${origin}/j/${job.public_token}` : ""} justSent={String(query.correo ?? "")} canEmail={emailConfigured && !demo} t={t} lang={lang} />}
 
         {photos && (canEdit || photos.length > 0) && (
           <JobPhotos jobId={job.id} photos={photos} manager={canEdit} words={{ title: t.jobPhotosTitle, help: t.jobPhotosHelp, before: t.jobPhotoBefore, after: t.jobPhotoAfter, add: t.jobPhotoAdd,

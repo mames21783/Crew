@@ -145,16 +145,32 @@ export async function deleteJob(formData: FormData) {
   const gone = await loadJobMail(id, ctx.business.id);
   const { error } = await ctx.supabase.from("jobs").delete().eq("id", id).eq("business_id", ctx.business.id);
   if (error) console.error("deleteJob failed", error);
-  else await tellCustomerByEmail(gone, true);
+  else await tellCustomerByEmail(gone, { deleted: true });
   revalidatePath("/schedule");
   redirect("/schedule");
 }
 
-/** "Email the confirmation": for a job scheduled before the customer had an email, or when the email failed. */
+/** "Email the confirmation" (scheduled before the customer had an email, or it failed) and "Email it again" (same news, once more). */
 export async function emailJobToCustomer(formData: FormData) {
   const ctx = await manager();
   if (!ctx) return;
   const id = String(formData.get("id") ?? "");
-  await tellCustomerByEmail(await loadJobMail(id, ctx.business.id));
+  if (!z.uuid().safeParse(id).success) return;
+  const sent = await tellCustomerByEmail(await loadJobMail(id, ctx.business.id), { again: formData.get("again") === "1" });
   revalidatePath(`/schedule/${id}`);
+  redirect(`/schedule/${id}?correo=${sent ? "1" : "0"}#tell-customer`);
+}
+
+/** "Keep this day": the owner and the customer talked and the job stays where it is. */
+export async function keepJobDay(formData: FormData) {
+  const ctx = await manager();
+  if (!ctx) return;
+  const id = String(formData.get("id") ?? "");
+  const { error } = await ctx.supabase.from("jobs")
+    .update({ resched_at: null, resched_day: null, resched_note: "", resched_note_tr: "", resched_note_lang: "" })
+    .eq("id", id).eq("business_id", ctx.business.id);
+  if (error) console.error("keepJobDay failed", error);
+  revalidatePath(`/schedule/${id}`);
+  revalidatePath("/schedule");
+  revalidatePath("/home");
 }

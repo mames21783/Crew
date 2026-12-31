@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     body = JSON.parse(raw);
   } catch { /* refused below */ }
   const { kind, token, lang, text, seal } = body ?? {};
-  if ((kind !== "e" && kind !== "i" && kind !== "s") || (lang !== "es" && lang !== "en")
+  if ((kind !== "e" && kind !== "i" && kind !== "s" && kind !== "j") || (lang !== "es" && lang !== "en")
     || typeof token !== "string" || typeof text !== "string" || typeof seal !== "string") return new NextResponse(null, { status: 400 });
   const link: ListenLink = { kind, token };
   if (!sealed(link, lang, text, seal)) return new NextResponse(null, { status: 403 });

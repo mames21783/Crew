@@ -20,5 +20,6 @@ test("a subscription needs both keys, of the right size", () => {
 test("signed, declined and paid alert the owner; a chat message doesn't", () => {
   assert.ok(worthAnAlert({ kind: "invoicePaid", customer: "", amount: "$1", url: "/" }));
   assert.ok(worthAnAlert({ kind: "documentSigned", doc: "agreement", customer: "", amount: "", url: "/" }));
+  assert.ok(worthAnAlert({ kind: "rescheduleAsked", customer: "", url: "/" }));
   assert.ok(!worthAnAlert({ kind: "customerMessage", customer: "", text: "", url: "/" }));
 });
