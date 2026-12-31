@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TRADES, TRADE_INFO, isTrade } from "@/config/trades";
+import { TRADES, TRADE_INFO, tradesByName } from "@/config/trades";
 import { TradeIcon } from "@/components/TradeIcon";
 import type { Dict, Lang } from "@/lib/dictionary";
 
@@ -13,8 +13,9 @@ export function TradePicker({ t, lang, selected, required = false }: { t: Dict; 
   const [picked, setPicked] = useState<string[]>(selected);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLInputElement>(null);
+  const list = tradesByName(lang);
   const all = picked.length === TRADES.length;
-  const names = all ? t.tradesAll : TRADES.filter((v) => picked.includes(v)).map((v) => TRADE_INFO[v][lang]).join(", ");
+  const names = all ? t.tradesAll : list.filter((v) => picked.includes(v)).map((v) => TRADE_INFO[v][lang]).join(", ");
   const toggle = (value: string) =>
     setPicked((p) => (p.includes(value) ? p.filter((v) => v !== value) : [...p, value]));
 
@@ -39,7 +40,7 @@ export function TradePicker({ t, lang, selected, required = false }: { t: Dict; 
       </div>
       <div id="trades-list" hidden={!open} className="mt-2 rounded-xl border border-line bg-white" data-testid="trades-list">
         <div className="max-h-[50dvh] divide-y divide-line overflow-y-auto">
-          {TRADES.map((value) => (
+          {list.map((value) => (
             <label key={value} className="flex min-h-13 items-center gap-3 px-3.5 py-2.5 has-[:checked]:bg-brand-light">
               <input type="checkbox" name="trades" value={value} className="h-6 w-6 shrink-0 accent-brand"
                 checked={picked.includes(value)} onChange={() => toggle(value)} />
@@ -57,7 +58,7 @@ export function TradePicker({ t, lang, selected, required = false }: { t: Dict; 
       </div>
       {!open && !all && picked.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-hidden="true">
-          {picked.filter(isTrade).map((v) => (
+          {list.filter((v) => picked.includes(v)).map((v) => (
             <li key={v} className="flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1.5 text-sm font-semibold text-brand-dark">
               <TradeIcon trade={v} className="h-5 w-5 shrink-0" />
               {TRADE_INFO[v][lang]}

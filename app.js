@@ -69,7 +69,7 @@
       collectSheet: "¿A quién quieres cobrar?", nothingToCollect: "No hay facturas pendientes. ¡Todo cobrado!",
       onWaySent: "Mensaje enviado en inglés a", today: "Hoy",
       customers: "Clientes", customersSub: "Toca para escribirle", modeVoice: "Con voz", modeCalc: "Calculadora",
-      pickTrade: "Elige el oficio", trades29: "29 oficios. Pon las medidas y la app calcula materiales y precio.",
+      pickTrade: "Elige el oficio", trades30: "30 oficios. Pon las medidas y la app calcula materiales y precio.",
       changeTrade: "Cambiar oficio", calcEmpty: "Pon las medidas para ver el cálculo.", useInEstimate: "Usar en el estimado",
       customJob: "Este oficio usa líneas a tu gusto. En la demo, prueba otro oficio o usa la voz.",
       sendVia: "¿Cómo lo mandas?", sendViaSub: "Sale desde tu número. Tu cliente lo recibe en inglés.",
@@ -144,7 +144,7 @@
       collectSheet: "Who do you want to collect from?", nothingToCollect: "No unpaid invoices. All collected!",
       onWaySent: "Message sent in English to", today: "Today",
       customers: "Customers", customersSub: "Tap to message", modeVoice: "Voice", modeCalc: "Calculator",
-      pickTrade: "Pick the trade", trades29: "29 trades. Enter measurements and the app works out materials and price.",
+      pickTrade: "Pick the trade", trades30: "30 trades. Enter measurements and the app works out materials and price.",
       changeTrade: "Change trade", calcEmpty: "Enter measurements to see the calculation.", useInEstimate: "Use in estimate",
       customJob: "This trade uses your own lines. In the demo, try another trade or use voice.",
       sendVia: "How do you send it?", sendViaSub: "It goes from your number. Your customer gets it in English.",
@@ -552,6 +552,8 @@
     ["siding", /siding|revestimiento/],
     ["gutters", /(instalar|nuevas?|cambiar|install|new|replace)\b.{0,20}(canaletas?|gutters?)/],
     ["framing", /framing|estructura|levantar paredes|frame/],
+    // "Limpieza de mudanza" is a cleaning job, not a move.
+    ["moving", /^(?!.*(limpi|clean)).*(mudanza|mudar|\bmovers?\b|\bmoving\b|piano)/],
     ["demolition", /demol|tumbar|derribar|tear out/],
     ["junk_removal", /basura|junk|escombro|haul away|cacharros|tiliches/],
     ["tree_service", /arbol|arboles|tree|tocon|stump/],
@@ -707,6 +709,10 @@
         if (/tocon|stump/.test(s)) v.stump_inches = 18 * n2;
         break;
       }
+      case "moving":
+        if (/piano/.test(s)) v.pianos = 1;
+        v.home = m.rooms ? String(Math.min(5, Math.max(1, Math.floor(m.rooms)))) : /estudio|studio/.test(s) ? "1" : m.house ? "3" : v.pianos ? "0" : "2";
+        break;
       case "junk_removal": v.load = /camion lleno|full|lleno/.test(s) ? "1" : /media|half|mitad/.test(s) ? "0.5" : "0.25"; break;
       case "windows_doors":
         if (m.windows) v.window = m.windows; else if (/ventana|window/.test(s)) v.window = 1;
@@ -1240,9 +1246,10 @@
   function viewCalc(custOpts) {
     const e = S.est;
     if (!e.trade) {
-      const tiles = Object.entries(PACKLIB.TRADE_INFO).map(([k, info]) =>
+      const tiles = Object.entries(PACKLIB.TRADE_INFO)
+        .sort(([a, x], [b, y]) => (a === "other") - (b === "other") || (x[S.lang] || x.es).localeCompare(y[S.lang] || y.es, S.lang)).map(([k, info]) =>
         `<button class="trade" data-act="picktrade" data-v="${k}">${tradeIcon(info)}${esc(info[S.lang] || info.es)}</button>`).join("");
-      return `<h1>${t("pickTrade")}</h1><p class="muted small" style="margin-top:4px">${t("trades29")}</p><div class="trades">${tiles}</div>`;
+      return `<h1>${t("pickTrade")}</h1><p class="muted small" style="margin-top:4px">${t("trades30")}</p><div class="trades">${tiles}</div>`;
     }
     const info = PACKLIB.TRADE_INFO[e.trade] || { es: e.trade, en: e.trade };
     const pack = packFor(e.trade);

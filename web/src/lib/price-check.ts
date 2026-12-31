@@ -32,8 +32,8 @@ export const MIN_DECIDED = 8;
 
 export const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Trades whose labor follows cleaning and landscaping pay rather than building-trades pay. */
-const SERVICE_TRADES = new Set(["cleaning", "landscaping", "irrigation", "tree_service", "pressure_washing"]);
+/** Trades whose labor is closer to cleaning and landscaping pay rather than building-trades pay. */
+const SERVICE_TRADES = new Set(["cleaning", "landscaping", "irrigation", "tree_service", "pressure_washing", "moving"]);
 
 type Typical = { cents: number; labor: boolean; service: boolean };
 let typical: Map<string, Typical> | null = null;

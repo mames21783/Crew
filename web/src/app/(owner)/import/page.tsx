@@ -1,6 +1,6 @@
 import { getT } from "@/lib/i18n";
 import { requireBusiness } from "@/lib/data";
-import { PACKS } from "@/lib/packs";
+import { packsFor } from "@/lib/packs";
 import { PageHeader } from "@/components/PageHeader";
 import { EXPORT_GUIDES, OTHER_APP } from "@/config/switch";
 import { ImportFlow } from "./ImportFlow";
@@ -10,9 +10,8 @@ export default async function ImportPage({ searchParams }: PageProps<"/import">)
   const { que } = await searchParams;
   const { business } = await requireBusiness();
   const { t, lang } = await getT();
-  const ownTrades: string[] = business.trades;
-  const own = PACKS.filter((p) => ownTrades.includes(p.trade));
-  const packs = [...own, ...PACKS.filter((p) => !own.includes(p))].map((p) => ({ id: p.id, name: p[lang] }));
+  const { own, others } = packsFor(business.trades, lang);
+  const packs = [...own, ...others].map((p) => ({ id: p.id, name: p[lang] }));
   const back = que === "precios" ? "/settings/prices" : "/customers";
 
   return (

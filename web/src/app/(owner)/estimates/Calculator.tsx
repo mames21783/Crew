@@ -6,7 +6,7 @@ import type { Dict, Lang } from "@/lib/dictionary";
 import { formatMoney, typedNumber } from "@/lib/money";
 import {
   MATERIALS,
-  PACKS,
+  packsFor,
   fieldVisible,
   runPack,
   type Field,
@@ -79,8 +79,9 @@ export function Calculator({ t, lang, prices, settings, trades, customItems = []
   /** True when this calculator's lines are already on the estimate. */
   alreadyOn: (packId: string, lines: TakeoffLine[]) => boolean;
 }) {
-  // The business's own trades first.
-  const packs = [...PACKS].sort((a, b) => Number(trades.includes(b.trade)) - Number(trades.includes(a.trade)));
+  // The business's own trades first, as chips; the rest behind "Other trades".
+  const { own, others: otherPacks } = packsFor(trades, lang);
+  const packs = [...own, ...otherPacks];
   const [open, setOpen] = useState(false);
   const [packId, setPackId] = useState(packs[0].id);
   const [showAll, setShowAll] = useState(false);
@@ -98,8 +99,6 @@ export function Calculator({ t, lang, prices, settings, trades, customItems = []
   }
 
   const pack = packs.find((p) => p.id === packId) ?? packs[0];
-  // Chips for the business's own trades; the rest behind "Other trades".
-  const own = packs.filter((p) => trades.includes(p.trade));
   const packValues = values[pack.id] ?? {};
   const setValue = (id: string, v: string | boolean) =>
     setValues((all) => ({ ...all, [pack.id]: { ...all[pack.id], [id]: v } }));

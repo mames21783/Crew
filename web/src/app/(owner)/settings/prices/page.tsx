@@ -1,6 +1,6 @@
 import { requireBusiness } from "@/lib/data";
 import { getT } from "@/lib/i18n";
-import { PACKS, materialPrice, ruleValue, type Pack } from "@/lib/packs";
+import { packsFor, materialPrice, ruleValue, type Pack } from "@/lib/packs";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { savePrices } from "./actions";
@@ -11,10 +11,8 @@ export default async function PricesPage({ searchParams }: PageProps<"/settings/
   const { t, lang } = await getT();
   const book = business.price_book;
   const saved_ = business.calc_settings;
-  const ownTrades: string[] = business.trades;
   // The business's own trades first; the rest are folded away.
-  const own = PACKS.filter((p) => ownTrades.includes(p.trade));
-  const others = PACKS.filter((p) => !ownTrades.includes(p.trade));
+  const { own, others } = packsFor(business.trades, lang);
   const customItems = business.custom_items;
   const customNote = (packId: string) => {
     if (typeof custom !== "string" || (at || "") !== packId) return null;

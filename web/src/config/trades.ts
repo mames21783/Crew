@@ -3,8 +3,9 @@
 // "es" is what the owner sees; "en" is what an English-speaking customer sees.
 //
 // Trades are listed roughly by how common they are among the crews Cuadrix is
-// for. To add a trade: add it to TRADE_INFO, draw it in
-// trade-icons.ts (and add LINE_TEMPLATES if you like).
+// for. This order decides an owner's main trade (inTradeOrder); on screen the
+// list always reads A to Z (tradesByName). To add a trade: add it to TRADE_INFO,
+// LINE_TEMPLATES and tell-me.ts, and draw it in trade-icons.ts.
 // No database change is needed.
 
 import { TRADE_ICONS } from "./trade-icons.ts";
@@ -27,6 +28,7 @@ export const TRADE_INFO = {
   siding: { es: "Siding", en: "Siding", icon: TRADE_ICONS.siding },
   gutters: { es: "Canaletas", en: "Gutters", icon: TRADE_ICONS.gutters },
   framing: { es: "Estructura (framing)", en: "Framing", icon: TRADE_ICONS.framing },
+  moving: { es: "Mudanzas", en: "Moving company", icon: TRADE_ICONS.moving },
   demolition: { es: "Demolición", en: "Demolition", icon: TRADE_ICONS.demolition },
   junk_removal: { es: "Retiro de basura", en: "Junk removal", icon: TRADE_ICONS.junk_removal },
   pressure_washing: { es: "Lavado a presión", en: "Pressure washing", icon: TRADE_ICONS.pressure_washing },
@@ -52,6 +54,16 @@ export function isTrade(value: string): value is TradeKey {
 
 export function tradeLabel(lang: "es" | "en", trade: string) {
   return isTrade(trade) ? TRADE_INFO[trade][lang] : trade;
+}
+
+/** Every trade from A to Z in the language on screen, with "Other" last. */
+export function tradesByName(lang: "es" | "en"): TradeKey[] {
+  return [...TRADES].sort((a, b) => Number(a === "other") - Number(b === "other") || TRADE_INFO[a][lang].localeCompare(TRADE_INFO[b][lang], lang));
+}
+
+/** An owner's trades in the order of the list above, so the main one (the first) never depends on the language they picked them in. */
+export function inTradeOrder(picked: readonly TradeKey[]): TradeKey[] {
+  return TRADES.filter((k) => picked.includes(k));
 }
 
 export type LineTemplate = Words & { kind: "labor" | "material" | "other" };
@@ -167,6 +179,14 @@ export const LINE_TEMPLATES: Record<TradeKey, LineTemplate[]> = {
     m("Madera 2x4", "2x4 studs"),
     m("Madera 2x6", "2x6 studs"),
     m("Clavos y tornillos", "Nails and screws"),
+  ],
+  moving: [
+    t("Mudanza (por persona, por hora)", "Moving labor (per mover, per hour)"),
+    o("Camión y gasolina (por viaje)", "Moving truck and fuel (per trip)"),
+    t("Empacar (por caja)", "Packing (per box)"),
+    m("Caja, cinta y papel", "Box, tape and paper"),
+    t("Escaleras en mudanza (por piso)", "Moving: stairs (per flight)"),
+    t("Mover piano", "Piano moving"),
   ],
   demolition: [
     t("Demolición", "Demolition"),

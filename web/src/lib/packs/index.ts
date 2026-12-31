@@ -15,6 +15,7 @@ import { decks } from "./decks.ts";
 import { siding } from "./siding.ts";
 import { gutters } from "./gutters.ts";
 import { framing } from "./framing.ts";
+import { moving } from "./moving.ts";
 import { demolition } from "./demolition.ts";
 import { junkRemoval } from "./junk_removal.ts";
 import { pressureWashing } from "./pressure_washing.ts";
@@ -31,10 +32,18 @@ import { handyman } from "./handyman.ts";
 
 export type { Field, Material, Pack, PackResult, PriceBook, Settings, TakeoffLine, Values, Words } from "./types.ts";
 
-/** Every trade pack, in the order the calculator shows them. Add new trades here. */
+/** Every trade pack, most common first; screens list them with packsFor. Add new trades here. */
 export const PACKS: Pack[] = [landscaping, cleaning, painting, concrete, drywall, roofing, fencing, pavers, flooring, tile, decks, siding, gutters,
-  framing, demolition, junkRemoval, pressureWashing, treeService, masonry, insulation, windowsDoors,
+  framing, moving, demolition, junkRemoval, pressureWashing, treeService, masonry, insulation, windowsDoors,
   plumbing, electrical, hvac, pools, irrigation, handyman];
+
+/** The owner's own calculators, main trade first, and the rest from A to Z in the language on screen. */
+export function packsFor(trades: readonly string[], lang: "es" | "en"): { own: Pack[]; others: Pack[] } {
+  return {
+    own: PACKS.filter((p) => trades.includes(p.trade)),
+    others: PACKS.filter((p) => !trades.includes(p.trade)).sort((a, b) => a[lang].localeCompare(b[lang], lang)),
+  };
+}
 
 export function getPack(id: string): Pack | undefined {
   return PACKS.find((p) => p.id === id);
