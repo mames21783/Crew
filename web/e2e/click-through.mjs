@@ -324,6 +324,16 @@ await step("help-opens-the-lessons", async () => {
   await page.locator("dialog[open]").getByTestId("help-learn").click();
   await page.waitForURL(/\/learn$/);
   await see("Haz un estimado hablando");
+  await shot("lessons-in-groups");
+  // Every lesson in every group opens with its picture.
+  for (const g of await page.locator('[data-testid="lessons"] summary').all()) await g.click();
+  await shot("lessons-open");
+  const lessons = await page.locator('[data-testid="lessons"] details a').evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+  if (lessons.length < 20) throw new Error(`only ${lessons.length} lessons in Help`);
+  await page.locator('[data-testid="lessons"] a[href="/learn/schedule"]').click();
+  await page.waitForURL(/\/learn\/schedule$/);
+  await see("Agenda un trabajo");
+  await page.waitForFunction(() => { const i = document.querySelector('[data-testid="lesson"] img'); return i?.complete && i.naturalWidth > 0; });
 });
 
 // The hands-on first steps: every screen is the real one, and each save goes straight to the next pointer.

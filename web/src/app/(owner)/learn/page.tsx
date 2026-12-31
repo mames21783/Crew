@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getT } from "@/lib/i18n";
-import { LESSONS, LESSON_KEYS } from "@/config/lessons";
+import { LESSONS, LESSON_GROUPS } from "@/config/lessons";
 import { PageHeader } from "@/components/PageHeader";
+import { Fold } from "@/components/Fold";
 import { Chapters } from "@/components/Chapters";
 import { getTutorial } from "@/lib/tutorial-server";
 import { showTutorial } from "./actions";
@@ -13,10 +14,6 @@ import { ChevronRightIcon } from "@/components/Icons";
 export default async function LearnPage({ searchParams }: PageProps<"/learn">) {
   const { t, lang } = await getT();
   const [tutorial, query] = await Promise.all([getTutorial(), searchParams]);
-  const rows = [
-    ...LESSON_KEYS.map((key) => ({ href: `/learn/${key}`, icon: LESSONS[key].icon as string, title: LESSONS[key].title[lang] as string })),
-    { href: "/learn/install", icon: "📱", title: t.installTitle },
-  ];
   return (
     <main className="pb-6">
       <PageHeader title={t.learnTitle} backHref="/home" backLabel={t.back} />
@@ -35,17 +32,28 @@ export default async function LearnPage({ searchParams }: PageProps<"/learn">) {
         </section>
       )}
       {tutorial && <h2 className="mb-2.5 px-4 text-[17px] font-bold">{t.tutPictures}</h2>}
-      <ul className="space-y-2.5 px-4" data-testid="lessons">
-        {rows.map((r) => (
-          <li key={r.href}>
-            <Link href={r.href} className="card flex items-center gap-3.5 py-4 active:bg-gray-50">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-brand-light text-2xl" aria-hidden="true">{r.icon}</span>
-              <span className="flex-1 text-[17px] leading-snug font-bold">{r.title}</span>
-              <ChevronRightIcon className="h-5 w-5 text-gray-400" />
-            </Link>
-          </li>
+      <div className="space-y-2.5" data-testid="lessons">
+        {LESSON_GROUPS.map((g) => (
+          <Fold key={g.title.en} icon={LESSONS[g.keys[0]].icon} title={g.title[lang]} sub={g.keys.map((key) => LESSONS[key].title[lang]).join(" · ")} className="mx-4">
+            <ul className="mt-2 space-y-2">
+              {g.keys.map((key) => (
+                <li key={key}>
+                  <Link href={`/learn/${key}`} className="card flex items-center gap-3 py-3 active:bg-gray-50">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-light text-xl" aria-hidden="true">{LESSONS[key].icon}</span>
+                    <span className="flex-1 leading-snug font-bold">{LESSONS[key].title[lang]}</span>
+                    <ChevronRightIcon className="h-5 w-5 text-gray-400" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Fold>
         ))}
-      </ul>
+        <Link href="/learn/install" className="card mx-4 flex min-h-14 items-center gap-3 py-3 active:bg-gray-50">
+          <span className="text-xl" aria-hidden="true">📱</span>
+          <span className="flex-1 font-semibold">{t.installTitle}</span>
+          <ChevronRightIcon className="h-5 w-5 text-gray-400" />
+        </Link>
+      </div>
     </main>
   );
 }
