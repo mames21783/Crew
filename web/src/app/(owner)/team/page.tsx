@@ -9,6 +9,7 @@ import { canInvite, seatLimit } from "@/lib/crew-rules";
 import { formatMoney } from "@/lib/money";
 import { fill } from "@/lib/dictionary";
 import { CrewTabs } from "../schedule/CrewTabs";
+import { Guide } from "@/components/Guide";
 import { PageHeader } from "@/components/PageHeader";
 import { SupportLocked } from "../SupportLocked";
 import { AddCrewForm } from "./AddCrewForm";
@@ -16,10 +17,11 @@ import { inviteCrewMember, removeCrewMember, updateCrewPay } from "./actions";
 import { voiceConfigured } from "@/lib/voice";
 
 /** Tu equipo: the roster, who has the app, invite links and pay per hour. */
-export default async function TeamPage() {
+export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   const { business, role } = await requireBusiness();
   if (role === "support") return <SupportLocked what="The team" />;
   const { t, lang } = await getT();
+  const guide = (await searchParams).guia === "1";
   const [crew, sub, origin] = await Promise.all([listCrew(), getSubscription(business.id).catch(() => null), siteOrigin()]);
   const limit = seatLimit(sub?.plan, sub?.status);
   const used = 1 + crew.filter((c) => c.user_id || c.invite_token).length;
@@ -27,6 +29,7 @@ export default async function TeamPage() {
 
   return (
     <main className="pb-6">
+      {guide && <Guide kind="crew" t={t} lang={lang} serverVoice={voiceConfigured} />}
       <PageHeader title={t.scheduleTitle} />
       <CrewTabs t={t} at="team" />
       <div className="space-y-4 px-4">
@@ -92,7 +95,7 @@ export default async function TeamPage() {
             })}
           </ul>
         )}
-        {role === "owner" || role === "office" ? <AddCrewForm t={t} lang={lang} serverVoice={voiceConfigured} canAddOffice={role === "owner"} /> : null}
+        {role === "owner" || role === "office" ? <AddCrewForm t={t} lang={lang} serverVoice={voiceConfigured} canAddOffice={role === "owner"} guided={guide} /> : null}
       </div>
     </main>
   );

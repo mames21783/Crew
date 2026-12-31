@@ -3,6 +3,7 @@ import { getEstimate, getCustomer, invoicesForEstimate, listCustomers, requireBu
 import { paidToSchedule } from "@/lib/estimate-steps";
 import { listCrew } from "@/lib/jobs";
 import { getT } from "@/lib/i18n";
+import { Guide } from "@/components/Guide";
 import { PageHeader } from "@/components/PageHeader";
 import { isIsoDay, todayIso } from "@/lib/schedule";
 import { JobForm } from "../JobForm";
@@ -25,11 +26,13 @@ export default async function NewJobPage({ searchParams }: PageProps<"/schedule/
   if (estimate && !paidToSchedule(estimate.total_cents, (await invoicesForEstimate(estimate.id)).list)) redirect(`/estimates/${estimate.id}`);
   const customerId = estimate?.customer_id ?? customerParam?.id ?? "";
   const customer = customers.find((c) => c.id === customerId);
+  const guide = str("guia") === "1";
   const back = estimate ? `/estimates/${estimate.id}` : customerParam ? `/customers/${customerParam.id}` : isIsoDay(str("dia")) ? `/schedule?dia=${str("dia")}` : "/schedule";
   return (
     <main className="pb-6">
+      {guide && <Guide kind="job" t={t} lang={lang} serverVoice={voiceConfigured} />}
       <PageHeader title={t.jobNew} backHref={back} backLabel={t.back} />
-      <JobForm t={t} lang={lang} serverVoice={voiceConfigured} action={createJob} cancelHref={back}
+      <JobForm guided={guide} t={t} lang={lang} serverVoice={voiceConfigured} action={createJob} cancelHref={back}
         customers={customers.map((c) => ({ id: c.id, name: c.name, address: c.address }))}
         crew={crew.map((c) => ({ id: c.id, name: c.name, role: c.role }))}
         job={{

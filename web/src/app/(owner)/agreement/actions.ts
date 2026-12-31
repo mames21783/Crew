@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { agreementText, initialClauses, pilotAgreement, pilotVersion } from "@/config/pilot-agreement";
 import { privacyUpdated } from "@/config/privacy";
-import { countCustomers, estimateStats, getViewer, listEstimates, requireBusiness } from "@/lib/data";
-import { firstSteps } from "@/lib/lessons";
+import { getViewer, requireBusiness } from "@/lib/data";
+import { onHome } from "@/lib/tutorial";
+import { getTutorial } from "@/lib/tutorial-server";
 import { longDate, todayNY, validSignaturePng } from "@/lib/esign/common";
 import { requestMeta, sha256 } from "@/lib/esign/server";
 import { adminClient } from "@/lib/supabase/admin";
@@ -13,18 +14,10 @@ import { loadPilotAgreement } from "@/lib/pilot-agreement";
 
 export type SignState = { error?: "agreementNeedName" | "agreementNeedConsent" | "agreementNeedInitials" | "agreementError" | "agreementNotReady" | "agreementOwnerOnly"; missing?: number };
 
-/** A new owner in the middle of their first steps on Home. If it can't be read, no. */
+/** A new owner in the middle of the tutorial on Home. If it can't be read, no. */
 async function onFirstSteps(): Promise<boolean> {
-  try {
-    const [customers, recent, stats] = await Promise.all([countCustomers(), listEstimates(undefined, 5), estimateStats()]);
-    return firstSteps({
-      agreement: "signed", customer: customers > 0, estimate: recent.length > 0,
-      sent: stats.waiting > 0 || recent.some((e) => e.status !== "draft"),
-    }) !== null;
-  } catch (error) {
-    console.error("onFirstSteps failed", error);
-    return false;
-  }
+  const now = await getTutorial();
+  return now !== null && onHome(now);
 }
 
 /** The owner signs the pilot agreement. Times, IP and device are taken here on the server. */

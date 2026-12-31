@@ -1,3 +1,6 @@
+import { createClient } from "@/lib/supabase/server";
+import { guided } from "@/lib/guide";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { getT } from "@/lib/i18n";
 import { CustomerViewBar } from "@/components/CustomerViewBar";
@@ -67,6 +70,9 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const canPayOnline = paymentsConfigured && invoice.can_pay_card && invoice.total_cents >= MIN_ONLINE_PAYMENT_CENTS;
   const payError = query.pay === "error";
   const demo = invoice.status === "open" && (await isDemoToken("invoices", token));
+  // From the tutorial: the owner looks at it as the customer, then goes back.
+  const practiceId = invoice.preview && query.practica === "1"
+    ? (await (await createClient()).from("invoices").select("id").eq("public_token", token).maybeSingle()).data?.id as string | undefined : undefined;
   const jobShots = await publicInvoiceJobPhotos(token);
   // Customers can ask for texts here (the 10DLC opt-in). The owner sees it, but can't tick it for them.
   const textOptIn = await optInState("invoice", token);
@@ -103,7 +109,13 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
       <ListenButton lang={lang} label={words.listenInvoice} stopLabel={words.stopListening}
         sentences={speech} voice={listenVoice({ kind: "i", token }, lang, speech)} />
 
-      {invoice.preview && invoice.status === "open" && !demo && (
+      {practiceId && (
+        <div data-testid="practice-note" className="mb-3 rounded-xl bg-brand-light p-3 font-sans text-[15px] font-semibold text-brand-dark print:hidden">
+          <p>👀 {t.tutInvoiceSeen}</p>
+          <Link href={guided(`/invoices/${practiceId}?visto=1`)} className="btn-primary mt-2">{t.practiceBack}</Link>
+        </div>
+      )}
+      {invoice.preview && invoice.status === "open" && !demo && !practiceId && (
         <p role="note" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 font-sans text-[15px] font-semibold text-amber-900 print:hidden">🔒 {t.ownerSignedInNote}</p>
       )}
 

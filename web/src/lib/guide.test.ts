@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { dict } from "./dictionary.ts";
 import { GUIDE } from "../config/guide.ts";
 import { lessonText } from "./lessons.ts";
-import { guided, guidePhase, guideStep, type GuideScreen } from "./guide.ts";
+import { guided, guidePhase, type GuideScreen } from "./guide.ts";
 
-const blank: GuideScreen = { canTalk: true, talkShown: true, listening: false, busy: false, name: false, customer: true, job: false, question: false, lines: false, noPrice: false };
+const blank: GuideScreen = { canTalk: true, talkShown: true, listening: false, busy: false, name: false, customer: true, job: false, question: false, lines: false, noPrice: false, crewName: false, jobTitle: false, jobDay: false };
 
 test("points at one thing at a time, in the order the owner does it", () => {
   assert.equal(guidePhase("customer", blank), "customerTalk");
@@ -28,9 +28,16 @@ test("never says to type just because the Talk button hasn't loaded", () => {
   assert.equal(guidePhase("estimate", { ...blank, canTalk: false, talkShown: false }), "jobType");
 });
 
-test("listening and waiting keep the step's number", () => {
-  assert.equal(guideStep("listening", 3), 3);
-  assert.equal(guideStep("build", 3), 4);
+test("the later chapters need no microphone", () => {
+  const quiet = { ...blank, canTalk: true, talkShown: false };
+  assert.equal(guidePhase("crew", quiet), "crewName");
+  assert.equal(guidePhase("crew", { ...quiet, crewName: true }), "crewAdd");
+  assert.equal(guidePhase("job", quiet), "jobTitle");
+  assert.equal(guidePhase("job", { ...quiet, jobTitle: true }), "jobDay");
+  assert.equal(guidePhase("job", { ...quiet, jobTitle: true, jobDay: true }), "jobSave");
+  assert.equal(guidePhase("job", { ...quiet, jobTitle: true, jobDay: true, busy: true }), "wait");
+  for (const kind of ["business", "bill", "pay"] as const) assert.equal(guidePhase(kind, quiet), kind);
+  assert.equal(guidePhase("invoice", quiet), "invoiceSee");
 });
 
 test("every pointer names real buttons in both languages", () => {

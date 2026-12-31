@@ -30,6 +30,7 @@ import { hasEstimates } from "@/lib/data";
 import { Guide } from "@/components/Guide";
 import { guided } from "@/lib/guide";
 import { voiceConfigured } from "@/lib/voice";
+import { isPractice } from "@/app/e/[token]/data";
 import { FirstStepsDone } from "./FirstStepsDone";
 
 function formatDate(iso: string, lang: "es" | "en") {
@@ -60,7 +61,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const jobs = estimate.status === "accepted" ? await jobsFor({ estimateId: estimate.id }).catch(() => []) : [];
   const locked = invoices.locked;
   const db = await readDb();
-  const [docs, signature, photos, firstSent, delivery] = await Promise.all([
+  const [docs, signature, photos, firstSent, delivery, practice] = await Promise.all([
     estimate.status === "accepted" ? listDocs(db, { estimateId: estimate.id }) : Promise.resolve([]),
     // The customer's drawn signature (0018). Missing column = no signature shown.
     db.from("estimates").select("signature_png, signature_consent_at").eq("id", estimate.id).maybeSingle()
@@ -71,6 +72,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
     estimate.status === "sent" && role !== "support" ? guide || hasEstimates(1) : false,
     // Not once the customer opened it: then it clearly arrived.
     !answered && !estimate.viewed_at ? estimateDelivery(estimate) : null,
+    estimate.status === "sent" ? isPractice(estimate.public_token) : false,
   ]);
   // "Sent" isn't "arrived": say which number it went to, and what WhatsApp answered.
   const failed = role !== "support" && !answered && (delivery?.state === "failed" || Boolean(waProblem && waProblem !== "config"));
@@ -78,6 +80,8 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const sendAgain = failed && Boolean(delivery?.corrected);
   const sentTo = delivery ? formatPhone(delivery.phone) : "";
   const openChat = { href: `https://wa.me/${WHATSAPP_NUMBER.replace(/\D/g, "")}`, label: `💬 ${t.sentOpen}` };
+  // The same page the customer gets, without leaving the app.
+  const seeAs = { href: `/e/${estimate.public_token}`, label: `👀 ${t.tutSeeHere}` };
   const fixAt = `/customers/${customer?.id}/edit?estimate=${estimate.id}`;
   const fixNumber = customer && role !== "support"
     ? { href: guide ? guided(fixAt) : fixAt, label: t.sentFixNumber } : undefined;
@@ -111,6 +115,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   return (
     <main className="pb-6">
       {guide && (sendAgain || (estimate.status === "draft" && !failed)) && <Guide kind="send" t={t} lang={lang} serverVoice={voiceConfigured} />}
+      {guide && steps.next === "bill" && canEditPhotos && <Guide kind="bill" t={t} lang={lang} serverVoice={voiceConfigured} />}
       <PageHeader
         title={`${t.estimateNo}${estimate.number}`}
         backHref="/estimates"
@@ -122,10 +127,11 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
           home={firstSent ? t.firstDoneHome : undefined} speak={guide} lang={lang} serverVoice={voiceConfigured} />
       ) : firstSent && waiting ? (
         <FirstStepsDone stage="waiting" title={t.sentLook} sub={delivery.fresh ? t.sentLookSub : t.sentNoAnswer} to={sentTo} open={openChat} fix={fixNumber}
-          home={t.firstDoneHome} watch={delivery.fresh} speak={guide} lang={lang} serverVoice={voiceConfigured} />
+          see={practice ? seeAs : undefined} list={t.tutSteps} watch={delivery.fresh} speak={guide} lang={lang} serverVoice={voiceConfigured} />
       ) : firstSent ? (
-        <FirstStepsDone stage="done" title={t.firstDone} sub={delivery ? t.firstDoneArrived : t.firstDoneSub} to={sentTo} open={delivery ? openChat : undefined}
-          home={t.firstDoneHome} speak={guide} lang={lang} serverVoice={voiceConfigured} />
+        <FirstStepsDone stage="done" title={t.tutBeCustomer} sub={!practice ? t.tutNotYou : delivery ? t.firstDoneArrived : t.firstDoneSub} to={sentTo}
+          open={delivery && practice ? openChat : undefined} fix={practice ? undefined : fixNumber} see={practice ? seeAs : undefined} list={t.tutSteps}
+          watch speak={guide} lang={lang} serverVoice={voiceConfigured} />
       ) : null}
 
       <div className="card mx-4">
@@ -168,7 +174,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
       </div>
 
       {estimate.status !== "declined" && (
-        <NextStepCard estimateId={estimate.id} totalCents={estimate.total_cents} name={firstName} steps={steps} invoice={deposit ?? full}
+        <NextStepCard guided={guide} estimateId={estimate.id} totalCents={estimate.total_cents} name={firstName} steps={steps} invoice={deposit ?? full}
           canAct={canEditPhotos} depositFailed={depositFailed} invoiceFailed={invoiceFailed} t={t} lang={lang} />
       )}
 

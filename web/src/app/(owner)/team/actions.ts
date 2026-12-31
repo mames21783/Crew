@@ -1,5 +1,7 @@
 "use server";
 
+import { afterChapter } from "@/lib/tutorial-server";
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireBusiness } from "@/lib/data";
@@ -50,6 +52,7 @@ export async function addCrewMember(_prev: FormState, formData: FormData): Promi
     return { error: "errorGeneric", values };
   }
   revalidatePath("/team");
+  if (formData.get("$guia") === "1") redirect(await afterChapter("crew"));
   return { ok: true };
 }
 

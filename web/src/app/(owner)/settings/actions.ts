@@ -1,5 +1,6 @@
 "use server";
 
+import { afterChapter, saveTutorial } from "@/lib/tutorial-server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -40,14 +41,19 @@ export async function updateBusiness(formData: FormData) {
     owner_name: formData.get("owner_name") ?? "",
     phone: formData.get("phone") ?? "",
   });
-  if (!parsed.success) redirect("/settings?error=business");
+  if (!parsed.success) redirect(formData.get("$guia") === "1" ? "/settings?error=business&guia=1" : "/settings?error=business");
   const supabase = await createClient();
   const { error } = await supabase.from("businesses").update(parsed.data).eq("id", business.id);
   if (error) {
     console.error("updateBusiness failed", error);
-    redirect("/settings?error=business");
+    redirect(formData.get("$guia") === "1" ? "/settings?error=business&guia=1" : "/settings?error=business");
   }
   revalidatePath("/", "layout");
+  // The tutorial's first chapter: on to the next.
+  if (formData.get("$guia") === "1") {
+    await saveTutorial((now) => ({ ...now, done: [...new Set([...(now.done ?? []), "business" as const])] }));
+    redirect(await afterChapter("business"));
+  }
   redirect("/settings?saved=business");
 }
 

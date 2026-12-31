@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { guided } from "@/lib/guide";
 import { getT } from "@/lib/i18n";
 import { CustomerViewBar } from "@/components/CustomerViewBar";
 import { customerText } from "@/lib/estimate-text";
 import { formatMoney } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
-import { answerLocked, getPublicEstimate } from "./data";
+import { answerLocked, getPublicEstimate, ownerEstimateId } from "./data";
 import { isDemoToken } from "@/lib/demo-server";
 import { ResponseForm } from "./ResponseForm";
 import { PrintButton } from "./PrintButton";
@@ -83,10 +84,11 @@ export default async function PublicEstimatePage({ params, searchParams }: PageP
   // Customers can ask for texts here (the 10DLC opt-in). The owner sees it, but can't tick it for them.
   const textOptIn = await optInState("estimate", token);
 
+  const practiceId = practice && answered ? await ownerEstimateId(token) : null;
   const practiceNote = practice && (
     <div data-testid="practice-note" className="mt-3 mb-3 rounded-xl bg-brand-light p-3 font-sans text-[15px] font-semibold text-brand-dark print:hidden">
       <p>{answered ? `✅ ${t.practiceSigned}` : `👀 ${t.practiceSign}`}</p>
-      {answered && <Link href="/home" className="btn-primary mt-2">{t.practiceBack}</Link>}
+      {answered && <Link href={practiceId ? guided(`/estimates/${practiceId}`) : "/home"} className="btn-primary mt-2">{t.practiceBack}</Link>}
     </div>
   );
 

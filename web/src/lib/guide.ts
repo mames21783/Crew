@@ -1,12 +1,20 @@
 // The hands-on first steps: which one thing to point at, from what is on the screen right now.
 // The screen itself is the truth (no second copy of the form's state), so it can't get ahead of the owner.
 
-export type GuideKind = "customer" | "estimate" | "send";
+import type { Chapter } from "./tutorial.ts";
+
+export type GuideKind = "business" | "customer" | "estimate" | "send" | "bill" | "invoice" | "pay" | "crew" | "job";
+
+/** The chapter each screen belongs to. */
+export const CHAPTER_OF: Record<GuideKind, Chapter> = {
+  business: "business", customer: "customer", estimate: "estimate", send: "estimate", bill: "paid", invoice: "paid", pay: "paid", crew: "crew", job: "schedule",
+};
 
 export type GuidePhase =
   | "customerTalk" | "customerType" | "customerSave"
   | "pickCustomer" | "jobTalk" | "jobType" | "build" | "question" | "price" | "estimateSave"
   | "send"
+  | "business" | "bill" | "invoiceSee" | "pay" | "crewName" | "crewAdd" | "jobTitle" | "jobDay" | "jobSave"
   | "listening" | "wait";
 
 export type GuideScreen = {
@@ -24,11 +32,21 @@ export type GuideScreen = {
   lines: boolean;
   /** A line on the estimate has no price yet. */
   noPrice: boolean;
+  /** Adding someone to the crew: their name is written. */
+  crewName: boolean;
+  /** A job for the schedule: what it is, and the day. */
+  jobTitle: boolean;
+  jobDay: boolean;
 };
 
 /** Null while the screen is still loading: nothing to point at yet. */
 export function guidePhase(kind: GuideKind, s: GuideScreen): GuidePhase | null {
-  if (kind === "send") return "send";
+  switch (kind) {
+    case "send": case "business": case "bill": case "pay": return kind;
+    case "invoice": return "invoiceSee";
+    case "crew": return s.busy ? "wait" : s.crewName ? "crewAdd" : "crewName";
+    case "job": return s.busy ? "wait" : !s.jobTitle ? "jobTitle" : !s.jobDay ? "jobDay" : "jobSave";
+  }
   if (s.canTalk && !s.talkShown) return null;
   if (s.listening) return "listening";
   if (s.busy) return "wait";
@@ -39,14 +57,6 @@ export function guidePhase(kind: GuideKind, s: GuideScreen): GuidePhase | null {
   if (s.job) return "build";
   return s.canTalk ? "jobTalk" : "jobType";
 }
-
-export const GUIDE_STEPS = 6;
-const STEP: Partial<Record<GuidePhase, number>> = {
-  customerTalk: 1, customerType: 1, customerSave: 2,
-  pickCustomer: 3, jobTalk: 3, jobType: 3, build: 4, question: 4, price: 5, estimateSave: 5, send: 6,
-};
-/** The step's number. Listening and waiting belong to the step the owner was on. */
-export const guideStep = (phase: GuidePhase, before: number): number => STEP[phase] ?? before;
 
 /** The address that opens a real screen with the pointers on. */
 export const guided = (path: string) => `${path}${path.includes("?") ? "&" : "?"}guia=1`;

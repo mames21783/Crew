@@ -73,3 +73,9 @@ export async function isPractice(token: string): Promise<boolean> {
 export async function answerLocked(token: string, preview: boolean): Promise<boolean> {
   return preview && !(await isDemoToken("estimates", token)) && !(await isPractice(token));
 }
+
+/** The signed-in owner's own page for this estimate. */
+export async function ownerEstimateId(token: string): Promise<string | null> {
+  const { data } = await (await createClient()).from("estimates").select("id").eq("public_token", token).maybeSingle();
+  return data?.id ?? null;
+}

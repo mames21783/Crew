@@ -8,6 +8,8 @@ import { getT } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { PageHeader } from "@/components/PageHeader";
+import { Guide, GuideMark } from "@/components/Guide";
+import { voiceConfigured } from "@/lib/voice";
 import { Fold } from "@/components/Fold";
 import { TradePicker } from "@/components/TradePicker";
 import { viewerIsFounder } from "@/lib/founder";
@@ -31,7 +33,7 @@ function Row({ href, icon, text, badge, testId }: { href: string; icon: string; 
 }
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
-  const { saved, error, open } = await searchParams;
+  const { saved, error, open, guia } = await searchParams;
   const { business, role } = await requireBusiness();
   const support = role === "support";
   const viewer = await getViewer();
@@ -51,8 +53,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   // After a save, the part that was saved is open again. Links from other screens open theirs with ?open=.
   const at = saved === "weekly" ? "customers" : saved || error ? "business" : open;
 
+  const guide = guia === "1" && !support;
+
   return (
     <main>
+      {guide && <Guide kind="business" t={t} lang={lang} serverVoice={voiceConfigured} />}
       <PageHeader title={t.settings} backHref="/home" backLabel={t.back} />
 
       <Fold icon="🏠" title={t.yourBusiness} sub={t.setBusinessSub} open={at === "business"} testId="settings-business" className="mt-3 [&>summary]:mx-4 [&>*:not(summary)]:ml-8">
@@ -80,7 +85,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
               <input id="phone" name="phone" type="tel" inputMode="tel" className="field-input" autoComplete="tel"
                 defaultValue={business.phone ? formatPhone(business.phone) : ""} placeholder="(914) 555-0187" maxLength={40} />
             </div>
-            <button className="btn-secondary">{saved === "business" ? `✓ ${t.save}` : t.save}</button>
+            {guide && <GuideMark />}
+            <button data-guide={guide ? "save" : undefined} className="btn-secondary">{saved === "business" ? `✓ ${t.save}` : t.save}</button>
           </form>
         )}
         {!support && (

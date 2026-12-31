@@ -365,7 +365,13 @@ for (const [lang, w] of Object.entries({
     };
     new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-phase"] });
   });
-  await page.getByTestId("first-customer").click();
+  if (lang === "es") await page.getByTestId("first-customer").click();
+  else {
+    // From the start: the business first, and saving it goes straight on.
+    await page.getByTestId("first-business").click();
+    await phase("business");
+    await page.locator('[data-guide="save"]').click();
+  }
   await page.waitForURL(/\/customers\/new\?guia=1$/);
   await phase("customerTalk");
   await circled("talk");
@@ -443,7 +449,8 @@ for (const [lang, w] of Object.entries({
     await page.locator('[data-guide="send"]').click();
     await page.getByTestId("delivery-waiting").getByText("(914) 555-0177").waitFor();
     await twilioSays("delivered");
-    await page.getByTestId("first-steps-done").getByRole("link", { name: "Open WhatsApp" }).waitFor({ timeout: 15000 });
+    // This customer isn't the owner, so they're told how to practice the signing.
+    await page.getByTestId("first-steps-done").getByText("the customer has to be you").waitFor({ timeout: 15000 });
   }
   await page.getByTestId("first-steps-done").waitFor({ timeout: 15000 });
   if (await page.getByTestId("guide").count()) throw new Error("the pointers should be gone once it's sent");
@@ -458,7 +465,10 @@ for (const [lang, w] of Object.entries({
     // To themselves (the business's own number): they sign it like the customer does, and go back.
     const [{ phone: mine }] = await admin(`businesses?select=phone&id=eq.${(await admin(`estimates?id=eq.${made}&select=business_id`, { rest: true }))[0].business_id}`, { rest: true });
     await admin(`customers?id=eq.${who}`, { method: "PATCH", rest: true, body: { phone: mine } });
-    await go(`/e/${link}`);
+    await go(`/estimates/${made}?guia=1`);
+    await page.getByTestId("first-steps-done").getByRole("link", { name: "Open WhatsApp" }).waitFor();
+    await shot("tutorial-be-the-customer", true);
+    await page.getByTestId("first-steps-done").getByRole("link", { name: "See it here as the customer" }).click();
     await page.getByTestId("practice-note").waitFor();
     await page.fill("#name", "Practice Owner");
     await page.check('input[name="consent"]');
@@ -467,12 +477,63 @@ for (const [lang, w] of Object.entries({
     await page.getByTestId("practice-note").getByText("Done.").waitFor();
     await shot("practice-signed", true);
     await page.getByRole("link", { name: "Back to Cuadrix" }).click();
+    // Signed: on to getting paid, without Home in between.
+    await page.waitForURL(/\/estimates\/[0-9a-f-]{36}\?guia=1$/);
+    await phase("bill");
+    await circled("bill");
+    await shot("tutorial-paid-1", true);
+    await page.locator('[data-guide="bill"]').click();
+    await page.waitForURL(/\/invoices\/[0-9a-f-]{36}\?guia=1$/);
+    await phase("invoiceSee");
+    await circled("see");
+    await shot("tutorial-paid-2", true);
+    await page.locator('[data-guide="see"]').click();
+    await page.getByTestId("practice-note").waitFor();
+    await shot("tutorial-paid-3", true);
+    await page.getByRole("link", { name: "Back to Cuadrix" }).click();
+    await phase("pay");
+    await circled("pay");
+    await shot("tutorial-paid-4", true);
+    await page.locator('[data-guide="pay"]').click();
+    await page.waitForURL(/\/team\?guia=1$/);
+    await phase("crewName");
+    await page.fill("#crew-name", "Helper TEST");
+    await page.locator("#crew-name").blur();
+    await phase("crewAdd");
+    await page.getByTestId("guide-show").click().catch(() => {});
+    await circled("save");
+    await shot("tutorial-crew", true);
+    await page.locator('[data-guide="save"]').click();
+    await page.waitForURL(new RegExp(`/schedule/new\\?estimate=${made}&guia=1$`));
+    await phase("jobDay");
+    await shot("tutorial-schedule-1", true);
+    await page.fill("#day", new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10));
+    await page.locator("#day").blur();
+    await phase("jobSave");
+    await page.locator("label", { hasText: "Helper TEST" }).click();
+    await shot("tutorial-schedule-2", true);
+    await page.locator('[data-guide="save"]').click();
+    await page.waitForURL(/\/learn\?fin=1$/);
+    await page.getByTestId("tutorial-end").getByText("works on a computer too").waitFor();
+    if (await page.locator('[data-testid="tutorial"] a:not([data-state="done"])').count()) throw new Error("a finished chapter isn't checked off");
+    await shot("tutorial-end");
+    await page.getByTestId("tutorial-end").getByRole("link", { name: "Go to Home" }).click();
     await page.waitForURL(/\/home$/);
+    await page.getByTestId("home-refer").waitFor();
+    if (await page.getByTestId("first-steps").count()) throw new Error("the finished tutorial should leave Home");
+    // Any of them again, from Help.
+    await go("/learn");
+    await page.getByTestId("first-crew").click();
+    await phase("crewName");
+    // A fresh start for the steps after this one.
+    const [{ business_id: biz }] = await admin(`estimates?id=eq.${made}&select=business_id`, { rest: true });
+    for (const t of ["jobs", "invoices", "crew_members", "business_prefs"]) await admin(`${t}?business_id=eq.${biz}`, { method: "DELETE", rest: true });
   }
   page.off("request", heard);
-  if (spoken[0] !== w.say) throw new Error(`said first: ${spoken[0]}`);
+  const first = spoken[lang === "en" ? 1 : 0];
+  if (first !== w.say) throw new Error(`said first: ${first}`);
   // Nothing is said over an open microphone, and the save pointer leaves the talking to the form.
-  if (spoken.some((s) => /escucho|listening|Revisa que esté bien|Check that it/.test(s))) throw new Error(`said too much: ${spoken.join(" | ")}`);
+  if (spoken.some((s) => /escucho|I'm listening|Revisa que esté bien|Check that it/.test(s))) throw new Error(`said too much: ${spoken.join(" | ")}`);
   // A fresh start for the steps after this one.
   await admin(`estimates?id=eq.${made}`, { method: "DELETE", rest: true });
   await admin(`customers?id=eq.${who}`, { method: "DELETE", rest: true });
@@ -514,19 +575,31 @@ const openCustomer = async (name) => {
   await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
 };
 /** Saving the only estimate goes back to the first steps, with sending it next. Opens it from there. */
-const openFirstEstimate = async () => {
+const openFirstEstimate = async (state = "todo") => {
   await page.waitForURL(/\/home\?saved=estimate$/);
-  await page.getByTestId("first-estimate-done").waitFor();
-  await page.getByTestId("first-send").waitFor();
+  // Not done until it's answered: it opens where the owner left it.
+  await page.locator(`[data-testid="first-estimate"][data-state="${state}"]`).waitFor();
   if (await page.getByTestId("unfinished-estimates").count()) throw new Error("the saved estimate still shows as unfinished");
   await shot("first-steps-send-next", true);
-  await page.getByTestId("first-send").click();
+  await page.getByTestId("first-estimate").click();
   await page.waitForURL(/\/estimates\/[0-9a-f-]{36}\?guia=1$/);
   await page.locator('[data-testid="guide"][data-phase="send"]').waitFor();
-  // Skip puts the pointers away.
+  const estimate = new URL(page.url()).pathname;
+  if (state === "skipped") return go(estimate);
+  // The list of steps is one tap away, and so is coming back.
+  await page.getByTestId("guide-list").click();
+  await page.waitForURL(/\/learn$/);
+  await page.getByTestId("tutorial").getByTestId("first-estimate").click();
+  await page.locator('[data-testid="guide"][data-phase="send"]').waitFor();
+  // Skip goes on to another screen, and the list remembers it.
   await page.getByTestId("guide-skip").click();
-  await page.getByTestId("guide").waitFor({ state: "detached" });
-  await go(new URL(page.url()).pathname);
+  await page.waitForURL(/\/team\?guia=1$/);
+  await page.getByTestId("guide-skip").click();
+  await page.waitForURL(/\/schedule\/new\?guia=1$/);
+  await go("/learn");
+  await page.locator('[data-testid="first-crew"][data-state="skipped"]').waitFor();
+  await shot("tutorial-list");
+  await go(estimate);
 };
 
 await step("add-customer-1", async () => {
@@ -543,7 +616,7 @@ await step("add-customer-1", async () => {
   await tap(/^Guardar$/);
   // The first customer is a first step: back to the list, with the next step ready.
   await page.waitForURL(/\/home$/);
-  await page.getByTestId("first-customer-done").waitFor();
+  await page.locator('[data-testid="first-customer"][data-state="done"]').waitFor();
   await page.getByTestId("first-estimate").waitFor();
   await page.screenshot({ path: new URL("./shots/first-steps-next.png", import.meta.url).pathname });
   await openCustomer("Jane Testcustomer");
@@ -972,7 +1045,8 @@ await step("voice-estimate-ai-draft", async () => {
   const drafted = await page.locator('[id^="d-"]').evaluateAll((els) => els.map((e) => e.value));
   if (!drafted.includes("Masilla TEST (tubo)")) throw new Error("voice draft skipped the owner's own item");
   await tap(/^Guardar$/);
-  await openFirstEstimate();
+  // Skipped in an earlier step, but it still opens where the owner left it.
+  await openFirstEstimate("skipped");
   estimateId = page.url().split("/").pop();
   await see("Pintura interior TEST");
 });
@@ -986,10 +1060,13 @@ await step("first-steps-end-after-sending", async () => {
   await page.waitForTimeout(400);
   if (!(await page.getByTestId("first-steps-done").evaluate((e) => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }))) throw new Error("the finish card is off the screen");
   await shot("first-steps-done", true);
-  await page.getByTestId("first-steps-done").getByRole("link").click();
-  await page.waitForURL(/\/home$/);
+  // Jane isn't the owner, so there's nothing for the owner to sign here.
+  if (await page.getByTestId("first-steps-done").getByText("Verlo aquí como cliente").count()) throw new Error("offered to sign for a customer");
+  await go("/home");
+  await page.getByTestId("first-steps").waitFor();
   await page.getByTestId("home-refer").waitFor();
-  if (await page.getByTestId("first-steps").count()) throw new Error("the first steps should be over");
+  await page.getByTestId("tutorial-hide").click();
+  await page.getByTestId("first-steps").waitFor({ state: "detached" });
   // Later steps send it again from the start.
   await admin(`estimates?id=eq.${estimateId}`, { method: "PATCH", rest: true, body: { status: "draft", sent_at: null } });
 });
@@ -4649,7 +4726,7 @@ if (FOUNDER_EMAIL) {
     await page.waitForURL(/\/home$/);
     await page.getByTestId("first-agreement-done").waitFor();
     // The next step is the green one.
-    await page.locator('[data-testid="first-customer"].bg-brand').waitFor();
+    await page.locator('[data-testid="first-business"].bg-brand').waitFor();
   });
   await step("store-app-plan-has-no-prices-or-buy-buttons", async () => {
     await go("/plan");

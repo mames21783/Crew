@@ -9,10 +9,10 @@ import { useSayAll } from "@/components/useSayAll";
 export type SentStage = "done" | "waiting" | "failed";
 
 /**
- * What became of the estimate that just went out. In the first steps it is also the ending, said out loud:
- * they are only over once it arrived (or went out from the owner's own phone, where we can't know).
+ * What became of the estimate that just went out. In the tutorial it is also the way on, said out loud:
+ * open it as the customer, and sign it.
  */
-export function FirstStepsDone({ stage, title, sub, to, open, fix, home, watch = false, speak = false, lang, serverVoice }: {
+export function FirstStepsDone({ stage, title, sub, to, open, see, fix, home, list, watch = false, speak = false, lang, serverVoice }: {
   stage: SentStage;
   title: string;
   sub: string;
@@ -20,9 +20,13 @@ export function FirstStepsDone({ stage, title, sub, to, open, fix, home, watch =
   to?: string;
   /** Opens the chat it arrived in. */
   open?: { href: string; label: string };
+  /** Looks at it as the customer, right here. */
+  see?: { href: string; label: string };
   fix?: { href: string; label: string };
   home?: string;
-  /** Keep looking for WhatsApp's answer. */
+  /** The tutorial's list of steps, to leave this one for later. */
+  list?: string;
+  /** Keep looking: for WhatsApp's answer, or for the signature. */
   watch?: boolean;
   speak?: boolean;
   lang: Lang;
@@ -42,12 +46,14 @@ export function FirstStepsDone({ stage, title, sub, to, open, fix, home, watch =
     <section ref={card} role={bad ? "alert" : "status"} data-testid={stage === "done" ? "first-steps-done" : `delivery-${stage}`}
       className={`card mx-4 mb-3 text-center ${bad ? "border-red-300 bg-red-50" : "border-brand bg-brand-light"}`}>
       {watch && <AutoRefresh seconds={3} />}
-      <h2 className={`text-lg font-bold ${bad ? "text-red-700" : "text-brand-dark"}`}>{stage === "done" ? "🎉" : bad ? "⚠️" : "📲"} {title}</h2>
+      <h2 className={`text-lg font-bold ${bad ? "text-red-700" : "text-brand-dark"}`}>{stage === "done" ? "👀" : bad ? "⚠️" : "📲"} {title}</h2>
       {to && <p className="mt-1 text-lg font-bold tabular-nums">{to}</p>}
       <p className="mt-1 text-sm">{sub}</p>
       {open && <a href={open.href} target="_blank" rel="noreferrer" className="btn-primary mt-3">{open.label}</a>}
+      {see && <Link href={see.href} className={`${open ? "btn-secondary" : "btn-primary"} mt-3`}>{see.label}</Link>}
       {fix && <Link href={fix.href} className={`${bad ? "btn-primary" : "btn-secondary"} mt-3`}>{fix.label}</Link>}
-      {home && <Link href="/home" className={`${stage === "done" && !open ? "btn-primary" : "btn-secondary"} mt-3`}>{home}</Link>}
+      {list && <Link href="/learn" data-testid="guide-list" className="mt-2 block min-h-11 content-center text-sm font-semibold text-brand">☰ {list}</Link>}
+      {home && <Link href="/home" className={"btn-secondary mt-3"}>{home}</Link>}
     </section>
   );
 }
