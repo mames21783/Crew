@@ -23,7 +23,10 @@ export function CustomerForm({
   appLang,
   serverVoice,
   guided = false,
+  backTo = "",
 }: {
+  /** The estimate this was opened from. */
+  backTo?: string;
   /** Opened from the first steps, with the pointers on. */
   guided?: boolean;
   t: Dict;
@@ -75,6 +78,7 @@ export function CustomerForm({
       <VoiceCommand t={t} lang={appLang} serverVoice={serverVoice} title={t.voiceCustomerTitle} help={t.voiceCustomerHelp}
         onWords={fillIn} testId="voice-customer" />
       {guided && <GuideMark />}
+      {backTo && <input type="hidden" name="$estimate" value={backTo} />}
       {customer && <input type="hidden" name="$id" value={customer.id} />}
       <div>
         <label htmlFor="name" className="field-label">{t.name}</label>

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { priceCheck } from "@/lib/price-check-server";
 import { notFound } from "next/navigation";
-import { getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
+import { estimateDelivery, getEstimate, invoicesForEstimate, readDb, requireBusiness } from "@/lib/data";
 import { listDocs, ownerDocTitle, signedMoney } from "@/lib/customer-docs";
 import { isSignedChange, jobTotal, signedChangeCents } from "@/lib/change-orders";
 import { DocList } from "../../documents/DocList";
 import { siteOrigin } from "@/lib/origin";
 import { shareLinks } from "@/lib/share";
 import { getT } from "@/lib/i18n";
+import { formatPhone } from "@/lib/phone";
 import { formatMoney } from "@/lib/money";
 import { customerText } from "@/lib/estimate-text";
 import { repeatedLines } from "@/lib/estimate-rows";
@@ -17,7 +18,7 @@ import { ShareButtons } from "./ShareButtons";
 import { DeleteEstimateButton } from "./DeleteEstimateButton";
 import { createInvoice } from "../../money/actions";
 import { formatDay } from "@/lib/dates";
-import { whatsappConfigured } from "@/lib/whatsapp";
+import { WHATSAPP_NUMBER, whatsappConfigured } from "@/lib/whatsapp";
 import { isDemoViewer } from "@/lib/demo-server";
 import { listEstimatePhotos, PHOTO_LIMIT } from "@/lib/estimate-photos";
 import { EstimatePhotos, type PhotoWords } from "./EstimatePhotos";
@@ -27,6 +28,7 @@ import { PriceFlags } from "./PriceFlags";
 import { NextStepCard } from "./NextStepCard";
 import { hasEstimates } from "@/lib/data";
 import { Guide } from "@/components/Guide";
+import { guided } from "@/lib/guide";
 import { voiceConfigured } from "@/lib/voice";
 import { FirstStepsDone } from "./FirstStepsDone";
 
@@ -58,7 +60,7 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
   const jobs = estimate.status === "accepted" ? await jobsFor({ estimateId: estimate.id }).catch(() => []) : [];
   const locked = invoices.locked;
   const db = await readDb();
-  const [docs, signature, photos, firstSent] = await Promise.all([
+  const [docs, signature, photos, firstSent, delivery] = await Promise.all([
     estimate.status === "accepted" ? listDocs(db, { estimateId: estimate.id }) : Promise.resolve([]),
     // The customer's drawn signature (0018). Missing column = no signature shown.
     db.from("estimates").select("signature_png, signature_consent_at").eq("id", estimate.id).maybeSingle()
@@ -67,7 +69,18 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
     listEstimatePhotos(db, [estimate.id]),
     // Their only estimate, just sent: that was the last of the first steps.
     estimate.status === "sent" && role !== "support" ? guide || hasEstimates(1) : false,
+    // Not once the customer opened it: then it clearly arrived.
+    !answered && !estimate.viewed_at ? estimateDelivery(estimate) : null,
   ]);
+  // "Sent" isn't "arrived": say which number it went to, and what WhatsApp answered.
+  const failed = role !== "support" && !answered && (delivery?.state === "failed" || Boolean(waProblem && waProblem !== "config"));
+  const waiting = delivery?.state === "waiting";
+  const sendAgain = failed && Boolean(delivery?.corrected);
+  const sentTo = delivery ? formatPhone(delivery.phone) : "";
+  const openChat = { href: `https://wa.me/${WHATSAPP_NUMBER.replace(/\D/g, "")}`, label: `💬 ${t.sentOpen}` };
+  const fixAt = `/customers/${customer?.id}/edit?estimate=${estimate.id}`;
+  const fixNumber = customer && role !== "support"
+    ? { href: guide ? guided(fixAt) : fixAt, label: t.sentFixNumber } : undefined;
   const canEditPhotos = role === "owner" || role === "office";
   // Price check (owner and office only, before the customer answers). Extra: never blocks the page.
   const check = canEditPhotos && !answered ? await priceCheck(estimate.id, new Map(estimate.estimate_items.map((i) => [i.position, i.description]))).catch(() => null) : null;
@@ -97,14 +110,23 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
 
   return (
     <main className="pb-6">
-      {guide && estimate.status === "draft" && <Guide kind="send" t={t} lang={lang} serverVoice={voiceConfigured} />}
+      {guide && (sendAgain || (estimate.status === "draft" && !failed)) && <Guide kind="send" t={t} lang={lang} serverVoice={voiceConfigured} />}
       <PageHeader
         title={`${t.estimateNo}${estimate.number}`}
         backHref="/estimates"
         backLabel={t.back}
       />
 
-      {firstSent && <FirstStepsDone title={t.firstDone} sub={t.firstDoneSub} home={t.firstDoneHome} />}
+      {failed ? (
+        !sendAgain && <FirstStepsDone stage="failed" title={t.sentFailed} sub={t.sentFailedSub} to={sentTo} fix={fixNumber}
+          home={firstSent ? t.firstDoneHome : undefined} speak={guide} lang={lang} serverVoice={voiceConfigured} />
+      ) : firstSent && waiting ? (
+        <FirstStepsDone stage="waiting" title={t.sentLook} sub={delivery.fresh ? t.sentLookSub : t.sentNoAnswer} to={sentTo} open={openChat} fix={fixNumber}
+          home={t.firstDoneHome} watch={delivery.fresh} speak={guide} lang={lang} serverVoice={voiceConfigured} />
+      ) : firstSent ? (
+        <FirstStepsDone stage="done" title={t.firstDone} sub={delivery ? t.firstDoneArrived : t.firstDoneSub} to={sentTo} open={delivery ? openChat : undefined}
+          home={t.firstDoneHome} speak={guide} lang={lang} serverVoice={voiceConfigured} />
+      ) : null}
 
       <div className="card mx-4">
         <div className="flex items-start justify-between gap-3">
@@ -132,6 +154,11 @@ export default async function EstimatePage({ params, searchParams }: PageProps<"
               ? <img src={signature.signature_png} alt={t.estimateSignature} className="h-16" />
               : <p className="font-serif text-xl italic">{estimate.responder_name}</p>}
           </div>
+        )}
+        {!failed && !firstSent && delivery && (
+          <p data-testid="delivery-line" className="mt-2 text-sm text-gray-600">
+            {(waiting ? t.sentWaitingLine : t.sentArrivedLine).replace("{phone}", sentTo)}
+          </p>
         )}
         {!estimate.responded_at && estimate.viewed_at && (
           <p className="mt-2 text-sm text-gray-600">

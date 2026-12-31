@@ -5,8 +5,10 @@ import { adminClient } from "@/lib/supabase/admin";
 import { initialsOf, validSignaturePng } from "@/lib/esign/common";
 import { requestMeta } from "@/lib/esign/server";
 import { after } from "next/server";
+import { revalidatePath } from "next/cache";
 import { alertOwner } from "@/lib/owner-alert";
 import { siteOrigin } from "@/lib/origin";
+import { answerLocked, getPublicEstimate } from "./data";
 import { isLinkToken } from "@/lib/link-token";
 
 export type RespondState = { error?: "nameNeeded" | "tryAgain" | "consentNeeded"; done?: "accepted" | "declined" };
@@ -21,6 +23,10 @@ export async function respondToEstimate(_prev: RespondState, formData: FormData)
   // Accepting is signing: the customer agrees to sign electronically.
   if (accept && formData.get("consent") !== "on") return { error: "consentNeeded" };
   if (!validSignaturePng(png)) return { error: "tryAgain" };
+
+  // The page doesn't offer it either: the business can't sign for its customer.
+  const seen = await getPublicEstimate(token).catch(() => null);
+  if (!seen || (await answerLocked(token, seen.preview))) return { error: "tryAgain" };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("respond_to_estimate", {
@@ -59,6 +65,8 @@ export async function respondToEstimate(_prev: RespondState, formData: FormData)
       }, origin);
     });
   }
+  // The owner practicing on themselves: the page shows it signed, and the way back.
+  if (seen.preview) revalidatePath(`/e/${token}`);
   // null means it was already answered; the page will show the answer that stands.
   return data ? { done: data as "accepted" | "declined" } : {};
 }

@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { isDemoToken } from "@/lib/demo-server";
+import { isOwnerThemselves } from "@/lib/practice";
 import { isLinkToken } from "@/lib/link-token";
 
 export type PublicEstimate = {
@@ -43,3 +45,31 @@ export const getPublicEstimate = cache(async (token: string): Promise<PublicEsti
     items: e.items.map((i) => ({ ...i, quantity: Number(i.quantity) })),
   };
 });
+
+/** The owner, signed in, looking at an estimate they sent to themselves: they may answer it. */
+export async function isPractice(token: string): Promise<boolean> {
+  const supabase = await createClient();
+  const [{ data: auth }, { data }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from("estimates").select("business_id, customers (id, name, phone), businesses (owner_name, phone)").eq("public_token", token).maybeSingle(),
+  ]);
+  const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v);
+  const customer = one(data?.customers), business = one(data?.businesses);
+  // Only the owner: office staff and Cuadrix support are not the person who signs.
+  if (!data || !customer || !business || !auth.user) return false;
+  const [{ data: member }, { data: first }] = await Promise.all([
+    supabase.from("business_members").select("role").eq("business_id", data.business_id).eq("user_id", auth.user.id).maybeSingle(),
+    supabase.from("customers").select("id").eq("business_id", data.business_id)
+    .order("created_at").limit(1).maybeSingle(),
+  ]);
+  if (member?.role !== "owner") return false;
+  return isOwnerThemselves(
+    { name: business.owner_name, phone: business.phone, signInPhone: auth.user.phone },
+    { name: customer.name, phone: customer.phone, first: first?.id === customer.id },
+  );
+}
+
+/** Signed in as the business, so the answer is the customer's to give, not theirs. */
+export async function answerLocked(token: string, preview: boolean): Promise<boolean> {
+  return preview && !(await isDemoToken("estimates", token)) && !(await isPractice(token));
+}

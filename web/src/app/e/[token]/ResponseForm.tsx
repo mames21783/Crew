@@ -37,7 +37,10 @@ export function ResponseForm({ token, words, disabled, consent, consentVoice, cu
           value={name} onChange={(e) => setName(e.target.value)}
           autoComplete="name" disabled={disabled} />
       </div>
-      <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} storageKey={`cuadrix:estimate:${token}:drawn`} />
+      {/* Locked like the rest: drawing a signature that can't be sent only confuses. */}
+      <div inert={disabled} className={disabled ? "opacity-50" : ""}>
+        <SignaturePad name="signature" label={words.drawSignature} clearLabel={words.clear} hint={words.drawHint} storageKey={`cuadrix:estimate:${token}:drawn`} />
+      </div>
       <p className="text-xs leading-relaxed text-muted">{consent}</p>
       <ListenButton small sentences={sentencesOf(consent)} voice={consentVoice} lang={lang} label={words.listenTerms} stopLabel={words.stopListening} />
       <label className="flex items-start gap-3 text-[15px] font-medium">
