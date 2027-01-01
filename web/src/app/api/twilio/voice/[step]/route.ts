@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { customerPickedUp, dialFinished, endCall, findBySid, incomingCall, incomingGo, incomingPick, ownerPickedUp, ownerReady, relayFailed } from "@/lib/calls";
+import { customerPickedUp, dialFinished, endCall, findBySid, incomingCall, incomingGo, incomingPick, ownerPickedUp, ownerReady, relayFailed, relayPlain } from "@/lib/calls";
 import { HANGUP, langOfKey, lupeTag, twiml } from "@/lib/call-rules";
 import { messageWords } from "@/lib/phone-message-rules";
 import { askForMessage, handleMessage, saveMessage } from "@/lib/phone-messages";
@@ -15,6 +15,8 @@ import { readTwilioForm, requestOrigin } from "@/lib/twilio-request";
 export const maxDuration = 300;
 
 const reply = (body: string) => new Response(body, { headers: { "Content-Type": "text/xml" } });
+/** Twilio didn't accept the settings we asked for. */
+const BAD_SETTINGS = new Set(["64101", "64106"]);
 /** The call (or just one side of it) is over. */
 const OVER = new Set(["completed", "busy", "no-answer", "failed", "canceled"]);
 
@@ -61,6 +63,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/twil
         const side = query.get("side") === "customer" ? "customer" : "owner";
         const failed = form.SessionStatus === "failed";
         if (failed) console.error("ConversationRelay failed", form.ErrorCode, form.ErrorMessage);
+        if (failed && BAD_SETTINGS.has(form.ErrorCode ?? "") && query.get("plain") !== "1") {
+          const again = await relayPlain(db, callId, side, origin);
+          if (again) return reply(again);
+        }
         if (form.SessionStatus || OVER.has(form.CallStatus ?? "")) await endCall(db, callId, side, { origin });
         return reply(failed ? await relayFailed(db, callId, side) : twiml(HANGUP));
       }

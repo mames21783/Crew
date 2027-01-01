@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AI_PRICE_PER_MTOK, VOICE_PRICE_PER_MINUTE, microsToCents } from "@/lib/costs";
 import { requireFounder } from "@/lib/founder";
+import { timingText, type CallTiming } from "@/lib/call-timing";
+import { BUSINESS_TIME_ZONE } from "@/lib/dates";
 import { isPaying, loadSnapshot } from "@/lib/founder-data";
 import { Bars, PlanBadge, Stat, monthLabel, usd, usdExact } from "../ui";
 
@@ -19,7 +21,11 @@ const KIND_LABEL: Record<string, { label: string; unit: string }> = {
 export default async function UsagePage() {
   const { db } = await requireFounder();
   if (!db) return null;
-  const snap = await loadSnapshot(db, 6);
+  const [snap, { data: calls }] = await Promise.all([
+    loadSnapshot(db, 6),
+    db.from("phone_calls").select("id, created_at, owner_timing, customer_timing, businesses (name)").eq("translated", true)
+      .not("owner_answered_at", "is", null).order("created_at", { ascending: false }).limit(5),
+  ]);
   const thisMonth = snap.months[snap.months.length - 1];
   const kinds = Object.entries(snap.usageByKindThisMonth).sort((a, b) => b[1].cents - a[1].cents);
   const users = snap.owners.filter((o) => o.usage_month_micros > 0);
@@ -88,6 +94,36 @@ export default async function UsagePage() {
             </tbody>
           </table>
         )}
+      </section>
+
+      <section className="card overflow-x-auto" data-testid="call-delay">
+        <h2 className="mb-2 font-bold">Delay on the last translated calls</h2>
+        {!calls?.length ? (
+          <p className="text-sm text-muted">No translated calls yet.</p>
+        ) : (
+          <table className="f-table">
+            <thead><tr><th>Call</th><th>Who talks</th><th>Notice they stopped</th><th>Translate</th><th>Start the voice</th></tr></thead>
+            <tbody>
+              {calls.flatMap((c) => {
+                const owner = c.owner_timing as CallTiming;
+                const customer = c.customer_timing as CallTiming;
+                const business = Array.isArray(c.businesses) ? c.businesses[0] : c.businesses;
+                const when = new Date(c.created_at).toLocaleString("en-US", { timeZone: BUSINESS_TIME_ZONE, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+                // The voice is measured by the side that hears it.
+                return ([["Owner", owner, customer], ["Customer", customer, owner]] as const).map(([who, talks, hears]) => (
+                  <tr key={`${c.id}-${who}`}>
+                    <td>{who === "Owner" ? <>{when}<br /><span className="text-xs text-muted">{business?.name}</span></> : null}</td>
+                    <td>{who}</td>
+                    <td>{timingText(talks, "heard")}</td>
+                    <td>{timingText(talks, "translated")}</td>
+                    <td>{timingText(hears, "spoken")}</td>
+                  </tr>
+                ));
+              })}
+            </tbody>
+          </table>
+        )}
+        <p className="mt-2 text-xs text-muted">Average of each step. Add the three to get the wait after someone stops talking. Only times are kept, never what was said.</p>
       </section>
 
       <p className="text-xs text-muted">
