@@ -16,6 +16,7 @@ function reply(body) {
   if (system.includes("You are a live interpreter on a phone call")) {
     const content = String(body.messages[0].content);
     const speech = (content.match(/<speech>\n([\s\S]*)\n<\/speech>/) ?? [, ""])[1];
+    if (speech.includes("TV-TEST")) return "[skip]";
     return `${content.includes("Translate it to Spanish") ? "[ES]" : "[EN]"} ${speech}`;
   }
   if (system.includes("You read the transcript of a site visit")) {

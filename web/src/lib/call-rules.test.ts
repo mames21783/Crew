@@ -46,6 +46,14 @@ test("names can't break out of the call instructions", () => {
   assert.ok(tag.includes("call=1&amp;side=owner"));
 });
 
+test("listening is fast, and plain when Twilio refuses that", () => {
+  const tag = (lang: "es" | "en", plain?: boolean) => relayTag({ wsUrl: "wss://x/y", doneUrl: "https://x/d", lang, greeting: "", callId: "1", side: "owner", token: "t", plain });
+  assert.match(tag("en"), /speechModel="flux"/);
+  assert.match(tag("es"), /turnDetection="true"/);
+  assert.doesNotMatch(tag("es"), /flux/);
+  assert.doesNotMatch(tag("en", true), /flux|speechTimeout|turnDetection/);
+});
+
 test("every call starts with the business name and the translation notice", () => {
   for (const g of [say.greetingOut, say.greetingIn]) {
     assert.match(g.en({ business: "Rivera Painting", customer: "" }), /Rivera Painting.*computer.*not recorded.*hang up/);

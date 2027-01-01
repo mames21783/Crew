@@ -99,9 +99,9 @@ type Names = { business: string; customer: string };
 export const say = {
   ownerPressOut: { es: (n: Names) => `Cuadrix. Para llamar a ${n.customer} con traductor, marca uno.`, en: (n: Names) => `Cuadrix. To call ${n.customer} with the translator, press one.` },
   ownerPressIn: { es: (n: Names) => `Cuadrix. ${n.customer} te está llamando. Para contestar con traductor, marca uno.`, en: (n: Names) => `Cuadrix. ${n.customer} is calling you. To answer with the translator, press one.` },
-  ownerCalling: { es: (n: Names) => `Llamando a ${n.customer}. Habla en frases cortas y espera la traducción.`, en: (n: Names) => `Calling ${n.customer}. Talk in short sentences and wait for the translation.` },
-  ownerConnected: { es: (n: Names) => `Estás con ${n.customer}. Habla en frases cortas y espera la traducción.`, en: (n: Names) => `You're with ${n.customer}. Talk in short sentences and wait for the translation.` },
-  customerAnswered: { es: (n: Names) => `${n.customer} contestó y está oyendo el aviso del traductor. Ya puedes hablar.`, en: (n: Names) => `${n.customer} answered and is hearing the translator notice. You can talk now.` },
+  ownerCalling: { es: (n: Names) => `Llamando a ${n.customer}. Ponte el teléfono al oído, sin altavoz. Habla en frases cortas y espera la traducción.`, en: (n: Names) => `Calling ${n.customer}. Hold the phone to your ear, not on speaker. Talk in short sentences and wait for the translation.` },
+  ownerConnected: { es: (n: Names) => `Estás con ${n.customer}. Ponte el teléfono al oído, sin altavoz. Habla en frases cortas y espera la traducción.`, en: (n: Names) => `You're with ${n.customer}. Hold the phone to your ear, not on speaker. Talk in short sentences and wait for the translation.` },
+  customerAnswered: { es: (n: Names) => `${n.customer} contestó y está oyendo el aviso del traductor. Espera unos veinte segundos y habla.`, en: (n: Names) => `${n.customer} answered and is hearing the translator notice. Wait about twenty seconds, then talk.` },
   // The notice comes first on every call: who is calling, that a computer translates it, and how to say no.
   greetingOut: {
     es: (n: Names) => `Hola, le llama ${n.business} por Cuadrix. Una computadora traduce esta llamada en vivo: convierte en texto lo que decimos y lo dice en el otro idioma. No se graba. Si no está de acuerdo, puede colgar. Después de hablar, espere un momento la traducción. Ya puede hablar.`,
@@ -173,8 +173,17 @@ const HINTS: Record<CallLang, string> = {
   en: "estimate,deposit,invoice,trim,drywall,gutters,deck,fence,mulch,sod,square feet,baseboards,primer,pavers,yardage",
 };
 
-/** Connects one side of the call to the live translator. */
-export function relayTag(opts: { wsUrl: string; doneUrl: string; lang: CallLang; greeting: string; callId: string; side: Side; token: string }): string {
+// How Twilio decides someone finished talking. By default it waits out a silence, which is
+// slow and never comes with a TV on. Smart formatting also holds words back to tidy up numbers. English uses Deepgram Flux, which Twilio recommends for
+// noisy calls; Spanish uses Twilio's own turn detection, since Twilio doesn't say which
+// Spanish setting Flux accepts.
+const LISTENING: Record<CallLang, Record<string, string>> = {
+  en: { transcriptionProvider: "Deepgram", speechModel: "flux", eotThreshold: "0.75", speechTimeout: "1500" },
+  es: { transcriptionProvider: "Deepgram", turnDetection: "true", turnMinSilence: "300", speechTimeout: "1500", deepgramSmartFormat: "false" },
+};
+
+/** Connects one side of the call to the live translator. "plain" leaves out the faster listening, in case Twilio refuses it. */
+export function relayTag(opts: { wsUrl: string; doneUrl: string; lang: CallLang; greeting: string; callId: string; side: Side; token: string; plain?: boolean }): string {
   const attrs: Record<string, string> = {
     url: opts.wsUrl,
     language: LOCALE[opts.lang],
@@ -185,11 +194,14 @@ export function relayTag(opts: { wsUrl: string; doneUrl: string; lang: CallLang;
     reportInputDuringAgentSpeech: "speech",
     // Don't translate our own voice coming back from a speakerphone.
     echoPromptFiltering: "true",
-    // Reads "$2,450" and "3/4" as a person would.
-    elevenlabsTextNormalization: "on",
+    // The translator already writes numbers out as words; having the voice do it is slower.
+    elevenlabsTextNormalization: "off",
+    // Who is talking, to measure the delay (call-timing.ts).
+    events: "speaker-events",
     // The server connection lasts 5 minutes at a time; Twilio reconnects without dropping the call.
     applicationReconnect: "true",
     hints: HINTS[opts.lang],
+    ...(opts.plain ? {} : LISTENING[opts.lang]),
   };
   const list = Object.entries(attrs).map(([k, v]) => `${k}="${xml(v)}"`).join(" ");
   const params = Object.entries({ call: opts.callId, side: opts.side, token: opts.token }).map(([k, v]) => `<Parameter name="${k}" value="${xml(v)}"/>`).join("");

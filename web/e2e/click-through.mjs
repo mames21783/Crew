@@ -1784,11 +1784,17 @@ if (MOCK_TWILIO) {
     const ws = new WebSocket(attr(xml, "url"));
     let closed = false;
     ws.onclose = () => { closed = true; };
-    ws.onmessage = (m) => heard.push(JSON.parse(m.data).token);
+    ws.onmessage = (m) => {
+      heard.push(JSON.parse(m.data).token);
+      for (const value of ["on", "off"]) ws.send(JSON.stringify({ type: "info", name: "agentSpeaking", value }));
+    };
     await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error("live connection refused")); });
     const param = (n) => (xml.match(new RegExp(`<Parameter name="${n}" value="([^"]*)"`)) ?? [])[1];
     ws.send(JSON.stringify({ type: "setup", callSid: sid, customParameters: { call: param("call"), side: param("side"), token: token ?? param("token") } }));
-    return { heard, ws, isClosed: () => closed, talk: (voicePrompt) => ws.send(JSON.stringify({ type: "prompt", voicePrompt, lang: "x", last: true })), hears: (text) => until(`"${text}"`, () => heard.some((h) => h.includes(text))) };
+    return { heard, ws, isClosed: () => closed, talk: (voicePrompt) => {
+      ws.send(JSON.stringify({ type: "info", name: "clientSpeaking", value: "off" }));
+      ws.send(JSON.stringify({ type: "prompt", voicePrompt, lang: "x", last: true }));
+    }, hears: (text) => until(`"${text}"`, () => heard.some((h) => h.includes(text))) };
   };
 
   await step("call-one-phone", async () => {
@@ -1825,6 +1831,15 @@ if (MOCK_TWILIO) {
     await customer.hears("El total es $1,200.50 con materiales.");
     customer.talk("Monday works for me");
     await owner.hears("[ES] Monday works for me");
+    // A TV in the room isn't passed on, by the translator or by its backup.
+    customer.talk("And now the weather, TV-TEST");
+    customer.talk("See you then");
+    await owner.hears("[ES] See you then");
+    if (owner.heard.some((h) => h.includes("TV-TEST"))) throw new Error("the TV was translated");
+    // Twilio refuses the faster listening: the call connects again without it, once.
+    if (attr(customerXml, "speechModel") !== "flux" || attr(ownerXml, "turnDetection") !== "true") throw new Error("slow listening");
+    const again = await voice(attr(customerXml, "action"), { CallSid: theirs.sid, CallStatus: "in-progress", SessionStatus: "failed", ErrorCode: "64101" });
+    if (attr(again, "speechModel") || !attr(again, "action")?.includes("plain=1") || !/not recorded/.test(attr(again, "welcomeGreeting") ?? "")) throw new Error(again);
     if (customer.heard.some((h) => h.includes("bueno"))) throw new Error("heard the owner before answering");
     if (owner.heard.some((h) => h.includes("[EN]"))) throw new Error("the owner heard their own words");
     // Someone without the right pass can't listen in.
@@ -1836,6 +1851,9 @@ if (MOCK_TWILIO) {
     if (bye.sid !== own.sid || !bye.Twiml.includes("colgó")) throw new Error(JSON.stringify(bye));
     const rows = await admin("phone_calls?customer_phone=eq.%2B19145550111&select=*", { rest: true });
     if (rows?.length !== 1 || rows[0].status !== "ended" || !rows[0].customer_answered_at) throw new Error(JSON.stringify(rows));
+    for (const t of [rows[0].owner_timing, rows[0].customer_timing]) {
+      if (!t.heard?.[0] || !t.translated?.[0] || !t.spoken?.[0] || /[a-z]/i.test(JSON.stringify(Object.values(t)))) throw new Error(`timing ${JSON.stringify(t)}`);
+    }
     const lines = await admin(`call_lines?call_id=eq.${rows[0].id}&select=id`, { rest: true });
     if (lines.length) throw new Error("words from the call were kept");
     const cost = await admin(`usage_events?business_id=eq.${rows[0].business_id}&kind=eq.call&select=cost_micros`, { rest: true });
@@ -4490,6 +4508,13 @@ if (FOUNDER_EMAIL) {
     if (rows[0]?.status !== "fixed" || !rows[0]?.reply.startsWith("[ES] I want to thank you")) throw new Error(`not marked fixed: ${JSON.stringify(rows)}`);
     await go("/founder/problems?status=fixed");
     await see("el total no cambió");
+  });
+  await step("hq-call-delay", async () => {
+    await go("/founder/usage");
+    const delay = page.getByTestId("call-delay");
+    await delay.scrollIntoViewIfNeeded();
+    if (!/\d\.\d s \(slowest/.test(await delay.innerText())) throw new Error(await delay.innerText());
+    await shot("hq-call-delay");
   });
   await step("hq-referrals-link-counts-and-credits", async () => {
     await go("/founder/referrals");

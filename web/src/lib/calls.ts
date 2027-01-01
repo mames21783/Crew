@@ -4,6 +4,7 @@ import {
   businessesForCaller, callablePhone, callCostMicros, gatherTag, HANGUP, MAX_CALL_SECONDS, relayTag, relayToken,
   FIRST_PICK, langOfKey, lupeTag, offerOther, offerThenGo, RING_SECONDS, say, sayTag, twiml, xml, type CallLang, type Side,
 } from "./call-rules";
+import type { CallTiming } from "./call-timing";
 import { clean } from "./env";
 import { notifyBusiness } from "./push";
 import { HELP_KEY, messageWords, unknownMenu } from "./phone-message-rules";
@@ -74,9 +75,9 @@ function relayUrl(origin: string) {
 }
 
 /** Puts one side of the call through to the live translator. */
-function relay(call: PhoneCall, side: Side, greeting: string, origin: string) {
+function relay(call: PhoneCall, side: Side, greeting: string, origin: string, plain = false) {
   return twiml(relayTag({
-    wsUrl: relayUrl(origin), doneUrl: hook(origin, "done", call.id, side),
+    wsUrl: relayUrl(origin), doneUrl: hook(origin, "done", call.id, side) + (plain ? "&plain=1" : ""), plain,
     lang: side === "owner" ? call.owner_lang : call.customer_lang,
     greeting, callId: call.id, side, token: relayToken(twilioAuthToken(), call.id, side),
   }));
@@ -381,6 +382,17 @@ export async function endCall(db: SupabaseClient, callId: string, side: Side, op
 }
 
 /** The live translator stopped by itself (not a hang up): say so before the line drops. */
+/** Twilio refused the faster listening settings: connect this side again without them. Null when the call is over. */
+export async function relayPlain(db: SupabaseClient, callId: string, side: Side, origin: string): Promise<string | null> {
+  const call = await loadCall(db, callId);
+  if (!call || call.status === "ended") return null;
+  const out = call.direction === "out";
+  const greeting = side === "owner"
+    ? (out ? say.ownerCalling : say.ownerConnected)[call.owner_lang](call)
+    : (out ? say.greetingOut : say.greetingIn)[call.customer_lang](call);
+  return relay(call, side, greeting, origin, true);
+}
+
 export async function relayFailed(db: SupabaseClient, callId: string, side: Side): Promise<string> {
   const call = await loadCall(db, callId);
   const l = call ? (side === "owner" ? call.owner_lang : call.customer_lang) : "en";
@@ -409,8 +421,14 @@ export async function sendLine(db: SupabaseClient, callId: string, to: Side, bod
 }
 
 /** Takes the sentences waiting for one side, oldest first. They are deleted as they are read. */
-export async function takeLines(db: SupabaseClient, callId: string, side: Side): Promise<string[]> {
-  const { data, error } = await db.from("call_lines").delete().eq("call_id", callId).eq("to_side", side).select("id, body");
+export async function takeLines(db: SupabaseClient, callId: string, side: Side): Promise<{ text: string; at: number }[]> {
+  const { data, error } = await db.from("call_lines").delete().eq("call_id", callId).eq("to_side", side).select("id, body, created_at");
   if (error) throw error;
-  return (data ?? []).sort((a, b) => Number(a.id) - Number(b.id)).map((l) => l.body as string);
+  return (data ?? []).sort((a, b) => Number(a.id) - Number(b.id)).map((l) => ({ text: l.body as string, at: Date.parse(l.created_at) }));
+}
+
+/** Saves how long each step took on one side of a call (only milliseconds). */
+export async function saveTiming(db: SupabaseClient, callId: string, side: Side, timing: CallTiming) {
+  const { error } = await db.from("phone_calls").update({ [`${side}_timing`]: timing }).eq("id", callId);
+  if (error) console.error("call timing not saved", error.message);
 }
